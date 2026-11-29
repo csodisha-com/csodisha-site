@@ -62,6 +62,16 @@ a.cso-hero-kpi { text-decoration: none; color: inherit; }
 .cso-v466-menu a { display: flex; align-items: center; gap: 8px; padding: 10px 12px; min-height: 44px; border-radius: 8px; color: var(--cso-ink); text-decoration: none; font-size: 0.9rem; }
 .cso-v466-menu a:hover, .cso-v466-menu a:focus-visible { background: var(--cso-card-subtle, var(--cso-surface)); color: var(--cso-brand-primary, var(--cso-brand)); }
 .cso-v466-menu--grouped { min-width: 310px; max-height: 80vh; overflow-y: auto; }
+.cso-v466-menu--flyout { min-width: 300px; overflow: visible; }
+.cso-v466-subwrap { position: relative; display: flex; flex-direction: column; }
+.cso-v466-subbtn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 10px 12px; min-height: 44px; border: 0; border-radius: 8px; background: transparent; color: var(--cso-ink); font: inherit; font-size: 0.9rem; text-align: left; cursor: pointer; }
+.cso-v466-subbtn:hover, .cso-v466-subbtn:focus-visible, .cso-v466-subwrap.is-open > .cso-v466-subbtn { background: var(--cso-card-subtle, var(--cso-surface)); color: var(--cso-brand-primary, var(--cso-brand)); }
+.cso-v466-fly { opacity: 0.75; font-size: 0.85em; margin-left: auto; }
+.cso-v466-submenu { display: none; position: absolute; top: -6px; left: calc(100% + 4px); min-width: 280px; padding: 6px; border-radius: 12px; background: var(--cso-surface-elevated, var(--cso-surface)); border: 1px solid var(--cso-border); box-shadow: 0 12px 28px var(--cso-shadow-color, rgba(0, 0, 0, 0.16)); z-index: 620; flex-direction: column; }
+.cso-v466-subwrap:hover > .cso-v466-submenu, .cso-v466-subwrap:focus-within > .cso-v466-submenu, .cso-v466-subwrap.is-open > .cso-v466-submenu { display: flex; }
+.cso-v466-mob-sub { margin: 2px 0 4px 10px; padding-left: 8px; border-left: 2px solid var(--cso-border-subtle, var(--cso-border)); display: none; flex-direction: column; }
+.cso-v466-mob-sub.is-open { display: flex; }
+.cso-v466-mob-subbtn { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 40px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--cso-ink); font: inherit; font-size: 0.88rem; font-weight: 600; text-align: left; cursor: pointer; }
 .cso-v466-menu-sec { padding: 8px 12px 4px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--cso-ink-secondary, var(--cso-ink-muted)); border-top: 1px solid var(--cso-border-subtle, var(--cso-border)); margin-top: 4px; }
 .cso-v466-menu-sec:first-child { border-top: 0; margin-top: 0; padding-top: 4px; }
 .cso-v466-menu-divider { height: 1px; background: var(--cso-border-subtle, var(--cso-border)); margin: 6px 8px; }

@@ -83,8 +83,42 @@
       ['__HEAD__', 'Community Contribution'],
       ['🤝 CSO Vidya Daan — Share & Request Notes', '/study-library/share/']] },
     { key: 'utilities', full: 'Utilities', short: 'Tools', or: 'ଉପକରଣ', href: '/utilities/', icon: 'tools', menu: [
-      ['🎂 Age-on-Cutoff Calculator', '/utilities/#age-calculator'], ['🖼️ Photo & Signature Resizer', '/utilities/#photo-resizer'],
-      ['🏛️ Schemes Eligibility Finder', '/utilities/#schemes-finder'], ['🗺️ Odisha 30-District & 314-Block Atlas', '/utilities/#odisha-atlas']] },
+      ['🛠️ All Citizen & Exam Utilities', '/utilities/'],
+      ['__SUB__', '🗺️ Odisha Geography, Blocks & PIN', [
+        ['🗺️ 30-District & 314-Block Atlas', '/utilities/odisha-atlas'],
+        ['📮 Odisha PIN Code Finder', '/utilities/pincode-finder'],
+        ['📐 Odisha Land Unit Converter', '/utilities/odisha-land-converter']
+      ]],
+      ['__SUB__', '🖼️ Photo, PDF, Media & Resume Studio', [
+        ['🖼️ Exam Photo & Signature Resizer', '/utilities/photo-resizer'],
+        ['🪪 Passport Photo Print Sheet', '/utilities/passport-photo-sheet'],
+        ['📄 PDF Compressor, Split & Merge', '/utilities/pdf-compressor'],
+        ['📑 Images to A4 PDF Maker', '/utilities/images-to-pdf'],
+        ['🔄 Image Format & DPI Converter', '/utilities/media-converter'],
+        ['📷 Document & Certificate Scanner', '/utilities/document-scanner'],
+        ['📝 Odisha Resume & Biodata Maker', '/utilities/resume-maker']
+      ]],
+      ['__SUB__', '🧮 Age, Marks, CGPA & Pay Calculators', [
+        ['🎂 Age-on-Cutoff Calculator', '/utilities/age-calculator'],
+        ['🎯 Negative Marking Simulator', '/utilities/negative-marking-calculator'],
+        ['🎓 CGPA to Percentage Converter', '/utilities/cgpa-percentage-converter'],
+        ['💰 Odisha ORSP Salary Calculator', '/utilities/odisha-salary-calculator'],
+        ['🏃 Police / Forest PET Checker', '/utilities/pet-physical-checker'],
+        ['⌨️ Odia Phonetic Typing & Counter', '/utilities/odia-typing-counter'],
+        ['⚡ Odisha Bill & Solar Calculator', '/utilities/electricity-solar-calculator']
+      ]],
+      ['__SUB__', '🏛️ Odisha .gov.in Portals & DBT Helper', [
+        ['🏛️ Verified .gov.in Portals Directory', '/utilities/govt-portals'],
+        ['📜 e-District Certificate Helper', '/utilities/edistrict-certificate-helper'],
+        ['🏦 DBT, NPCI & IFSC Lookup', '/utilities/dbt-ifsc-lookup'],
+        ['🆔 APAAR / ABC ID & DigiLocker Guide', '/utilities/apaar-abc-id-helper']
+      ]],
+      ['📅 Odisha Holiday & Exam Calendar (2026–27)', '/utilities/calendar'],
+      ['__SUB__', '☎️ Odisha Helplines & Citizen Checklists', [
+        ['☎️ Odisha Emergency & Citizen Helplines', '/utilities/helplines'],
+        ['✅ OPSC / OSSC / OSSSC OTR Checklist', '/utilities/otr-document-checklist']
+      ]]
+    ] },
     { key: 'community', full: 'Community', short: 'Community', or: 'ସମୁଦାୟ', href: '/community/', icon: 'community', menu: [
       ['❓ Exam & Career Q&A', '/community/?channel=exam-career-qa'], ['🏛️ Odisha Schemes & Citizen Help', '/community/?channel=schemes-citizen-help'],
       ['📚 Study Groups & Peer Notes', '/community/?channel=study-groups-notes'], ['🏆 Success Stories & Mentorship', '/community/?channel=success-stories-mentorship'],
@@ -150,11 +184,30 @@
       }
       li.appendChild(a);
       if (it.menu) {
-        var menu = el('div', 'cso-v466-menu' + ((it.key === 'careers' || it.key === 'schemes' || it.key === 'study-library') ? ' cso-v466-menu--grouped' : ''));
+        var menu = el('div', 'cso-v466-menu' + ((it.key === 'careers' || it.key === 'schemes' || it.key === 'study-library') ? ' cso-v466-menu--grouped' : (it.key === 'utilities' ? ' cso-v466-menu--flyout' : '')));
         menu.setAttribute('role', 'menu');
         it.menu.forEach(function (m) {
           if (m[0] === '__DIV__') { var d = el('div', 'cso-v466-menu-divider'); d.setAttribute('role', 'separator'); menu.appendChild(d); return; }
           if (m[0] === '__HEAD__') { menu.appendChild(el('div', 'cso-v466-menu-sec', m[1])); return; }
+          if (m[0] === '__SUB__') {
+            var sw = el('div', 'cso-v466-subwrap');
+            var sb = el('button', 'cso-v466-subbtn'); sb.type = 'button';
+            sb.setAttribute('aria-haspopup', 'true'); sb.setAttribute('aria-expanded', 'false');
+            sb.appendChild(el('span', '', m[1]));
+            sb.appendChild(el('span', 'cso-v466-fly', '▸'));
+            var sm = el('div', 'cso-v466-submenu'); sm.setAttribute('role', 'menu');
+            (m[2] || []).forEach(function (subIt) {
+              var sa = el('a', '', subIt[0]); sa.href = subIt[1]; sa.setAttribute('role', 'menuitem'); sm.appendChild(sa);
+            });
+            sb.addEventListener('click', function (ev) {
+              ev.preventDefault(); ev.stopPropagation();
+              var open = sw.classList.toggle('is-open');
+              sb.setAttribute('aria-expanded', open ? 'true' : 'false');
+            });
+            sw.append(sb, sm);
+            menu.appendChild(sw);
+            return;
+          }
           var l = el('a', '', m[0]); l.href = m[1]; l.setAttribute('role', 'menuitem'); menu.appendChild(l);
         });
         li.appendChild(menu);
@@ -191,6 +244,16 @@
         it.menu.forEach(function (m) {
           if (m[0] === '__DIV__') { var d = el('div', 'cso-v466-menu-divider'); d.setAttribute('role', 'separator'); panel.appendChild(d); return; }
           if (m[0] === '__HEAD__') { panel.appendChild(el('div', 'cso-v466-menu-sec', m[1])); return; }
+          if (m[0] === '__SUB__') {
+            var mb = el('button', 'cso-v466-mob-subbtn'); mb.type = 'button'; mb.setAttribute('aria-expanded', 'false');
+            mb.appendChild(el('span', '', m[1]));
+            mb.appendChild(el('span', 'cso-v466-fly', '▸'));
+            var mp = el('div', 'cso-v466-mob-sub');
+            (m[2] || []).forEach(function (subIt) { var sa = el('a', '', subIt[0]); sa.href = subIt[1]; mp.appendChild(sa); });
+            mb.addEventListener('click', function () { var o = mp.classList.toggle('is-open'); mb.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+            panel.append(mb, mp);
+            return;
+          }
           var l = el('a', '', m[0]); l.href = m[1]; panel.appendChild(l);
         });
         btn.addEventListener('click', function () { var o = acc.classList.toggle('is-open'); btn.setAttribute('aria-expanded', o ? 'true' : 'false'); });

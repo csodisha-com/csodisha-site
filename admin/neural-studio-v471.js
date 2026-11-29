@@ -2775,11 +2775,304 @@
     loadResources().then(draw);
   }
 
+  // =========================================================================
+  // v478: #8 UTILITIES & ATLAS STUDIO (3 Tabs: 30-District Atlas + Verified .gov.in Portals + 2026-27 Holiday/Exam Calendar)
+  // =========================================================================
+  var UTILITIES_API = '/api/admin/utilities';
+
+  function renderUtilitiesStudio(root, headerActions) {
+    if (!root) return;
+    var st = {
+      mainTab: 'districts',
+      trashMode: false,
+      districts: [],
+      portals: [],
+      holidays: [],
+      editingDist: null,
+      editingPortal: null,
+      editingHoliday: null,
+      dirty: false
+    };
+    attachUnsavedGuard(function () { return st.dirty; });
+
+    function field(lbl, ctrl) {
+      var w = el('label', 'cs-field');
+      w.appendChild(el('span', 'cs-muted', lbl));
+      w.appendChild(ctrl);
+      return w;
+    }
+
+    async function loadDistricts() {
+      var r = await api(UTILITIES_API + '/districts').catch(function () { return { items: [] }; });
+      st.districts = (r && Array.isArray(r.items)) ? r.items : [];
+    }
+    async function loadPortals() {
+      var r = await api(UTILITIES_API + '/portals' + (st.trashMode ? '?trash=1' : '')).catch(function () { return { items: [] }; });
+      st.portals = (r && Array.isArray(r.items)) ? r.items : [];
+    }
+    async function loadHolidays() {
+      var r = await api(UTILITIES_API + '/holidays').catch(function () { return { items: [] }; });
+      st.holidays = (r && Array.isArray(r.items)) ? r.items : [];
+    }
+
+    function openBulkHolidayModal() {
+      var bd = el('div', 'cs-modal-backdrop');
+      var dlg = el('div', 'cs-modal');
+      dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true');
+      var hd = el('div', 'cs-card-head');
+      hd.appendChild(el('h3', '', 'Bulk Import Holidays & Exam Windows (CSV / JSON)'));
+      hd.appendChild(btn('Close', 'cs-btn cs-btn--xs', function () { bd.remove(); }));
+      var mb = el('div', 'cs-modal-body');
+      mb.appendChild(el('p', 'cs-muted', 'Paste JSON array OR 1 CSV line per date: YYYY-MM-DD | Title EN | Title OR | gazetted/optional/bank/exam-window | Notes'));
+      var ta = el('textarea', 'cs-textarea');
+      ta.placeholder = '2027-04-14 | Maha Vishuba Sankranti 2027 | ମହା ବିଷୁବ ସଂକ୍ରାନ୍ତି | gazetted | Odia New Year';
+      var runB = btn('Import Dates ✓', 'cs-btn is-primary', async function () {
+        var raw = ta.value.trim();
+        var items = [];
+        if (raw.startsWith('[')) {
+          try { items = JSON.parse(raw); } catch (_) { toast('Invalid JSON array.', 'rose'); return; }
+        } else {
+          items = raw.split('\n').map(function (line) {
+            var p = line.split('|').map(function (x) { return x.trim(); });
+            if (!p[0] || !p[1]) return null;
+            return { holiday_date: p[0], title_en: p[1], title_or: p[2] || '', holiday_type: p[3] || 'gazetted', notes_en: p[4] || '' };
+          }).filter(Boolean);
+        }
+        if (!items.length) { toast('Provide at least 1 valid date entry.', 'rose'); return; }
+        var r = await api(UTILITIES_API + '/holidays/bulk-import', { method: 'POST', body: { items: items } });
+        toast('Imported ' + ((r && r.imported) || items.length) + ' calendar dates.', 'emerald');
+        bd.remove();
+        await loadHolidays(); draw();
+      });
+      mb.append(ta, runB); dlg.append(hd, mb); bd.appendChild(dlg); document.body.appendChild(bd);
+    }
+
+    function drawDistrictEditor(host) {
+      var d = st.editingDist;
+      var draftKey = 'util_dist_' + d.slug;
+      var c = card('Edit District: ' + d.name_en, '/utilities/odisha-atlas?district=' + d.slug);
+      var grid = el('div', 'cs-filters');
+      function txt(ph, key, isTa) {
+        var inp = el(isTa ? 'textarea' : 'input', isTa ? 'cs-textarea' : 'cs-input');
+        inp.placeholder = ph; inp.value = d[key] == null ? '' : String(d[key]);
+        inp.addEventListener('input', function () { d[key] = inp.value; st.dirty = true; saveLocalDraft(draftKey, d); });
+        return inp;
+      }
+      var blocksTa = el('textarea', 'cs-textarea');
+      blocksTa.value = (Array.isArray(d.blocks) ? d.blocks : []).join(', ');
+      blocksTa.addEventListener('input', function () { d.blocks = blocksTa.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean); st.dirty = true; saveLocalDraft(draftKey, d); });
+      var tehsilTa = el('textarea', 'cs-textarea');
+      tehsilTa.value = (Array.isArray(d.tehsils) ? d.tehsils : []).join(', ');
+      tehsilTa.addEventListener('input', function () { d.tehsils = tehsilTa.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean); st.dirty = true; });
+      grid.append(
+        bilingualCompletenessPill(d.name_en, d.name_or),
+        field('District Name EN', txt('Khordha', 'name_en')),
+        field('District Name ଓଡ଼ିଆ', txt('ଖୋର୍ଦ୍ଧା', 'name_or')),
+        field('HQ EN', txt('Khordha / Bhubaneswar', 'hq_en')),
+        field('HQ ଓଡ଼ିଆ', txt('ଖୋର୍ଦ୍ଧା', 'hq_or')),
+        field('PIN Prefixes', txt('751001-752064', 'pin_prefixes')),
+        field('Collectorate Portal URL', txt('https://khordha.odisha.gov.in/', 'collectorate_url')),
+        field('Rivers', txt('Daya, Kuakhai, Bhargavi', 'rivers_en')),
+        field('GI Tags & Heritage', txt('Odisha Rasagola, Chilika Lagoon', 'gi_tags_en')),
+        field('CD Blocks (comma-separated)', blocksTa),
+        field('Tehsils / Sub-Divisions (comma-separated)', tehsilTa)
+      );
+      c.appendChild(grid);
+      var acts = el('div', 'cs-filters');
+      acts.appendChild(btn('← Back', 'cs-btn', function () { st.editingDist = null; st.dirty = false; draw(); }));
+      acts.appendChild(btn('Save District ✓', 'cs-btn is-primary', async function () {
+        await api(UTILITIES_API + '/districts/' + encodeURIComponent(d.slug), { method: 'PUT', body: d });
+        clearLocalDraft(draftKey); st.dirty = false; st.editingDist = null;
+        toast('District updated & atlas cache purged.', 'emerald');
+        await loadDistricts(); draw();
+      }));
+      c.appendChild(acts); host.appendChild(c);
+    }
+
+    function drawPortalEditor(host) {
+      var p = st.editingPortal;
+      var c = card(p.id ? 'Edit Verified .gov.in Portal' : 'Add Verified .gov.in Portal', 'Validates .gov.in / .nic.in / .org.in domain');
+      var grid = el('div', 'cs-filters');
+      function txt(ph, key, isTa) {
+        var inp = el(isTa ? 'textarea' : 'input', isTa ? 'cs-textarea' : 'cs-input');
+        inp.placeholder = ph; inp.value = p[key] == null ? '' : String(p[key]);
+        inp.addEventListener('input', function () { p[key] = inp.value; st.dirty = true; });
+        return inp;
+      }
+      var selCat = el('select', 'cs-select');
+      [['citizen-services', 'Citizen Services'], ['certificates', 'Certificates & DigiLocker'], ['land-revenue', 'Land & Bhulekh'], ['education', 'Education & Scholarships'], ['welfare-dbt', 'Welfare & DBT'], ['transport', 'Transport & RTO'], ['governance', 'Governance']].forEach(function (o) { selCat.appendChild(new Option(o[1], o[0])); });
+      selCat.value = p.category || 'citizen-services';
+      selCat.addEventListener('change', function () { p.category = selCat.value; st.dirty = true; });
+      var selFeat = el('select', 'cs-select');
+      selFeat.append(new Option('Featured Portal', '1'), new Option('Standard', '0'));
+      selFeat.value = Number(p.is_featured) ? '1' : '0';
+      selFeat.addEventListener('change', function () { p.is_featured = selFeat.value === '1' ? 1 : 0; st.dirty = true; });
+
+      grid.append(
+        bilingualCompletenessPill(p.title_en, p.title_or),
+        field('Category', selCat), field('Featured', selFeat),
+        field('Portal Title EN *', txt('Odisha One', 'title_en')),
+        field('Portal Title ଓଡ଼ିଆ', txt('ଓଡ଼ିଶା ୱାନ୍', 'title_or')),
+        field('Official URL (.gov.in / .nic.in / .org.in) *', txt('https://edistrict.odisha.gov.in/', 'official_url')),
+        field('Official Helpline', txt('155335', 'helpline')),
+        field('Summary EN', txt('Description EN', 'summary_en', true)),
+        field('Summary ଓଡ଼ିଆ', txt('ବିବରଣୀ (ଓଡ଼ିଆ)', 'summary_or', true))
+      );
+      c.appendChild(grid);
+      var acts = el('div', 'cs-filters');
+      acts.appendChild(btn('← Back', 'cs-btn', function () { st.editingPortal = null; st.dirty = false; draw(); }));
+      acts.appendChild(btn('Save Portal ✓', 'cs-btn is-primary', async function () {
+        if (!/\.(gov|nic|org)\.in(\/|$)/i.test(String(p.official_url || ''))) {
+          toast('Official URL must end in .gov.in, .nic.in, or .org.in.', 'rose'); return;
+        }
+        await api(UTILITIES_API + '/portals' + (p.id ? '/' + encodeURIComponent(p.id) : ''), { method: p.id ? 'PUT' : 'POST', body: p });
+        st.dirty = false; st.editingPortal = null;
+        toast('Verified portal saved.', 'emerald');
+        await loadPortals(); draw();
+      }));
+      c.appendChild(acts); host.appendChild(c);
+    }
+
+    function drawHolidayEditor(host) {
+      var h = st.editingHoliday;
+      var c = card(h.id ? 'Edit Calendar Event' : 'Add Holiday / Exam Window', 'Powers /utilities/calendar (.ics export)');
+      var grid = el('div', 'cs-filters');
+      function txt(ph, key) {
+        var inp = el('input', 'cs-input'); inp.placeholder = ph; inp.value = h[key] == null ? '' : String(h[key]);
+        inp.addEventListener('input', function () { h[key] = inp.value; st.dirty = true; });
+        return inp;
+      }
+      var selTp = el('select', 'cs-select');
+      [['gazetted', 'Odisha Govt Gazetted'], ['optional', 'Optional Holiday'], ['bank', 'Bank Holiday'], ['exam-window', 'Exam Window']].forEach(function (o) { selTp.appendChild(new Option(o[1], o[0])); });
+      selTp.value = h.holiday_type || 'gazetted';
+      selTp.addEventListener('change', function () { h.holiday_type = selTp.value; st.dirty = true; });
+      grid.append(
+        field('Date (YYYY-MM-DD) *', txt('2026-04-01', 'holiday_date')),
+        field('Type', selTp),
+        field('Title EN *', txt('Utkal Divas (Odisha Day)', 'title_en')),
+        field('Title ଓଡ଼ିଆ', txt('ଉତ୍କଳ ଦିବସ', 'title_or')),
+        field('Notes EN', txt('Odisha State Foundation Day', 'notes_en'))
+      );
+      c.appendChild(grid);
+      var acts = el('div', 'cs-filters');
+      acts.appendChild(btn('← Back', 'cs-btn', function () { st.editingHoliday = null; st.dirty = false; draw(); }));
+      acts.appendChild(btn('Save Date ✓', 'cs-btn is-primary', async function () {
+        await api(UTILITIES_API + '/holidays' + (h.id ? '/' + encodeURIComponent(h.id) : ''), { method: h.id ? 'PUT' : 'POST', body: h });
+        st.dirty = false; st.editingHoliday = null;
+        toast('Calendar date saved.', 'emerald');
+        await loadHolidays(); draw();
+      }));
+      c.appendChild(acts); host.appendChild(c);
+    }
+
+    function draw() {
+      clear(root);
+      if (headerActions) {
+        clear(headerActions);
+        if (st.mainTab === 'portals') {
+          headerActions.appendChild(btn('+ Add .gov.in Portal', 'cs-btn is-primary', function () { st.editingPortal = { category: 'citizen-services', is_featured: 1 }; draw(); }));
+        } else if (st.mainTab === 'holidays') {
+          headerActions.appendChild(btn('+ Add Holiday / Exam Date', 'cs-btn is-primary', function () { st.editingHoliday = { holiday_date: '2026-12-01', holiday_type: 'gazetted' }; draw(); }));
+          headerActions.appendChild(btn('📥 Bulk CSV/JSON Import', 'cs-btn', openBulkHolidayModal));
+        }
+        headerActions.appendChild(btn('↻ Sync D1', 'cs-btn', async function () {
+          if (st.mainTab === 'portals') await loadPortals();
+          else if (st.mainTab === 'holidays') await loadHolidays();
+          else await loadDistricts();
+          draw();
+        }));
+      }
+
+      if (st.editingDist) { drawDistrictEditor(root); return; }
+      if (st.editingPortal) { drawPortalEditor(root); return; }
+      if (st.editingHoliday) { drawHolidayEditor(root); return; }
+
+      var topTabs = el('div', 'cs-tabs');
+      topTabs.appendChild(btn('🗺️ Tab 1: 30-District Odisha Atlas & Blocks', 'cs-tab' + (st.mainTab === 'districts' ? ' is-active' : ''), async function () {
+        st.mainTab = 'districts'; st.trashMode = false; await loadDistricts(); draw();
+      }));
+      topTabs.appendChild(btn('🏛️ Tab 2: Verified .gov.in Portals & Helplines', 'cs-tab' + (st.mainTab === 'portals' && !st.trashMode ? ' is-active' : ''), async function () {
+        st.mainTab = 'portals'; st.trashMode = false; await loadPortals(); draw();
+      }));
+      topTabs.appendChild(btn('📅 Tab 3: 2026–27 Holiday & Exam Calendar', 'cs-tab' + (st.mainTab === 'holidays' ? ' is-active' : ''), async function () {
+        st.mainTab = 'holidays'; st.trashMode = false; await loadHolidays(); draw();
+      }));
+      root.appendChild(topTabs);
+
+      if (st.mainTab === 'districts') {
+        var dCard = card('30-District Odisha Atlas & 314 Blocks (odisha_districts)', st.districts.length + ' districts · /utilities/odisha-atlas');
+        st.districts.forEach(function (d) {
+          var row = el('div', 'cs-radar-row');
+          var left = el('div');
+          left.appendChild(el('strong', '', d.name_en + (d.name_or ? ' · ' + d.name_or : '') + ' (' + d.division + ')'));
+          left.appendChild(el('div', 'cs-muted', 'HQ: ' + d.hq_en + ' · ' + (d.blocks || []).length + ' Blocks · PIN: ' + d.pin_prefixes));
+          var acts = el('div', 'cs-radar-actions');
+          acts.appendChild(bilingualCompletenessPill(d.name_en, d.name_or));
+          acts.appendChild(btn('Edit', 'cs-btn cs-btn--xs', function () { st.editingDist = Object.assign({}, d); draw(); }));
+          row.append(left, acts); dCard.appendChild(row);
+        });
+        root.appendChild(dCard);
+        return;
+      }
+
+      if (st.mainTab === 'portals') {
+        var tBar = el('div', 'cs-filters');
+        tBar.appendChild(btn('Active Portals', 'cs-tab' + (!st.trashMode ? ' is-active' : ''), async function () { st.trashMode = false; await loadPortals(); draw(); }));
+        tBar.appendChild(btn('🗑 Trash', 'cs-tab' + (st.trashMode ? ' is-active' : ''), async function () { st.trashMode = true; await loadPortals(); draw(); }));
+        root.appendChild(tBar);
+
+        var pCard = card(st.trashMode ? 'Deleted Portals (Trash)' : 'Verified .gov.in Portals Directory', st.portals.length + ' portals · /utilities/govt-portals');
+        st.portals.forEach(function (p) {
+          var row = el('div', 'cs-radar-row');
+          var left = el('div');
+          left.appendChild(el('strong', '', p.title_en + ' [' + (p.domain_badge || '.gov.in') + ']'));
+          left.appendChild(el('div', 'cs-muted', p.official_url + (p.helpline ? ' · ☎ ' + p.helpline : '')));
+          var acts = el('div', 'cs-radar-actions');
+          acts.appendChild(bilingualCompletenessPill(p.title_en, p.title_or));
+          if (!st.trashMode) {
+            acts.appendChild(btn('Edit', 'cs-btn cs-btn--xs', function () { st.editingPortal = Object.assign({}, p); draw(); }));
+            acts.appendChild(btn('Trash', 'cs-btn cs-btn--xs is-danger', async function () {
+              await api(UTILITIES_API + '/portals/' + encodeURIComponent(p.id), { method: 'DELETE' });
+              await loadPortals(); draw();
+            }));
+          } else {
+            acts.appendChild(btn('Restore', 'cs-btn cs-btn--xs is-primary', async function () {
+              await api(UTILITIES_API + '/portals/' + encodeURIComponent(p.id) + '/restore', { method: 'POST', body: {} });
+              await loadPortals(); draw();
+            }));
+          }
+          row.append(left, acts); pCard.appendChild(row);
+        });
+        root.appendChild(pCard);
+        return;
+      }
+
+      var hCard = card('2026–27 Odisha Holiday & Exam Calendar (odisha_holidays)', st.holidays.length + ' entries · /utilities/calendar');
+      st.holidays.forEach(function (h) {
+        var row = el('div', 'cs-radar-row');
+        var left = el('div');
+        left.appendChild(el('strong', '', h.holiday_date + ' — ' + h.title_en));
+        left.appendChild(el('div', 'cs-muted', h.holiday_type + (h.title_or ? ' · ' + h.title_or : '') + (h.notes_en ? ' · ' + h.notes_en : '')));
+        var acts = el('div', 'cs-radar-actions');
+        acts.appendChild(btn('Edit', 'cs-btn cs-btn--xs', function () { st.editingHoliday = Object.assign({}, h); draw(); }));
+        acts.appendChild(btn('Delete', 'cs-btn cs-btn--xs is-danger', async function () {
+          await api(UTILITIES_API + '/holidays/' + encodeURIComponent(h.id), { method: 'DELETE' });
+          await loadHolidays(); draw();
+        }));
+        row.append(left, acts); hCard.appendChild(row);
+      });
+      root.appendChild(hCard);
+    }
+
+    loadDistricts().then(draw);
+  }
+
   function renderSection(sectionKey, root, headerActions, extraId) {
     if (sectionKey === 'exam-updates') return renderExamUpdatesStudio(root, headerActions, extraId);
     if (sectionKey === 'careers') return renderCareersStudio(root, headerActions, extraId);
     if (sectionKey === 'schemes') return renderSchemesStudio(root, headerActions, extraId);
     if (sectionKey === 'study-library') return renderStudyLibraryStudio(root, headerActions, extraId);
+    if (sectionKey === 'utilities') return renderUtilitiesStudio(root, headerActions);
     if (sectionKey === 'analytics') return renderAnalyticsInsights(root, headerActions);
     if (sectionKey === 'seo-redirects') return renderSeoRedirectsPanel(root, headerActions);
     if (sectionKey === 'security-backups') return renderSecurityBackupsPanel(root, headerActions);
@@ -2795,6 +3088,7 @@
     renderCareersStudio: renderCareersStudio,
     renderSchemesStudio: renderSchemesStudio,
     renderStudyLibraryStudio: renderStudyLibraryStudio,
+    renderUtilitiesStudio: renderUtilitiesStudio,
     renderAnalyticsInsights: renderAnalyticsInsights,
     renderUrgentNoticeEditor: renderUrgentNoticeEditor,
     renderInboxPanel: renderInboxPanel,

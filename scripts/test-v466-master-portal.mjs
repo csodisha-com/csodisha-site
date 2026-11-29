@@ -199,8 +199,8 @@ for (const sec of ['id="aim"', 'id="creator"', 'id="editorial-policy"', 'id="pri
 // 7. SW & ops-sentinel v468 parity + zero deleted JS in sw.js + strict CSP on new JS + v468 footer/jobs polish
 const swSrc = read('sw.js');
 const sentinelSrc = read('functions/_lib/ops-sentinel.js');
-assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v477'"), 'sw.js must use cso-candidate-cache-v477');
-assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v477'"), 'ops-sentinel.js must use cso-candidate-cache-v477');
+assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v478'"), 'sw.js must use cso-candidate-cache-v478');
+assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v478'"), 'ops-sentinel.js must use cso-candidate-cache-v478');
 for (const bad of DELETED_WIDGET_PATTERNS) {
   assert.equal(swSrc.includes(bad), false, `sw.js must not precache deleted asset ${bad}`);
 }
@@ -316,9 +316,9 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const rel of ['careers/index.html', 'careers/by-qualification/index.html']) {
     const h = read(rel);
     assert.equal(/\sstyle="|\son[a-z]+="/i.test(h), false, `${rel} must have zero inline style / on* attributes`);
-    assert.ok(h.includes('?v=20261129v477'), `${rel} must use ?v=20261129v477`);
+    assert.ok(h.includes('?v=20261129v478'), `${rel} must use ?v=20261129v478`);
   }
-  assert.ok(read('sw.js').includes('cso-candidate-cache-v477') && read('functions/_lib/ops-sentinel.js').includes('cso-candidate-cache-v477'), 'SW + ops-sentinel must be v476');
+  assert.ok(read('sw.js').includes('cso-candidate-cache-v478') && read('functions/_lib/ops-sentinel.js').includes('cso-candidate-cache-v478'), 'SW + ops-sentinel must be v476');
 }
 
 // v476: Two-section Schemes & Benefits dropdown + Unstacked /schemes/ + Dedicated Finders (/schemes/eligibility-checker/ & /schemes/scholarship-finder/) + SSR Reader
@@ -368,7 +368,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const rel of ['schemes/index.html', 'schemes/eligibility-checker/index.html', 'schemes/scholarship-finder/index.html']) {
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must have zero inline style / on* attributes`);
-    assert.ok(h.includes('?v=20261129v477'), `${rel} must use ?v=20261129v477`);
+    assert.ok(h.includes('?v=20261129v478'), `${rel} must use ?v=20261129v478`);
   }
 
   const schCss = read('assets/css/schemes-v476.css');
@@ -436,7 +436,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const rel of studyRoutes) {
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must comply with strict CSP (zero inline style / on*)`);
-    assert.ok(h.includes('?v=20261129v477') && h.includes('csoAskBarSlot'), `${rel} must use v477 assets and host Ask CSOdisha slot`);
+    assert.ok(h.includes('?v=20261129v478') && h.includes('csoAskBarSlot'), `${rel} must use v477 assets and host Ask CSOdisha slot`);
   }
   assert.ok(read('study-library/share/index.html').includes('study-vidya-daan-v477.js'), '/study-library/share/ must load study-vidya-daan-v477.js');
   assert.ok(read('study-library/school/index.html').includes('CSO School Desk (Nursery–12)'), '/study-library/school/ must render CSO School Desk');
@@ -458,5 +458,53 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   }
   assert.ok(slLib.includes('0x25') && slLib.includes('community-pending/') && slLib.includes('FAQPage') && slLib.includes('Community Verified'), 'Backend must enforce %PDF- magic bytes, community-pending/ R2 key, FAQPage JSON-LD & contributor credit');
   assert.ok(read('_worker.js').includes('/study-library/current-affairs/') && read('_worker.js').includes('/api/public/study-library/submit'), '_worker.js must 301-redirect /current-affairs/ and dispatch Vidya Daan APIs');
+}
+// v478: 7-Row Utilities Dropdown with Slide-Right (▸) Flyouts + 24 Standalone Flat .html Tool Pages + Strict CSP + Zero Hex CSS
+{
+  const utilSlugs = [
+    'odisha-atlas', 'pincode-finder', 'odisha-land-converter',
+    'photo-resizer', 'passport-photo-sheet', 'pdf-compressor', 'images-to-pdf', 'media-converter', 'document-scanner', 'resume-maker',
+    'age-calculator', 'negative-marking-calculator', 'cgpa-percentage-converter', 'odisha-salary-calculator', 'pet-physical-checker', 'odia-typing-counter', 'electricity-solar-calculator',
+    'govt-portals', 'edistrict-certificate-helper', 'dbt-ifsc-lookup', 'apaar-abc-id-helper', 'calendar', 'helplines', 'otr-document-checklist'
+  ];
+  const utilEntries = fs.readdirSync(path.join(ROOT, 'utilities'), { withFileTypes: true });
+  const utilDirs = utilEntries.filter(e => e.isDirectory()).map(e => e.name);
+  assert.equal(utilDirs.length, 0, `utilities/ must have ZERO nested subdirectories (found: ${utilDirs.join(', ')})`);
+  const utilFiles = utilEntries.filter(e => e.isFile() && e.name.endsWith('.html')).map(e => e.name).sort();
+  assert.equal(utilFiles.length, 25, `utilities/ must contain index.html + 24 flat .html tool pages (got ${utilFiles.length})`);
+
+  for (const slug of utilSlugs) {
+    const rel = `utilities/${slug}.html`;
+    const h = read(rel);
+    assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must comply with strict CSP (zero inline style / on*)`);
+    assert.ok(h.includes(`https://csodisha.com/utilities/${slug}`), `${rel} must declare canonical extensionless URL`);
+    assert.ok(h.includes('?v=20261129v478') && h.includes('csoAskBarSlot') && h.includes('ut-sibling-strip'), `${rel} must include v478 assets, Ask CSOdisha & sibling pill strip`);
+    assert.ok(/"@type"\s*:\s*"WebApplication"/.test(h) && /"@type"\s*:\s*"FAQPage"/.test(h), `${rel} must emit WebApplication + FAQPage JSON-LD`);
+  }
+
+  let checkedUtilNav = 0;
+  for (const rel of publicHtmlFiles) {
+    const html = read(rel);
+    if (!html.includes('data-nav-key="utilities"')) continue;
+    const seg = html.slice(html.indexOf('data-nav-key="utilities"'), html.indexOf('data-nav-key="community"'));
+    assert.ok(seg.includes('cso-v466-menu--flyout') && seg.includes('cso-v466-submenu') && seg.includes('Odisha Geography, Blocks &amp; PIN') && seg.includes('Photo, PDF, Media &amp; Resume Studio') && seg.includes('Age, Marks, CGPA &amp; Pay Calculators') && seg.includes('Odisha .gov.in Portals &amp; DBT Helper') && seg.includes('Odisha Holiday &amp; Exam Calendar') && seg.includes('Odisha Helplines &amp; Citizen Checklists'), `${rel} Utilities dropdown must render 7-row slide-right flyout structure`);
+    for (const slug of utilSlugs) {
+      assert.ok(seg.includes(`href="/utilities/${slug}"`), `${rel} Utilities flyout must link /utilities/${slug}`);
+    }
+    checkedUtilNav += 1;
+  }
+  assert.ok(checkedUtilNav >= 55, `7-row Utilities flyout dropdown must appear across all public HTML pages (got ${checkedUtilNav})`);
+
+  const utCss = read('assets/css/utilities-v478.css');
+  assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(utCss), false, 'assets/css/utilities-v478.css must use var(--cso-*) tokens with zero hex colors');
+  assert.ok(utCss.includes('@media print') && utCss.includes('.ut-sibling-strip'), 'utilities-v478.css must style @media print and sibling pill strip');
+
+  for (const jsRel of ['assets/js/utilities-shell-v478.js', 'assets/js/utilities-geo-v478.js', 'assets/js/utilities-media-v478.js', 'assets/js/utilities-calc-v478.js', 'assets/js/utilities-citizen-v478.js']) {
+    const code = read(jsRel);
+    assert.equal(/\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML\s*\(/.test(code), false, `${jsRel} must not use innerHTML/outerHTML/insertAdjacentHTML`);
+    assert.equal(/\.style\.[a-zA-Z]+\s*=/.test(code), false, `${jsRel} must not mutate .style.*`);
+  }
+  const wk = read('_worker.js');
+  assert.ok(wk.includes('UTILITY_SLUGS.includes(uSlug)') && wk.includes('301'), '_worker.js must 301-redirect /utilities/<slug>/ and /utilities/<slug>.html to /utilities/<slug>');
 }
 console.log('✅ test-v466-master-portal.mjs: all assertions passed!');

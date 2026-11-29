@@ -338,12 +338,17 @@
     var routes = [
       '/', '/jobs/', '/exam-updates/', '/careers/', '/careers/by-qualification/', '/schemes/', '/schemes/eligibility-checker/', '/schemes/scholarship-finder/', '/study-library/',
       '/study-library/school/', '/study-library/notes/', '/study-library/gk/', '/study-library/current-affairs/', '/study-library/syllabus/', '/study-library/pyqs/', '/study-library/share/',
-      '/utilities/', '/community/', '/about/',
+      '/utilities/', '/utilities/odisha-atlas', '/utilities/pincode-finder', '/utilities/odisha-land-converter',
+      '/utilities/photo-resizer', '/utilities/passport-photo-sheet', '/utilities/pdf-compressor', '/utilities/images-to-pdf', '/utilities/media-converter', '/utilities/document-scanner', '/utilities/resume-maker',
+      '/utilities/age-calculator', '/utilities/negative-marking-calculator', '/utilities/cgpa-percentage-converter', '/utilities/odisha-salary-calculator', '/utilities/pet-physical-checker', '/utilities/odia-typing-counter', '/utilities/electricity-solar-calculator',
+      '/utilities/govt-portals', '/utilities/edistrict-certificate-helper', '/utilities/dbt-ifsc-lookup', '/utilities/apaar-abc-id-helper',
+      '/utilities/calendar', '/utilities/helplines', '/utilities/otr-document-checklist',
+      '/community/', '/about/',
       '/jobs/teaching/', '/jobs/odisha-govt/', '/jobs/central-govt/', '/jobs/district-walkin/', '/jobs/private/', '/jobs/apprenticeships/',
       '/exam-updates/exam-dates/', '/exam-updates/admit-cards/', '/exam-updates/answer-keys/', '/exam-updates/results/',
       '/sitemap.xml'
     ];
-    if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = 'Scanning 30 routes…'; }
+    if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = 'Scanning 54 routes…'; }
     if (scanBar) scanBar.hidden = false;
     clear(outGrid);
     Promise.all(routes.map(function (r) {
@@ -359,7 +364,7 @@
         outGrid.appendChild(chip);
       });
       if (scanBar) scanBar.hidden = true;
-      if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = '🩺 Run 30-Route Health Check'; }
+      if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = '🩺 Run 54-Route Health Check'; }
     });
   }
 
@@ -447,13 +452,13 @@
     hubCard.appendChild(modRow);
     box.appendChild(hubCard);
 
-    // Card 3: Ops-Sentinel SW Version, 1-Click Purge Edge Cache & Animated 30-Route Health Check
-    var opsCard = section('Ops-Sentinel & 30-Route Health', 'SW: ' + (d.sw_cache_version || 'cso-candidate-cache-v477'));
+    // Card 3: Ops-Sentinel SW Version, 1-Click Purge Edge Cache & Animated 54-Route Health Check
+    var opsCard = section('Ops-Sentinel & 54-Route Health', 'SW: ' + (d.sw_cache_version || 'cso-candidate-cache-v478'));
     var opsBar = el('div', 'cs-filters');
     var scanBar = el('div', 'cs-scan-bar');
     scanBar.hidden = true;
     var routeGrid = el('div', 'cs-route-grid');
-    var chkBtn = btn('🩺 Run 30-Route Health Check', 'cs-btn is-primary', function () { runHubRoutesHealthCheck(chkBtn, routeGrid, scanBar); });
+    var chkBtn = btn('🩺 Run 54-Route Health Check', 'cs-btn is-primary', function () { runHubRoutesHealthCheck(chkBtn, routeGrid, scanBar); });
     opsBar.appendChild(chkBtn);
     opsBar.appendChild(btn('⚡ Purge Edge Cache', 'cs-btn is-danger', purgeAll));
     opsCard.appendChild(opsBar);

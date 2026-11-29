@@ -8,9 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const V = '20261129v477';
+const V = '20261129v478';
 const header = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-header.part'), 'utf8');
-const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v477');
+const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v478');
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
@@ -174,41 +174,200 @@ ${eNavLinks}
   }));
 }
 
-// ---------------- Utilities hub ----------------
-const odishaHubBlock = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-atlas-block.part'), 'utf8');
-const utilMain = `<main id="main-content" class="cso-util-main">
-  <section class="cso-util-hero">
-    <h1>Student Utilities</h1>
-    <p>Four free, on-device tools for Odisha job and scheme applicants. No sign-in, no uploads to any server.</p>
-  </section>
-  <nav class="cso-util-jump" aria-label="Utilities">
-    <a href="#age-calculator">Age-on-Cutoff Calculator</a>
-    <a href="#photo-resizer">Photo &amp; Signature Resizer</a>
-    <a href="#schemes-finder">Schemes Eligibility Finder</a>
-    <a href="#odisha-atlas">30-District &amp; 314-Block Atlas</a>
-  </nav>
-  <section id="age-calculator" class="cso-util-section"><h2>1. Age-on-Cutoff Calculator</h2><div class="cso-util-card"><div id="cso-age-cutoff-root"></div></div></section>
-  <section id="photo-resizer" class="cso-util-section"><h2>2. Photo &amp; Signature Resizer</h2><div class="cso-util-card"><section id="cso-photo-signature-resizer-root" class="cso-psr-root" aria-label="Photo and signature resizer for OPSC, OSSC, OSSSC, SSC and IBPS"></section></div></section>
-  <section id="schemes-finder" class="cso-util-section"><h2>3. Schemes &amp; Scholarship Eligibility Finder</h2>
-    <div class="cso-util-card">
-      <section id="cso-schemes-eligibility-finder-root" class="cso-sef-root" aria-label="Interactive Odisha Govt Scheme Eligibility Finder"></section>
-      <section id="cso-scholarship-aid-finder-root" class="cso-saf-root" aria-label="Interactive Odisha State Scholarship and Student Aid Finder"></section>
+// ---------------- v478 Utilities Ecosystem: utilities/index.html + 24 Standalone Flat .html Pages ----------------
+const UTILITY_GROUPS = [
+  {
+    id: 'geo',
+    anchor: 'odisha-atlas',
+    title: '🗺️ Odisha Geography, Blocks & PIN',
+    sub: 'All 30 Districts, 3 Revenue Divisions, 314 CD Blocks, Odisha PIN ranges & Regional Land Units.',
+    js: '/assets/js/utilities-geo-v478.js',
+    tools: [
+      { slug: 'odisha-atlas', label: '30-District & 314-Block Atlas', icon: '🗺️', h1: 'Odisha 30-District & 314-Block Atlas', desc: 'Cascading Division -> District -> Block/Tehsil explorer for all 30 Odisha districts and 314 blocks with rivers, GI tags, collectorate links and District Jobs.', rules: ['Odisha has 3 Revenue Divisions (Central/Cuttack, Northern/Sambalpur, Southern/Berhampur), 30 Districts, 58 Sub-Divisions and 314 Community Development Blocks.', 'Use ?district=<slug> to bookmark or share any district profile directly.'], faqQ: 'How many blocks are in Odisha?', faqA: 'Odisha has 314 Community Development Blocks across 30 districts and 3 revenue divisions.' },
+      { slug: 'pincode-finder', label: 'Odisha PIN Code Finder', icon: '📮', h1: 'Odisha PIN Code Finder (751xxx – 770xxx)', desc: 'Instant Odisha postal PIN code lookup by 6-digit PIN, district, HQ or block with ?pin= deep linking.', rules: ['Odisha PIN codes start with 751 (Khordha/Bhubaneswar) through 770 (Sundargarh/Rourkela).', 'Always cross-check your exact post office PIN before submitting OTR, passport or scholarship forms.'], faqQ: 'What is the PIN code range for Odisha?', faqA: 'Odisha postal PIN codes span 751001 to 770076 across all 30 districts.' },
+      { slug: 'odisha-land-converter', label: 'Odisha Land Unit Converter', icon: '📐', h1: 'Odisha Land Unit Converter (Acre, Decimal, Guntha)', desc: 'Toggle between Standard Odisha Revenue (1 Acre = 100 Decimals = 25 Guntha) and Khordha/Bhubaneswar (1 Acre = 1000 Decimals = 55 Guntha) land units.', rules: ['Standard Bhulekh Odisha ROR uses 1 Acre = 100 Decimals = 25 Guntha (1 Decimal = 435.6 sq ft).', 'Khordha & Bhubaneswar settlement records historically use 1 Acre = 1,000 Decimals = 55 Guntha — always verify the scale printed on your ROR Patta.'], faqQ: 'Why does Khordha have a different Decimal and Guntha scale?', faqA: 'Khordha and Bhubaneswar settlement records use 1,000 Decimals (55 Guntha) per Acre, whereas most other Odisha districts use 100 Decimals (25 Guntha) per Acre.' }
+    ]
+  },
+  {
+    id: 'media',
+    anchor: 'photo-resizer',
+    title: '🖼️ Photo, PDF, Media & Resume Studio',
+    sub: '100% on-device client-side studio — zero file uploads to any server, with seamless sessionStorage photo handoff.',
+    js: '/assets/js/utilities-media-v478.js',
+    tools: [
+      { slug: 'photo-resizer', label: 'Exam Photo & Signature Resizer', icon: '🖼️', h1: 'Exam Photo & Signature Resizer (OSSSC / OPSC / OSSC / SSC)', desc: 'Resize passport photos & clean signatures to exact pixel and KB targets with automatic Min-KB Floor Guard (10/20 KB) and Name & Date stamp.', rules: ['OPSC, OSSC and OSSSC reject photos smaller than 20 KB or signatures smaller than 10 KB — our automatic Min-KB Floor Guard prevents under-size rejections.', 'Use plain white paper and black/blue ink for signatures, and a light neutral background for photos.'], faqQ: 'Are my photos uploaded to any server?', faqA: 'No. Every resize, signature cleanup, and stamp runs 100% inside your browser canvas with zero uploads.' },
+      { slug: 'passport-photo-sheet', label: 'Passport Photo Print Sheet', icon: '🪪', h1: 'Passport Photo Print Sheet (4×6 & A4 — 6/8/12 Copies)', desc: 'Arrange 6, 8 or 12 passport photos with crisp cut-guides onto a print-ready 4×6 or A4 sheet directly on your device.', rules: ['Choose 4×6 (6 or 8 copies) for studio photo paper, or A4 (12 copies) for home/CSC color printers.', 'Photos prepared in the Exam Photo Resizer can be handed off automatically via 1-click sessionStorage transfer.'], faqQ: 'What paper size is best for passport photo printing?', faqA: 'A standard 4×6 inch glossy photo sheet holds 6 or 8 passport photos at 300 DPI with clean cutting margins.' },
+      { slug: 'pdf-compressor', label: 'PDF Compressor, Split & Merge', icon: '📄', h1: 'Client-Side PDF Compressor, Split & Merge (100/200/500 KB)', desc: 'Compress scanned certificates to 100 KB, 200 KB, 500 KB or 1 MB targets locally for OPSC, OSSC, OSSSC, e-District and OSSP uploads.', rules: ['Most Odisha recruitment and scholarship portals cap individual certificate PDFs at 200 KB or 500 KB.', 'All compression happens locally on your device — never upload Aadhaar or certificates to untrusted cloud compressors.'], faqQ: 'How do I get a scanned certificate under 200 KB?', faqA: 'Select the 200 KB target and add your certificate scan images to generate a crisp, portal-ready PDF locally.' },
+      { slug: 'images-to-pdf', label: 'Images to A4 PDF Maker', icon: '📑', h1: 'Images to A4 PDF Certificate Bundle Maker', desc: 'Combine and reorder multiple marksheet or certificate images into a clean A4 PDF locally with zero uploads.', rules: ['Combine front and back of Aadhaar or multi-semester marksheets into a single A4 PDF in the exact order requested by the portal.', 'Use the ↑ and ↓ buttons to reorder pages before clicking Build & Download A4 PDF.'], faqQ: 'Can I reorder pages before generating the PDF?', faqA: 'Yes. Add multiple images and use the ↑ and ↓ controls to arrange pages in exact order.' },
+      { slug: 'media-converter', label: 'Image Format & DPI Converter', icon: '🔄', h1: 'Batch Image Format & Dimension Converter (JPG ↔ PNG ↔ WebP)', desc: 'Convert photos and scanned documents between JPG, PNG and WebP with optional width and quality controls 100% locally.', rules: ['Government portals almost always require .jpg (JPEG) rather than .webp or .heic phone photos.', 'White background fill is automatically applied when converting transparent PNGs to JPG.'], faqQ: 'Why do exam portals reject WebP images?', faqA: 'Most Indian recruitment portals validate strict JPEG (.jpg) MIME headers and reject modern WebP files.' },
+      { slug: 'document-scanner', label: 'Document & Certificate Scanner', icon: '📷', h1: 'Browser Document & Certificate Scanner (Deskew & Grayscale)', desc: 'Convert phone photos of certificates into crisp grayscale or high-contrast B&W scans and export directly to JPG or A4 PDF.', rules: ['Crisp Grayscale mode removes shadows and yellowing from older HSC/B.Ed certificates while keeping QR codes scannable.', 'Use Rotate 90° to align landscape certificates before exporting to A4 PDF.'], faqQ: 'Does this scanner upload my documents?', faqA: 'No. All image filtering and PDF generation executes 100% locally in your browser.' },
+      { slug: 'resume-maker', label: 'Odisha Resume & Biodata Maker', icon: '📝', h1: 'Odisha Resume & Teaching Biodata Maker (A4 PDF)', desc: 'Build ATS Fresher resumes, Odisha Walk-in / Guest Faculty biodata, or Experienced CVs with localStorage auto-save, photo import and A4 print export.', rules: ['Choose Odisha Govt / Teaching Biodata for college guest faculty, JNV/OAVS walk-ins and district contractual interviews.', 'Click "Clear Personal Data" anytime when using a shared cyber cafe or library computer.'], faqQ: 'How do I save my resume as a PDF?', faqA: 'Click "Export / Save A4 PDF (Print)" and choose "Save as PDF" in your browser print dialog.' }
+    ]
+  },
+  {
+    id: 'calc',
+    anchor: 'age-calculator',
+    title: '🧮 Age, Marks, CGPA & Pay Calculators',
+    sub: 'Exact Odisha recruitment age cutoff, negative marking, BPUT/Utkal CGPA, ORSP 2017 pay, PET, Odia typing & DISCOM solar tools.',
+    js: '/assets/js/utilities-calc-v478.js',
+    tools: [
+      { slug: 'age-calculator', label: 'Age-on-Cutoff Calculator', icon: '🎂', h1: 'Odisha Exam Age-on-Cutoff Calculator', desc: 'Calculate exact age in Years, Months and Days on any advertisement cutoff date with official Odisha SC/ST/SEBC/Women/PwBD/Ex-Servicemen relaxations.', rules: ['Odisha State Govt grants +5 years upper age relaxation for SC, ST, SEBC and all Women candidates, and +10 years for PwBD (>=40%).', 'Age is checked strictly as of the cutoff date stated in the recruitment advertisement (commonly 1 January of the exam year).'], faqQ: 'Do women candidates get age relaxation in Odisha Govt jobs?', faqA: 'Yes. Odisha State Govt rules provide 5 years upper age relaxation for Women across categories, and up to 15 years combined for PwBD + SC/ST/SEBC/Women.' },
+      { slug: 'negative-marking-calculator', label: 'Negative Marking Simulator', icon: '🎯', h1: 'Exam Negative Marking Score Simulator (-0.25 / -0.33 / -0.50)', desc: 'Simulate exact net score, accuracy and penalty deductions for OPSC, OSSC, OSSSC, SSC, RRB, IBPS and zero-negative TET exams.', rules: ['OSSC and OSSSC typically deduct 0.25 (1/4th) marks per wrong answer; OPSC OAS Prelims deducts 1/3rd.', 'OTET, OSSTET and CTET carry zero negative marking — never leave questions blank in TET exams.'], faqQ: 'What is the negative marking in OSSC and OSSSC exams?', faqA: 'Most OSSC and OSSSC CBT exams apply a 0.25 (one-fourth) mark deduction for each incorrect answer.' },
+      { slug: 'cgpa-percentage-converter', label: 'CGPA to Percentage Converter', icon: '🎓', h1: 'Odisha CGPA to Percentage Converter (BPUT / Utkal / CBCS / CHSE)', desc: 'Convert CGPA/SGPA to exact percentage using official BPUT, Utkal/Sambalpur/Berhampur/Rama Devi CBCS, CBSE and CHSE formulas.', rules: ['BPUT and Odisha State Public Universities under CBCS (Utkal, Sambalpur, Berhampur, Rama Devi, Fakir Mohan) use (CGPA - 0.5) × 10.', 'Always attach your university conversion notification PDF during OPSC/OSSC document verification.'], faqQ: 'What is the BPUT and Utkal University CGPA conversion formula?', faqA: 'BPUT and Odisha CBCS universities convert CGPA to percentage using (CGPA - 0.5) × 10.' },
+      { slug: 'odisha-salary-calculator', label: 'Odisha ORSP Salary Calculator', icon: '💰', h1: 'Odisha Govt ORSP 2017 Salary Calculator (Level 1–17)', desc: 'Estimate gross and in-hand Odisha Govt salary across ORSP 2017 Pay Matrix Levels 1–17 with current DA, 16%/12%/8%/4% HRA slabs, GIS and NPS.', rules: ['Odisha HRA slabs are 16% (major urban hubs), 12% (district HQs), 8% (sub-divisional/NAC) and 4% (rural/block).', 'Employee NPS contribution is 10% of (Basic + DA), matched by 14% Government contribution.'], faqQ: 'How is Odisha Govt in-hand salary calculated under ORSP 2017?', faqA: 'Gross pay equals Basic Pay + DA + HRA; Net in-hand pay deducts 10% NPS on (Basic + DA), GIS and Professional Tax.' },
+      { slug: 'pet-physical-checker', label: 'Police / Forest PET Checker', icon: '🏃', h1: 'Odisha Police, Forest Guard & Excise PMT / PET Checker', desc: 'Verify minimum Height, Weight, Chest and Running/Walking endurance benchmarks for Odisha Police Constable/SI, OSSSC Forest Guard and Excise.', rules: ['Standard Male UR/SEBC height benchmark is 168 cm (163 cm for SC/ST); Female UR/SEBC is 155 cm (150 cm for SC/ST).', 'OSSSC Forest Guard requires a 25 km walk (Male) or 16 km walk (Female) within 4 hours.'], faqQ: 'What is the minimum height for Odisha Police Constable?', faqA: 'UR/SEBC Male candidates need 168 cm and Female candidates need 155 cm (163 cm / 150 cm for SC/ST).' },
+      { slug: 'odia-typing-counter', label: 'Odia Phonetic Typing & Counter', icon: '⌨️', h1: 'Odia Phonetic Typing Pad & Word / Character Counter', desc: 'Convert common Odisha phonetic words into Odia Unicode (ଓଡ଼ିଆ) and track live word count, characters and reading time for essays & descriptive papers.', rules: ['Useful for OPSC/OSSC Odia precis writing, translation practice and checking strict word limits.', 'Counts total words, spaces, Odia Unicode characters (U+0B00–U+0B7F) and estimated reading time in real time.'], faqQ: 'Does this counter work for both Odia and English text?', faqA: 'Yes. It counts words, total characters, and Odia Unicode characters simultaneously.' },
+      { slug: 'electricity-solar-calculator', label: 'Odisha Bill & Solar Calculator', icon: '⚡', h1: 'Odisha Electricity Bill & PM Surya Ghar Solar Subsidy Calculator', desc: 'Estimate domestic electricity bills across TPCODL, TPNODL, TPSODL and TPWODL slabs plus 1–3 kW PM Surya Ghar rooftop solar subsidies.', rules: ['PM Surya Ghar offers ₹30,000 for 1 kW, ₹60,000 for 2 kW, and ₹78,000 max subsidy for 3 kW+ residential rooftop solar plants.', 'Verify your consumer number with TPCODL/TPNODL/TPSODL/TPWODL before applying on pmsuryaghar.gov.in.'], faqQ: 'What is the maximum PM Surya Ghar subsidy in Odisha?', faqA: 'Residential consumers receive up to ₹78,000 direct central subsidy for a 3 kW or larger rooftop solar installation.' }
+    ]
+  },
+  {
+    id: 'portals',
+    anchor: 'schemes-finder',
+    title: '🏛️ Odisha .gov.in Portals & DBT Helper',
+    sub: 'Verified official .gov.in / .nic.in directory, e-District certificate rules, Bank IFSC / NPCI DBT seeding & APAAR / ABC ID checker.',
+    js: '/assets/js/utilities-citizen-v478.js',
+    tools: [
+      { slug: 'govt-portals', label: 'Verified .gov.in Portals Directory', icon: '🏛️', h1: 'Verified Odisha & Central .gov.in Portals Directory', desc: 'D1-backed directory of official Odisha One, ServicePlus, Bhulekh, e-District, SAMS, OSSP, Parivahan, OSWAS, APAAR, DigiLocker, Subhadra & CM-KISAN portals.', rules: ['Official Odisha and Central Government portals strictly end in .gov.in or .nic.in — beware of .com/.in lookalike sites.', 'Never pay unauthorized agents or share Aadhaar OTP outside official HTTPS portals.'], faqQ: 'How can I verify if an Odisha welfare website is official?', faqA: 'Check that the browser address bar uses HTTPS and ends with .odisha.gov.in, .gov.in, or .nic.in.' },
+      { slug: 'edistrict-certificate-helper', label: 'e-District Certificate Helper', icon: '📜', h1: 'Odisha e-District Certificate Document & Validity Helper', desc: 'Interactive document checklist and validity rules for Odisha Resident, Income, Caste (SC/ST/OBC/SEBC) and Legal Heir certificates.', rules: ['Income certificates are valid for 1 financial year; SEBC Non-Creamy Layer certificates must be renewed every 3 years.', 'All e-District Odisha certificates carry a scannable QR verification code accepted by OPSC, OSSC, OSSSC and OSSP.'], faqQ: 'How long is an Odisha Income Certificate valid?', faqA: 'An Odisha e-District Annual Income Certificate is valid for one financial year (up to 31 March).' },
+      { slug: 'dbt-ifsc-lookup', label: 'DBT, NPCI & IFSC Lookup', icon: '🏦', h1: 'Odisha Bank IFSC Lookup & Aadhaar–NPCI DBT Seeding Guide', desc: 'Search major Odisha bank IFSC/MICR codes (SBI, UCO, PNB, OGB, UGB) and verify Aadhaar–NPCI DBT seeding for Subhadra, CM-KISAN & OSSP.', rules: ['Linking Aadhaar to your bank account is NOT the same as NPCI DBT Mapper Seeding — submit the NPCI Consent Form at your branch.', 'For Subhadra Yojana and OSSP scholarships, a single-holder DBT-enabled account is mandatory.'], faqQ: 'Why did my Subhadra or OSSP DBT payment fail despite Aadhaar linking?', faqA: 'DBT requires active NPCI Mapper seeding on a single-holder account. Check Bank Seeding Status on myaadhaar.uidai.gov.in.' },
+      { slug: 'apaar-abc-id-helper', label: 'APAAR / ABC ID & DigiLocker Guide', icon: '🆔', h1: 'APAAR / ABC ID & DigiLocker UDISE+ Match Checker', desc: 'Verify Name and DOB alignment between Aadhaar and School UDISE+ PEN / College records before generating your 12-digit APAAR / ABC ID.', rules: ['Even a single-letter spelling or DOB mismatch between Aadhaar and UDISE+ blocks APAAR ID generation.', 'Generate your ABC / APAAR ID free through DigiLocker or your school/college nodal officer.'], faqQ: 'What causes APAAR ID generation failure?', faqA: 'Most failures occur due to Name or Date of Birth mismatch between Aadhaar and School UDISE+ or University records.' }
+    ]
+  },
+  {
+    id: 'calendar',
+    anchor: 'calendar-hub',
+    title: '📅 Odisha Holiday & Exam Calendar (2026–27)',
+    sub: 'D1-backed Odisha Govt Gazetted, Optional, Bank holidays & major exam windows with 1-tap .ics calendar export.',
+    js: '/assets/js/utilities-citizen-v478.js',
+    tools: [
+      { slug: 'calendar', label: 'Odisha Holiday & Exam Calendar (2026–27)', icon: '📅', h1: 'Odisha Holiday & Exam Calendar (2026–27)', desc: 'Filter 2026–27 Odisha State Gazetted, Optional, Bank holidays and major exam windows and export directly to your phone calendar (.ics).', rules: ['Includes Utkal Divas, Pana Sankranti, Raja Sankranti, Ratha Yatra, Nuakhai, Kartika Purnima and major Odisha board/exam windows.', 'Use Export Matching Calendar (.ics) to import into Google Calendar, Apple Calendar or Outlook.'], faqQ: 'Can I import Odisha 2026-27 holidays into Google Calendar?', faqA: 'Yes. Click "Export Matching Calendar (.ics)" and open the downloaded .ics file in Google or Apple Calendar.' }
+    ]
+  },
+  {
+    id: 'helplines',
+    anchor: 'helplines-hub',
+    title: '☎️ Odisha Helplines & Citizen Checklists',
+    sub: '1-tap copy/dial emergency & citizen helplines plus localStorage OTR document readiness checklist.',
+    js: '/assets/js/utilities-citizen-v478.js',
+    tools: [
+      { slug: 'helplines', label: 'Odisha Emergency & Citizen Helplines', icon: '☎️', h1: 'Odisha Emergency & Citizen Helplines Directory', desc: '1-tap dial and copy directory for 112 Emergency, 104 Health, 181 Women, 1930 Cyber Crime, 155335 Citizen/SAMS and 1800-121-8242 Revenue.', rules: ['Dial 1930 immediately within the golden hour if you face any UPI, OTP or fake recruitment payment fraud.', 'Dial 155335 for SAMS Odisha admissions, Odisha State Scholarship Portal and Mo Seba Kendra help.'], faqQ: 'Which number should I call for UPI or online job fraud in Odisha?', faqA: 'Call 1930 (National Cyber Crime Helpline) immediately and file a report on cybercrime.gov.in.' },
+      { slug: 'otr-document-checklist', label: 'OPSC / OSSC / OSSSC OTR Checklist', icon: '✅', h1: 'OPSC / OSSC / OSSSC OTR Document Readiness Checklist', desc: 'Interactive localStorage document readiness tracker for One-Time Registration (OTR) and certificate verification across Odisha recruitment boards.', rules: ['Keep scanned photo (20–100 KB), signature (10–20 KB), 10th Odia pass proof and QR-verified e-District certificates ready before starting OTR.', 'Your progress is saved privately on your own browser with zero account sign-in required.'], faqQ: 'Is my checklist data uploaded anywhere?', faqA: 'No. Your checklist progress stays 100% locally in your browser localStorage.' }
+    ]
+  }
+];
+
+// 1. Build utilities/index.html (Unified 6-Hub Launcher + Live Search across all 24 tools)
+const hubCardsHtml = UTILITY_GROUPS.map((g) => {
+  const linksHtml = g.tools.map((t) => (
+    `          <a class="ut-tool-link" href="/utilities/${t.slug}" data-keywords="${esc(g.title + ' ' + t.label + ' ' + t.desc)}"><span>${t.icon} ${esc(t.label)}</span><span aria-hidden="true">→</span></a>`
+  )).join('\n');
+  return `      <section id="${g.anchor}" class="ut-hub-card" aria-label="${esc(g.title)}">
+        <h2>${esc(g.title)}</h2>
+        <p class="ut-hub-sub">${esc(g.sub)}</p>
+        <div class="ut-tool-links">
+${linksHtml}
+        </div>
+      </section>`;
+}).join('\n');
+
+const utilLauncherMain = `<div id="utilities-shell" class="cso-jobs-shell">
+<main id="main-content" class="cso-v466-main">
+  <section id="cso-utilities-launcher" class="jv-root ut-root" aria-label="Citizen and Exam Utilities Hub">
+    <div class="jv-row1">
+      <div class="jv-row1-head"><h1 class="jv-h1">Citizen &amp; Exam Utilities</h1><span id="csoUtilLauncherCount" class="jv-count-pill">24 / 24 tools</span></div>
+      <div id="csoAskBarSlot" class="jv-row1-ask" data-ask-compact="1"></div>
     </div>
+    <div class="ut-search-row">
+      <label class="cso-sr-only" for="csoUtilLauncherSearch">Filter all 24 utilities</label>
+      <input id="csoUtilLauncherSearch" class="ut-search-in" type="search" placeholder="Search all 24 tools (e.g. Photo Resizer, PDF, Age, CGPA, ORSP Salary, Atlas, Land, Solar, IFSC, Resume)…">
+      <span class="ut-privacy-badge">🔒 100% On-Device · Zero Uploads</span>
+    </div>
+    <div class="ut-hub-grid">
+${hubCardsHtml}
+    </div>
+    <section id="cso-schemes-eligibility-finder-root" class="ut-guide-box" aria-label="Schemes Eligibility Quick Jump">
+      <h2>Looking for Schemes &amp; Scholarship Eligibility Finders?</h2>
+      <p class="ut-hub-sub">Both interactive finders now live on dedicated pages inside Schemes &amp; Benefits with live D1 rules and AY 2026–27 deadlines.</p>
+      <div class="ut-btn-row">
+        <a class="jv-btn jv-btn--primary" href="/schemes/eligibility-checker/">✅ Check Scheme Eligibility →</a>
+        <a class="jv-btn" href="/schemes/scholarship-finder/">🎓 Odisha Scholarship Finder (AY 2026–27) →</a>
+      </div>
+    </section>
   </section>
-${odishaHubBlock}
-</main>`;
+</main>
+</div>`;
+
 write('utilities/index.html', page({
-  title: 'Student Utilities — Age Calculator, Photo Resizer, Eligibility Finder, Odisha Atlas | Common Sense Odisha',
-  desc: 'Free on-device tools: age-on-cutoff calculator, photo & signature resizer for OPSC/OSSC/OSSSC/SSC/IBPS, schemes eligibility finder and the 30-district, 314-block Odisha atlas.',
+  title: 'Citizen & Exam Utilities — 24 Free On-Device Tools for Odisha | Common Sense Odisha',
+  desc: '24 free, zero-upload citizen and exam utilities for Odisha: 30-District Atlas, Land Converter, Exam Photo & Signature Resizer, PDF Compressor, Resume Maker, Age/CGPA/ORSP Salary Calculators, .gov.in Portals & Calendar.',
   canonical: 'https://csodisha.com/utilities/',
   bodyAttrs: 'class="cso-portal-page" data-cso-portal="utilities"',
-  scripts: [
-    '/assets/js/age-cutoff-calculator.js', '/assets/js/photo-signature-resizer.js', '/assets/js/schemes-eligibility-finder.js',
-    '/assets/js/scholarship-aid-finder.js', '/assets/js/odisha-districts.js', '/assets/js/odisha-district-filter.js', '/assets/js/odisha-admin-directory.js', '/assets/js/odisha-special-hub.js'
-  ],
-  css: ['/assets/css/student-utilities.css'],
-  main: utilMain
+  css: ['/assets/css/utilities-v478.css'],
+  scripts: ['/assets/js/utilities-shell-v478.js', '/assets/js/schemes-eligibility-finder.js'],
+  main: utilLauncherMain,
+  jsonLd: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Citizen & Exam Utilities — Common Sense Odisha', url: 'https://csodisha.com/utilities/' }
 }));
+
+// 2. Build all 24 Standalone Flat utilities/<tool-slug>.html Pages
+for (const g of UTILITY_GROUPS) {
+  for (const t of g.tools) {
+    const siblingPills = g.tools.map((sib) => {
+      const act = sib.slug === t.slug;
+      return `        <a class="jv-cat${act ? ' is-active' : ''}" href="/utilities/${sib.slug}"${act ? ' aria-current="page"' : ''}>${sib.icon} ${esc(sib.label)}</a>`;
+    }).join('\n');
+    const rulesHtml = t.rules.map((r) => `        <li>${esc(r)}</li>`).join('\n');
+    const canonical = `https://csodisha.com/utilities/${t.slug}`;
+
+    const toolMain = `<div id="util-tool-shell" class="cso-jobs-shell">
+<main id="main-content" class="cso-v466-main">
+  <section class="jv-root ut-root" aria-label="${esc(t.h1)}">
+    <div class="jv-row1">
+      <div class="jv-row1-head"><h1 class="jv-h1">${esc(t.h1)}</h1><span class="ut-privacy-badge">🔒 On-Device · Free</span></div>
+      <div id="csoAskBarSlot" class="jv-row1-ask" data-ask-compact="1"></div>
+    </div>
+    <div class="ut-sibling-wrap" aria-label="Related tools in this group">
+      <a class="jv-cat" href="/utilities/">← All 24 Tools</a>
+      <button type="button" class="ut-scroll-btn" data-ut-scroll="prev" aria-label="Scroll tools left">‹</button>
+      <nav class="ut-sibling-strip">
+${siblingPills}
+      </nav>
+      <button type="button" class="ut-scroll-btn" data-ut-scroll="next" aria-label="Scroll tools right">›</button>
+    </div>
+    <section id="cso-util-tool-host" class="ut-workspace" data-util-tool="${t.slug}" aria-label="${esc(t.h1)} workspace"></section>
+    <section class="ut-guide-box" aria-label="Official Rules and Common Rejections">
+      <h2>Official Rules &amp; Common Rejections</h2>
+      <ul class="ut-guide-list">
+${rulesHtml}
+      </ul>
+      <details class="ut-faq-item">
+        <summary>${esc(t.faqQ)}</summary>
+        <p>${esc(t.faqA)}</p>
+      </details>
+    </section>
+  </section>
+</main>
+</div>`;
+
+    const jsonLdDual = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        { '@type': 'WebApplication', name: `${t.h1} — Common Sense Odisha`, url: canonical, description: t.desc, applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any' },
+        { '@type': 'FAQPage', mainEntity: [{ '@type': 'Question', name: t.faqQ, acceptedAnswer: { '@type': 'Answer', text: t.faqA } }] }
+      ]
+    };
+
+    write(`utilities/${t.slug}.html`, page({
+      title: `${t.h1} | Utilities | Common Sense Odisha`,
+      desc: t.desc,
+      canonical,
+      bodyAttrs: `class="cso-portal-page" data-cso-portal="utilities" data-cso-util-tool="${t.slug}"`,
+      css: ['/assets/css/utilities-v478.css'],
+      scripts: ['/assets/js/utilities-shell-v478.js', g.js],
+      main: toolMain,
+      jsonLd: jsonLdDual
+    }));
+  }
+}
 
 // ---------------- v477 Study Library Ecosystem (/study-library/ + 6 curated sections + CSO Vidya Daan) ----------------
 const STUDY_V477_PAGES = [

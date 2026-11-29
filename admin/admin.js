@@ -520,10 +520,10 @@
       btnId: "navTabUtilities",
       icon: "\uD83D\uDEE0\uFE0F",
       title: "Utilities",
-      keywords: "utilities age calculator photo resizer schemes finder district atlas",
-      badge: 4,
-      isActive: (CSOState.activeFolderId === UT_FOLDER_ID || CSOState.activeModuleId === UT_MODULE_ID) && !CSOState.activeNeuralSection,
-      onClick: function () { CSOState.activeNeuralSection = ""; openUtilitiesStudio(); }
+      keywords: "utilities atlas 30 districts 314 blocks portals helplines holidays calendar age calculator photo resizer",
+      badge: 24,
+      isActive: CSOState.activeNeuralSection === "utilities" || ((CSOState.activeFolderId === UT_FOLDER_ID || CSOState.activeModuleId === UT_MODULE_ID) && !CSOState.activeNeuralSection),
+      onClick: function () { openNeuralSection("utilities", "Website Hubs", "Utilities & Atlas"); }
     })) g2Count++;
     if (addNavItem(g2, {
       btnId: "navTabCommunity",

@@ -126,6 +126,11 @@ import {
   handleAdminStudyLibraryApi,
   renderStudyDetailPage
 } from './functions/_lib/study-library-v477.js';
+import {
+  UTILITY_SLUGS,
+  handlePublicUtilitiesApi,
+  handleAdminUtilitiesApi
+} from './functions/_lib/utilities-v478.js';
 import { handlePublicOdishaHubApi } from './functions/api/public/odisha-hub.js';
 import { handlePublicHomepageBlocksApi, handlePublicHomepageBlockClick } from './functions/_lib/homepage-studio.js';
 import {
@@ -634,6 +639,7 @@ async function invalidatePublicEdgeCache(edgeCache, origin) {
     '/api/public/careers/bootstrap', '/api/public/careers/list', '/api/public/careers/qualification-paths', '/careers/', '/jobs/', '/exams/', '/results/', '/scholarships/', '/study-materials/', '/career-paths/', '/odisha-special/', '/updates/',
     '/api/public/schemes', '/api/public/schemes/list', '/api/public/schemes/tree', '/api/public/schemes/bootstrap', '/api/public/schemes/article', '/api/public/schemes-hub/list', '/api/public/schemes-hub/finder-rules', '/schemes/', '/schemes/eligibility-checker/', '/schemes/scholarship-finder/',
     '/api/public/study', '/api/public/study/tree', '/api/public/study/bootstrap', '/api/public/study/article', '/api/public/study-library/bootstrap', '/api/public/study-library/list', '/api/public/study-library/requests', '/study-library/', '/study-library/school/', '/study-library/notes/', '/study-library/gk/', '/study-library/current-affairs/', '/study-library/syllabus/', '/study-library/pyqs/', '/study-library/share/',
+    '/api/public/utilities/districts', '/api/public/utilities/portals', '/api/public/utilities/holidays', '/utilities/',
     '/api/public/community/tree', '/api/public/community/posts', '/api/public/community/list', '/api/public/community/bootstrap', '/api/public/community/post', '/community/', '/student-dashboard/',
     '/api/public/guides', '/guides/',
     '/api/public/about/tree', '/api/public/about/pages', '/api/public/about/bootstrap', '/api/public/about/article', '/api/public/about/sources', '/about/',
@@ -740,6 +746,13 @@ export default {
         try {
           const slSub = pathname.replace(/^\/api\/admin\/study-library\/?/, '');
           adminRes = await handleAdminStudyLibraryApi(request, env, ctx, slSub);
+        } catch (err) {
+          adminRes = careersHubErrorResponse(err);
+        }
+      } else if (pathname === '/api/admin/utilities' || pathname.startsWith('/api/admin/utilities/')) {
+        try {
+          const utSub = pathname.replace(/^\/api\/admin\/utilities\/?/, '');
+          adminRes = await handleAdminUtilitiesApi(request, env, ctx, utSub);
         } catch (err) {
           adminRes = careersHubErrorResponse(err);
         }
@@ -1377,6 +1390,15 @@ export default {
     if (pathname === '/api/public/study/tree' && (request.method === 'GET' || request.method === 'HEAD')) {
       return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicStudyTreeApi(request, env));
     }
+    if (pathname === '/api/public/utilities/districts' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicUtilitiesApi(request, env, 'districts'));
+    }
+    if (pathname === '/api/public/utilities/portals' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicUtilitiesApi(request, env, 'portals'));
+    }
+    if (pathname === '/api/public/utilities/holidays' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicUtilitiesApi(request, env, 'holidays'));
+    }
     if (pathname === '/api/public/study-library/list' && (request.method === 'GET' || request.method === 'HEAD')) {
       return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicStudyLibraryListApi(request, env), PUBLIC_LIST_EDGE_CACHE_CONTROL);
     }
@@ -1834,6 +1856,26 @@ export default {
       ];
       for (const [re, dest] of v466Retired) {
         if (re.test(pathname)) return Response.redirect(new URL(dest, url.origin).toString(), 301);
+      }
+      // v478: Flat utility pages canonical extensionless routing (/utilities/<slug>/ -> 301 /utilities/<slug>; serve utilities/<slug>.html cleanly)
+      const utilMatch = pathname.match(/^\/utilities\/([a-z0-9-]+)(\/|(?:\.html))?$/i);
+      if (utilMatch) {
+        const uSlug = utilMatch[1].toLowerCase();
+        const uSuffix = utilMatch[2] || '';
+        if (UTILITY_SLUGS.includes(uSlug)) {
+          if (uSuffix === '/' || uSuffix.toLowerCase() === '.html') {
+            return Response.redirect(new URL(`/utilities/${uSlug}${url.search}`, url.origin).toString(), 301);
+          }
+          if (env.ASSETS) {
+            const assetReq = new Request(new URL(`/utilities/${uSlug}.html`, url.origin), { method: request.method, headers: request.headers });
+            const assetRes = await env.ASSETS.fetch(assetReq);
+            if (assetRes && assetRes.ok) {
+              const h = new Headers(assetRes.headers);
+              h.set('Content-Type', 'text/html; charset=utf-8');
+              return new Response(assetRes.body, { status: 200, headers: h });
+            }
+          }
+        }
       }
       // v474: /exam-updates/<category> canonical slash + /exam-updates/<notice-slug> SSR detail page
       const examMatch = pathname.match(/^\/exam-updates\/([^/]+)\/?$/);
