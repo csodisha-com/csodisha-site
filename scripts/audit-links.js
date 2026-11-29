@@ -112,12 +112,20 @@ function verifyRelativePath(sourceFile, rawUrl, type = 'link') {
     candidates.push(path.join(fnBase, 'index.js'));
   }
 
-  // Worker-rendered SSR routes (no static file): /guides/, /sitemap.xml, /feed.xml, /rss.xml, /feed.json
+  // Worker-rendered SSR routes (no static file): /guides/, /jobs/<slug>, /exam-updates/<slug>, /schemes/<slug>, /careers/<slug>, /sitemap.xml, /feed.xml, /rss.xml, /feed.json
   const isSsrGuidesRoute = type === 'link' && /^\/guides(\/[^/]*)?\/?$/.test(cleanUrl)
     && fs.existsSync(path.join(ROOT_DIR, 'functions', '_lib', 'informative-guides.js'));
+  const isSsrJobsDetailRoute = type === 'link' && /^\/jobs\/[a-z0-9][a-z0-9-]+\/?$/.test(cleanUrl)
+    && fs.existsSync(path.join(ROOT_DIR, 'functions', '_lib', 'jobs-directory-ssr.js'));
+  const isSsrExamDetailRoute = type === 'link' && /^\/exam-updates\/[a-z0-9][a-z0-9-]+\/?$/.test(cleanUrl)
+    && fs.existsSync(path.join(ROOT_DIR, 'functions', '_lib', 'exam-updates-v474.js'));
+  const isSsrSchemeDetailRoute = type === 'link' && /^\/schemes\/[a-z0-9][a-z0-9-]+\/?$/.test(cleanUrl)
+    && fs.existsSync(path.join(ROOT_DIR, 'functions', '_lib', 'schemes-hub-v476.js'));
+  const isSsrCareerDetailRoute = type === 'link' && /^\/careers\/[a-z0-9][a-z0-9-]+\/?$/.test(cleanUrl)
+    && fs.existsSync(path.join(ROOT_DIR, 'functions', '_lib', 'careers-hub-v475.js'));
   const isDynamicSeoFeedRoute = (type === 'link' || type === 'fetch') && /^\/(sitemap\.xml|feed\.xml|rss\.xml|feed\.json)$/.test(cleanUrl)
     && fs.existsSync(path.join(ROOT_DIR, 'functions', '_lib', 'syndication-feeds.js'));
-  if (isSsrGuidesRoute || isDynamicSeoFeedRoute) {
+  if (isSsrGuidesRoute || isSsrJobsDetailRoute || isSsrExamDetailRoute || isSsrSchemeDetailRoute || isSsrCareerDetailRoute || isDynamicSeoFeedRoute) {
     stats.internalLinksVerified++;
     return true;
   }
