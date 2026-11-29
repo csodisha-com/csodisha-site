@@ -1,8 +1,8 @@
 // v480 Community & Citizen Desk — Public + Admin Studio D1 Engine
 // Strictly additive schema ensure, IP-hash rate limiting, PII scrubber, DPDP 2025 itemized consent & erasure.
 import { HttpError, json, readJson } from './http.js';
-import { requireAdminRole, audit } from './rbac.js';
-import { invalidateAllPublicCaches } from './cache.js';
+import { STAFF_ROLES, requireRole, verifyCsrf, audit } from './rbac.js';
+import { invalidateAllPublicCaches } from './edge-cache-invalidator.js';
 
 export const COMMUNITY_SLUGS = [
   'join',
@@ -511,7 +511,8 @@ export async function handlePublicCommunityV480Api(request, env, sub) {
 }
 
 export async function handleAdminCommunityV480Api(request, env, ctx, sub) {
-  const user = await requireAdminRole(request, env, ['super_admin', 'editor', 'moderator']);
+  const user = await requireRole(request, env, STAFF_ROLES);
+  if (request.method !== 'GET' && request.method !== 'HEAD') verifyCsrf(request);
   await ensureCommunityV480Schema(env.DB);
   const url = new URL(request.url);
   const parts = String(sub || '').replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
@@ -583,7 +584,7 @@ export async function handleAdminCommunityV480Api(request, env, ctx, sub) {
       if (!updates.length) throw new HttpError(400, 'No fields to update');
       updates.push("updated_at = datetime('now')");
       await env.DB.prepare(`UPDATE community_posts SET ${updates.join(', ')} WHERE id = ?`).bind(...binds, id).run();
-      await audit(env.DB, user, 'community_post_moderate', 'community_posts', id, body);
+      await audit(env, request, user, 'community_post_moderate', 'community_posts', id, body);
       await purge();
       return json({ ok: true, id });
     }
@@ -591,7 +592,7 @@ export async function handleAdminCommunityV480Api(request, env, ctx, sub) {
       const id = itemId || url.searchParams.get('id') || '';
       if (!id) throw new HttpError(400, 'Post id required');
       await env.DB.prepare("UPDATE community_posts SET deleted_at = datetime('now') WHERE id = ?").bind(id).run();
-      await audit(env.DB, user, 'community_post_delete', 'community_posts', id, {});
+      await audit(env, request, user, 'community_post_delete', 'community_posts', id, {});
       await purge();
       return json({ ok: true, id, deleted: true });
     }
@@ -612,7 +613,7 @@ export async function handleAdminCommunityV480Api(request, env, ctx, sub) {
       const st = ['open', 'in_progress', 'resolved', 'dismissed'].includes(body.status) ? body.status : 'resolved';
       const note = String(body.admin_note || '').trim().slice(0, 1000);
       await env.DB.prepare('UPDATE citizen_corrections SET status = ?, admin_note = ? WHERE id = ?').bind(st, note, id).run();
-      await audit(env.DB, user, 'citizen_correction_update', 'citizen_corrections', String(id), { status: st });
+      await audit(env, request, user, 'citizen_correction_update', 'citizen_corrections', String(id), { status: st });
       await purge();
       return json({ ok: true, id, status: st });
     }
@@ -633,7 +634,7 @@ export async function handleAdminCommunityV480Api(request, env, ctx, sub) {
       const approved = body.volunteer_approved ? 1 : 0;
       const isVol = body.is_volunteer_helper !== undefined ? (body.is_volunteer_helper ? 1 : 0) : (approved ? 1 : 0);
       await env.DB.prepare('UPDATE community_members SET volunteer_approved = ?, is_volunteer_helper = ? WHERE id = ?').bind(approved, isVol, id).run();
-      await audit(env.DB, user, 'community_helper_toggle', 'community_members', String(id), { volunteer_approved: approved });
+      await audit(env, request, user, 'community_helper_toggle', 'community_members', String(id), { volunteer_approved: approved });
       await purge();
       return json({ ok: true, id, volunteer_approved: approved });
     }
@@ -670,7 +671,7 @@ export async function handleAdminCommunityV480Api(request, env, ctx, sub) {
           'INSERT INTO community_channels (platform, region_or_exam, title_en, title_or, handle_or_url, member_badge, is_verified, sort_order) VALUES (?,?,?,?,?,?,?,?)'
         ).bind(platform, region_or_exam, title_en, title_or, handle_or_url, member_badge, is_verified, sort_order).run();
       }
-      await audit(env.DB, user, 'community_channel_save', 'community_channels', String(id || 'new'), { title_en });
+      await audit(env, request, user, 'community_channel_save', 'community_channels', String(id || 'new'), { title_en });
       await purge();
       return json({ ok: true });
     }
@@ -678,7 +679,7 @@ export async function handleAdminCommunityV480Api(request, env, ctx, sub) {
       const id = Number(itemId || url.searchParams.get('id') || 0);
       if (!id) throw new HttpError(400, 'Channel id required');
       await env.DB.prepare("UPDATE community_channels SET deleted_at = datetime('now') WHERE id = ?").bind(id).run();
-      await audit(env.DB, user, 'community_channel_delete', 'community_channels', String(id), {});
+      await audit(env, request, user, 'community_channel_delete', 'community_channels', String(id), {});
       await purge();
       return json({ ok: true, id, deleted: true });
     }
