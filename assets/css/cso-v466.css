@@ -694,3 +694,60 @@ footer .w.cso-footer-grid {
     font-size: 0.85rem;
   }
 }
+
+/* v498: fix mobile drawer active-item white strip, z-index, and clean alignment below sticky header (<900px) */
+@media (max-width: 899.98px) {
+  .cso-v466-scrim,
+  #cso-mobile-drawer-backdrop {
+    z-index: 1190 !important;
+    top: var(--cso-header-h, 3.25rem) !important;
+  }
+  .cso-v466-drawer,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open,
+  #navw #cso-nav-items.cso-mobile-open,
+  .cso-nav-items.cso-mobile-open {
+    z-index: 1200 !important;
+    top: var(--cso-header-h, 3.25rem) !important;
+    background: var(--cso-surface) !important;
+    color: var(--cso-ink) !important;
+  }
+  .cso-v466-drawer a,
+  .cso-v466-drawer button,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open a,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open .cso-v466-link,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open .cso-nav-parent,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open .cso-nav-parent > a {
+    background: transparent !important;
+    color: var(--cso-ink) !important;
+  }
+  .cso-v466-drawer a::before,
+  .cso-v466-drawer a::after,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open a::before,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open a::after,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open .cso-v466-link::before,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open .cso-v466-link::after {
+    content: none !important;
+    display: none !important;
+  }
+  .cso-v466-drawer .is-active,
+  .cso-v466-drawer [aria-current="page"],
+  #cso-main-navbar #cso-nav-items.cso-mobile-open .is-active > .cso-v466-link,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open a.is-active,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open a.active,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open a.on,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open a[aria-current="page"],
+  #cso-main-navbar #cso-nav-items.cso-mobile-open .ni.cso-active > .cso-nav-parent,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open .ni.cso-active > .cso-nav-parent > a {
+    background: var(--cso-primary-soft, var(--cso-surface-subtle)) !important;
+    color: var(--cso-primary, var(--cso-brand)) !important;
+    font-weight: 700 !important;
+    border-radius: 0.5rem !important;
+    border-bottom-color: transparent !important;
+  }
+  #cso-main-navbar #cso-nav-items.cso-mobile-open a[aria-current="page"] span,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open .is-active > .cso-v466-link span,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open .ni.cso-active > .cso-nav-parent span {
+    color: inherit !important;
+    background: transparent !important;
+  }
+}
