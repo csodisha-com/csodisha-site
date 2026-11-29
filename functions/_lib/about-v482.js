@@ -107,8 +107,8 @@ export async function handlePublicAboutV482Api(request, env, sub) {
   // 1. GET /api/public/about/stats — Live D1 Transparency Stats Strip
   if (route === 'stats' && (method === 'GET' || method === 'HEAD')) {
     const [jobs, schemes, examUpdates, studyResources, districts, resolvedCorrections, communityPosts] = await Promise.all([
-      safeCount(env.DB, "SELECT COUNT(*) AS cnt FROM job_articles WHERE status = 'published' AND (deleted_at IS NULL OR deleted_at = '')"),
-      safeCount(env.DB, "SELECT COUNT(*) AS cnt FROM scheme_articles WHERE status = 'published' AND (deleted_at IS NULL OR deleted_at = '')"),
+      safeCount(env.DB, 'SELECT COUNT(*) AS cnt FROM job_articles WHERE is_published = 1'),
+      safeCount(env.DB, "SELECT COUNT(*) AS cnt FROM scheme_articles WHERE is_published = 1 AND (deleted_at IS NULL OR deleted_at = '')"),
       safeCount(env.DB, "SELECT COUNT(*) AS cnt FROM exam_updates WHERE status = 'published' AND (deleted_at IS NULL OR deleted_at = '')"),
       safeCount(env.DB, "SELECT COUNT(*) AS cnt FROM informative_guides WHERE (deleted_at IS NULL OR deleted_at = '')"),
       safeCount(env.DB, 'SELECT COUNT(*) AS cnt FROM odisha_districts WHERE deleted_at IS NULL'),
