@@ -83,8 +83,8 @@
       var it = list[i];
       var ttl = String((it && (it.title || it.title_en)) || '').trim();
       if (!it || !ttl) continue;
-      if (it.type && ['job', 'guide', 'current_affairs'].indexOf(it.type) === -1) continue;
-      var sl = String(it.slug || it.id || '').toLowerCase();
+      if (it.type && ['job', 'job_alert', 'exam_update', 'result', 'guide', 'current_affairs'].indexOf(it.type) === -1) continue;
+      var sl = String(it.slug || String(it.id || '').replace(/^[a-z_]+:/, '')).toLowerCase();
       if (!sl || seen[sl] || seen[ttl.toLowerCase()]) continue;
       var isExamRelevant = /exam|admit|ctet|ugc|net|opsc|ossc|osssc|oprb|otet|osstet|oavs|itep|teacher|recruitment|walk-in|result/i.test(ttl + ' ' + (it.category || ''));
       if (!isExamRelevant) continue;

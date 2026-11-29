@@ -634,28 +634,28 @@
     localizeStatic();
     renderAll();
 
-    // Hydrate live published current affairs items from /api/public/search-index
+    // Hydrate live published current affairs items strictly from /api/public/current-affairs (D1)
     if (typeof fetch === 'function') {
-      fetch('/api/public/search-index', { credentials: 'same-origin' })
+      fetch('/api/public/current-affairs', { credentials: 'same-origin' })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
-          if (!d || !Array.isArray(d.items)) return;
-          var liveCa = d.items.filter(function (it) {
-            return it && it.type === 'current_affairs';
-          }).map(function (it) {
+          var raw = d && Array.isArray(d.items) ? d.items : [];
+          var liveCa = raw.map(function (it) {
+            var hiEn = Array.isArray(it.highlights_en) ? it.highlights_en.join(' · ') : String(it.summary_en || it.highlights_en || '');
+            var hiOr = Array.isArray(it.highlights_or) ? it.highlights_or.join(' · ') : String(it.summary_or || it.highlights_or || '');
             return {
               id: it.id,
-              url: it.url,
-              topic: classifyTopic(it),
-              date_iso: String(it.updated_at || '').slice(0, 10) || '2026-11-27',
-              org: it.org || 'Common Sense Odisha',
-              title_en: it.title_en,
+              url: it.source_url || it.url || '/current-affairs/',
+              topic: classifyTopic({ title_en: it.title_en, summary_en: hiEn, org: it.category }),
+              date_iso: String(it.capsule_date || it.published_at || it.updated_at || '').slice(0, 10),
+              org: it.category || 'Common Sense Odisha',
+              title_en: it.title_en || it.title || '',
               title_or: it.title_or || '',
-              summary_en: it.keywords || it.title_en,
-              summary_or: '',
-              key_facts_en: ''
+              summary_en: hiEn || it.title_en || '',
+              summary_or: hiOr,
+              key_facts_en: Array.isArray(it.highlights_en) && it.highlights_en[0] ? String(it.highlights_en[0]) : ''
             };
-          });
+          }).filter(function (x) { return Boolean(x.title_en); });
           state.loaded = true;
           state.bulletins = liveCa;
           renderAll();

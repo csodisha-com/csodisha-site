@@ -200,16 +200,17 @@
         var seen = {};
         var added = 0;
         live.forEach(function (it) {
-          if (added >= 16 || !it || !it.slug) return;
-          if (it.type && ['job', 'guide', 'current_affairs'].indexOf(it.type) === -1) return;
-          if (seen['d1-' + it.slug]) return;
-          seen['d1-' + it.slug] = true;
+          var slug = it ? String(it.slug || String(it.id || '').replace(/^[a-z_]+:/, '')).trim() : '';
+          if (added >= 16 || !it || !slug) return;
+          if (it.type && ['job', 'job_alert', 'exam_update', 'result', 'guide', 'current_affairs'].indexOf(it.type) === -1) return;
+          if (seen['d1-' + slug]) return;
+          seen['d1-' + slug] = true;
           pool.push({
-            id: 'd1-' + it.slug,
+            id: 'd1-' + slug,
             bucket: classifyItemBucket(it),
             org: it.org || 'CS Odisha',
-            titleEn: it.title || it.title_en || it.slug,
-            titleOr: it.title_or || it.title || it.title_en || it.slug,
+            titleEn: it.title || it.title_en || slug,
+            titleOr: it.title_or || it.title || it.title_en || slug,
             deadline: it.deadline || it.deadline_iso || '',
             url: it.url ? ('https://csodisha.com' + it.url) : 'https://csodisha.com/updates/'
           });

@@ -437,17 +437,19 @@
         var items = data && Array.isArray(data.items) ? data.items : [];
         var added = 0;
         items.forEach(function (it) {
-          if (added >= 20 || !it || it.type !== 'job' || !it.slug) return;
+          var isJobType = it && ['job', 'job_alert', 'exam_update', 'result'].indexOf(it.type) !== -1;
+          var slug = it ? String(it.slug || String(it.id || '').replace(/^job:/, '')).trim() : '';
+          if (added >= 20 || !isJobType || !slug) return;
           notices.push({
-            id: 'd1-' + it.slug,
+            id: 'd1-' + slug,
             board: it.org || 'Odisha Govt',
-            titleEn: it.title || it.title_en || it.slug,
-            titleOr: it.title_or || it.title || it.title_en || it.slug,
+            titleEn: it.title || it.title_en || slug,
+            titleOr: it.title_or || it.title || it.title_en || slug,
             vacancies: 'See Notification',
             qualification: 'Post-Specific',
             lastDate: it.deadline || it.deadline_iso || 'See Official Notice',
             fee: 'See Official Notice',
-            url: 'https://csodisha.com' + (it.url || ('/jobs/?slug=' + it.slug))
+            url: 'https://csodisha.com' + (it.url || ('/jobs/' + slug))
           });
           added += 1;
         });

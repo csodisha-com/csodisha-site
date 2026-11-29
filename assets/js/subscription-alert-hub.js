@@ -261,16 +261,19 @@
       }).then(function (data) {
         var rows = data && (data.items || data.results);
         if (Array.isArray(rows) && rows.length) {
-          var mapped = rows.slice(0, 30).map(function (r, idx) {
+          var mapped = rows.filter(function (r) {
+            return r && ['job', 'job_alert', 'exam_update', 'result', 'scheme', 'guide'].indexOf(r.type || 'job') !== -1;
+          }).slice(0, 30).map(function (r, idx) {
+            var cat = r.category || r.pillar || (r.type === 'exam_update' ? 'admit-cards' : (r.type === 'result' ? 'results' : (r.type === 'scheme' ? 'schemes' : 'jobs')));
             return {
               id: r.id || r.slug || ('live-' + idx),
-              category: r.category || r.pillar || 'jobs',
+              category: cat,
               district: r.district || 'All Districts',
               titleEn: r.title || r.title_en || 'CS Odisha Notice',
               titleOr: r.title_or || '',
               url: r.url ? (r.url.indexOf('http') === 0 ? r.url : 'https://csodisha.com' + r.url) : 'https://csodisha.com/updates/',
-              deadline: r.deadline || r.last_date || '2026-12-31',
-              summary: r.summary || r.excerpt || 'Verified Odisha Govt update on CS Odisha.'
+              deadline: r.deadline || r.deadline_iso || r.last_date || '',
+              summary: r.summary || r.excerpt || r.org || 'Verified Odisha Govt update on CS Odisha.'
             };
           });
           state.items = mapped;

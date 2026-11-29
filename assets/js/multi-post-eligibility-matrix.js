@@ -280,21 +280,23 @@
         var added = 0;
         items.forEach(function (it) {
           if (added >= 20) return;
-          if (it && it.type === 'job' && it.slug && !existingIds['d1-' + it.slug]) {
-            existingIds['d1-' + it.slug] = true;
+          var isJobType = it && ['job', 'job_alert', 'exam_update', 'result'].indexOf(it.type) !== -1;
+          var slug = it ? String(it.slug || String(it.id || '').replace(/^job:/, '')).trim() : '';
+          if (isJobType && slug && !existingIds['d1-' + slug]) {
+            existingIds['d1-' + slug] = true;
             activeNotices.push({
-              id: 'd1-' + it.slug,
+              id: 'd1-' + slug,
               board: it.org || 'Odisha Govt',
-              isState: String(it.region || '').toLowerCase() !== 'central',
-              titleEn: it.title || it.title_en || it.slug,
-              titleOr: it.title_or || it.title || it.title_en || it.slug,
+              isState: String(it.region || it.district || '').toLowerCase() !== 'central',
+              titleEn: it.title || it.title_en || slug,
+              titleOr: it.title_or || it.title || it.title_en || slug,
               cutoffDate: '2026-01-01',
               minAge: 21,
               maxAge: 38,
               minQualRank: 4,
               minQualLabel: 'Graduate / Post-Specific',
               feeGeneral: 0,
-              url: it.url || ('/jobs/?slug=' + encodeURIComponent(it.slug))
+              url: it.url || ('/jobs/' + encodeURIComponent(slug))
             });
             added += 1;
           }
