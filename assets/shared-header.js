@@ -82,14 +82,50 @@
     }
   }
 
+  function headerSvgIcon(kind) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const s = document.createElementNS(ns, 'svg');
+    s.setAttribute('width', '18');
+    s.setAttribute('height', '18');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('fill', 'none');
+    s.setAttribute('stroke', 'currentColor');
+    s.setAttribute('stroke-width', '2');
+    s.setAttribute('stroke-linecap', 'round');
+    s.setAttribute('stroke-linejoin', 'round');
+    s.setAttribute('aria-hidden', 'true');
+    s.setAttribute('focusable', 'false');
+    const add = (tag, attrs) => {
+      const n = document.createElementNS(ns, tag);
+      Object.keys(attrs).forEach(k => n.setAttribute(k, attrs[k]));
+      s.appendChild(n);
+    };
+    if (kind === 'globe') {
+      add('circle', { cx: '12', cy: '12', r: '10' });
+      add('path', { d: 'M2 12h20' });
+      add('path', { d: 'M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z' });
+    } else if (kind === 'sun') {
+      add('circle', { cx: '12', cy: '12', r: '4' });
+      add('path', { d: 'M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41' });
+    } else if (kind === 'moon') {
+      add('path', { d: 'M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z' });
+    } else if (kind === 'user') {
+      add('path', { d: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2' });
+      add('circle', { cx: '12', cy: '7', r: '4' });
+    } else {
+      add('path', { d: 'M4 6h16M4 12h16M4 18h16' });
+    }
+    return s;
+  }
+
   function syncHeaderThemeBtn(activeKey) {
     const bt = document.getElementById('cso-ctl-theme');
     const cur = PORTAL_THEMES.find(t => t.key === activeKey);
     if (bt && cur) {
-      bt.textContent = '';
-      const sw = el('span', `cso-theme-swatch is-${cur.key}`);
-      bt.append(sw, document.createTextNode(` ${cur.label} ⌄`));
+      bt.replaceChildren(headerSvgIcon(resolveEffectiveMode(cur.key) === 'dark' ? 'sun' : 'moon'));
       bt.title = `Theme: ${cur.fullLabel}`;
+      bt.setAttribute('aria-label', `Toggle Theme (active: ${cur.fullLabel})`);
+      bt.setAttribute('data-active-theme', cur.key);
     }
   }
 
@@ -443,16 +479,13 @@
     savedBtn.addEventListener('click', openSavedDrawer);
 
     const langWrap = el('span', 'cso-popup-anchor');
-    const langBtn = el('button', 'pill cso-ctl-lang');
+    const langBtn = el('button', 'pill cso-ctl-lang cso-mob-icon-btn');
     langBtn.id = 'cso-ctl-lang';
     langBtn.type = 'button';
-    langBtn.setAttribute('aria-label', 'Language selector');
-    langBtn.append(
-      el('span', 'cso-lang-icon', '🌐'),
-      ' ',
-      el('span', 'cso-lang-name', LN[S.lang] || 'English'),
-      ' ⌄'
-    );
+    langBtn.setAttribute('aria-label', 'Switch Language (Odia / English)');
+    langBtn.setAttribute('data-lang', S.lang || 'en');
+    langBtn.title = `Language: ${LN[S.lang] || 'English'}`;
+    langBtn.appendChild(headerSvgIcon('globe'));
     langBtn.addEventListener('click', e => {
       e.stopPropagation();
       showPopup(langBtn, Object.keys(LN).map(k => [
@@ -472,12 +505,13 @@
 
     const themeWrap = el('span', 'cso-popup-anchor');
     const curPortalTheme = PORTAL_THEMES.find(t => t.key === activePortalTheme) || PORTAL_THEMES[0];
-    const bt = el('button', 'pill cso-ctl-theme');
+    const bt = el('button', 'pill cso-ctl-theme cso-mob-icon-btn');
     bt.id = 'cso-ctl-theme';
     bt.type = 'button';
-    bt.setAttribute('aria-label', 'Select portal theme');
+    bt.setAttribute('aria-label', `Toggle Theme (active: ${curPortalTheme.fullLabel})`);
+    bt.setAttribute('data-active-theme', curPortalTheme.key);
     bt.title = `Theme: ${curPortalTheme.fullLabel}`;
-    bt.append(el('span', `cso-theme-swatch is-${curPortalTheme.key}`), document.createTextNode(` ${curPortalTheme.label} ⌄`));
+    bt.appendChild(headerSvgIcon(resolveEffectiveMode(curPortalTheme.key) === 'dark' ? 'sun' : 'moon'));
     bt.addEventListener('click', e => {
       e.stopPropagation();
       showPopup(bt, PORTAL_THEMES.map(t => [
@@ -671,21 +705,15 @@
       }
 
       const mobWrap = el('div', 'cso-mobile-auth-wrapper');
-      const trigger = el('button', 'cso-auth-trigger');
+      const trigger = el('button', 'cso-auth-trigger cso-mob-icon-btn');
       trigger.type = 'button';
       trigger.id = 'cso-auth-trigger';
       trigger.setAttribute('aria-haspopup', 'true');
       trigger.setAttribute('aria-expanded', 'false');
       trigger.setAttribute('aria-controls', 'cso-auth-menu');
-      trigger.setAttribute('aria-label', 'Account options');
-
-      const mIcon = el('span', 'auth-icon', '👤');
-      mIcon.setAttribute('aria-hidden', 'true');
-      const mLabel = el('span', 'auth-label', formatAccountLabel(activeUser));
-      mLabel.id = 'cso-auth-cand-label';
-      const mArrow = el('span', 'auth-arrow', '▾');
-      mArrow.setAttribute('aria-hidden', 'true');
-      trigger.append(mIcon, mLabel, mArrow);
+      trigger.setAttribute('aria-label', 'Account');
+      trigger.title = 'Account';
+      trigger.appendChild(headerSvgIcon('user'));
 
       const menu = el('div', 'cso-auth-dropdown-menu');
       menu.id = 'cso-auth-menu';
@@ -727,20 +755,15 @@
     desk.append(...createAuthPair('cso-auth-item-link cso-login-link login-btn', 'cso-signup-pill signup-btn'));
 
     const mobWrap = el('div', 'cso-mobile-auth-wrapper');
-    const trigger = el('button', 'cso-auth-trigger');
+    const trigger = el('button', 'cso-auth-trigger cso-mob-icon-btn');
     trigger.type = 'button';
     trigger.id = 'cso-auth-trigger';
     trigger.setAttribute('aria-haspopup', 'true');
     trigger.setAttribute('aria-expanded', 'false');
     trigger.setAttribute('aria-controls', 'cso-auth-menu');
-    trigger.setAttribute('aria-label', 'Account options');
-
-    const mIcon = el('span', 'auth-icon', '👤');
-    mIcon.setAttribute('aria-hidden', 'true');
-    const mLabel = el('span', 'auth-label', 'Account');
-    const mArrow = el('span', 'auth-arrow', '▾');
-    mArrow.setAttribute('aria-hidden', 'true');
-    trigger.append(mIcon, mLabel, mArrow);
+    trigger.setAttribute('aria-label', 'Account');
+    trigger.title = 'Account';
+    trigger.appendChild(headerSvgIcon('user'));
 
     const menu = el('div', 'cso-auth-dropdown-menu');
     menu.id = 'cso-auth-menu';
@@ -1674,15 +1697,14 @@
     navw.replaceChildren();
 
     const bar = el('div', 'cso-nav-bar-container');
-    const mobToggle = el('button', 'cso-nav-mobile');
+    const mobToggle = el('button', 'cso-nav-mobile cso-mob-icon-btn');
     mobToggle.type = 'button';
     mobToggle.id = 'cso-menu-toggle';
     mobToggle.setAttribute('aria-expanded', String(wasDrawerOpen));
     mobToggle.setAttribute('aria-controls', 'cso-nav-items');
-    mobToggle.setAttribute('aria-label', 'Navigation Menu');
-    const ham = el('span', '', '☰');
-    ham.setAttribute('aria-hidden', 'true');
-    mobToggle.append(ham, ' Menu');
+    mobToggle.setAttribute('aria-label', 'Open Navigation Menu');
+    mobToggle.title = 'Open Navigation Menu';
+    mobToggle.appendChild(headerSvgIcon('menu'));
 
     const navSavedBtn = el('button', 'pill cso-ctl-saved cso-nav-saved-pill acc-btn');
     navSavedBtn.id = 'cso-ctl-saved';

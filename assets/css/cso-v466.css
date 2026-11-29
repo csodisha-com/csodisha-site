@@ -642,3 +642,55 @@ footer .w.cso-footer-grid {
     display: none !important;
   }
 }
+
+/* v497: constant 2.25rem icon-only header buttons (Language, Theme, User, Menu) across ALL pages */
+#cso-ctl-lang,
+#cso-ctl-theme,
+#cso-auth-trigger,
+#cso-menu-toggle,
+#cso-mob-lang-btn,
+#cso-mob-theme-btn,
+#cso-header-menu-toggle,
+.cso-mob-icon-btn {
+  width: 2.25rem !important;
+  height: 2.25rem !important;
+  min-width: 2.25rem !important;
+  min-height: 2.25rem !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 0.625rem !important;
+  flex-shrink: 0 !important;
+}
+#cso-ctl-lang svg,
+#cso-ctl-theme svg,
+#cso-auth-trigger svg,
+#cso-menu-toggle svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+  flex-shrink: 0;
+}
+.cso-brand-link {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.45rem !important;
+  min-width: 0 !important;
+  text-decoration: none !important;
+}
+.cso-brand-name {
+  font-weight: 800;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 899px) {
+  .cso-desktop-auth-icon {
+    display: none !important;
+  }
+  .cso-brand-name {
+    font-size: 0.85rem;
+  }
+}
