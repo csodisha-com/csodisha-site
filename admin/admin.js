@@ -502,10 +502,10 @@
       btnId: "navTabSchemes",
       icon: "\uD83C\uDFDB\uFE0F",
       title: "Schemes & Benefits",
-      keywords: "schemes benefits welfare scholarship guides",
+      keywords: "schemes benefits welfare scholarship guides eligibility finder",
       badge: CSOState.schemesCount === null ? "\u2026" : CSOState.schemesCount,
-      isActive: CSOState.activeFolderId === "folder-schemes-benefits" && !CSOState.activeNeuralSection,
-      onClick: function () { CSOState.activeNeuralSection = ""; openSchemesPublishingStudio("articles", ""); }
+      isActive: CSOState.activeNeuralSection === "schemes" || (CSOState.activeFolderId === "folder-schemes-benefits" && !CSOState.activeNeuralSection),
+      onClick: function () { openNeuralSection("schemes", "Website Hubs", "Schemes & Benefits"); }
     })) g2Count++;
     if (addNavItem(g2, {
       btnId: "navTabStudyLibrary",

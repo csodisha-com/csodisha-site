@@ -57,7 +57,19 @@
       ['🏛️ Public Service & Social Impact', '/careers/?pillar=public-impact'],
       ['🌱 Professional Growth & Life Skills', '/careers/?pillar=growth']] },
     { key: 'schemes', full: 'Schemes & Benefits', short: 'Schemes', or: 'ଯୋଜନା ଓ ସୁବିଧା', href: '/schemes/', icon: 'schemes', menu: [
-      ['🏛️ Schemes & Scholarships Guides & Blog', '/schemes/'], ['🧮 Schemes Eligibility Finder (Utilities)', '/utilities/#schemes-finder']] },
+      ['__HEAD__', 'By Welfare Domain'],
+      ['🏛️ All Schemes & Benefits', '/schemes/'],
+      ['👩 Women, Child & Social Welfare', '/schemes/?domain=women-welfare'],
+      ['🎓 Education & Scholarships', '/schemes/?domain=education-scholarships'],
+      ['🌾 Agriculture & Farmers', '/schemes/?domain=agriculture-livelihoods'],
+      ['🏥 Health, Housing & Protection', '/schemes/?domain=health-housing-protection'],
+      ['🚀 Skill, Startup & MSME', '/schemes/?domain=skill-startup-msme'],
+      ['🪪 Citizen Services & e-District', '/schemes/?domain=citizen-services'],
+      ['🇮🇳 Central & National Schemes', '/schemes/?domain=central-govt'],
+      ['__DIV__', ''],
+      ['__HEAD__', 'Interactive Finders'],
+      ['✅ Check Scheme Eligibility', '/schemes/eligibility-checker/'],
+      ['🎓 Odisha Scholarship Finder (AY 2026–27)', '/schemes/scholarship-finder/']] },
     { key: 'study-library', full: 'Study Library', short: 'Library', or: 'ଅଧ୍ୟୟନ ପାଠାଗାର', href: '/study-library/', icon: 'library', menu: [
       ['📚 Study Library Home', '/study-library/'], ['📋 Syllabus', '/study-library/syllabus/'], ['🗂️ Previous Year Questions', '/study-library/pyq/'],
       ['📝 Subject Notes', '/study-library/notes/']] },
@@ -129,9 +141,10 @@
       }
       li.appendChild(a);
       if (it.menu) {
-        var menu = el('div', 'cso-v466-menu' + (it.key === 'careers' ? ' cso-v466-menu--grouped' : ''));
+        var menu = el('div', 'cso-v466-menu' + ((it.key === 'careers' || it.key === 'schemes') ? ' cso-v466-menu--grouped' : ''));
         menu.setAttribute('role', 'menu');
         it.menu.forEach(function (m) {
+          if (m[0] === '__DIV__') { var d = el('div', 'cso-v466-menu-divider'); d.setAttribute('role', 'separator'); menu.appendChild(d); return; }
           if (m[0] === '__HEAD__') { menu.appendChild(el('div', 'cso-v466-menu-sec', m[1])); return; }
           var l = el('a', '', m[0]); l.href = m[1]; l.setAttribute('role', 'menuitem'); menu.appendChild(l);
         });
@@ -167,6 +180,7 @@
         var panel = el('div', 'cso-v466-acc-panel');
         var all = el('a', '', '→ ' + it.full); all.href = it.href; panel.appendChild(all);
         it.menu.forEach(function (m) {
+          if (m[0] === '__DIV__') { var d = el('div', 'cso-v466-menu-divider'); d.setAttribute('role', 'separator'); panel.appendChild(d); return; }
           if (m[0] === '__HEAD__') { panel.appendChild(el('div', 'cso-v466-menu-sec', m[1])); return; }
           var l = el('a', '', m[0]); l.href = m[1]; panel.appendChild(l);
         });

@@ -100,6 +100,24 @@ export const CORE_SEARCH_HUBS = [
     keywords: 'schemes subhadra kalia bsky ration dbt welfare scholarship benefits'
   },
   {
+    id: 'hub:schemes-eligibility-checker',
+    url: '/schemes/eligibility-checker/',
+    title_en: 'Check Scheme Eligibility — Odisha & Central Welfare Checker',
+    title_or: 'ଯୋଜନା ଯୋଗ୍ୟତା ଯାଞ୍ଚ କରନ୍ତୁ',
+    org: 'Govt. of Odisha · Central',
+    district: 'All 30 Odisha Districts',
+    keywords: 'check scheme eligibility finder subhadra cm-kisan gjay mbpy ration income women farmer senior citizen'
+  },
+  {
+    id: 'hub:schemes-scholarship-finder',
+    url: '/schemes/scholarship-finder/',
+    title_en: 'Odisha Scholarship Finder (AY 2026–27) — OSSP & NSP',
+    title_or: 'ଓଡ଼ିଶା ଛାତ୍ରବୃତ୍ତି ଖୋଜାଳି (AY 2026–27)',
+    org: 'OSSP · NSP · Higher Education · ST & SC Dept',
+    district: 'All 30 Odisha Districts',
+    keywords: 'scholarship finder ossp nsp post-matric pre-matric e-medhabruti gssy krushi vidya nidhi nirman shramik sudakshya 2026-27 deadline'
+  },
+  {
     id: 'hub:study-library',
     url: '/study-library/',
     title_en: 'Study Library',

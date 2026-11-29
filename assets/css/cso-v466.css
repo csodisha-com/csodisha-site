@@ -64,6 +64,7 @@ a.cso-hero-kpi { text-decoration: none; color: inherit; }
 .cso-v466-menu--grouped { min-width: 310px; max-height: 80vh; overflow-y: auto; }
 .cso-v466-menu-sec { padding: 8px 12px 4px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--cso-ink-secondary, var(--cso-ink-muted)); border-top: 1px solid var(--cso-border-subtle, var(--cso-border)); margin-top: 4px; }
 .cso-v466-menu-sec:first-child { border-top: 0; margin-top: 0; padding-top: 4px; }
+.cso-v466-menu-divider { height: 1px; background: var(--cso-border-subtle, var(--cso-border)); margin: 6px 8px; }
 
 /* ---- Mobile: slide-over accordion drawer + thumb-first bottom bar ---- */
 .cso-v466-bottombar, .cso-v466-drawer, .cso-v466-scrim { display: none; }

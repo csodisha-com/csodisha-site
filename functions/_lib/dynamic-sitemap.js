@@ -23,6 +23,8 @@ export const CORE_SITEMAP_HUBS = [
   { path: '/careers/', changefreq: 'weekly', priority: '0.85' },
   { path: '/careers/by-qualification/', changefreq: 'weekly', priority: '0.85' },
   { path: '/schemes/', changefreq: 'weekly', priority: '0.85' },
+  { path: '/schemes/eligibility-checker/', changefreq: 'weekly', priority: '0.85' },
+  { path: '/schemes/scholarship-finder/', changefreq: 'weekly', priority: '0.85' },
   { path: '/study-library/', changefreq: 'daily', priority: '0.90' },
   { path: '/study-library/syllabus/', changefreq: 'weekly', priority: '0.85' },
   { path: '/study-library/pyq/', changefreq: 'weekly', priority: '0.85' },

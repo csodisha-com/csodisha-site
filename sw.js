@@ -11,7 +11,7 @@
  *  - Background `sync` event drains the IndexedDB mutation queue
  */
 
-const CACHE_NAME = 'cso-candidate-cache-v475';
+const CACHE_NAME = 'cso-candidate-cache-v476';
 const OFFLINE_STUDY_CACHE = 'cso-offline-study-packs-v1';
 const EXPECTED_CACHES = [CACHE_NAME, OFFLINE_STUDY_CACHE];
 
@@ -27,6 +27,8 @@ const CANDIDATE_TOOLKIT_URLS = [
   '/careers/',
   '/careers/by-qualification/',
   '/schemes/',
+  '/schemes/eligibility-checker/',
+  '/schemes/scholarship-finder/',
   '/study-library/',
   '/study-library/syllabus/',
   '/study-library/pyq/',
@@ -41,28 +43,33 @@ const CANDIDATE_TOOLKIT_URLS = [
   '/about/',
   '/guides/',
   '/current-affairs/',
-  '/assets/style.css?v=20261129v475',
-  '/assets/css/cso-themes.css?v=20261129v475',
-  '/assets/css/cso-v466.css?v=20261129v475',
-  '/assets/css/careers-v475.css?v=20261129v475',
-  '/assets/shared-header.js?v=20261129v475',
-  '/assets/js/cso-nav-v466.js?v=20261129v475',
-  '/assets/js/jobs-v466.js?v=20261129v475',
-  '/assets/js/exam-updates-v474.js?v=20261129v475',
-  '/assets/js/careers-hub-v475.js?v=20261129v475',
-  '/assets/js/career-qualification-v475.js?v=20261129v475',
-  '/assets/js/study-sections-v466.js?v=20261129v475',
-  '/assets/js/age-cutoff-calculator.js?v=20261129v475',
-  '/assets/js/photo-signature-resizer.js?v=20261129v475',
-  '/assets/js/schemes-eligibility-finder.js?v=20261129v475',
-  '/assets/js/scholarship-aid-finder.js?v=20261129v475',
-  '/assets/js/odisha-districts.js?v=20261129v475',
-  '/assets/js/odisha-admin-directory.js?v=20261129v475',
-  '/assets/js/odisha-special-hub.js?v=20261129v475',
-  '/assets/js/odisha-district-filter.js?v=20261129v475',
-  '/assets/js/semantic-search.js?v=20261129v475',
-  '/assets/js/current-affairs-hub.js?v=20261129v475',
-  '/assets/js/ics-calendar-export.js?v=20261129v475'
+  '/assets/style.css?v=20261129v476',
+  '/assets/css/cso-themes.css?v=20261129v476',
+  '/assets/css/cso-v466.css?v=20261129v476',
+  '/assets/css/careers-v475.css?v=20261129v476',
+  '/assets/css/schemes-v476.css?v=20261129v476',
+  '/assets/shared-header.js?v=20261129v476',
+  '/assets/js/cso-nav-v466.js?v=20261129v476',
+  '/assets/js/jobs-v466.js?v=20261129v476',
+  '/assets/js/exam-updates-v474.js?v=20261129v476',
+  '/assets/js/careers-hub-v475.js?v=20261129v476',
+  '/assets/js/career-qualification-v475.js?v=20261129v476',
+  '/assets/js/schemes-hub-v476.js?v=20261129v476',
+  '/assets/js/scheme-eligibility-v476.js?v=20261129v476',
+  '/assets/js/scholarship-finder-v476.js?v=20261129v476',
+  '/assets/js/scheme-reader-v476.js?v=20261129v476',
+  '/assets/js/study-sections-v466.js?v=20261129v476',
+  '/assets/js/age-cutoff-calculator.js?v=20261129v476',
+  '/assets/js/photo-signature-resizer.js?v=20261129v476',
+  '/assets/js/schemes-eligibility-finder.js?v=20261129v476',
+  '/assets/js/scholarship-aid-finder.js?v=20261129v476',
+  '/assets/js/odisha-districts.js?v=20261129v476',
+  '/assets/js/odisha-admin-directory.js?v=20261129v476',
+  '/assets/js/odisha-special-hub.js?v=20261129v476',
+  '/assets/js/odisha-district-filter.js?v=20261129v476',
+  '/assets/js/semantic-search.js?v=20261129v476',
+  '/assets/js/current-affairs-hub.js?v=20261129v476',
+  '/assets/js/ics-calendar-export.js?v=20261129v476'
 ];
 
 // Authenticated, auth & account routes that must NEVER be served from or written to SW HTML cache.

@@ -199,8 +199,8 @@ for (const sec of ['id="aim"', 'id="creator"', 'id="editorial-policy"', 'id="pri
 // 7. SW & ops-sentinel v468 parity + zero deleted JS in sw.js + strict CSP on new JS + v468 footer/jobs polish
 const swSrc = read('sw.js');
 const sentinelSrc = read('functions/_lib/ops-sentinel.js');
-assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v475'"), 'sw.js must use cso-candidate-cache-v475');
-assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v475'"), 'ops-sentinel.js must use cso-candidate-cache-v475');
+assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v476'"), 'sw.js must use cso-candidate-cache-v476');
+assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v476'"), 'ops-sentinel.js must use cso-candidate-cache-v476');
 for (const bad of DELETED_WIDGET_PATTERNS) {
   assert.equal(swSrc.includes(bad), false, `sw.js must not precache deleted asset ${bad}`);
 }
@@ -316,8 +316,76 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const rel of ['careers/index.html', 'careers/by-qualification/index.html']) {
     const h = read(rel);
     assert.equal(/\sstyle="|\son[a-z]+="/i.test(h), false, `${rel} must have zero inline style / on* attributes`);
-    assert.ok(h.includes('?v=20261129v475'), `${rel} must use ?v=20261129v475`);
+    assert.ok(h.includes('?v=20261129v476'), `${rel} must use ?v=20261129v476`);
   }
-  assert.ok(read('sw.js').includes('cso-candidate-cache-v475') && read('functions/_lib/ops-sentinel.js').includes('cso-candidate-cache-v475'), 'SW + ops-sentinel must be v475');
+  assert.ok(read('sw.js').includes('cso-candidate-cache-v476') && read('functions/_lib/ops-sentinel.js').includes('cso-candidate-cache-v476'), 'SW + ops-sentinel must be v476');
+}
+
+// v476: Two-section Schemes & Benefits dropdown + Unstacked /schemes/ + Dedicated Finders (/schemes/eligibility-checker/ & /schemes/scholarship-finder/) + SSR Reader
+{
+  const domainLinks = [
+    '/schemes/',
+    '/schemes/?domain=women-welfare',
+    '/schemes/?domain=education-scholarships',
+    '/schemes/?domain=agriculture-livelihoods',
+    '/schemes/?domain=health-housing-protection',
+    '/schemes/?domain=skill-startup-msme',
+    '/schemes/?domain=citizen-services',
+    '/schemes/?domain=central-govt'
+  ];
+  const finderLinks = ['/schemes/eligibility-checker/', '/schemes/scholarship-finder/'];
+  let checkedSchemesNav = 0;
+  for (const rel of publicHtmlFiles) {
+    const html = read(rel);
+    if (!html.includes('data-nav-key="schemes"')) continue;
+    const seg = html.slice(html.indexOf('data-nav-key="schemes"'), html.indexOf('data-nav-key="study-library"'));
+    assert.ok(seg.includes('By Welfare Domain') && seg.includes('Interactive Finders') && seg.includes('cso-v466-menu-divider'), `${rel} Schemes dropdown must render both sections separated by a divider`);
+    const topPos = seg.indexOf('By Welfare Domain');
+    const divPos = seg.indexOf('cso-v466-menu-divider');
+    const botPos = seg.indexOf('Interactive Finders');
+    assert.ok(topPos < divPos && divPos < botPos, `${rel} Schemes dropdown must place domains on top and Interactive Finders at bottom`);
+    const topSection = seg.slice(topPos, divPos);
+    const botSection = seg.slice(botPos);
+    for (const l of domainLinks) assert.ok(topSection.includes(`href="${l}"`), `${rel} Schemes dropdown top section must link ${l}`);
+    for (const l of finderLinks) assert.ok(botSection.includes(`href="${l}"`), `${rel} Schemes dropdown bottom section must link ${l}`);
+    checkedSchemesNav += 1;
+  }
+  assert.ok(checkedSchemesNav >= 30, `Two-section Schemes dropdown must appear on all public pages (got ${checkedSchemesNav})`);
+  for (const f of ['assets/js/cso-nav-v466.js', 'functions/_lib/ssr-shell.js', 'assets/app.js', 'assets/shared-header.js', 'scripts/templates/v466-chrome-header.part']) {
+    const s = read(f);
+    assert.ok(s.includes('/schemes/eligibility-checker/') && s.includes('/schemes/scholarship-finder/'), `${f} must include both dedicated finder routes`);
+  }
+
+  const schHtml = read('schemes/index.html');
+  assert.ok(schHtml.includes('schemes-hub-v476.js') && schHtml.includes('cso-schemes-hub-root') && schHtml.includes('csoAskBarSlot'), '/schemes/ must be unstacked v476 hub with Ask bar');
+  assert.equal(schHtml.includes('cso-scholarship-aid-finder-root'), false, '/schemes/ must not stack legacy scholarship finder widget');
+  assert.ok(schHtml.includes('/schemes/eligibility-checker/') && schHtml.includes('/schemes/scholarship-finder/'), '/schemes/ must include action pills to both finders');
+
+  const eligHtml = read('schemes/eligibility-checker/index.html');
+  const schFinderHtml = read('schemes/scholarship-finder/index.html');
+  assert.ok(eligHtml.includes('scheme-eligibility-v476.js') && eligHtml.includes('csoAskBarSlot') && eligHtml.includes('/schemes/scholarship-finder/'), '/schemes/eligibility-checker/ must load finder JS, Ask bar & cross-link');
+  assert.ok(schFinderHtml.includes('scholarship-finder-v476.js') && schFinderHtml.includes('csoAskBarSlot') && schFinderHtml.includes('/schemes/eligibility-checker/'), '/schemes/scholarship-finder/ must load finder JS, Ask bar & cross-link');
+  for (const rel of ['schemes/index.html', 'schemes/eligibility-checker/index.html', 'schemes/scholarship-finder/index.html']) {
+    const h = read(rel);
+    assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must have zero inline style / on* attributes`);
+    assert.ok(h.includes('?v=20261129v476'), `${rel} must use ?v=20261129v476`);
+  }
+
+  const schCss = read('assets/css/schemes-v476.css');
+  assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(schCss), false, 'assets/css/schemes-v476.css must use var(--cso-*) tokens with zero hex colors');
+  assert.ok(schCss.includes('max-width: 780px'), 'schemes-v476.css must style 780px distraction-free SSR reader');
+
+  for (const jsRel of ['assets/js/schemes-hub-v476.js', 'assets/js/scheme-eligibility-v476.js', 'assets/js/scholarship-finder-v476.js', 'assets/js/scheme-reader-v476.js']) {
+    const code = read(jsRel);
+    assert.equal(/\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML\s*\(/.test(code), false, `${jsRel} must not use innerHTML/outerHTML/insertAdjacentHTML`);
+    assert.equal(/\.style\.[a-zA-Z]+\s*=/.test(code), false, `${jsRel} must not mutate .style.*`);
+    assert.ok(/[\u0B00-\u0B7F]/.test(code) || jsRel.includes('scheme-reader'), `${jsRel} must support bilingual Odia copy`);
+  }
+
+  const schLib = read('functions/_lib/schemes-hub-v476.js');
+  for (const slug of ['eligibility-checker', 'scholarship-finder', 'women-welfare', 'education-scholarships', 'agriculture-livelihoods', 'health-housing-protection', 'skill-startup-msme', 'citizen-services', 'central-govt']) {
+    assert.ok(schLib.includes(`'${slug}'`), `schemes-hub-v476.js must guard reserved slug '${slug}'`);
+  }
+  assert.ok(schLib.includes('Article') && schLib.includes('FAQPage') && schLib.includes('Interactive Documents Checklist') && schLib.includes('WhatsApp Share') && schLib.includes('Updated •'), 'SSR reader must emit 4-cell key facts, Documents Checklist, Article+FAQPage JSON-LD, WhatsApp Share & Updated badge');
 }
 console.log('✅ test-v466-master-portal.mjs: all assertions passed!');

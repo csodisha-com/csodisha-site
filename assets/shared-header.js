@@ -1052,8 +1052,16 @@
       { slug: 'growth', icon: '🌱', title_en: 'Professional Growth & Life Skills', title_or: 'ବିକାଶ', href: '/careers/?pillar=growth' }
     ],
     schemes: [
-      { slug: 'schemes-guides', icon: '🏛️', title_en: 'Schemes & Scholarships Guides & Blog', title_or: 'ଯୋଜନା ଓ ଛାତ୍ରବୃତ୍ତି ଗାଇଡ୍', href: '/schemes/' },
-      { slug: 'schemes-finder', icon: '🧮', title_en: 'Schemes Eligibility Finder (Utilities)', title_or: 'ଯୋଜନା ଯୋଗ୍ୟତା ଯାଞ୍ଚ (ଉପକରଣ)', href: '/utilities/#schemes-finder' }
+      { slug: 'all-schemes', icon: '🏛️', title_en: 'All Schemes & Benefits', title_or: 'ସମସ୍ତ ଯୋଜନା ଓ ସୁବିଧା', href: '/schemes/' },
+      { slug: 'women-welfare', icon: '👩', title_en: 'Women, Child & Social Welfare', title_or: 'ମହିଳା, ଶିଶୁ ଓ ସାମାଜିକ କଲ୍ୟାଣ', href: '/schemes/?domain=women-welfare' },
+      { slug: 'education-scholarships', icon: '🎓', title_en: 'Education & Scholarships', title_or: 'ଶିକ୍ଷା ଓ ଛାତ୍ରବୃତ୍ତି', href: '/schemes/?domain=education-scholarships' },
+      { slug: 'agriculture-livelihoods', icon: '🌾', title_en: 'Agriculture & Farmers', title_or: 'କୃଷି ଓ କୃଷକ', href: '/schemes/?domain=agriculture-livelihoods' },
+      { slug: 'health-housing-protection', icon: '🏥', title_en: 'Health, Housing & Protection', title_or: 'ସ୍ୱାସ୍ଥ୍ୟ, ଗୃହ ଓ ସୁରକ୍ଷା', href: '/schemes/?domain=health-housing-protection' },
+      { slug: 'skill-startup-msme', icon: '🚀', title_en: 'Skill, Startup & MSME', title_or: 'ଦକ୍ଷତା, ଷ୍ଟାର୍ଟଅପ୍ ଓ MSME', href: '/schemes/?domain=skill-startup-msme' },
+      { slug: 'citizen-services', icon: '🪪', title_en: 'Citizen Services & e-District', title_or: 'ନାଗରିକ ସେବା ଓ ଇ-ଡିଷ୍ଟ୍ରିକ୍ଟ', href: '/schemes/?domain=citizen-services' },
+      { slug: 'central-govt', icon: '🇮🇳', title_en: 'Central & National Schemes', title_or: 'କେନ୍ଦ୍ର ଓ ଜାତୀୟ ଯୋଜନା', href: '/schemes/?domain=central-govt' },
+      { slug: 'eligibility-checker', icon: '✅', title_en: 'Check Scheme Eligibility', title_or: 'ଯୋଜନା ଯୋଗ୍ୟତା ଯାଞ୍ଚ', href: '/schemes/eligibility-checker/' },
+      { slug: 'scholarship-finder', icon: '🎓', title_en: 'Odisha Scholarship Finder (AY 2026–27)', title_or: 'ଓଡ଼ିଶା ଛାତ୍ରବୃତ୍ତି ଖୋଜାଳି (AY 2026–27)', href: '/schemes/scholarship-finder/' }
     ],
     study: [
       { slug: 'study-home', icon: '📚', title_en: 'Study Library Home', title_or: 'ପାଠାଗାର ମୂଳପୃଷ୍ଠା', href: '/study-library/' },

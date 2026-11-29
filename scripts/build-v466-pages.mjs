@@ -8,9 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const V = '20261129v475';
+const V = '20261129v476';
 const header = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-header.part'), 'utf8');
-const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v475');
+const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v476');
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
@@ -292,4 +292,90 @@ write('careers/by-qualification/index.html', page({
   scripts: ['/assets/js/career-qualification-v475.js'],
   main: careersQualMain,
   jsonLd: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Career by Qualification — What Can I Be?', url: 'https://csodisha.com/careers/by-qualification/', isPartOf: { '@type': 'WebSite', name: 'Common Sense Odisha', url: 'https://csodisha.com/' } }
+}));
+
+// ---------------- v476 Unstacked Schemes & Benefits Hub (/schemes/) + Dedicated Finders ----------------
+const schemesHubMain = `<div id="schemes-hub-shell" class="cso-jobs-shell">
+<main id="main-content" class="cso-v466-main">
+  <section id="cso-schemes-hub-root" class="jv-root sh-root" aria-label="Schemes and Benefits Directory">
+    <div class="jv-row1">
+      <div class="jv-row1-head"><h1 class="jv-h1">Schemes &amp; Benefits</h1><span class="jv-count-pill">…</span></div>
+      <div id="csoAskBarSlot" class="jv-row1-ask" data-ask-compact="1"></div>
+    </div>
+    <div class="sh-filter-strip">
+      <div class="sh-domains" role="group" aria-label="Welfare domains"></div>
+      <div class="sh-actions-right">
+        <label class="cso-sr-only" for="shBeneficiary">Beneficiary group</label>
+        <select id="shBeneficiary" class="sh-select" aria-label="Beneficiary group"></select>
+        <a class="sh-cta-pill" href="/schemes/eligibility-checker/">Check Eligibility →</a>
+        <a class="sh-cta-pill sh-cta-pill--alt" href="/schemes/scholarship-finder/">Scholarship Finder →</a>
+      </div>
+    </div>
+    <div class="sh-grid" aria-busy="true"></div>
+  </section>
+</main>
+</div>`;
+write('schemes/index.html', page({
+  title: 'Schemes & Benefits — Odisha State & Central Welfare Directory | Common Sense Odisha',
+  desc: 'Verified Odisha State and Central Government welfare schemes, scholarships, Subhadra Yojana, CM-KISAN, GJAY health cover, eligibility checklists and direct .gov.in portals.',
+  canonical: 'https://csodisha.com/schemes/',
+  bodyAttrs: 'class="cso-portal-page" data-cso-portal="schemes"',
+  css: ['/assets/css/schemes-v476.css'],
+  scripts: ['/assets/js/schemes-hub-v476.js'],
+  main: schemesHubMain,
+  jsonLd: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Schemes & Benefits — Common Sense Odisha', url: 'https://csodisha.com/schemes/', isPartOf: { '@type': 'WebSite', name: 'Common Sense Odisha', url: 'https://csodisha.com/' } }
+}));
+
+const schemeEligMain = `<div id="scheme-elig-shell" class="cso-jobs-shell">
+<main id="main-content" class="cso-v466-main">
+  <section id="cso-scheme-elig-root" class="jv-root se-root" aria-label="Check Scheme Eligibility">
+    <div class="jv-row1">
+      <div class="jv-row1-head"><h1 class="jv-h1">Check Scheme Eligibility</h1><span class="jv-count-pill">…</span></div>
+      <div id="csoAskBarSlot" class="jv-row1-ask" data-ask-compact="1"></div>
+    </div>
+    <nav class="sf-cross-nav" aria-label="Schemes quick links">
+      <a class="sh-cta-pill sh-cta-pill--alt" href="/schemes/">← All Schemes &amp; Benefits</a>
+      <a class="sh-cta-pill" href="/schemes/scholarship-finder/">🎓 Odisha Scholarship Finder (AY 2026–27) →</a>
+    </nav>
+    <div class="sf-controls-panel se-controls"></div>
+    <div class="se-results" aria-live="polite" aria-busy="true"></div>
+  </section>
+</main>
+</div>`;
+write('schemes/eligibility-checker/index.html', page({
+  title: 'Check Scheme Eligibility — Odisha & Central Welfare Checker | Common Sense Odisha',
+  desc: 'Interactive bilingual (EN / ଓଡ଼ିଆ) eligibility checker for Odisha State & Central welfare schemes including Subhadra Yojana, CM-KISAN, GJAY, MBPY, Startup Odisha and PM Surya Ghar.',
+  canonical: 'https://csodisha.com/schemes/eligibility-checker/',
+  bodyAttrs: 'class="cso-portal-page" data-cso-portal="schemes-eligibility"',
+  css: ['/assets/css/schemes-v476.css'],
+  scripts: ['/assets/js/scheme-eligibility-v476.js'],
+  main: schemeEligMain,
+  jsonLd: { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Odisha Scheme Eligibility Checker — Common Sense Odisha', url: 'https://csodisha.com/schemes/eligibility-checker/', applicationCategory: 'GovernmentService', operatingSystem: 'Any' }
+}));
+
+const scholarshipFinderMain = `<div id="scholarship-finder-shell" class="cso-jobs-shell">
+<main id="main-content" class="cso-v466-main">
+  <section id="cso-scholarship-finder-root" class="jv-root sf-root" aria-label="Odisha Scholarship Finder AY 2026-27">
+    <div class="jv-row1">
+      <div class="jv-row1-head"><h1 class="jv-h1">Odisha Scholarship Finder (AY 2026–27)</h1><span class="jv-count-pill">…</span></div>
+      <div id="csoAskBarSlot" class="jv-row1-ask" data-ask-compact="1"></div>
+    </div>
+    <nav class="sf-cross-nav" aria-label="Scholarship finder quick links">
+      <a class="sh-cta-pill sh-cta-pill--alt" href="/schemes/">← All Schemes &amp; Benefits</a>
+      <a class="sh-cta-pill" href="/schemes/eligibility-checker/">✅ Check Scheme Eligibility →</a>
+    </nav>
+    <div class="sf-controls-panel sf-controls"></div>
+    <div class="sf-results" aria-live="polite" aria-busy="true"></div>
+  </section>
+</main>
+</div>`;
+write('schemes/scholarship-finder/index.html', page({
+  title: 'Odisha Scholarship Finder (AY 2026–27) — OSSP & NSP Deadlines | Common Sense Odisha',
+  desc: 'Find eligible Odisha State Scholarship Portal (OSSP) and National Scholarship Portal (NSP) scholarships for AY 2026–27 with bilingual details, .ics deadline reminders and official portals.',
+  canonical: 'https://csodisha.com/schemes/scholarship-finder/',
+  bodyAttrs: 'class="cso-portal-page" data-cso-portal="schemes-scholarship"',
+  css: ['/assets/css/schemes-v476.css'],
+  scripts: ['/assets/js/ics-calendar-export.js', '/assets/js/scholarship-finder-v476.js'],
+  main: scholarshipFinderMain,
+  jsonLd: { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Odisha Scholarship Finder (AY 2026–27) — Common Sense Odisha', url: 'https://csodisha.com/schemes/scholarship-finder/', applicationCategory: 'EducationalApplication', operatingSystem: 'Any' }
 }));

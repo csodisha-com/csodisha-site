@@ -109,6 +109,14 @@ import {
   handleAdminCareerQualificationPathsApi,
   renderCareerDetailPage
 } from './functions/_lib/careers-hub-v475.js';
+import {
+  RESERVED_SCHEME_SLUGS,
+  handlePublicSchemesHubListApi,
+  handlePublicSchemesFinderRulesApi,
+  handleAdminSchemesHubGuidesApi,
+  handleAdminSchemesHubCatalogApi,
+  renderSchemeDetailPage
+} from './functions/_lib/schemes-hub-v476.js';
 import { handlePublicOdishaHubApi } from './functions/api/public/odisha-hub.js';
 import { handlePublicHomepageBlocksApi, handlePublicHomepageBlockClick } from './functions/_lib/homepage-studio.js';
 import {
@@ -615,7 +623,7 @@ async function invalidatePublicEdgeCache(edgeCache, origin) {
     '/api/events/upcoming', '/api/config/public', '/api/events/calendar/odisha-all-exams.ics', '/api/events/calendar/opsc-ossc-osssc-deadlines.ics', '/api/events/calendar/admit-cards-results.ics', '/api/events/calendar/workshops-webinars.ics',
     '/api/public/jobs', '/api/public/jobs/list', '/api/public/jobs/tree', '/api/public/jobs/bootstrap', '/api/public/jobs/article', '/api/public/jobs-hub', '/api/public/exams-hub', '/api/public/scholarships-hub', '/api/public/study-hub', '/api/public/careers-hub', '/api/public/odisha-hub', '/api/public/search-index',
     '/api/public/careers/bootstrap', '/api/public/careers/list', '/api/public/careers/qualification-paths', '/careers/', '/jobs/', '/exams/', '/results/', '/scholarships/', '/study-materials/', '/career-paths/', '/odisha-special/', '/updates/',
-    '/api/public/schemes', '/api/public/schemes/list', '/api/public/schemes/tree', '/api/public/schemes/bootstrap', '/api/public/schemes/article', '/schemes/',
+    '/api/public/schemes', '/api/public/schemes/list', '/api/public/schemes/tree', '/api/public/schemes/bootstrap', '/api/public/schemes/article', '/api/public/schemes-hub/list', '/api/public/schemes-hub/finder-rules', '/schemes/', '/schemes/eligibility-checker/', '/schemes/scholarship-finder/',
     '/api/public/study', '/api/public/study/tree', '/api/public/study/bootstrap', '/api/public/study/article', '/api/public/study-library/bootstrap', '/api/public/study-library/list', '/study-library/',
     '/api/public/community/tree', '/api/public/community/posts', '/api/public/community/list', '/api/public/community/bootstrap', '/api/public/community/post', '/community/', '/student-dashboard/',
     '/api/public/guides', '/guides/',
@@ -710,6 +718,15 @@ export default {
         } catch (err) {
           adminRes = careersHubErrorResponse(err);
         }
+      } else if (pathname === '/api/admin/schemes-hub' || pathname.startsWith('/api/admin/schemes-hub/')) {
+        try {
+          const shSub = pathname.replace(/^\/api\/admin\/schemes-hub\/?/, '');
+          adminRes = /^catalog(?:\/|$)/.test(shSub)
+            ? await handleAdminSchemesHubCatalogApi(request, env, ctx, shSub.replace(/^catalog\/?/, ''))
+            : await handleAdminSchemesHubGuidesApi(request, env, ctx, shSub.replace(/^guides\/?/, ''));
+        } catch (err) {
+          adminRes = careersHubErrorResponse(err);
+        }
       } else if (pathname === '/api/admin/exam-updates' || pathname.startsWith('/api/admin/exam-updates/')) {
         const sub = pathname.replace(/^\/api\/admin\/exam-updates\/?/, '');
         adminRes = await handleAdminExamUpdatesApi(request, env, ctx, sub);
@@ -722,7 +739,7 @@ export default {
           invalidateAllPublicCaches(request),
           invalidatePublicEdgeCache(edgeCache, url.origin)
         ]);
-        if (/^\/api\/admin\/(jobs|schemes|study|careers|careers-hub)(?:\/|$)/.test(pathname) && ctx && typeof ctx.waitUntil === 'function') {
+        if (/^\/api\/admin\/(jobs|schemes|schemes-hub|study|careers|careers-hub)(?:\/|$)/.test(pathname) && ctx && typeof ctx.waitUntil === 'function') {
           ctx.waitUntil(reindexPublishedContent(env, { limit: 4, actorId: 'auto_publish_hook' }).catch(() => {}));
         }
       }
@@ -1313,6 +1330,12 @@ export default {
         recordPublicCachePut(edgeCache, request, schemesMapRes, ctx);
       }
       return schemesMapRes;
+    }
+    if (pathname === '/api/public/schemes-hub/list' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicSchemesHubListApi(request, env), PUBLIC_LIST_EDGE_CACHE_CONTROL);
+    }
+    if (pathname === '/api/public/schemes-hub/finder-rules' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicSchemesFinderRulesApi(request, env));
     }
     if (pathname === '/api/public/schemes/bootstrap' && (request.method === 'GET' || request.method === 'HEAD')) {
       return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicSchemesBootstrapApi(request, env));
@@ -1952,69 +1975,43 @@ export default {
       }
       if (jobsRes) return jobsRes;
     }
-    if (pathname.startsWith('/schemes/')) {
+    if (pathname.startsWith('/schemes/') && !pathname.startsWith('/schemes/assets/')) {
       const sRest = pathname.replace(/^\/schemes\//, '').replace(/\/+$/, '');
+      const sRestLower = (() => { try { return decodeURIComponent(sRest).toLowerCase(); } catch { return sRest.toLowerCase(); } })();
       const sQuerySlug = (url.searchParams.get('slug') || '').trim();
-      const schemeArticleSlug = (sRest && !sRest.includes('/') && !/\.[a-z0-9]{2,5}$/i.test(sRest) && sRest !== 'index.html')
-        ? decodeURIComponent(sRest)
-        : ((pathname === '/schemes/' || pathname === '/schemes/index.html') && sQuerySlug ? sQuerySlug : '');
 
-      if (schemeArticleSlug && env.DB && env.ASSETS) {
-        try {
-          const sRow = await env.DB.prepare(
-            `SELECT * FROM scheme_articles WHERE slug = ? AND is_published = 1 LIMIT 1`
-          ).bind(schemeArticleSlug).first();
-          if (sRow) {
-            const shellRes = await env.ASSETS.fetch(new Request(new URL('/schemes/index.html', url.origin)));
-            if (shellRes.ok) {
-              const baseHtml = await shellRes.text();
-              const origin = url.origin || 'https://csodisha.com';
-              const canonical = `${origin}/schemes/${encodeURIComponent(sRow.slug)}`;
-              const ogImage = toAbsoluteHttpsUrl(sRow.cover_image_url, origin) || `${origin}/assets/img/cso-logo-400.webp`;
-              const jsonLdBlocks = buildSchemeDetailJsonLdBlocks(sRow, origin);
-              const ssrFallbackArticle = buildSchemeSsrFallbackArticleHtml(sRow, origin);
-              let hydratedHtml = injectJsonLdAndMetaIntoHtml(baseHtml, {
-                title: sRow.title_en,
-                description: sRow.summary_en || sRow.benefit_headline || '',
-                body: sRow.article_body_en || '',
-                canonical,
-                ogImage,
-                ogType: 'article',
-                publishedTime: sRow.published_at || sRow.updated_at || '',
-                modifiedTime: sRow.updated_at || sRow.published_at || '',
-                origin,
-                jsonLdBlocks
-              }).replace(
-                /<body\s+class="cso-portal-page"\s+data-cso-portal="schemes">/i,
-                '<body class="cso-portal-page" data-cso-portal="schemes" data-cso-scheme-detail="1">'
-              );
-              const schemePortalRootRe = /<section\s+id="cso-schemes-portal-root"\s+class="cso-schemes-portal-root"\s+aria-label="Live Schemes Publishing Portal">[\s\S]*?cso-portal-skeleton[\s\S]*?<\/div>\s*<\/div>\s*<\/div>\s*<\/section>/i;
-              if (schemePortalRootRe.test(hydratedHtml)) {
-                hydratedHtml = hydratedHtml.replace(
-                  schemePortalRootRe,
-                  `<section id="cso-schemes-portal-root" class="cso-schemes-portal-root" aria-label="Live Schemes Publishing Portal">\n${ssrFallbackArticle}\n      </section>`
-                );
-              }
-              return new Response(hydratedHtml, {
-                status: 200,
-                headers: {
-                  'Content-Type': 'text/html; charset=utf-8',
-                  'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=60'
-                }
-              });
-            }
+      // v476 reserved-slug protection: dedicated finders serve static HTML; domain slugs redirect to /schemes/?domain=<slug>
+      if (sRest && !sRest.includes('/') && RESERVED_SCHEME_SLUGS.includes(sRestLower)) {
+        if (sRestLower === 'eligibility-checker' || sRestLower === 'scholarship-finder') {
+          if (!pathname.endsWith('/')) {
+            return Response.redirect(new URL(`/schemes/${sRestLower}/`, url.origin).toString(), 301);
           }
-        } catch { /* fall through to legacy schemes directory / SPA redirect */ }
-      }
+          // Let env.ASSETS serve /schemes/<finder>/index.html directly
+        } else {
+          const domDest = new URL('/schemes/', url.origin);
+          domDest.searchParams.set('domain', sRestLower);
+          return Response.redirect(domDest.toString(), 302);
+        }
+      } else {
+        const schemeArticleSlug = (sRest && !sRest.includes('/') && !/\.[a-z0-9]{2,5}$/i.test(sRest) && sRest !== 'index.html')
+          ? decodeURIComponent(sRest)
+          : ((pathname === '/schemes/' || pathname === '/schemes/index.html') && sQuerySlug ? sQuerySlug : '');
 
-      const schemesRes = await handlePublicSchemesRoute(request, env, pathname);
-      if (schemesRes && schemesRes.status !== 404) return schemesRes;
-      if (sRest && !sRest.includes('/') && !/\.[a-z0-9]{2,5}$/i.test(sRest) && sRest !== 'index.html') {
-        const dest = new URL('/schemes/', url.origin);
-        dest.searchParams.set('slug', decodeURIComponent(sRest));
-        return Response.redirect(dest.toString(), 302);
+        if (schemeArticleSlug && !RESERVED_SCHEME_SLUGS.includes(schemeArticleSlug.toLowerCase()) && env.DB && (request.method === 'GET' || request.method === 'HEAD')) {
+          try {
+            const v476Reader = await renderSchemeDetailPage(request, env, schemeArticleSlug);
+            if (v476Reader) return v476Reader;
+          } catch { /* fall through */ }
+        }
+
+        if (sRest && !sRest.includes('/') && !/\.[a-z0-9]{2,5}$/i.test(sRest) && sRest !== 'index.html') {
+          const schemesRes = await handlePublicSchemesRoute(request, env, pathname);
+          if (schemesRes && schemesRes.status !== 404) return schemesRes;
+          const dest = new URL('/schemes/', url.origin);
+          dest.searchParams.set('slug', decodeURIComponent(sRest));
+          return Response.redirect(dest.toString(), 302);
+        }
       }
-      if (schemesRes) return schemesRes;
     }
     if (pathname.startsWith('/careers/') && !pathname.startsWith('/careers/assets/')) {
       const cRest = pathname.replace(/^\/careers\//, '').replace(/\/+$/, '');

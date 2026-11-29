@@ -1658,9 +1658,585 @@
     loadBlogs().then(draw);
   }
 
+  // =========================================================================
+  // v476: #6 SCHEMES & BENEFITS STUDIO (2-Tab Workspace: Verified Scheme Guides + Directory Catalog & Finder Rules)
+  // =========================================================================
+  var SCHEMES_API = '/api/admin/schemes-hub';
+  var RESERVED_SCHEME_SLUGS = [
+    'eligibility-checker', 'scholarship-finder',
+    'women-welfare', 'education-scholarships', 'agriculture-livelihoods',
+    'health-housing-protection', 'skill-startup-msme', 'citizen-services', 'central-govt'
+  ];
+  var SCHEME_DOMAINS = [
+    ['women-welfare', '👩 Women, Child & Social Welfare'],
+    ['education-scholarships', '🎓 Education & Scholarships'],
+    ['agriculture-livelihoods', '🌾 Agriculture & Farmers'],
+    ['health-housing-protection', '🏥 Health, Housing & Protection'],
+    ['skill-startup-msme', '🚀 Skill, Startup & MSME'],
+    ['citizen-services', '🪪 Citizen Services & e-District'],
+    ['central-govt', '🇮🇳 Central & National Schemes']
+  ];
+  var SCHEME_BENEFICIARIES = [
+    ['all-citizens', 'All Citizens'],
+    ['students', 'Students'],
+    ['women', 'Women'],
+    ['farmers', 'Farmers'],
+    ['senior-pwbd', 'Senior Citizens / PwBD'],
+    ['entrepreneurs', 'Entrepreneurs']
+  ];
+  var SCHEME_GOVT_LEVELS = [
+    ['state', 'Odisha State'],
+    ['central', 'Central Govt'],
+    ['joint', 'State + Central']
+  ];
+
+  function renderSchemesStudio(root, headerActions, initialOpt) {
+    if (!root) return;
+    var st = {
+      mainTab: 'guides',
+      trashMode: false,
+      domainFilter: '',
+      typeFilter: '',
+      searchQ: '',
+      guides: [],
+      catalog: [],
+      directoryCount: 0,
+      editingGuide: null,
+      editingRule: null,
+      dirty: false
+    };
+    attachUnsavedGuard(function () { return st.dirty; });
+
+    function newGuideDraft() {
+      return {
+        id: null, slug: '', title_en: '', title_or: '', summary_en: '', summary_or: '',
+        department_en: '', department_or: '',
+        scheme_domain: 'women-welfare', govt_level: 'state', beneficiary_group: 'all-citizens',
+        benefit_summary_en: '', benefit_summary_or: '',
+        income_ceiling_en: '', income_ceiling_or: '',
+        application_window_en: '', application_window_or: '',
+        target_beneficiaries: '', last_date: '', official_apply_url: '',
+        article_body_en: '', article_body_or: '',
+        docs_checklist: ['Aadhaar Card (e-KYC enabled)', 'Odisha Resident / Domicile Certificate', 'Annual Family Income Certificate', 'Aadhaar-Seeded DBT Bank Passbook'],
+        faqs: [], corrigendum: { updated_date: '', note_en: '' },
+        is_featured: 0, is_published: 1
+      };
+    }
+
+    function newRuleDraft() {
+      return {
+        id: null, finder_type: st.typeFilter === 'scholarship' ? 'scholarship' : 'eligibility',
+        rule_code: '', scheme_slug: '', domain_key: 'women-welfare', govt_level: 'state',
+        beneficiary_group: 'all-citizens', social_categories: 'all', course_levels: 'all',
+        max_income_inr: '', min_age: '', max_age: '',
+        title_en: '', title_or: '', benefit_en: '', benefit_or: '',
+        eligibility_en: '', eligibility_or: '', deadline_iso: '',
+        window_label_en: '', window_label_or: '', official_url: '',
+        stackable_note: '', academic_year: 'AY 2026-27', sort_order: 0, status: 'published'
+      };
+    }
+
+    function openSchemePreviewModal(d) {
+      var tab = 'card';
+      var bd = el('div', 'cs-modal-backdrop');
+      var dlg = el('div', 'cs-modal');
+      dlg.setAttribute('role', 'dialog');
+      dlg.setAttribute('aria-modal', 'true');
+      var hd = el('div', 'cs-card-head');
+      hd.appendChild(el('h3', '', 'Live Preview — /schemes/' + (d.slug || '<slug>')));
+      hd.appendChild(btn('Close', 'cs-btn cs-btn--xs', function () { bd.remove(); }));
+      var tabsBar = el('div', 'cs-tabs');
+      var body = el('div', 'cs-modal-body');
+
+      function paint() {
+        clear(tabsBar); clear(body);
+        [['card', 'Card View'], ['reader', 'Full Reader'], ['docs', 'Documents Checklist']].forEach(function (t) {
+          tabsBar.appendChild(btn(t[1], 'cs-tab' + (tab === t[0] ? ' is-active' : ''), function () { tab = t[0]; paint(); }));
+        });
+        if (tab === 'card') {
+          var pv = card(d.title_en || 'Untitled Scheme Guide', (d.scheme_domain || 'women-welfare') + ' · ' + (d.govt_level || 'state') + (d.title_or ? ' · EN + ଓଡ଼ିଆ' : ' · EN'));
+          if (d.title_or) pv.appendChild(el('p', 'cs-muted', d.title_or));
+          pv.appendChild(el('p', '', d.summary_en || 'Summary preview…'));
+          pv.appendChild(el('p', 'cs-muted', 'Benefit: ' + (d.benefit_summary_en || '—') + ' · Income Ceiling: ' + (d.income_ceiling_en || '—')));
+          body.appendChild(pv);
+        } else if (tab === 'reader') {
+          var rCard = card(d.title_en || 'Untitled Scheme Guide', '780px SSR Reader Preview');
+          rCard.appendChild(el('p', 'cs-muted', '4-Cell Key Facts: Benefit = ' + (d.benefit_summary_en || '—') + ' | Income = ' + (d.income_ceiling_en || '—') + ' | Beneficiary = ' + (d.target_beneficiaries || d.beneficiary_group || '—') + ' | Window = ' + (d.application_window_en || '—')));
+          if (d.corrigendum && d.corrigendum.updated_date) {
+            rCard.appendChild(el('p', 'cs-pill cs-pill--warn', 'Updated • ' + d.corrigendum.updated_date + (d.corrigendum.note_en ? ' — ' + d.corrigendum.note_en : '')));
+          }
+          rCard.appendChild(el('p', '', d.article_body_en || d.summary_en || 'Article body preview…'));
+          if (d.article_body_or) rCard.appendChild(el('p', 'cs-muted', d.article_body_or));
+          body.appendChild(rCard);
+        } else {
+          var dCard = card('Interactive Documents Checklist Preview', 'Visitors can tick off documents locally on /schemes/' + (d.slug || '<slug>'));
+          var docs = Array.isArray(d.docs_checklist) ? d.docs_checklist : [];
+          if (!docs.length) dCard.appendChild(el('p', 'cs-muted', 'No checklist items added yet.'));
+          docs.forEach(function (docTxt) {
+            var row = el('div', 'cs-radar-row');
+            row.appendChild(el('span', '', '☐ ' + String(docTxt)));
+            dCard.appendChild(row);
+          });
+          body.appendChild(dCard);
+        }
+      }
+      paint();
+      dlg.append(hd, tabsBar, body);
+      bd.appendChild(dlg);
+      document.body.appendChild(bd);
+    }
+
+    async function loadGuides() {
+      var qs = new URLSearchParams();
+      if (st.trashMode) qs.set('trash', '1');
+      if (st.domainFilter) qs.set('domain', st.domainFilter);
+      if (st.searchQ) qs.set('q', st.searchQ);
+      var res = await api(SCHEMES_API + '/guides' + (qs.toString() ? '?' + qs.toString() : '')).catch(function () { return { items: [] }; });
+      st.guides = (res && Array.isArray(res.items)) ? res.items : [];
+    }
+
+    async function loadCatalog() {
+      var qs = new URLSearchParams();
+      if (st.trashMode) qs.set('trash', '1');
+      if (st.typeFilter) qs.set('type', st.typeFilter);
+      if (st.domainFilter) qs.set('domain', st.domainFilter);
+      if (st.searchQ) qs.set('q', st.searchQ);
+      var res = await api(SCHEMES_API + '/catalog' + (qs.toString() ? '?' + qs.toString() : '')).catch(function () { return { items: [] }; });
+      st.catalog = (res && Array.isArray(res.items)) ? res.items : [];
+      st.directoryCount = Number((res && res.directory_items_count) || 0);
+    }
+
+    function field(lbl, ctrl) {
+      var w = el('label', 'cs-field');
+      w.appendChild(el('span', 'cs-muted', lbl));
+      w.appendChild(ctrl);
+      return w;
+    }
+
+    function drawGuideComposer(host) {
+      var d = st.editingGuide;
+      var draftKey = 'schemes_guide_' + (d.id || 'new');
+      var recovered = !d.id ? loadLocalDraft(draftKey) : null;
+      var c = card(d.id ? 'Edit Verified Scheme Guide' : 'New Verified Scheme Guide', '/schemes/' + (d.slug || '<slug>'));
+      if (recovered && !d._recoveredApplied && !d.title_en) {
+        var bar = el('div', 'cs-radar-row');
+        bar.appendChild(el('span', '', 'Unsaved auto-saved draft found for this scheme guide.'));
+        var rActs = el('div', 'cs-radar-actions');
+        rActs.appendChild(btn('Restore Draft', 'cs-btn cs-btn--xs is-primary', function () {
+          Object.assign(d, recovered, { _recoveredApplied: true });
+          draw();
+        }));
+        rActs.appendChild(btn('Discard', 'cs-btn cs-btn--xs', function () {
+          clearLocalDraft(draftKey);
+          d._recoveredApplied = true;
+          draw();
+        }));
+        bar.appendChild(rActs);
+        c.appendChild(bar);
+      }
+
+      var grid = el('div', 'cs-filters');
+      function txt(ph, key, isTa) {
+        var inp = el(isTa ? 'textarea' : 'input', isTa ? 'cs-textarea' : 'cs-input');
+        inp.placeholder = ph;
+        inp.value = d[key] || '';
+        inp.addEventListener('input', function () {
+          d[key] = inp.value;
+          st.dirty = true;
+          saveLocalDraft(draftKey, d);
+        });
+        return inp;
+      }
+
+      var selDom = el('select', 'cs-select');
+      SCHEME_DOMAINS.forEach(function (dm) { selDom.appendChild(new Option(dm[1], dm[0])); });
+      selDom.value = d.scheme_domain || 'women-welfare';
+      selDom.addEventListener('change', function () { d.scheme_domain = selDom.value; st.dirty = true; saveLocalDraft(draftKey, d); });
+
+      var selGovt = el('select', 'cs-select');
+      SCHEME_GOVT_LEVELS.forEach(function (g) { selGovt.appendChild(new Option(g[1], g[0])); });
+      selGovt.value = d.govt_level || 'state';
+      selGovt.addEventListener('change', function () { d.govt_level = selGovt.value; st.dirty = true; saveLocalDraft(draftKey, d); });
+
+      var selBen = el('select', 'cs-select');
+      SCHEME_BENEFICIARIES.forEach(function (b) { selBen.appendChild(new Option(b[1], b[0])); });
+      selBen.value = d.beneficiary_group || 'all-citizens';
+      selBen.addEventListener('change', function () { d.beneficiary_group = selBen.value; st.dirty = true; saveLocalDraft(draftKey, d); });
+
+      var selPub = el('select', 'cs-select');
+      selPub.appendChild(new Option('Published (Live)', '1'));
+      selPub.appendChild(new Option('Draft (Hidden)', '0'));
+      selPub.value = Number(d.is_published) ? '1' : '0';
+      selPub.addEventListener('change', function () { d.is_published = selPub.value === '1' ? 1 : 0; st.dirty = true; });
+
+      var docsArea = el('textarea', 'cs-textarea');
+      docsArea.placeholder = 'One document per line (e.g. Aadhaar Card, Income Certificate, DBT Bank Passbook)';
+      docsArea.value = (Array.isArray(d.docs_checklist) ? d.docs_checklist : []).map(function (x) { return typeof x === 'string' ? x : (x.label || x.name || ''); }).filter(Boolean).join('\n');
+      docsArea.addEventListener('input', function () {
+        d.docs_checklist = docsArea.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+        st.dirty = true; saveLocalDraft(draftKey, d);
+      });
+
+      var faqArea = el('textarea', 'cs-textarea');
+      faqArea.placeholder = 'One FAQ per line: Question | Answer';
+      faqArea.value = (Array.isArray(d.faqs) ? d.faqs : []).map(function (f) { return (f.q || f.question || '') + ' | ' + (f.a || f.answer || ''); }).filter(function (s) { return s.trim() !== '|'; }).join('\n');
+      faqArea.addEventListener('input', function () {
+        d.faqs = faqArea.value.split('\n').map(function (line) {
+          var idx = line.indexOf('|');
+          if (idx === -1) return null;
+          return { q: line.slice(0, idx).trim(), a: line.slice(idx + 1).trim() };
+        }).filter(function (x) { return x && x.q && x.a; });
+        st.dirty = true; saveLocalDraft(draftKey, d);
+      });
+
+      var corrDate = el('input', 'cs-input');
+      corrDate.placeholder = 'YYYY-MM-DD (Corrigendum / Extension Date)';
+      corrDate.value = (d.corrigendum && d.corrigendum.updated_date) || '';
+      corrDate.addEventListener('input', function () {
+        d.corrigendum = Object.assign({}, d.corrigendum || {}, { updated_date: corrDate.value.trim() });
+        st.dirty = true; saveLocalDraft(draftKey, d);
+      });
+      var corrNote = el('input', 'cs-input');
+      corrNote.placeholder = 'Extension / Corrigendum badge note (optional)';
+      corrNote.value = (d.corrigendum && d.corrigendum.note_en) || '';
+      corrNote.addEventListener('input', function () {
+        d.corrigendum = Object.assign({}, d.corrigendum || {}, { note_en: corrNote.value.trim() });
+        st.dirty = true; saveLocalDraft(draftKey, d);
+      });
+
+      grid.append(
+        bilingualCompletenessPill(d.title_en, d.title_or),
+        field('Welfare Domain', selDom),
+        field('Govt Level (State / Central / Joint)', selGovt),
+        field('Beneficiary Group', selBen),
+        field('Status', selPub),
+        field('URL Slug (Reserved-slug guarded)', txt('subhadra-yojana-odisha-women-dbt', 'slug')),
+        field('Title EN *', txt('Scheme Title (English) *', 'title_en')),
+        field('Title ଓଡ଼ିଆ', txt('ଯୋଜନାର ନାମ (ଓଡ଼ିଆ)', 'title_or')),
+        field('Financial Benefit EN', txt('e.g. ₹10,000 / year DBT', 'benefit_summary_en')),
+        field('Financial Benefit ଓଡ଼ିଆ', txt('ଆର୍ଥିକ ସହାୟତା (ଓଡ଼ିଆ)', 'benefit_summary_or')),
+        field('Income Ceiling EN', txt('e.g. Up to ₹2.50 Lakh / year', 'income_ceiling_en')),
+        field('Income Ceiling ଓଡ଼ିଆ', txt('ବାର୍ଷିକ ଆୟ ସୀମା (ଓଡ଼ିଆ)', 'income_ceiling_or')),
+        field('Application Window EN', txt('e.g. Open Year-Round / Apply by 31 Dec 2026', 'application_window_en')),
+        field('Application Window ଓଡ଼ିଆ', txt('ଆବେଦନ ଅବଧି (ଓଡ଼ିଆ)', 'application_window_or')),
+        field('Official Portal URL (.gov.in)', txt('https://subhadra.odisha.gov.in/', 'official_apply_url')),
+        field('Last Date (ISO, optional for .ics)', txt('2026-12-31', 'last_date')),
+        field('Corrigendum / Extension Date (Updated • Date)', corrDate),
+        field('Corrigendum / Extension Note', corrNote),
+        field('Summary EN', txt('Concise 2-line scheme summary (EN)', 'summary_en', true)),
+        field('Summary ଓଡ଼ିଆ', txt('ସଂକ୍ଷିପ୍ତ ସାରାଂଶ (ଓଡ଼ିଆ)', 'summary_or', true)),
+        field('Full Guide Sections EN', txt('Detailed eligibility, benefits & steps (EN)', 'article_body_en', true)),
+        field('Full Guide Sections ଓଡ଼ିଆ', txt('ସମ୍ପୂର୍ଣ୍ଣ ବିବରଣୀ (ଓଡ଼ିଆ)', 'article_body_or', true)),
+        field('Documents Checklist (1 per line)', docsArea),
+        field('FAQ Pairs (Question | Answer per line)', faqArea)
+      );
+      c.appendChild(grid);
+
+      var acts = el('div', 'cs-filters');
+      acts.appendChild(btn('← Back', 'cs-btn', function () { st.editingGuide = null; st.dirty = false; draw(); }));
+      acts.appendChild(btn('👁 3-Tab Live Preview', 'cs-btn', function () { openSchemePreviewModal(d); }));
+      if (d.id) {
+        acts.appendChild(btn('🕒 Revisions (Last 5)', 'cs-btn', async function () {
+          var rRes = await api(SCHEMES_API + '/guides/' + encodeURIComponent(d.id) + '/revisions').catch(function () { return { revisions: [] }; });
+          var bd = el('div', 'cs-modal-backdrop');
+          var dlg = el('div', 'cs-modal');
+          dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true');
+          var hd = el('div', 'cs-card-head');
+          hd.appendChild(el('h3', '', 'Last-5 Revision Rollback'));
+          hd.appendChild(btn('Close', 'cs-btn cs-btn--xs', function () { bd.remove(); }));
+          var mb = el('div', 'cs-modal-body');
+          var revs = (rRes && rRes.revisions) || [];
+          if (!revs.length) mb.appendChild(el('p', 'cs-muted', 'No previous revisions saved yet.'));
+          revs.forEach(function (rv) {
+            var row = el('div', 'cs-radar-row');
+            var info = el('div');
+            info.appendChild(el('strong', '', 'v' + rv.version_no + ' — ' + (rv.title || 'Snapshot')));
+            info.appendChild(el('div', 'cs-muted', (rv.edited_by || 'admin') + ' · ' + (rv.created_at || '')));
+            row.append(info, btn('Rollback ↺', 'cs-btn cs-btn--xs is-primary', async function () {
+              await api(SCHEMES_API + '/guides/' + encodeURIComponent(d.id) + '/rollback', { method: 'POST', body: { revision_id: rv.id } });
+              toast('Rolled back to v' + rv.version_no + '.', 'emerald');
+              bd.remove();
+              st.editingGuide = null; st.dirty = false;
+              await loadGuides(); draw();
+            }));
+            mb.appendChild(row);
+          });
+          dlg.append(hd, mb); bd.appendChild(dlg); document.body.appendChild(bd);
+        }));
+      }
+      acts.appendChild(btn('Save Scheme Guide ✓', 'cs-btn is-primary', async function () {
+        if (!String(d.title_en || '').trim()) { toast('Scheme English title is required.', 'rose'); return; }
+        var slugClean = String(d.slug || '').trim().toLowerCase();
+        if (slugClean && RESERVED_SCHEME_SLUGS.indexOf(slugClean) !== -1) {
+          toast('Slug "' + slugClean + '" is reserved for a Schemes Hub route.', 'rose');
+          return;
+        }
+        var payload = {
+          slug: d.slug || '',
+          title_en: d.title_en, title_or: d.title_or || '',
+          summary_en: d.summary_en || '', summary_or: d.summary_or || '',
+          department_en: d.department_en || '', department_or: d.department_or || '',
+          scheme_domain: d.scheme_domain || 'women-welfare',
+          govt_level: d.govt_level || 'state',
+          beneficiary_group: d.beneficiary_group || 'all-citizens',
+          benefit_summary_en: d.benefit_summary_en || '', benefit_summary_or: d.benefit_summary_or || '',
+          income_ceiling_en: d.income_ceiling_en || '', income_ceiling_or: d.income_ceiling_or || '',
+          application_window_en: d.application_window_en || '', application_window_or: d.application_window_or || '',
+          target_beneficiaries: d.target_beneficiaries || '',
+          last_date: d.last_date || '', official_apply_url: d.official_apply_url || '',
+          article_body_en: d.article_body_en || '', article_body_or: d.article_body_or || '',
+          docs_checklist: Array.isArray(d.docs_checklist) ? d.docs_checklist : [],
+          faqs: Array.isArray(d.faqs) ? d.faqs : [],
+          corrigendum: d.corrigendum || {},
+          is_featured: Number(d.is_featured || 0),
+          is_published: Number(d.is_published) ? 1 : 0
+        };
+        await api(SCHEMES_API + '/guides' + (d.id ? '/' + encodeURIComponent(d.id) : ''), { method: d.id ? 'PUT' : 'POST', body: payload });
+        clearLocalDraft(draftKey);
+        st.dirty = false; st.editingGuide = null;
+        toast('Verified scheme guide saved & edge caches purged.', 'emerald');
+        await loadGuides(); draw();
+      }));
+      c.appendChild(acts);
+      host.appendChild(c);
+    }
+
+    function drawRuleComposer(host) {
+      var r = st.editingRule;
+      var c = card(r.id ? 'Edit Finder Rule / Scholarship Deadline' : 'New Finder Rule / Scholarship Deadline', 'Powers /schemes/eligibility-checker/ & /schemes/scholarship-finder/');
+      var grid = el('div', 'cs-filters');
+      function txt(ph, key, isTa) {
+        var inp = el(isTa ? 'textarea' : 'input', isTa ? 'cs-textarea' : 'cs-input');
+        inp.placeholder = ph;
+        inp.value = r[key] == null ? '' : String(r[key]);
+        inp.addEventListener('input', function () { r[key] = inp.value; st.dirty = true; });
+        return inp;
+      }
+      var selType = el('select', 'cs-select');
+      selType.appendChild(new Option('Eligibility Checker Rule', 'eligibility'));
+      selType.appendChild(new Option('AY 2026–27 Scholarship Finder Rule', 'scholarship'));
+      selType.value = r.finder_type || 'eligibility';
+      selType.addEventListener('change', function () { r.finder_type = selType.value; st.dirty = true; });
+
+      var selDom = el('select', 'cs-select');
+      SCHEME_DOMAINS.forEach(function (dm) { selDom.appendChild(new Option(dm[1], dm[0])); });
+      selDom.value = r.domain_key || 'women-welfare';
+      selDom.addEventListener('change', function () { r.domain_key = selDom.value; st.dirty = true; });
+
+      var selGovt = el('select', 'cs-select');
+      SCHEME_GOVT_LEVELS.forEach(function (g) { selGovt.appendChild(new Option(g[1], g[0])); });
+      selGovt.value = r.govt_level || 'state';
+      selGovt.addEventListener('change', function () { r.govt_level = selGovt.value; st.dirty = true; });
+
+      var selBen = el('select', 'cs-select');
+      SCHEME_BENEFICIARIES.forEach(function (b) { selBen.appendChild(new Option(b[1], b[0])); });
+      selBen.value = r.beneficiary_group || 'all-citizens';
+      selBen.addEventListener('change', function () { r.beneficiary_group = selBen.value; st.dirty = true; });
+
+      var selStat = el('select', 'cs-select');
+      selStat.appendChild(new Option('Published', 'published'));
+      selStat.appendChild(new Option('Draft', 'draft'));
+      selStat.value = r.status || 'published';
+      selStat.addEventListener('change', function () { r.status = selStat.value; st.dirty = true; });
+
+      grid.append(
+        bilingualCompletenessPill(r.title_en, r.title_or),
+        field('Finder Tool', selType), field('Welfare Domain', selDom),
+        field('Govt Level', selGovt), field('Beneficiary Group', selBen),
+        field('Linked /schemes/<slug> Guide', txt('e.g. scholarship-odisha-post-matric', 'scheme_slug')),
+        field('Title EN *', txt('Scheme / Scholarship Title (EN) *', 'title_en')),
+        field('Title ଓଡ଼ିଆ', txt('ନାମ (ଓଡ଼ିଆ)', 'title_or')),
+        field('Benefit / Payout EN', txt('₹10,000 – ₹40,000 / year', 'benefit_en')),
+        field('Benefit / Payout ଓଡ଼ିଆ', txt('ବୃତ୍ତି / ସହାୟତା (ଓଡ଼ିଆ)', 'benefit_or')),
+        field('Max Income INR (blank = no cap)', txt('250000', 'max_income_inr')),
+        field('Social Categories (csv)', txt('all,st,sc,obc-sebc,ebc,general', 'social_categories')),
+        field('Course Levels (csv)', txt('all,class-9-10,plus-2,ug,technical,pg', 'course_levels')),
+        field('Deadline ISO (for .ics export)', txt('2026-12-31', 'deadline_iso')),
+        field('Window Label EN', txt('AY 2026–27 Window Open — 31 Dec 2026', 'window_label_en')),
+        field('Window Label ଓଡ଼ିଆ', txt('AY 2026–27 ଆବେଦନ ଅବଧି', 'window_label_or')),
+        field('Official Portal URL', txt('https://scholarship.odisha.gov.in/', 'official_url')),
+        field('Eligibility Summary EN', txt('Eligibility rules (EN)', 'eligibility_en', true)),
+        field('Eligibility Summary ଓଡ଼ିଆ', txt('ଯୋଗ୍ୟତା ବିବରଣୀ (ଓଡ଼ିଆ)', 'eligibility_or', true)),
+        field('Stackability / Important Note', txt('Cannot stack with Post-Matric', 'stackable_note')),
+        field('Academic Year', txt('AY 2026-27', 'academic_year')),
+        field('Sort Order', txt('10', 'sort_order')),
+        field('Status', selStat)
+      );
+      c.appendChild(grid);
+
+      var acts = el('div', 'cs-filters');
+      acts.appendChild(btn('← Back', 'cs-btn', function () { st.editingRule = null; st.dirty = false; draw(); }));
+      acts.appendChild(btn('Save Rule ✓', 'cs-btn is-primary', async function () {
+        if (!String(r.title_en || '').trim()) { toast('Rule English title is required.', 'rose'); return; }
+        await api(SCHEMES_API + '/catalog' + (r.id ? '/' + encodeURIComponent(r.id) : ''), { method: r.id ? 'PUT' : 'POST', body: r });
+        st.dirty = false; st.editingRule = null;
+        toast('Finder rule saved & caches purged.', 'emerald');
+        await loadCatalog(); draw();
+      }));
+      c.appendChild(acts);
+      host.appendChild(c);
+    }
+
+    function draw() {
+      clear(root);
+      if (headerActions) {
+        clear(headerActions);
+        headerActions.appendChild(btn(st.mainTab === 'catalog' ? '+ Add Finder Rule' : '+ New Scheme Guide', 'cs-btn is-primary', function () {
+          if (st.mainTab === 'catalog') st.editingRule = newRuleDraft();
+          else st.editingGuide = newGuideDraft();
+          st.dirty = false;
+          draw();
+        }));
+        headerActions.appendChild(btn('↻ Sync D1', 'cs-btn', async function () {
+          if (st.mainTab === 'catalog') await loadCatalog(); else await loadGuides();
+          draw();
+        }));
+      }
+
+      if (st.editingGuide) { drawGuideComposer(root); return; }
+      if (st.editingRule) { drawRuleComposer(root); return; }
+
+      var topTabs = el('div', 'cs-tabs');
+      topTabs.appendChild(btn('🏛️ Tab 1: Verified Scheme Guides', 'cs-tab' + (st.mainTab === 'guides' && !st.trashMode ? ' is-active' : ''), async function () {
+        st.mainTab = 'guides'; st.trashMode = false; await loadGuides(); draw();
+      }));
+      topTabs.appendChild(btn('🧮 Tab 2: Directory Catalog & Finder Rules', 'cs-tab' + (st.mainTab === 'catalog' && !st.trashMode ? ' is-active' : ''), async function () {
+        st.mainTab = 'catalog'; st.trashMode = false; await loadCatalog(); draw();
+      }));
+      topTabs.appendChild(btn('🗑 Trash', 'cs-tab' + (st.trashMode ? ' is-active' : ''), async function () {
+        st.trashMode = true;
+        if (st.mainTab === 'catalog') await loadCatalog(); else await loadGuides();
+        draw();
+      }));
+      root.appendChild(topTabs);
+
+      var filterBar = el('div', 'cs-filters');
+      var selDom = el('select', 'cs-select');
+      selDom.appendChild(new Option('All 8 Welfare Domains', ''));
+      SCHEME_DOMAINS.forEach(function (dm) { selDom.appendChild(new Option(dm[1], dm[0])); });
+      selDom.value = st.domainFilter;
+      selDom.addEventListener('change', async function () {
+        st.domainFilter = selDom.value;
+        if (st.mainTab === 'catalog') await loadCatalog(); else await loadGuides();
+        draw();
+      });
+      filterBar.appendChild(selDom);
+
+      if (st.mainTab === 'catalog') {
+        var selT = el('select', 'cs-select');
+        selT.appendChild(new Option('All Finder Rules (Eligibility + AY 2026–27 Scholarships)', ''));
+        selT.appendChild(new Option('Eligibility Checker Rules', 'eligibility'));
+        selT.appendChild(new Option('AY 2026–27 Scholarship Deadlines', 'scholarship'));
+        selT.value = st.typeFilter;
+        selT.addEventListener('change', async function () { st.typeFilter = selT.value; await loadCatalog(); draw(); });
+        filterBar.appendChild(selT);
+      }
+
+      var searchIn = el('input', 'cs-input');
+      searchIn.placeholder = 'Search schemes, scholarships, deadlines…';
+      searchIn.value = st.searchQ;
+      searchIn.addEventListener('input', function () { st.searchQ = searchIn.value.trim(); });
+      filterBar.append(searchIn, btn('Search', 'cs-btn', async function () {
+        if (st.mainTab === 'catalog') await loadCatalog(); else await loadGuides();
+        draw();
+      }));
+      root.appendChild(filterBar);
+
+      if (st.mainTab === 'catalog') {
+        var catCard = card(
+          st.trashMode ? 'Soft-Deleted Finder Rules (Trash)' : 'Directory Catalog & Finder Rules (AY 2026–27)',
+          st.catalog.length + ' active rules · /schemes/eligibility-checker/ & /schemes/scholarship-finder/ · Directory catalog entries: ' + st.directoryCount
+        );
+        if (!st.catalog.length) {
+          catCard.appendChild(el('p', 'cs-muted', 'No catalog rules match this filter. Click "+ Add Finder Rule".'));
+        } else {
+          st.catalog.forEach(function (rule) {
+            var row = el('div', 'cs-radar-row');
+            var left = el('div');
+            left.appendChild(el('strong', '', (rule.finder_type === 'scholarship' ? '🎓 ' : '✅ ') + (rule.title_en || rule.rule_code)));
+            left.appendChild(el('div', 'cs-muted', (rule.domain_key || '') + ' · ' + (rule.govt_level || 'state') + (rule.deadline_iso ? ' · Deadline: ' + rule.deadline_iso : '') + (rule.benefit_en ? ' · ' + rule.benefit_en : '')));
+            var acts = el('div', 'cs-radar-actions');
+            acts.appendChild(bilingualCompletenessPill(rule.title_en, rule.title_or));
+            acts.appendChild(el('span', 'cs-pill ' + (rule.status === 'published' ? 'cs-pill--ok' : 'cs-pill--warn'), rule.status || 'draft'));
+            if (!st.trashMode) {
+              acts.appendChild(btn('Edit', 'cs-btn cs-btn--xs', function () { st.editingRule = Object.assign({}, rule); st.dirty = false; draw(); }));
+              acts.appendChild(btn('Trash', 'cs-btn cs-btn--xs is-danger', async function () {
+                await api(SCHEMES_API + '/catalog/' + encodeURIComponent(rule.id), { method: 'DELETE' });
+                toast('Finder rule moved to Trash.', 'emerald');
+                await loadCatalog(); draw();
+              }));
+            } else {
+              acts.appendChild(btn('Restore', 'cs-btn cs-btn--xs is-primary', async function () {
+                await api(SCHEMES_API + '/catalog/' + encodeURIComponent(rule.id) + '/restore', { method: 'POST', body: {} });
+                toast('Rule restored.', 'emerald');
+                await loadCatalog(); draw();
+              }));
+              acts.appendChild(btn('Purge', 'cs-btn cs-btn--xs is-danger', async function () {
+                if (!window.confirm('Permanently delete "' + (rule.title_en || rule.id) + '"?')) return;
+                await api(SCHEMES_API + '/catalog/' + encodeURIComponent(rule.id) + '?purge=1', { method: 'DELETE' });
+                toast('Permanently deleted.', 'emerald');
+                await loadCatalog(); draw();
+              }));
+            }
+            row.append(left, acts);
+            catCard.appendChild(row);
+          });
+        }
+        root.appendChild(catCard);
+        return;
+      }
+
+      var gCard = card(
+        st.trashMode ? 'Soft-Deleted Scheme Guides (Trash)' : 'Verified Scheme Guides (scheme_articles)',
+        st.guides.length + ' guides · Structured EN / ଓଡ଼ିଆ editor + 3-Tab Live Preview + Revisions'
+      );
+      if (!st.guides.length) {
+        gCard.appendChild(el('p', 'cs-muted', st.trashMode ? 'Trash is empty.' : 'No verified scheme guides match this filter.'));
+      } else {
+        st.guides.forEach(function (g) {
+          var row = el('div', 'cs-radar-row');
+          var left = el('div');
+          left.appendChild(el('strong', '', g.title_en || g.slug));
+          left.appendChild(el('div', 'cs-muted', (g.scheme_domain || '') + ' · ' + (g.govt_level || 'state') + ' · ' + (g.beneficiary_group || 'all-citizens') + ' · ' + (g.benefit_summary_en || '')));
+          var acts = el('div', 'cs-radar-actions');
+          acts.appendChild(bilingualCompletenessPill(g.title_en, g.title_or));
+          acts.appendChild(el('span', 'cs-pill ' + (Number(g.is_published) ? 'cs-pill--ok' : 'cs-pill--warn'), Number(g.is_published) ? 'published' : 'draft'));
+          if (!st.trashMode) {
+            acts.appendChild(btn('Edit', 'cs-btn cs-btn--xs', function () { st.editingGuide = Object.assign({}, g); st.dirty = false; draw(); }));
+            acts.appendChild(btn('Preview', 'cs-btn cs-btn--xs', function () { openSchemePreviewModal(g); }));
+            acts.appendChild(btn('Trash', 'cs-btn cs-btn--xs is-danger', async function () {
+              await api(SCHEMES_API + '/guides/' + encodeURIComponent(g.id), { method: 'DELETE' });
+              toast('Moved to Trash.', 'emerald');
+              await loadGuides(); draw();
+            }));
+          } else {
+            acts.appendChild(btn('Restore', 'cs-btn cs-btn--xs is-primary', async function () {
+              await api(SCHEMES_API + '/guides/' + encodeURIComponent(g.id) + '/restore', { method: 'POST', body: {} });
+              toast('Restored as draft.', 'emerald');
+              await loadGuides(); draw();
+            }));
+            acts.appendChild(btn('Purge', 'cs-btn cs-btn--xs is-danger', async function () {
+              if (!window.confirm('Permanently delete "' + (g.title_en || g.id) + '"?')) return;
+              await api(SCHEMES_API + '/guides/' + encodeURIComponent(g.id) + '?purge=1', { method: 'DELETE' });
+              toast('Permanently deleted.', 'emerald');
+              await loadGuides(); draw();
+            }));
+          }
+          row.append(left, acts);
+          gCard.appendChild(row);
+        });
+      }
+      root.appendChild(gCard);
+    }
+
+    if (initialOpt === 'new') st.editingGuide = newGuideDraft();
+    loadGuides().then(draw);
+  }
+
   function renderSection(sectionKey, root, headerActions, extraId) {
     if (sectionKey === 'exam-updates') return renderExamUpdatesStudio(root, headerActions, extraId);
     if (sectionKey === 'careers') return renderCareersStudio(root, headerActions, extraId);
+    if (sectionKey === 'schemes') return renderSchemesStudio(root, headerActions, extraId);
     if (sectionKey === 'analytics') return renderAnalyticsInsights(root, headerActions);
     if (sectionKey === 'seo-redirects') return renderSeoRedirectsPanel(root, headerActions);
     if (sectionKey === 'security-backups') return renderSecurityBackupsPanel(root, headerActions);
@@ -1674,6 +2250,7 @@
     renderSection: renderSection,
     renderExamUpdatesStudio: renderExamUpdatesStudio,
     renderCareersStudio: renderCareersStudio,
+    renderSchemesStudio: renderSchemesStudio,
     renderAnalyticsInsights: renderAnalyticsInsights,
     renderUrgentNoticeEditor: renderUrgentNoticeEditor,
     renderInboxPanel: renderInboxPanel,

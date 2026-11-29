@@ -50,14 +50,14 @@ assert.ok(!/\bon(click|change|input|submit|keydown)\s*=/.test(syncStudioJs), 'fu
 assert.ok(syncStudioCss.includes('var(--cso-'), 'full-site-sync-studio.css must use semantic var(--cso-*) tokens');
 assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(syncStudioCss), 'full-site-sync-studio.css must have zero hardcoded hex colors');
 assert.ok(indexHtml.includes('Ask CSOdisha') && indexHtml.includes('id="cso-ask-input"'), 'index.html preserves Ask CSOdisha bar');
-assert.ok(jobsHtml.includes('/assets/js/semantic-search.js?v=20261129v475'), 'jobs/index.html preserves Ask CSOdisha bar');
+assert.ok(jobsHtml.includes('/assets/js/semantic-search.js?v=20261129v476'), 'jobs/index.html preserves Ask CSOdisha bar');
 
 // 2. Verify Admin HTML & Router wiring while preserving 10-folder Studio contracts
 assert.ok(adminHtml.includes('id="btnSyncWebsiteContent"'), 'admin/index.html must include topbar #btnSyncWebsiteContent');
 assert.ok(adminHtml.includes('id="csoUnifiedContentFoldersNav"'), 'admin/index.html must include sidebar #csoUnifiedContentFoldersNav');
 assert.ok(adminHtml.includes('id="cso-full-site-sync-root"'), 'admin/index.html must include #cso-full-site-sync-root');
-assert.ok(adminHtml.includes('/admin/full-site-sync-studio.css?v=20261129v475'), 'admin/index.html must load full-site-sync-studio.css');
-assert.ok(adminHtml.includes('/admin/full-site-sync-studio.js?v=20261129v475'), 'admin/index.html must load full-site-sync-studio.js');
+assert.ok(adminHtml.includes('/admin/full-site-sync-studio.css?v=20261129v476'), 'admin/index.html must load full-site-sync-studio.css');
+assert.ok(adminHtml.includes('/admin/full-site-sync-studio.js?v=20261129v476'), 'admin/index.html must load full-site-sync-studio.js');
 assert.ok(adminHtml.includes('10 / 10'), 'admin/index.html must preserve 10 / 10 studio folders footer');
 assert.ok(routerJs.includes("resource === 'content-sync'") && routerJs.includes('handleAdminContentSyncApi'), 'functions/api/admin/_router.js must dispatch /api/admin/content-sync');
 
@@ -307,8 +307,8 @@ assert.ok(searchJson.items.some((i) => i.id === 'guide:odisha-30-districts-314-b
 }
 
 // 8. SW & Ops-Sentinel v461 cache sync
-assert.ok(swJs.includes("const CACHE_NAME = 'cso-candidate-cache-v475'"), 'sw.js CACHE_NAME must be cso-candidate-cache-v475');
-assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v475'"), 'ops-sentinel.js must match cso-candidate-cache-v475');
-assert.ok(jobsHtml.includes('cso-candidate-cache-v475'), 'jobs/index.html build pill updated to v461');
+assert.ok(swJs.includes("const CACHE_NAME = 'cso-candidate-cache-v476'"), 'sw.js CACHE_NAME must be cso-candidate-cache-v476');
+assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v476'"), 'ops-sentinel.js must match cso-candidate-cache-v476');
+assert.ok(jobsHtml.includes('cso-candidate-cache-v476'), 'jobs/index.html build pill updated to v461');
 
 console.log('PASS: v461 Full-Site D1 Sync, 8-Folder Admin Studio Explorer, Search Index & CSP verified.');
