@@ -44,7 +44,18 @@
       ['🪪 Admit Cards', '/exam-updates/admit-cards/'], ['🔑 Answer Keys', '/exam-updates/answer-keys/'],
       ['🏆 Results', '/exam-updates/results/']] },
     { key: 'careers', full: 'Careers', short: 'Careers', or: 'କ୍ୟାରିୟର', href: '/careers/', icon: 'careers', menu: [
-      ['🧭 Editorial Career Guides & Blog', '/careers/']] },
+      ['__HEAD__', 'Explore & Formats'],
+      ['🧭 Career by Qualification — What Can I Be?', '/careers/by-qualification/'],
+      ['✨ All Career Insights', '/careers/'],
+      ['📈 Career Updates & Trends', '/careers/?format=update'],
+      ['📖 Lifelong Guides & Essays', '/careers/?format=guide'],
+      ['__HEAD__', 'Pursuit & Growth Pillars'],
+      ['🔍 Self-Discovery & Direction', '/careers/?pillar=discovery'],
+      ['🛠️ Skills, Tech & Creative Craft', '/careers/?pillar=skills-craft'],
+      ['🎓 Higher Studies & Research', '/careers/?pillar=higher-studies'],
+      ['🚀 Entrepreneurship & Freelancing', '/careers/?pillar=entrepreneurship'],
+      ['🏛️ Public Service & Social Impact', '/careers/?pillar=public-impact'],
+      ['🌱 Professional Growth & Life Skills', '/careers/?pillar=growth']] },
     { key: 'schemes', full: 'Schemes & Benefits', short: 'Schemes', or: 'ଯୋଜନା ଓ ସୁବିଧା', href: '/schemes/', icon: 'schemes', menu: [
       ['🏛️ Schemes & Scholarships Guides & Blog', '/schemes/'], ['🧮 Schemes Eligibility Finder (Utilities)', '/utilities/#schemes-finder']] },
     { key: 'study-library', full: 'Study Library', short: 'Library', or: 'ଅଧ୍ୟୟନ ପାଠାଗାର', href: '/study-library/', icon: 'library', menu: [
@@ -118,9 +129,12 @@
       }
       li.appendChild(a);
       if (it.menu) {
-        var menu = el('div', 'cso-v466-menu');
+        var menu = el('div', 'cso-v466-menu' + (it.key === 'careers' ? ' cso-v466-menu--grouped' : ''));
         menu.setAttribute('role', 'menu');
-        it.menu.forEach(function (m) { var l = el('a', '', m[0]); l.href = m[1]; l.setAttribute('role', 'menuitem'); menu.appendChild(l); });
+        it.menu.forEach(function (m) {
+          if (m[0] === '__HEAD__') { menu.appendChild(el('div', 'cso-v466-menu-sec', m[1])); return; }
+          var l = el('a', '', m[0]); l.href = m[1]; l.setAttribute('role', 'menuitem'); menu.appendChild(l);
+        });
         li.appendChild(menu);
         li.addEventListener('keydown', function (e) { if (e.key === 'Escape') { li.classList.remove('is-open'); a.focus(); } });
         a.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown') { e.preventDefault(); li.classList.add('is-open'); var f = menu.querySelector('a'); if (f) f.focus(); } });
@@ -152,7 +166,10 @@
         btn.appendChild(el('span', 'cso-v466-caret', '▾'));
         var panel = el('div', 'cso-v466-acc-panel');
         var all = el('a', '', '→ ' + it.full); all.href = it.href; panel.appendChild(all);
-        it.menu.forEach(function (m) { var l = el('a', '', m[0]); l.href = m[1]; panel.appendChild(l); });
+        it.menu.forEach(function (m) {
+          if (m[0] === '__HEAD__') { panel.appendChild(el('div', 'cso-v466-menu-sec', m[1])); return; }
+          var l = el('a', '', m[0]); l.href = m[1]; panel.appendChild(l);
+        });
         btn.addEventListener('click', function () { var o = acc.classList.toggle('is-open'); btn.setAttribute('aria-expanded', o ? 'true' : 'false'); });
         acc.appendChild(btn); acc.appendChild(panel);
       } else {

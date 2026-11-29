@@ -1040,7 +1040,16 @@
       { slug: 'results', icon: '🏆', title_en: 'Results & Merit Lists', title_or: 'ଫଳାଫଳ ଓ ମେରିଟ୍ ତାଲିକା', href: '/exam-updates/results/' }
     ],
     careers: [
-      { slug: 'career-guides', icon: '🧭', title_en: 'Editorial Career Guides & Blog', title_or: 'କ୍ୟାରିଅର ଗାଇଡ୍ ଓ ବ୍ଲଗ୍', href: '/careers/' }
+      { slug: 'by-qualification', icon: '🧭', title_en: 'Career by Qualification — What Can I Be?', title_or: 'ଯୋଗ୍ୟତା ଅନୁସାରେ କ୍ୟାରିୟର୍', href: '/careers/by-qualification/' },
+      { slug: 'all-insights', icon: '✨', title_en: 'All Career Insights', title_or: 'ସମସ୍ତ କ୍ୟାରିୟର୍ ସୂଚନା', href: '/careers/' },
+      { slug: 'updates-trends', icon: '📈', title_en: 'Career Updates & Trends', title_or: 'କ୍ୟାରିୟର୍ ଅପଡେଟ୍ ଓ ଟ୍ରେଣ୍ଡ୍', href: '/careers/?format=update' },
+      { slug: 'lifelong-guides', icon: '📖', title_en: 'Lifelong Guides & Essays', title_or: 'ଆଜୀବନ ଗାଇଡ୍ ଓ ପ୍ରବନ୍ଧ', href: '/careers/?format=guide' },
+      { slug: 'discovery', icon: '🔍', title_en: 'Self-Discovery & Direction', title_or: 'ଆତ୍ମ-ଅନ୍ୱେଷଣ', href: '/careers/?pillar=discovery' },
+      { slug: 'skills-craft', icon: '🛠️', title_en: 'Skills, Tech & Creative Craft', title_or: 'ଦକ୍ଷତା ଓ କୌଶଳ', href: '/careers/?pillar=skills-craft' },
+      { slug: 'higher-studies', icon: '🎓', title_en: 'Higher Studies & Research', title_or: 'ଉଚ୍ଚ ଶିକ୍ଷା', href: '/careers/?pillar=higher-studies' },
+      { slug: 'entrepreneurship', icon: '🚀', title_en: 'Entrepreneurship & Freelancing', title_or: 'ଉଦ୍ୟୋଗିତା', href: '/careers/?pillar=entrepreneurship' },
+      { slug: 'public-impact', icon: '🏛️', title_en: 'Public Service & Social Impact', title_or: 'ଜନସେବା', href: '/careers/?pillar=public-impact' },
+      { slug: 'growth', icon: '🌱', title_en: 'Professional Growth & Life Skills', title_or: 'ବିକାଶ', href: '/careers/?pillar=growth' }
     ],
     schemes: [
       { slug: 'schemes-guides', icon: '🏛️', title_en: 'Schemes & Scholarships Guides & Blog', title_or: 'ଯୋଜନା ଓ ଛାତ୍ରବୃତ୍ତି ଗାଇଡ୍', href: '/schemes/' },

@@ -336,12 +336,12 @@
 
   function runHubRoutesHealthCheck(triggerBtn, outGrid, scanBar) {
     var routes = [
-      '/', '/jobs/', '/exam-updates/', '/careers/', '/schemes/', '/study-library/', '/utilities/', '/community/', '/about/',
+      '/', '/jobs/', '/exam-updates/', '/careers/', '/careers/by-qualification/', '/schemes/', '/study-library/', '/utilities/', '/community/', '/about/',
       '/jobs/teaching/', '/jobs/odisha-govt/', '/jobs/central-govt/', '/jobs/district-walkin/', '/jobs/private/', '/jobs/apprenticeships/',
       '/exam-updates/exam-dates/', '/exam-updates/admit-cards/', '/exam-updates/answer-keys/', '/exam-updates/results/',
       '/sitemap.xml'
     ];
-    if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = 'Scanning 20 routes…'; }
+    if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = 'Scanning 21 routes…'; }
     if (scanBar) scanBar.hidden = false;
     clear(outGrid);
     Promise.all(routes.map(function (r) {
@@ -357,7 +357,7 @@
         outGrid.appendChild(chip);
       });
       if (scanBar) scanBar.hidden = true;
-      if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = '🩺 Run 20-Route Health Check'; }
+      if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = '🩺 Run 21-Route Health Check'; }
     });
   }
 
@@ -445,13 +445,13 @@
     hubCard.appendChild(modRow);
     box.appendChild(hubCard);
 
-    // Card 3: Ops-Sentinel SW Version, 1-Click Purge Edge Cache & Animated 20-Route Health Check
-    var opsCard = section('Ops-Sentinel & 20-Route Health', 'SW: ' + (d.sw_cache_version || 'cso-candidate-cache-v474'));
+    // Card 3: Ops-Sentinel SW Version, 1-Click Purge Edge Cache & Animated 21-Route Health Check
+    var opsCard = section('Ops-Sentinel & 21-Route Health', 'SW: ' + (d.sw_cache_version || 'cso-candidate-cache-v475'));
     var opsBar = el('div', 'cs-filters');
     var scanBar = el('div', 'cs-scan-bar');
     scanBar.hidden = true;
     var routeGrid = el('div', 'cs-route-grid');
-    var chkBtn = btn('🩺 Run 20-Route Health Check', 'cs-btn is-primary', function () { runHubRoutesHealthCheck(chkBtn, routeGrid, scanBar); });
+    var chkBtn = btn('🩺 Run 21-Route Health Check', 'cs-btn is-primary', function () { runHubRoutesHealthCheck(chkBtn, routeGrid, scanBar); });
     opsBar.appendChild(chkBtn);
     opsBar.appendChild(btn('⚡ Purge Edge Cache', 'cs-btn is-danger', purgeAll));
     opsCard.appendChild(opsBar);

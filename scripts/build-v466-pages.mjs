@@ -8,9 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const V = '20261129v474';
+const V = '20261129v475';
 const header = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-header.part'), 'utf8');
-const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v474');
+const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v475');
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
@@ -231,3 +231,65 @@ for (const s of SECTIONS) {
 </main>`
   }));
 }
+
+// ---------------- v475 Careers hub (/careers/) + Career by Qualification (/careers/by-qualification/) ----------------
+const careersHubMain = `<div id="careers-shell" class="cso-jobs-shell">
+<main id="main-content" class="cso-v466-main">
+  <section id="cso-careers-hub-root" class="jv-root ch-root" aria-label="Career Insights — Blog and Updates">
+    <div class="jv-row1">
+      <div class="jv-row1-head"><h1 class="jv-h1">Career Insights</h1><span class="jv-count-pill">…</span></div>
+      <div id="csoAskBarSlot" class="jv-row1-ask" data-ask-compact="1"></div>
+      <a class="ch-cta-pill" href="/careers/by-qualification/">Explore by Qualification (What Can I Be?) →</a>
+    </div>
+    <div class="ch-filter-strip">
+      <div class="ch-pillars" role="group" aria-label="Pursuit and growth pillars"></div>
+      <div class="ch-right">
+        <div class="ch-formats" role="group" aria-label="Format"></div>
+        <label class="cso-sr-only" for="chStage">Life stage</label>
+        <select id="chStage" class="ch-stage"></select>
+      </div>
+    </div>
+    <section class="ch-pinned" aria-label="Pinned and featured" hidden></section>
+    <div class="jv-grid ch-grid" aria-busy="true"></div>
+  </section>
+</main>
+</div>`;
+write('careers/index.html', page({
+  title: 'Career Insights — Updates, Trends & Lifelong Guides | Common Sense Odisha',
+  desc: 'A lifelong career blog and update portal for Odisha: career updates, trends, lifelong guides and six pursuit pillars — plus Career by Qualification (What Can I Be?).',
+  canonical: 'https://csodisha.com/careers/',
+  bodyAttrs: 'class="cso-portal-page" data-cso-portal="careers"',
+  css: ['/assets/css/careers-v475.css'],
+  scripts: ['/assets/js/careers-hub-v475.js'],
+  main: careersHubMain,
+  jsonLd: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Career Insights — Common Sense Odisha', url: 'https://csodisha.com/careers/', isPartOf: { '@type': 'WebSite', name: 'Common Sense Odisha', url: 'https://csodisha.com/' } }
+}));
+
+const careersQualMain = `<div id="careers-qual-shell" class="cso-jobs-shell">
+<main id="main-content" class="cso-v466-main">
+  <section id="cso-career-qual-root" class="jv-root cq-root" aria-label="Career by Qualification — What Can I Be?">
+    <div class="jv-row1">
+      <div class="jv-row1-head"><h1 class="jv-h1">What Can I Be? <span class="cq-or">ମୁଁ କ'ଣ ହୋଇପାରିବି?</span></h1></div>
+      <div id="csoAskBarSlot" class="jv-row1-ask" data-ask-compact="1"></div>
+      <a class="ch-cta-pill" href="/careers/">Career Blogs &amp; Updates →</a>
+    </div>
+    <p class="cq-intro">Pick your qualification, then your stream — see direct roles, next courses, modern skills and public-service gateways in one place.</p>
+    <p class="cq-step-label">Step 1 · Your qualification &amp; stream</p>
+    <div class="cq-qual-pills" role="group" aria-label="Qualification level"></div>
+    <div class="cq-stream-pills" role="group" aria-label="Stream" hidden></div>
+    <aside class="cq-compare-tray" aria-label="Pathway comparison" hidden></aside>
+    <p class="cq-step-label">Step 2 · Your pathways</p>
+    <div class="cq-results" aria-live="polite"></div>
+  </section>
+</main>
+</div>`;
+write('careers/by-qualification/index.html', page({
+  title: 'Career by Qualification — What Can I Be? | Common Sense Odisha',
+  desc: 'Choose your qualification (10th, +2, ITI, Diploma, Graduate, Postgraduate) and stream to see direct roles, next courses, modern skills and public-service gateways in Odisha.',
+  canonical: 'https://csodisha.com/careers/by-qualification/',
+  bodyAttrs: 'class="cso-portal-page" data-cso-portal="careers-qualification"',
+  css: ['/assets/css/careers-v475.css'],
+  scripts: ['/assets/js/career-qualification-v475.js'],
+  main: careersQualMain,
+  jsonLd: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Career by Qualification — What Can I Be?', url: 'https://csodisha.com/careers/by-qualification/', isPartOf: { '@type': 'WebSite', name: 'Common Sense Odisha', url: 'https://csodisha.com/' } }
+}));

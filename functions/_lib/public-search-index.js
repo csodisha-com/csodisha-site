@@ -82,6 +82,15 @@ export const CORE_SEARCH_HUBS = [
     keywords: 'careers roadmap guide blog after 10th +2 graduate'
   },
   {
+    id: 'hub:careers-by-qualification',
+    url: '/careers/by-qualification/',
+    title_en: 'Career by Qualification — What Can I Be?',
+    title_or: 'ଯୋଗ୍ୟତା ଅନୁସାରେ କ୍ୟାରିୟର୍',
+    org: 'CSOdisha Career Desk',
+    district: 'All Odisha & National',
+    keywords: 'what can i be career by qualification 10th 12th +2 iti diploma graduate postgraduate pcm pcb commerce arts options after',
+  },
+  {
     id: 'hub:schemes',
     url: '/schemes/',
     title_en: 'Schemes, Scholarships & Benefits Guides',
@@ -294,7 +303,7 @@ export function buildSearchIndexRecords({ jobRows = [], guideRows = [], careerRo
     if (!c || !c.slug) continue;
     if (c.status !== undefined && String(c.status).toLowerCase() !== 'published') continue;
     const slug = String(c.slug).trim();
-    const url = `/careers/?slug=${encodeURIComponent(slug)}`;
+    const url = `/careers/${encodeURIComponent(slug)}`;
     if (seen.has(url)) continue;
     seen.add(url);
     items.push({

@@ -21,6 +21,7 @@ export const CORE_SITEMAP_HUBS = [
   { path: '/jobs/private/', changefreq: 'daily', priority: '0.85' },
   { path: '/jobs/apprenticeships/', changefreq: 'daily', priority: '0.85' },
   { path: '/careers/', changefreq: 'weekly', priority: '0.85' },
+  { path: '/careers/by-qualification/', changefreq: 'weekly', priority: '0.85' },
   { path: '/schemes/', changefreq: 'weekly', priority: '0.85' },
   { path: '/study-library/', changefreq: 'daily', priority: '0.90' },
   { path: '/study-library/syllabus/', changefreq: 'weekly', priority: '0.85' },

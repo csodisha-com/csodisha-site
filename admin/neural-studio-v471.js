@@ -3,7 +3,7 @@
  * Error Reports & Resource Suggestions Inbox, Media & PDF Vault (Used-In + >5MB PDF warning + Canvas WebP),
  * SEO / Dynamic D1 301 Redirects / Link-Rot Checker, Security / Ops-Sentinel / Bucket A Backup Export,
  * + Add New Module 3-Step Wizard (8 templates), and Global Editor Safety (Unsaved Guard, Auto-Save, Trash, Rollback).
- * Strict CSP: zero inner-HTML/outer-HTML/insertAdjacentHTML, inline styles, or inline handlers.
+ * Strict CSP: zero HTML-string injection APIs, inline styles, or inline handlers.
  */
 (function (window, document) {
   'use strict';
@@ -633,7 +633,7 @@
       ];
       try {
         var ov = await api('/api/admin/overview-stats');
-        checks.push({ label: 'Active SW Version', ok: true, val: ov.sw_cache_version || 'cso-candidate-cache-v474' });
+        checks.push({ label: 'Active SW Version', ok: true, val: ov.sw_cache_version || 'cso-candidate-cache-v475' });
       } catch (_) {}
       checks.forEach(function (c) {
         var chip = el('div', 'cs-route-chip');
@@ -1133,8 +1133,534 @@
     loadList().then(draw);
   }
 
+  // ============================================================================
+  // 9. #5 CAREERS STUDIO (Blogs & Updates + Qualification Pathways) — v475
+  // ============================================================================
+  var CAREERS_API = '/api/admin/careers-hub';
+  var RESERVED_CAREER_SLUGS = ['by-qualification', 'discovery', 'skills-craft', 'higher-studies', 'entrepreneurship', 'public-impact', 'growth', 'update', 'guide'];
+  var CAREER_PILLARS = [
+    ['discovery', 'Self-Discovery & Direction'],
+    ['skills-craft', 'Skills, Tech & Creative Craft'],
+    ['higher-studies', 'Higher Studies & Research'],
+    ['entrepreneurship', 'Entrepreneurship & Freelancing'],
+    ['public-impact', 'Public Service & Social Impact'],
+    ['growth', 'Professional Growth & Life Skills']
+  ];
+  var CAREER_LIFE_STAGES = [['explorer', 'Explorer'], ['builder', 'Builder'], ['transitioning', 'Transitioning'], ['lifelong', 'Lifelong Learner']];
+  var QUAL_LEVELS = [
+    ['10th', 'Class 10th'],
+    ['12th', '+2 / Higher Secondary'],
+    ['iti', 'ITI / Vocational'],
+    ['diploma', 'Polytechnic Diploma'],
+    ['graduate', 'Graduate'],
+    ['postgraduate', 'Postgraduate & Research']
+  ];
+  var PATH_BUCKETS = [
+    ['direct-roles', 'Direct Roles & Creative/Technical Crafts'],
+    ['higher-courses', 'Next-Step Courses, Degrees & Specializations'],
+    ['skills-freelance', 'Modern Skills, Freelancing & Entrepreneurship'],
+    ['public-service', 'Public Service & Competitive Gateways']
+  ];
+
+  function sanitizeCareerSlug(raw) {
+    var s = String(raw || '').toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '');
+    if (s && RESERVED_CAREER_SLUGS.indexOf(s) !== -1) return s + '-insight';
+    return s;
+  }
+
+  function estimateReadMins(text) {
+    var words = String(text || '').trim().split(/\s+/).filter(Boolean).length;
+    return Math.max(2, Math.ceil(words / 180));
+  }
+
+  function parseJsonList(raw) {
+    if (Array.isArray(raw)) return raw;
+    try { var v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v : []; } catch (_) { return []; }
+  }
+
+  function takeawaysToText(raw) {
+    return parseJsonList(raw).map(function (t) { return typeof t === 'string' ? t : (t.text || t.en || ''); }).join('\n');
+  }
+  function pairsToText(raw, a, b) {
+    return parseJsonList(raw).map(function (t) { return (t[a] || '') + ' | ' + (t[b] || ''); }).join('\n');
+  }
+  function textToPairs(text, a, b, limit) {
+    var out = [];
+    String(text || '').split('\n').forEach(function (line) {
+      var i = line.indexOf('|');
+      if (i < 1) return;
+      var o = {}; o[a] = line.slice(0, i).trim(); o[b] = line.slice(i + 1).trim();
+      if (o[a] && o[b]) out.push(o);
+    });
+    return limit ? out.slice(0, limit) : out;
+  }
+
+  function openCareerPreviewModal(d) {
+    var bd = el('div', 'cs-modal-backdrop');
+    var dlg = el('div', 'cs-modal');
+    dlg.setAttribute('role', 'dialog');
+    dlg.setAttribute('aria-modal', 'true');
+    var tab = 'card';
+    var fmt = d.career_format === 'update' ? 'Career Update' : 'Lifelong Guide';
+    var pdfs = parseJsonList(d.pdfs_json);
+    var pdfUrl = pdfs.length ? (typeof pdfs[0] === 'string' ? pdfs[0] : (pdfs[0].url || '')) : '';
+
+    function draw() {
+      clear(dlg);
+      var hd = el('div', 'cs-card-head');
+      hd.appendChild(el('h3', '', 'Live Preview — /careers/' + (d.slug || '<slug>')));
+      hd.appendChild(btn('Close', 'cs-btn cs-btn--xs', function () { bd.remove(); }));
+      dlg.appendChild(hd);
+
+      var tbar = el('div', 'cs-tabs');
+      [['card', 'Card View'], ['reader', 'Full Reader'], ['pdf', 'Inline PDF']].forEach(function (t) {
+        tbar.appendChild(btn(t[1], 'cs-tab' + (tab === t[0] ? ' is-active' : ''), function () { tab = t[0]; draw(); }));
+      });
+      dlg.appendChild(tbar);
+
+      var body = el('div', 'cs-modal-body');
+      if (tab === 'card') {
+        var c = card(d.title_en || 'Untitled Career Insight', fmt + ' · ' + (d.pursuit_pillar || 'discovery') + ' · ' + (d.life_stage || 'explorer'));
+        c.appendChild(el('p', 'cs-muted', (d.read_time_min || estimateReadMins(d.body_en || d.summary_en)) + ' min read' + (Number(d.is_pinned) ? ' · 📌 Pinned' : '')));
+        c.appendChild(el('p', '', d.summary_en || ''));
+        body.appendChild(c);
+      } else if (tab === 'reader') {
+        var rd = card(d.title_en || 'Untitled Career Insight', d.title_or || '');
+        var tk = parseJsonList(d.takeaways_json);
+        if (d.career_format === 'update' && tk.length) {
+          rd.appendChild(el('strong', '', 'Key Takeaways (TL;DR)'));
+          var ul = el('ul', '');
+          tk.forEach(function (t) { ul.appendChild(el('li', '', typeof t === 'string' ? t : (t.text || ''))); });
+          rd.appendChild(ul);
+        }
+        if (d.career_format === 'guide') {
+          parseJsonList(d.key_facts_json).slice(0, 4).forEach(function (k) {
+            rd.appendChild(el('span', 'cs-pill', (k.label || '') + ': ' + (k.value || '')));
+          });
+        }
+        rd.appendChild(el('p', '', d.body_en || d.summary_en || 'No English body provided.'));
+        rd.appendChild(el('p', 'cs-muted', d.body_or || d.summary_or || 'କୌଣସି ଓଡ଼ିଆ ବିଷୟବସ୍ତୁ ଦିଆଯାଇନାହିଁ।'));
+        body.appendChild(rd);
+      } else if (!pdfUrl) {
+        body.appendChild(el('p', 'cs-muted', 'No PDF attached to this career insight.'));
+      } else {
+        var pdfLink = el('a', 'cs-btn is-primary', 'Open Attached PDF ↗');
+        pdfLink.href = pdfUrl; pdfLink.target = '_blank'; pdfLink.rel = 'noopener noreferrer';
+        body.appendChild(pdfLink);
+        var frame = el('iframe', 'cs-pdf-frame');
+        frame.src = pdfUrl; frame.title = 'Career Guide PDF Preview';
+        body.appendChild(frame);
+      }
+      dlg.appendChild(body);
+    }
+
+    draw();
+    bd.appendChild(dlg);
+    document.body.appendChild(bd);
+  }
+
+  function openCareerRevisions(id, onRestored) {
+    var bd = el('div', 'cs-modal-backdrop');
+    var dlg = el('div', 'cs-modal');
+    dlg.setAttribute('role', 'dialog');
+    dlg.setAttribute('aria-modal', 'true');
+    var hd = el('div', 'cs-card-head');
+    hd.appendChild(el('h3', '', 'Last-5 Revision History'));
+    hd.appendChild(btn('Close', 'cs-btn cs-btn--xs', function () { bd.remove(); }));
+    dlg.appendChild(hd);
+    var body = el('div', 'cs-modal-body');
+    body.appendChild(el('p', 'cs-muted', 'Loading snapshots…'));
+    dlg.appendChild(body);
+    bd.appendChild(dlg);
+    document.body.appendChild(bd);
+    api(CAREERS_API + '/' + encodeURIComponent(id) + '/revisions').then(function (res) {
+      clear(body);
+      var revs = res.revisions || [];
+      if (!revs.length) { body.appendChild(el('p', 'cs-muted', 'No saved revision snapshots yet.')); return; }
+      revs.forEach(function (rev) {
+        var row = el('div', 'cs-radar-row');
+        row.appendChild(el('span', '', (rev.created_at || '') + ' — ' + (rev.change_note || rev.edited_by || 'Snapshot')));
+        row.appendChild(btn('Rollback ↺', 'cs-btn cs-btn--xs is-primary', async function () {
+          if (!window.confirm('Restore this revision snapshot?')) return;
+          await api(CAREERS_API + '/' + encodeURIComponent(id) + '/rollback', { method: 'POST', body: { revision_id: rev.id } });
+          toast('Revision restored!', 'emerald');
+          bd.remove();
+          if (onRestored) onRestored(rev);
+        }));
+        body.appendChild(row);
+      });
+    }).catch(function (e) { clear(body).appendChild(el('p', 'cs-muted', e.message || 'Revisions unavailable.')); });
+  }
+
+  function newCareerDraft() {
+    return { career_format: 'update', pursuit_pillar: 'discovery', life_stage: 'explorer', status: 'draft', is_pinned: 0, takeaways_json: '[]', key_facts_json: '[]', faqs_json: '[]' };
+  }
+
+  function renderCareersStudio(root, headerActions, initialOpt) {
+    var st = { mainTab: 'blogs', trashMode: false, items: [], editing: null, dirty: false, qualFilter: '', streamFilter: '', pathways: [], editingPath: null };
+
+    attachUnsavedGuard(function () { return Boolean((st.editing || st.editingPath) && st.dirty); });
+
+    async function loadBlogs() {
+      var res = await api(CAREERS_API + (st.trashMode ? '?trash=1' : '')).catch(function () { return { items: [] }; });
+      st.items = res.items || [];
+    }
+
+    async function loadPathways() {
+      var qs = new URLSearchParams();
+      if (st.qualFilter) qs.set('qual_level', st.qualFilter);
+      if (st.streamFilter) qs.set('stream_key', st.streamFilter);
+      var res = await api(CAREERS_API + '/qualification-paths' + (qs.toString() ? '?' + qs.toString() : '')).catch(function () { return { items: [] }; });
+      st.pathways = res.items || [];
+    }
+
+    function field(labelText, node) {
+      var w = el('label', 'cs-field');
+      w.appendChild(el('span', 'cs-muted', labelText));
+      w.appendChild(node);
+      return w;
+    }
+
+    function drawBlogComposer(host) {
+      var d = st.editing;
+      var draftKey = 'career_insight_' + (d.id || 'new');
+      var savedLocal = loadLocalDraft(draftKey);
+      if (savedLocal && savedLocal.data && !st.dirty) {
+        var bar = el('div', 'cs-filters');
+        bar.appendChild(el('span', 'cs-pill cs-pill--warn', 'Local auto-save found (' + String(savedLocal.saved_at || '').slice(0, 16) + ')'));
+        bar.appendChild(btn('Restore Draft', 'cs-btn cs-btn--xs is-primary', function () { Object.assign(d, savedLocal.data); st.dirty = true; draw(); }));
+        bar.appendChild(btn('Discard', 'cs-btn cs-btn--xs', function () { clearLocalDraft(draftKey); draw(); }));
+        host.appendChild(bar);
+      }
+
+      var c = card(d.id ? 'Edit Career Insight' : 'New Career Insight', '/careers/' + (d.slug || '<slug>'));
+      var parityPill = bilingualCompletenessPill(d.title_en, d.title_or);
+      var slugWarn = el('span', 'cs-pill cs-pill--warn', 'Reserved slug auto-suffixed to -insight');
+      slugWarn.hidden = true;
+      var readBadge = el('span', 'cs-pill', (d.read_time_min || estimateReadMins(d.body_en)) + ' min read (auto)');
+
+      function markDirty() {
+        st.dirty = true;
+        saveLocalDraft(draftKey, d);
+        var p = bilingualCompletenessPill(d.title_en, d.title_or);
+        parityPill.className = p.className;
+        parityPill.textContent = p.textContent;
+      }
+
+      var grid = el('div', 'cs-filters');
+      var selFmt = el('select', 'cs-select');
+      [['update', 'Career Update / Blog'], ['guide', 'Lifelong Guide']].forEach(function (f) { selFmt.appendChild(new Option(f[1], f[0])); });
+      selFmt.value = d.career_format || 'update';
+      selFmt.addEventListener('change', function () { d.career_format = selFmt.value; markDirty(); draw(); });
+
+      var selPillar = el('select', 'cs-select');
+      CAREER_PILLARS.forEach(function (p) { selPillar.appendChild(new Option(p[1], p[0])); });
+      selPillar.value = d.pursuit_pillar || 'discovery';
+      selPillar.addEventListener('change', function () { d.pursuit_pillar = selPillar.value; markDirty(); });
+
+      var selStage = el('select', 'cs-select');
+      CAREER_LIFE_STAGES.forEach(function (s) { selStage.appendChild(new Option(s[1], s[0])); });
+      selStage.value = d.life_stage || 'explorer';
+      selStage.addEventListener('change', function () { d.life_stage = selStage.value; markDirty(); });
+
+      var inTitleEn = el('input', 'cs-input'); inTitleEn.placeholder = 'Title (English) *'; inTitleEn.value = d.title_en || '';
+      inTitleEn.addEventListener('input', function () {
+        d.title_en = inTitleEn.value;
+        if (!d.id && !d._slugManual) { d.slug = sanitizeCareerSlug(inTitleEn.value); inSlug.value = d.slug; }
+        markDirty();
+      });
+      var inTitleOr = el('input', 'cs-input'); inTitleOr.placeholder = 'Title (ଓଡ଼ିଆ)'; inTitleOr.value = d.title_or || '';
+      inTitleOr.addEventListener('input', function () { d.title_or = inTitleOr.value; markDirty(); });
+
+      var inSlug = el('input', 'cs-input'); inSlug.placeholder = 'Slug'; inSlug.value = d.slug || '';
+      inSlug.disabled = Boolean(d.id);
+      inSlug.addEventListener('input', function () {
+        d._slugManual = true;
+        var raw = inSlug.value.trim().toLowerCase();
+        slugWarn.hidden = RESERVED_CAREER_SLUGS.indexOf(raw) === -1;
+        d.slug = sanitizeCareerSlug(raw);
+        markDirty();
+      });
+
+      var taSumEn = el('textarea', 'cs-input'); taSumEn.placeholder = 'Excerpt (English)'; taSumEn.value = d.summary_en || '';
+      taSumEn.addEventListener('input', function () { d.summary_en = taSumEn.value; markDirty(); });
+      var taSumOr = el('textarea', 'cs-input'); taSumOr.placeholder = 'ସାରାଂଶ (ଓଡ଼ିଆ)'; taSumOr.value = d.summary_or || '';
+      taSumOr.addEventListener('input', function () { d.summary_or = taSumOr.value; markDirty(); });
+
+      var taBodyEn = el('textarea', 'cs-input'); taBodyEn.placeholder = 'Rich Content — sections (English)'; taBodyEn.value = d.body_en || '';
+      taBodyEn.addEventListener('input', function () {
+        d.body_en = taBodyEn.value;
+        d.read_time_min = estimateReadMins(taBodyEn.value);
+        readBadge.textContent = d.read_time_min + ' min read (auto)';
+        markDirty();
+      });
+      var taBodyOr = el('textarea', 'cs-input'); taBodyOr.placeholder = 'ସମ୍ପୂର୍ଣ୍ଣ ବିଷୟବସ୍ତୁ (ଓଡ଼ିଆ)'; taBodyOr.value = d.body_or || '';
+      taBodyOr.addEventListener('input', function () { d.body_or = taBodyOr.value; markDirty(); });
+
+      var chkPin = el('input'); chkPin.type = 'checkbox'; chkPin.checked = Boolean(Number(d.is_pinned));
+      chkPin.addEventListener('change', function () { d.is_pinned = chkPin.checked ? 1 : 0; markDirty(); });
+      var lblPin = el('label', 'cs-pill'); lblPin.append(chkPin, document.createTextNode(' 📌 Pin to Top'));
+
+      grid.append(parityPill, slugWarn, readBadge, lblPin,
+        field('Format', selFmt), field('Pursuit Pillar', selPillar), field('Life Stage', selStage),
+        field('Title EN', inTitleEn), field('Title OR', inTitleOr), field('Slug', inSlug),
+        field('Excerpt EN', taSumEn), field('Excerpt OR', taSumOr));
+
+      if (d.career_format === 'update') {
+        var taTk = el('textarea', 'cs-input'); taTk.placeholder = 'Key Takeaways (TL;DR) — one bullet per line';
+        taTk.value = takeawaysToText(d.takeaways_json);
+        taTk.addEventListener('input', function () {
+          d.takeaways_json = JSON.stringify(taTk.value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 8));
+          markDirty();
+        });
+        grid.appendChild(field('Key Takeaways (TL;DR)', taTk));
+      } else {
+        var taKf = el('textarea', 'cs-input'); taKf.placeholder = '4-Cell Key Facts — one per line: Label | Value (max 4)';
+        taKf.value = pairsToText(d.key_facts_json, 'label', 'value');
+        taKf.addEventListener('input', function () { d.key_facts_json = JSON.stringify(textToPairs(taKf.value, 'label', 'value', 4)); markDirty(); });
+        var taFaq = el('textarea', 'cs-input'); taFaq.placeholder = 'FAQ pairs — one per line: Question | Answer';
+        taFaq.value = pairsToText(d.faqs_json, 'q', 'a');
+        taFaq.addEventListener('input', function () { d.faqs_json = JSON.stringify(textToPairs(taFaq.value, 'q', 'a', 12)); markDirty(); });
+        grid.append(field('4-Cell Key Facts (optional)', taKf), field('FAQ pairs (optional)', taFaq));
+      }
+      grid.append(field('Content EN', taBodyEn), field('Content OR', taBodyOr));
+      c.appendChild(grid);
+
+      var actions = el('div', 'cs-filters');
+      actions.appendChild(btn('← Back', 'cs-btn', function () { st.editing = null; st.dirty = false; draw(); }));
+      actions.appendChild(btn('👁 Live Preview (3 Tabs)', 'cs-btn', function () { openCareerPreviewModal(d); }));
+      if (d.id) {
+        actions.appendChild(btn('↺ Revisions (Last 5)', 'cs-btn', function () {
+          openCareerRevisions(d.id, async function () { await loadBlogs(); st.editing = null; st.dirty = false; draw(); });
+        }));
+      }
+      async function saveCareer(statusVal) {
+        if (!String(d.title_en || '').trim()) { toast('English title is required.', 'rose'); return; }
+        var payload = {
+          slug: sanitizeCareerSlug(d.slug || d.title_en), title_en: d.title_en, title_or: d.title_or || '',
+          summary_en: d.summary_en || '', summary_or: d.summary_or || '', body_en: d.body_en || '', body_or: d.body_or || '',
+          career_format: d.career_format, pursuit_pillar: d.pursuit_pillar, life_stage: d.life_stage,
+          read_time_min: d.read_time_min || estimateReadMins(d.body_en || d.summary_en), is_pinned: Number(d.is_pinned) ? 1 : 0,
+          takeaways_json: typeof d.takeaways_json === 'string' ? d.takeaways_json : JSON.stringify(d.takeaways_json || []),
+          key_facts_json: typeof d.key_facts_json === 'string' ? d.key_facts_json : JSON.stringify(d.key_facts_json || []),
+          faqs_json: typeof d.faqs_json === 'string' ? d.faqs_json : JSON.stringify(d.faqs_json || []),
+          status: statusVal
+        };
+        await api(CAREERS_API + (d.id ? '/' + encodeURIComponent(d.id) : ''), { method: d.id ? 'PUT' : 'POST', body: payload });
+        clearLocalDraft(draftKey);
+        st.dirty = false;
+        st.editing = null;
+        toast('Career insight saved (' + statusVal + ') & caches purged.', 'emerald');
+        await loadBlogs();
+        draw();
+      }
+      actions.appendChild(btn('Save Draft', 'cs-btn', function () { saveCareer('draft'); }));
+      actions.appendChild(btn('Publish Live ✓', 'cs-btn is-primary', function () { saveCareer('published'); }));
+      c.appendChild(actions);
+      host.appendChild(c);
+    }
+
+    function drawPathwayComposer(host) {
+      var p = st.editingPath;
+      var c = card(p.id ? 'Edit Qualification Pathway' : 'New Qualification Pathway', '/careers/by-qualification/');
+      var grid = el('div', 'cs-filters');
+      function bind(node, key) { node.addEventListener('input', function () { p[key] = node.value; st.dirty = true; }); return node; }
+      function txt(ph, key, tag) { var n = el(tag || 'input', 'cs-input'); n.placeholder = ph; n.value = p[key] == null ? '' : p[key]; return bind(n, key); }
+
+      var selQ = el('select', 'cs-select');
+      QUAL_LEVELS.forEach(function (q) { selQ.appendChild(new Option(q[1], q[0])); });
+      selQ.value = p.qual_level || '12th';
+      selQ.addEventListener('change', function () { p.qual_level = selQ.value; st.dirty = true; });
+      var selB = el('select', 'cs-select');
+      PATH_BUCKETS.forEach(function (b) { selB.appendChild(new Option(b[1], b[0])); });
+      selB.value = p.pathway_bucket || 'direct-roles';
+      selB.addEventListener('change', function () { p.pathway_bucket = selB.value; st.dirty = true; });
+      var selP = el('select', 'cs-select');
+      CAREER_PILLARS.forEach(function (x) { selP.appendChild(new Option(x[1], x[0])); });
+      selP.value = p.related_pillar || 'discovery';
+      selP.addEventListener('change', function () { p.related_pillar = selP.value; st.dirty = true; });
+      var selS = el('select', 'cs-select');
+      selS.appendChild(new Option('Published', 'published')); selS.appendChild(new Option('Draft', 'draft'));
+      selS.value = p.status || 'published';
+      selS.addEventListener('change', function () { p.status = selS.value; st.dirty = true; });
+      var inSort = txt('Sort order (lower = first)', 'sort_order'); inSort.type = 'number';
+
+      grid.append(bilingualCompletenessPill(p.title_en, p.title_or),
+        field('Qualification Level', selQ), field('Pathway Bucket', selB),
+        field('Stream Key (e.g. pcm, pcb, commerce, arts, any)', txt('stream_key', 'stream_key')),
+        field('Stream Label EN', txt('Stream Label (EN)', 'stream_label_en')), field('Stream Label OR', txt('ଧାରା (ଓଡ଼ିଆ)', 'stream_label_or')),
+        field('Title EN *', txt('Pathway Title (EN) *', 'title_en')), field('Title OR', txt('Pathway Title (ଓଡ଼ିଆ)', 'title_or')),
+        field('Overview EN', txt('Overview (EN)', 'summary_en', 'textarea')), field('Overview OR', txt('ସାରାଂଶ (ଓଡ଼ିଆ)', 'summary_or', 'textarea')),
+        field('Next Steps EN', txt('Actionable next steps (EN)', 'next_steps_en', 'textarea')), field('Next Steps OR', txt('ପରବର୍ତ୍ତୀ ପଦକ୍ଷେପ (ଓଡ଼ିଆ)', 'next_steps_or', 'textarea')),
+        field('Skills Tags (comma separated)', txt('skills, tags', 'skills_tags')),
+        field('Related Pillar', selP), field('Jobs qualification filter', txt('e.g. 10th, 12th, graduate', 'job_qual_filter')),
+        field('Sort Order', inSort), field('Status', selS));
+      c.appendChild(grid);
+
+      var acts = el('div', 'cs-filters');
+      acts.appendChild(btn('← Back', 'cs-btn', function () { st.editingPath = null; st.dirty = false; draw(); }));
+      acts.appendChild(btn('👁 Live Preview', 'cs-btn', function () {
+        var pv = card(p.title_en || 'Untitled pathway', (p.qual_level || '') + ' · ' + (p.stream_label_en || p.stream_key || '') + ' · ' + (p.pathway_bucket || ''));
+        pv.appendChild(el('p', '', p.summary_en || ''));
+        pv.appendChild(el('p', 'cs-muted', p.summary_or || ''));
+        pv.appendChild(el('p', '', 'Next: ' + (p.next_steps_en || '—')));
+        var bd = el('div', 'cs-modal-backdrop'); var dlg = el('div', 'cs-modal');
+        dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true');
+        var hd = el('div', 'cs-card-head'); hd.appendChild(el('h3', '', 'Pathway Preview'));
+        hd.appendChild(btn('Close', 'cs-btn cs-btn--xs', function () { bd.remove(); }));
+        var mb = el('div', 'cs-modal-body'); mb.appendChild(pv);
+        dlg.append(hd, mb); bd.appendChild(dlg); document.body.appendChild(bd);
+      }));
+      acts.appendChild(btn('Save Pathway ✓', 'cs-btn is-primary', async function () {
+        if (!String(p.title_en || '').trim()) { toast('Pathway English title is required.', 'rose'); return; }
+        var body = {
+          qual_level: p.qual_level || '12th', stream_key: String(p.stream_key || 'any').trim().toLowerCase(),
+          stream_label_en: p.stream_label_en || 'Any Stream', stream_label_or: p.stream_label_or || '',
+          pathway_bucket: p.pathway_bucket || 'direct-roles', title_en: p.title_en, title_or: p.title_or || '',
+          summary_en: p.summary_en || '', summary_or: p.summary_or || '', next_steps_en: p.next_steps_en || '', next_steps_or: p.next_steps_or || '',
+          skills_tags: p.skills_tags || '', related_pillar: p.related_pillar || 'discovery', job_qual_filter: p.job_qual_filter || '',
+          sort_order: Number(p.sort_order || 0), status: p.status || 'published'
+        };
+        await api(CAREERS_API + '/qualification-paths' + (p.id ? '/' + encodeURIComponent(p.id) : ''), { method: p.id ? 'PUT' : 'POST', body: body });
+        st.dirty = false;
+        st.editingPath = null;
+        toast('Qualification pathway saved & caches purged.', 'emerald');
+        await loadPathways();
+        draw();
+      }));
+      c.appendChild(acts);
+      host.appendChild(c);
+    }
+
+    function draw() {
+      clear(root);
+      if (headerActions) {
+        clear(headerActions);
+        headerActions.appendChild(btn(st.mainTab === 'pathways' ? '+ Add Pathway' : '+ New Career Insight', 'cs-btn is-primary', function () {
+          if (st.mainTab === 'pathways') st.editingPath = { qual_level: st.qualFilter || '12th', pathway_bucket: 'direct-roles', related_pillar: 'discovery', stream_key: 'any', stream_label_en: 'Any Stream', sort_order: 0, status: 'published' };
+          else st.editing = newCareerDraft();
+          st.dirty = false;
+          draw();
+        }));
+        headerActions.appendChild(btn('↻ Sync D1', 'cs-btn', async function () {
+          if (st.mainTab === 'pathways') await loadPathways(); else await loadBlogs();
+          draw();
+        }));
+      }
+
+      if (st.editing) { drawBlogComposer(root); return; }
+      if (st.editingPath) { drawPathwayComposer(root); return; }
+
+      var topTabs = el('div', 'cs-tabs');
+      topTabs.appendChild(btn('📝 Tab 1: Blogs & Updates', 'cs-tab' + (st.mainTab === 'blogs' && !st.trashMode ? ' is-active' : ''), async function () {
+        st.mainTab = 'blogs'; st.trashMode = false; await loadBlogs(); draw();
+      }));
+      topTabs.appendChild(btn('🎓 Tab 2: Qualification Pathways (What Can I Be?)', 'cs-tab' + (st.mainTab === 'pathways' ? ' is-active' : ''), async function () {
+        st.mainTab = 'pathways'; st.trashMode = false; await loadPathways(); draw();
+      }));
+      topTabs.appendChild(btn('🗑 Trash', 'cs-tab' + (st.trashMode ? ' is-active' : ''), async function () {
+        st.mainTab = 'blogs'; st.trashMode = true; await loadBlogs(); draw();
+      }));
+      root.appendChild(topTabs);
+
+      if (st.mainTab === 'pathways') {
+        var pfBar = el('div', 'cs-filters');
+        var selQ = el('select', 'cs-select');
+        selQ.appendChild(new Option('All Qualification Levels', ''));
+        QUAL_LEVELS.forEach(function (q) { selQ.appendChild(new Option(q[1], q[0])); });
+        selQ.value = st.qualFilter;
+        selQ.addEventListener('change', async function () { st.qualFilter = selQ.value; await loadPathways(); draw(); });
+        var inStr = el('input', 'cs-input'); inStr.placeholder = 'Filter by stream key (pcm, commerce…)'; inStr.value = st.streamFilter;
+        inStr.addEventListener('input', function () { st.streamFilter = inStr.value.trim().toLowerCase(); });
+        pfBar.append(selQ, inStr, btn('Apply', 'cs-btn', async function () { await loadPathways(); draw(); }));
+        root.appendChild(pfBar);
+
+        var pCard = card('Qualification Pathways ("What Can I Be?")', st.pathways.length + ' pathways · /careers/by-qualification/');
+        if (!st.pathways.length) {
+          pCard.appendChild(el('p', 'cs-muted', 'No qualification pathways match this filter yet. Click "+ Add Pathway".'));
+        } else {
+          st.pathways.forEach(function (pw) {
+            var row = el('div', 'cs-radar-row');
+            var left = el('div');
+            left.appendChild(el('strong', '', pw.title_en || String(pw.id)));
+            left.appendChild(el('div', 'cs-muted', (pw.qual_level || '') + ' · ' + (pw.stream_label_en || pw.stream_key || '') + ' · ' + (pw.pathway_bucket || '') + ' · #' + (pw.sort_order || 0)));
+            var acts = el('div', 'cs-radar-actions');
+            acts.appendChild(bilingualCompletenessPill(pw.title_en, pw.title_or));
+            acts.appendChild(el('span', 'cs-pill ' + (pw.status === 'published' ? 'cs-pill--ok' : 'cs-pill--warn'), pw.status || 'draft'));
+            function move(delta) {
+              return async function () {
+                await api(CAREERS_API + '/qualification-paths/' + encodeURIComponent(pw.id), { method: 'PUT', body: { sort_order: Number(pw.sort_order || 0) + delta } });
+                await loadPathways(); draw();
+              };
+            }
+            acts.appendChild(btn('↑', 'cs-btn cs-btn--xs', move(-1)));
+            acts.appendChild(btn('↓', 'cs-btn cs-btn--xs', move(1)));
+            acts.appendChild(btn('Edit', 'cs-btn cs-btn--xs', function () { st.editingPath = Object.assign({}, pw); st.dirty = false; draw(); }));
+            acts.appendChild(btn('Delete', 'cs-btn cs-btn--xs is-danger', async function () {
+              if (!window.confirm('Delete pathway "' + (pw.title_en || pw.id) + '"?')) return;
+              await api(CAREERS_API + '/qualification-paths/' + encodeURIComponent(pw.id), { method: 'DELETE' });
+              toast('Pathway deleted.', 'emerald');
+              await loadPathways();
+              draw();
+            }));
+            row.append(left, acts);
+            pCard.appendChild(row);
+          });
+        }
+        root.appendChild(pCard);
+        return;
+      }
+
+      var bCard = card(st.trashMode ? 'Soft-Deleted Career Insights (Trash)' : 'Careers Blogs & Lifelong Guides', 'Format-aware editor + 6 Pursuit Pillars');
+      if (!st.items.length) {
+        bCard.appendChild(el('p', 'cs-muted', st.trashMode ? 'Trash is empty.' : 'No career insights yet. Click "+ New Career Insight".'));
+      } else {
+        st.items.forEach(function (it) {
+          var row = el('div', 'cs-radar-row');
+          var left = el('div');
+          left.appendChild(el('strong', '', (Number(it.is_pinned) ? '📌 ' : '') + (it.title_en || it.slug)));
+          left.appendChild(el('div', 'cs-muted', (it.career_format || 'guide') + ' · ' + (it.pursuit_pillar || '') + ' · ' + (it.life_stage || '')));
+          var acts = el('div', 'cs-radar-actions');
+          acts.appendChild(bilingualCompletenessPill(it.title_en, it.title_or));
+          acts.appendChild(el('span', 'cs-pill ' + (it.status === 'published' ? 'cs-pill--ok' : 'cs-pill--warn'), it.status || 'draft'));
+          if (!st.trashMode) {
+            acts.appendChild(btn('Edit', 'cs-btn cs-btn--xs', function () { st.editing = Object.assign({}, it); st.dirty = false; draw(); }));
+            acts.appendChild(btn('Preview', 'cs-btn cs-btn--xs', function () { openCareerPreviewModal(it); }));
+            acts.appendChild(btn('Trash', 'cs-btn cs-btn--xs is-danger', async function () {
+              await api(CAREERS_API + '/' + encodeURIComponent(it.id), { method: 'DELETE' });
+              toast('Moved to Trash.', 'emerald');
+              await loadBlogs();
+              draw();
+            }));
+          } else {
+            acts.appendChild(btn('Restore', 'cs-btn cs-btn--xs is-primary', async function () {
+              await api(CAREERS_API + '/' + encodeURIComponent(it.id) + '/restore', { method: 'POST', body: {} });
+              toast('Restored as draft.', 'emerald');
+              await loadBlogs();
+              draw();
+            }));
+            acts.appendChild(btn('Purge', 'cs-btn cs-btn--xs is-danger', async function () {
+              if (!window.confirm('Permanently delete "' + (it.title_en || it.id) + '"?')) return;
+              await api(CAREERS_API + '/' + encodeURIComponent(it.id) + '?purge=1', { method: 'DELETE' });
+              toast('Permanently deleted.', 'emerald');
+              await loadBlogs();
+              draw();
+            }));
+          }
+          row.append(left, acts);
+          bCard.appendChild(row);
+        });
+      }
+      root.appendChild(bCard);
+    }
+
+    if (initialOpt === 'new') st.editing = newCareerDraft();
+    loadBlogs().then(draw);
+  }
+
   function renderSection(sectionKey, root, headerActions, extraId) {
     if (sectionKey === 'exam-updates') return renderExamUpdatesStudio(root, headerActions, extraId);
+    if (sectionKey === 'careers') return renderCareersStudio(root, headerActions, extraId);
     if (sectionKey === 'analytics') return renderAnalyticsInsights(root, headerActions);
     if (sectionKey === 'seo-redirects') return renderSeoRedirectsPanel(root, headerActions);
     if (sectionKey === 'security-backups') return renderSecurityBackupsPanel(root, headerActions);
@@ -1147,6 +1673,7 @@
     MODULE_TEMPLATES: MODULE_TEMPLATES,
     renderSection: renderSection,
     renderExamUpdatesStudio: renderExamUpdatesStudio,
+    renderCareersStudio: renderCareersStudio,
     renderAnalyticsInsights: renderAnalyticsInsights,
     renderUrgentNoticeEditor: renderUrgentNoticeEditor,
     renderInboxPanel: renderInboxPanel,

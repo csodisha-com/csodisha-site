@@ -61,6 +61,9 @@ a.cso-hero-kpi { text-decoration: none; color: inherit; }
 .cso-v466-item:hover > .cso-v466-menu, .cso-v466-item.is-open > .cso-v466-menu, .cso-v466-item:focus-within > .cso-v466-menu { display: flex; }
 .cso-v466-menu a { display: flex; align-items: center; gap: 8px; padding: 10px 12px; min-height: 44px; border-radius: 8px; color: var(--cso-ink); text-decoration: none; font-size: 0.9rem; }
 .cso-v466-menu a:hover, .cso-v466-menu a:focus-visible { background: var(--cso-card-subtle, var(--cso-surface)); color: var(--cso-brand-primary, var(--cso-brand)); }
+.cso-v466-menu--grouped { min-width: 310px; max-height: 80vh; overflow-y: auto; }
+.cso-v466-menu-sec { padding: 8px 12px 4px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--cso-ink-secondary, var(--cso-ink-muted)); border-top: 1px solid var(--cso-border-subtle, var(--cso-border)); margin-top: 4px; }
+.cso-v466-menu-sec:first-child { border-top: 0; margin-top: 0; padding-top: 4px; }
 
 /* ---- Mobile: slide-over accordion drawer + thumb-first bottom bar ---- */
 .cso-v466-bottombar, .cso-v466-drawer, .cso-v466-scrim { display: none; }

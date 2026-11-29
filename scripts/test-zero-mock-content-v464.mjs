@@ -13,7 +13,7 @@
  *  5. Dead cat01-cat08 enrichment libs & 6 legacy demo seeders deleted; STARTER_FILES emptied;
  *     owner notice SQL scripts, hosted PDF, and purge-mock-content-v464.sql preserved.
  *  6. Backup ignore rules (.gitignore & .assetsignore), strict CSP (zero innerHTML/inline style/on*),
- *     Ask CSOdisha bar preserved, and SW + ops-sentinel synced to cso-candidate-cache-v474.
+ *     Ask CSOdisha bar preserved, and SW + ops-sentinel synced to cso-candidate-cache-v475.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -195,9 +195,9 @@ test('5. Dead cat01-cat08 enrichments & 6 legacy demo seeders deleted; owner not
 test('6. Backup ignores, SW/ops-sentinel v464, strict CSP & Ask CSOdisha bar preserved', () => {
   assert.ok(read('.gitignore').includes('backups/'), '.gitignore must exclude backups/');
   assert.ok(read('.assetsignore').includes('/backups'), '.assetsignore must exclude /backups');
-  assert.ok(read('sw.js').includes("const CACHE_NAME = 'cso-candidate-cache-v474';"), 'sw.js CACHE_NAME must be v464');
-  assert.ok(read('functions/_lib/ops-sentinel.js').includes("export const ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v474';"), 'ops-sentinel.js must be v464');
-  assert.ok(read('schemes/index.html').includes('/assets/js/schemes-portal.js?v=20261129v474'), 'schemes/index.html must load v464 schemes-portal.js');
+  assert.ok(read('sw.js').includes("const CACHE_NAME = 'cso-candidate-cache-v475';"), 'sw.js CACHE_NAME must be v464');
+  assert.ok(read('functions/_lib/ops-sentinel.js').includes("export const ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v475';"), 'ops-sentinel.js must be v464');
+  assert.ok(read('schemes/index.html').includes('/assets/js/schemes-portal.js?v=20261129v475'), 'schemes/index.html must load v464 schemes-portal.js');
   for (const rel of ['index.html', 'jobs/index.html', 'schemes/index.html', 'exams/index.html', 'results/index.html', 'study-library/index.html']) {
     assert.match(read(rel), /semantic-search\.js/, `${rel} must preserve Ask CSOdisha semantic-search.js`);
   }

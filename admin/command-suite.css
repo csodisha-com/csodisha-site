@@ -661,3 +661,7 @@
 .cs-template-card:hover {
   border-color: var(--studio-accent, var(--cso-accent));
 }
+
+/* v475 Careers studio labelled fields */
+.cs-field { display: flex; flex-direction: column; gap: 4px; min-width: 220px; flex: 1 1 220px; }
+.cs-field textarea.cs-input { min-height: 96px; }

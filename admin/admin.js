@@ -493,10 +493,10 @@
       btnId: "navTabCareers",
       icon: "\uD83E\uDDED",
       title: "Careers",
-      keywords: "careers editorial career guides blog roadmaps",
+      keywords: "careers editorial career guides blog roadmaps qualification",
       badge: CSOState.careersCount === null ? "\u2026" : CSOState.careersCount,
-      isActive: (CSOState.activeFolderId === CR_FOLDER_ID || CSOState.activeModuleId === CR_MODULE_ID) && !CSOState.activeNeuralSection,
-      onClick: function () { CSOState.activeNeuralSection = ""; openCareersPublishingStudio("list", ""); }
+      isActive: CSOState.activeNeuralSection === "careers" || ((CSOState.activeFolderId === CR_FOLDER_ID || CSOState.activeModuleId === CR_MODULE_ID) && !CSOState.activeNeuralSection),
+      onClick: function () { openNeuralSection("careers", "Website Hubs", "Careers"); }
     })) g2Count++;
     if (addNavItem(g2, {
       btnId: "navTabSchemes",
@@ -1394,9 +1394,9 @@
       if (window.innerWidth <= 900) closeMobileDrawer();
       return;
     }
-    if (targetRoute === 'careers/new' && window.CSOCareersPublishingStudio) {
+    if (targetRoute === 'careers/new') {
       closeCreateDropdown();
-      openCareersPublishingStudio('new');
+      openNeuralSection('careers', 'Website Hubs', 'Careers', 'new');
       if (window.innerWidth <= 900) closeMobileDrawer();
       return;
     }

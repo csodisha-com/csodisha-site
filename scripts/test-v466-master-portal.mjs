@@ -199,8 +199,8 @@ for (const sec of ['id="aim"', 'id="creator"', 'id="editorial-policy"', 'id="pri
 // 7. SW & ops-sentinel v468 parity + zero deleted JS in sw.js + strict CSP on new JS + v468 footer/jobs polish
 const swSrc = read('sw.js');
 const sentinelSrc = read('functions/_lib/ops-sentinel.js');
-assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v474'"), 'sw.js must use cso-candidate-cache-v474');
-assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v474'"), 'ops-sentinel.js must use cso-candidate-cache-v474');
+assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v475'"), 'sw.js must use cso-candidate-cache-v475');
+assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v475'"), 'ops-sentinel.js must use cso-candidate-cache-v475');
 for (const bad of DELETED_WIDGET_PATTERNS) {
   assert.equal(swSrc.includes(bad), false, `sw.js must not precache deleted asset ${bad}`);
 }
@@ -276,4 +276,48 @@ assert.ok(semanticJs.includes('csoAskUniversalBand') && semanticJs.includes('cso
 const ssrShellJs = read('functions/_lib/ssr-shell.js');
 assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('semantic-search.js'), 'functions/_lib/ssr-shell.js must include semantic-search.css and semantic-search.js');
 
+
+// v475: Careers dropdown (two grouped sections) + /careers/ hub + /careers/by-qualification/
+{
+  const pillarLinks = ['discovery', 'skills-craft', 'higher-studies', 'entrepreneurship', 'public-impact', 'growth'].map((p) => `/careers/?pillar=${p}`);
+  const navLinks = ['/careers/by-qualification/', '/careers/', '/careers/?format=update', '/careers/?format=guide', ...pillarLinks];
+  let checked = 0;
+  for (const rel of publicHtmlFiles) {
+    const html = read(rel);
+    if (!html.includes('data-nav-key="careers"')) continue;
+    const seg = html.slice(html.indexOf('data-nav-key="careers"'), html.indexOf('data-nav-key="schemes"'));
+    for (const l of navLinks) assert.ok(seg.includes(`href="${l}"`), `${rel} Careers dropdown must link ${l}`);
+    assert.ok(seg.includes('Explore &amp; Formats') && seg.includes('Pursuit &amp; Growth Pillars'), `${rel} Careers dropdown must render both sections`);
+    checked += 1;
+  }
+  assert.ok(checked >= 30, `Careers dropdown must be present on all public pages (got ${checked})`);
+  for (const f of ['assets/js/cso-nav-v466.js', 'functions/_lib/ssr-shell.js', 'assets/app.js', 'assets/shared-header.js', 'scripts/templates/v466-chrome-header.part']) {
+    assert.ok(read(f).includes('/careers/by-qualification/'), `${f} must carry the by-qualification entry`);
+  }
+  const hubHtml = read('careers/index.html');
+  assert.ok(hubHtml.includes('careers-hub-v475.js') && hubHtml.includes('Explore by Qualification (What Can I Be?)') && hubHtml.includes('csoAskBarSlot'), '/careers/ must be the v475 hub with Ask bar + CTA');
+  const hubJs475 = read('assets/js/careers-hub-v475.js');
+  for (const k of ['Self-Discovery', 'Skills & Craft', 'Higher Studies', 'Entrepreneurship', 'Public Service', 'Growth', 'All Insights', 'Updates & Trends', 'Lifelong Guides', 'All Stages', 'Explorer', 'Builder', 'Transitioning', 'Lifelong Learner', 'Read Insight', 'WhatsApp Share', 'min read']) {
+    assert.ok(hubJs475.includes(k), `careers hub must include ${k}`);
+  }
+  const qualHtml = read('careers/by-qualification/index.html');
+  assert.ok(qualHtml.includes('career-qualification-v475.js') && qualHtml.includes('csoAskBarSlot') && qualHtml.includes('href="/careers/"'), 'by-qualification page must load selector + Ask bar + link back');
+  const qualJs475 = read('assets/js/career-qualification-v475.js');
+  for (const k of ['Class 10th', '+2 / Higher Secondary', 'ITI / Vocational', 'Polytechnic Diploma', 'Graduate', 'Postgraduate & Research', 'Direct Roles & Creative/Technical Crafts', 'Next-Step Courses, Degrees & Specializations', 'Modern Skills, Freelancing & Entrepreneurship', 'Public Service & Competitive Gateways', '+ Compare (up to 3)', '/exam-updates/', '/jobs/']) {
+    assert.ok(qualJs475.includes(k), `qualification selector must include ${k}`);
+  }
+  // seeded API data covers all 6 tiers and all 4 buckets
+  const sql475 = read('migrations/0158_careers_hub_v475.sql');
+  for (const lvl of ['10th', '12th', 'iti', 'diploma', 'graduate', 'postgraduate']) assert.ok(sql475.includes(`('${lvl}'`), `qualification seed must cover ${lvl}`);
+  const careersLib = read('functions/_lib/careers-hub-v475.js');
+  assert.ok(careersLib.includes('handlePublicCareerQualificationPathsApi') && careersLib.includes('RESERVED_CAREER_SLUGS') && careersLib.includes('FAQPage') && careersLib.includes('Key Takeaways (TL;DR)') && careersLib.includes('780px') === false, 'SSR reader must emit Article + FAQPage JSON-LD and adaptive top box');
+  assert.ok(read('assets/css/careers-v475.css').includes('max-width: 780px'), 'reader must be a 780px distraction-free column');
+  assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(read('assets/css/careers-v475.css')), false, 'careers-v475.css must use var(--cso-*) tokens only (no hex)');
+  for (const rel of ['careers/index.html', 'careers/by-qualification/index.html']) {
+    const h = read(rel);
+    assert.equal(/\sstyle="|\son[a-z]+="/i.test(h), false, `${rel} must have zero inline style / on* attributes`);
+    assert.ok(h.includes('?v=20261129v475'), `${rel} must use ?v=20261129v475`);
+  }
+  assert.ok(read('sw.js').includes('cso-candidate-cache-v475') && read('functions/_lib/ops-sentinel.js').includes('cso-candidate-cache-v475'), 'SW + ops-sentinel must be v475');
+}
 console.log('✅ test-v466-master-portal.mjs: all assertions passed!');

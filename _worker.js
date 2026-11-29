@@ -99,7 +99,16 @@ import { handlePublicJobsHubApi } from './functions/api/public/jobs-hub.js';
 import { handlePublicExamsHubApi } from './functions/api/public/exams-hub.js';
 import { handlePublicScholarshipsHubApi } from './functions/api/public/scholarships-hub.js';
 import { handlePublicStudyHubApi } from './functions/api/public/study-hub.js';
+import { errorResponse as careersHubErrorResponse } from './functions/_lib/http.js';
 import { handlePublicCareersHubApi } from './functions/api/public/careers-hub.js';
+import {
+  RESERVED_CAREER_SLUGS,
+  handlePublicCareerQualificationPathsApi,
+  handlePublicCareersHubListApi,
+  handleAdminCareersInsightsApi,
+  handleAdminCareerQualificationPathsApi,
+  renderCareerDetailPage
+} from './functions/_lib/careers-hub-v475.js';
 import { handlePublicOdishaHubApi } from './functions/api/public/odisha-hub.js';
 import { handlePublicHomepageBlocksApi, handlePublicHomepageBlockClick } from './functions/_lib/homepage-studio.js';
 import {
@@ -605,7 +614,7 @@ async function invalidatePublicEdgeCache(edgeCache, origin) {
     '/api/content/schemes', '/api/content/mock-tests', '/api/content/resources', '/api/marketing/banners', '/api/marketing/landing-pages', '/api/seo/meta', '/api/seo/robots.txt', '/api/seo/autocomplete',
     '/api/events/upcoming', '/api/config/public', '/api/events/calendar/odisha-all-exams.ics', '/api/events/calendar/opsc-ossc-osssc-deadlines.ics', '/api/events/calendar/admit-cards-results.ics', '/api/events/calendar/workshops-webinars.ics',
     '/api/public/jobs', '/api/public/jobs/list', '/api/public/jobs/tree', '/api/public/jobs/bootstrap', '/api/public/jobs/article', '/api/public/jobs-hub', '/api/public/exams-hub', '/api/public/scholarships-hub', '/api/public/study-hub', '/api/public/careers-hub', '/api/public/odisha-hub', '/api/public/search-index',
-    '/api/public/careers/bootstrap', '/api/public/careers/list', '/careers/', '/jobs/', '/exams/', '/results/', '/scholarships/', '/study-materials/', '/career-paths/', '/odisha-special/', '/updates/',
+    '/api/public/careers/bootstrap', '/api/public/careers/list', '/api/public/careers/qualification-paths', '/careers/', '/jobs/', '/exams/', '/results/', '/scholarships/', '/study-materials/', '/career-paths/', '/odisha-special/', '/updates/',
     '/api/public/schemes', '/api/public/schemes/list', '/api/public/schemes/tree', '/api/public/schemes/bootstrap', '/api/public/schemes/article', '/schemes/',
     '/api/public/study', '/api/public/study/tree', '/api/public/study/bootstrap', '/api/public/study/article', '/api/public/study-library/bootstrap', '/api/public/study-library/list', '/study-library/',
     '/api/public/community/tree', '/api/public/community/posts', '/api/public/community/list', '/api/public/community/bootstrap', '/api/public/community/post', '/community/', '/student-dashboard/',
@@ -692,6 +701,15 @@ export default {
       let adminRes;
       if (pathname === '/api/admin/neural' || pathname.startsWith('/api/admin/neural/')) {
         adminRes = await handleNeuralStudioAdminApi(request, env, ctx);
+      } else if (pathname === '/api/admin/careers-hub' || pathname.startsWith('/api/admin/careers-hub/')) {
+        try {
+          const chSub = pathname.replace(/^\/api\/admin\/careers-hub\/?/, '');
+          adminRes = /^qualification-paths(?:\/|$)/.test(chSub)
+            ? await handleAdminCareerQualificationPathsApi(request, env, ctx, chSub.replace(/^qualification-paths\/?/, ''))
+            : await handleAdminCareersInsightsApi(request, env, ctx, chSub);
+        } catch (err) {
+          adminRes = careersHubErrorResponse(err);
+        }
       } else if (pathname === '/api/admin/exam-updates' || pathname.startsWith('/api/admin/exam-updates/')) {
         const sub = pathname.replace(/^\/api\/admin\/exam-updates\/?/, '');
         adminRes = await handleAdminExamUpdatesApi(request, env, ctx, sub);
@@ -704,7 +722,7 @@ export default {
           invalidateAllPublicCaches(request),
           invalidatePublicEdgeCache(edgeCache, url.origin)
         ]);
-        if (/^\/api\/admin\/(jobs|schemes|study|careers)(?:\/|$)/.test(pathname) && ctx && typeof ctx.waitUntil === 'function') {
+        if (/^\/api\/admin\/(jobs|schemes|study|careers|careers-hub)(?:\/|$)/.test(pathname) && ctx && typeof ctx.waitUntil === 'function') {
           ctx.waitUntil(reindexPublishedContent(env, { limit: 4, actorId: 'auto_publish_hook' }).catch(() => {}));
         }
       }
@@ -1271,7 +1289,10 @@ export default {
       if (url.searchParams.has('preview_id') || url.searchParams.has('preview_token')) {
         return handlePublicCareersList(request, env, ctx);
       }
-      return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicCareersList(request, env, ctx), PUBLIC_LIST_EDGE_CACHE_CONTROL);
+      return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicCareersHubListApi(request, env), PUBLIC_LIST_EDGE_CACHE_CONTROL);
+    }
+    if (pathname === '/api/public/careers/qualification-paths' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicCareerQualificationPathsApi(request, env), PUBLIC_LIST_EDGE_CACHE_CONTROL);
     }
     if (pathname === '/api/public/jobs-directory/overview' && (request.method === 'GET' || request.method === 'HEAD')) {
       return handlePublicJobsOverviewApi(request, env);
@@ -1998,9 +2019,18 @@ export default {
     if (pathname.startsWith('/careers/') && !pathname.startsWith('/careers/assets/')) {
       const cRest = pathname.replace(/^\/careers\//, '').replace(/\/+$/, '');
       if (cRest && !cRest.includes('/') && !/\.[a-z0-9]{2,5}$/i.test(cRest) && cRest !== 'index.html') {
-        const dest = new URL('/careers/', url.origin);
-        dest.searchParams.set('slug', decodeURIComponent(cRest));
-        return Response.redirect(dest.toString(), 302);
+        let cSlug = cRest;
+        try { cSlug = decodeURIComponent(cRest).toLowerCase(); } catch { /* keep raw */ }
+        if (RESERVED_CAREER_SLUGS.includes(cSlug)) {
+          // v475 reserved-slug protection: never SSR-route these as /careers/<slug>
+          const pillarDest = new URL('/careers/', url.origin);
+          if (cSlug === 'update' || cSlug === 'guide') pillarDest.searchParams.set('format', cSlug);
+          else if (cSlug !== 'by-qualification') pillarDest.searchParams.set('pillar', cSlug);
+          if (cSlug !== 'by-qualification') return Response.redirect(pillarDest.toString(), 302);
+        } else if (request.method === 'GET' || request.method === 'HEAD') {
+          const careerRes = await renderCareerDetailPage(request, env, cSlug);
+          if (careerRes) return careerRes;
+        }
       }
     }
     if (pathname.startsWith('/current-affairs/') && !pathname.startsWith('/current-affairs/assets/')) {

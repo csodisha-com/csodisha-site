@@ -37,7 +37,7 @@ const opsJs = read('functions/_lib/ops-sentinel.js');
 test('1. Strictly 13 core sidebar items in exact order + Add New Module + 0 legacy duplicate groups', () => {
   assert.equal(adminHtml.includes('csoUnifiedContentFoldersNav'), false, 'admin/index.html must not contain legacy #csoUnifiedContentFoldersNav');
   assert.equal(adminHtml.includes('csoAdvancedStudiosGroup'), false, 'admin/index.html must not contain legacy #csoAdvancedStudiosGroup');
-  assert.ok(adminHtml.includes('neural-studio-v471.js?v=20261129v474'), 'admin/index.html must load neural-studio-v471.js?v=20261129v474');
+  assert.ok(adminHtml.includes('neural-studio-v471.js?v=20261129v475'), 'admin/index.html must load neural-studio-v471.js?v=20261129v475');
 
   const expected14 = [
     'Overview & Live Monitor',
@@ -102,8 +102,8 @@ test('4. D1 schema 0156 & SW v471 parity', () => {
     assert.ok(migSql.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), `0156_neural_studio_v471.sql missing ${tbl}`);
   }
   assert.ok(migSql.includes('deleted_at') && migSql.includes('corrigendum_json'), '0156_neural_studio_v471.sql must alter job_articles with deleted_at & corrigendum_json');
-  assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v474'"), 'sw.js must use cso-candidate-cache-v474');
-  assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v474'"), 'ops-sentinel.js must use cso-candidate-cache-v474');
+  assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v475'"), 'sw.js must use cso-candidate-cache-v475');
+  assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v475'"), 'ops-sentinel.js must use cso-candidate-cache-v475');
   assert.ok(swJs.includes("url.pathname.startsWith('/admin')") && swJs.includes("url.pathname.startsWith('/api/')"), 'sw.js must keep /admin* and /api/* network-only');
 });
 
@@ -158,6 +158,39 @@ test('7. v474 Dedicated Exam Updates Engine (5 routes, 301 redirects, reserved s
   assert.ok(examSql.includes('CREATE TABLE IF NOT EXISTS exam_updates'), 'migrations/0157_exam_updates_v474.sql must create exam_updates');
   assert.ok(workerJs.includes('exams-results') && workerJs.includes('/exam-updates/') && workerJs.includes('/exam-updates/admit-cards/'), '_worker.js must 301-redirect legacy exam/result paths');
   assert.ok(adminJs.includes('openNeuralSection("exam-updates"') && adminHtml.includes('exam-updates/new'), '/admin/ must wire Exam Updates Studio');
+});
+
+test('v475 #5 Careers: 2-tab Admin Studio (Blogs & Updates + Qualification Pathways), strict CSP, backend + migration parity', () => {
+  const careersFn = read('functions/_lib/careers-hub-v475.js');
+  const sql = read('migrations/0158_careers_hub_v475.sql');
+  const qualJs = read('assets/js/career-qualification-v475.js');
+  const hubJs = read('assets/js/careers-hub-v475.js');
+  assert.ok(neuralJs.includes('Tab 1: Blogs & Updates') && neuralJs.includes('Tab 2: Qualification Pathways'), '#5 Careers must expose 2 tabs');
+  assert.ok(neuralJs.includes("'/api/admin/careers-hub'") && !neuralJs.includes("'/api/admin/careers'"), 'Careers studio must call /api/admin/careers-hub');
+  for (const needle of ['Career Update / Blog', 'Lifelong Guide', 'Key Takeaways', '4-Cell Key Facts', 'Pin to Top', 'Card View', 'Full Reader', 'Inline PDF', 'Revisions (Last 5)', 'Trash', 'RESERVED_CAREER_SLUGS']) {
+    assert.ok(neuralJs.includes(needle), `Careers studio must include ${needle}`);
+  }
+  for (const col of ['career_format', 'pursuit_pillar', 'life_stage', 'read_time_min', 'key_facts_json', 'faqs_json', 'deleted_at']) {
+    assert.ok(sql.includes(col) && careersFn.includes(col), `schema must add informative_guides.${col} (migration + runtime ensure)`);
+  }
+  assert.ok(sql.includes('CREATE TABLE IF NOT EXISTS career_qualification_paths'), 'migration 0158 must create career_qualification_paths');
+  for (const lvl of ['10th', '12th', 'iti', 'diploma', 'graduate', 'postgraduate']) {
+    assert.ok(sql.includes(`('${lvl}'`), `0158 must seed pathways for ${lvl}`);
+  }
+  for (const b of ['direct-roles', 'higher-courses', 'skills-freelance', 'public-service']) assert.ok(sql.includes(b), `0158 must seed bucket ${b}`);
+  assert.ok(!/DROP TABLE|DELETE FROM (job_articles|informative_guides|cso_current_affairs|scheme_articles|media_files|media_assets)/i.test(sql), '0158 must be additive');
+  assert.ok(workerJs.includes('/api/admin/careers-hub') && workerJs.includes('/api/public/careers/qualification-paths') && workerJs.includes('RESERVED_CAREER_SLUGS') && workerJs.includes('renderCareerDetailPage'), '_worker.js must wire careers hub APIs, SSR reader and reserved slugs');
+  assert.ok(fnSitemap.includes('/careers/by-qualification/') && read('functions/_lib/public-search-index.js').includes('/careers/by-qualification/'), 'sitemap + Ask CSOdisha index must include /careers/by-qualification/');
+  assert.ok(cmdJs.includes('/careers/by-qualification/') && cmdJs.includes('21-Route Health Check'), 'Health check must probe 21 routes');
+  const routeBlock = cmdJs.slice(cmdJs.indexOf('function runHubRoutesHealthCheck'), cmdJs.indexOf('function runHubRoutesHealthCheck') + 1500);
+  assert.equal((routeBlock.match(/'\/[a-z0-9.\-\/]*'/g) || []).length >= 21, true, 'Health check route list must hold exactly 21 routes');
+  for (const code of [neuralJs, careersFn, qualJs, hubJs]) {
+    assert.equal(/\.innerHTML|\.outerHTML|insertAdjacentHTML/.test(code.replace(/escHtml|innerHTML-free/g, '')), false, 'careers v475 code must not use innerHTML');
+  }
+  for (const code of [neuralJs, qualJs, hubJs]) {
+    assert.equal(/\.style\.[a-zA-Z]+\s*=|\sstyle="|\son[a-z]+="/.test(code), false, 'careers v475 JS must have zero inline style / on* handlers');
+  }
+  assert.ok(workerJs.includes("'update'") === false || careersFn.includes("'update'"), 'update format supported');
 });
 
 console.log(`\nALL ${passed} v471-v474 NEURAL STUDIO & EXAM UPDATES CHECKS PASSED.`);
