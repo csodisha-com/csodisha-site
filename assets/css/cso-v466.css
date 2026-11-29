@@ -320,3 +320,17 @@ body[data-cso-portal="schemes"] .sp-article-wrap {
   line-height: 1;
   cursor: pointer;
 }
+
+/* v485 mobile chrome: no horizontal clipping, compact controls, dock-safe footer */
+@media (max-width: 767.98px) {
+  .top.site-header__top, #header-top, .cso-v466-bottombar { max-width: 100vw; overflow-x: clip; }
+  body, footer { padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)); }
+  .cso-nav-mobile { flex-shrink: 0; }
+}
+@media (max-width: 479.98px) {
+  .top.site-header__top, #header-top { gap: 6px; padding-inline: 8px; }
+  .cso-brand-link { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #ctl, #ctl > *, .cso-nav-mobile, .top .pill, .top .acct { flex-shrink: 0; }
+  #ctl { gap: 4px; }
+  #ctl .pill, #ctl button, .cso-nav-mobile { padding-inline: 8px; gap: 4px; }
+}

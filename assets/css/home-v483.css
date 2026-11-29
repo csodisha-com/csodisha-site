@@ -1151,3 +1151,25 @@ body.cso-home-v483 #main-content.h483-main {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* v485 mobile polish */
+@media (max-width: 767.98px) {
+  .h483-kbd-btn { display: none; }
+}
+@media (max-width: 640px) {
+  .h483-search-form { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; padding: 8px; }
+  .h483-search-form .h483-search-icon { display: none; }
+  .h483-search-input { flex: 1 1 100%; width: 100%; min-width: 0; }
+  .h483-clear-btn { order: 2; }
+  .h483-dist-wrap { order: 3; flex: 1 1 0; min-width: 0; border-left: 0; padding-left: 0; }
+  .h483-dist-select { width: 100%; min-width: 0; }
+  .h483-ask-btn { order: 4; flex: none; }
+  .h483-kpi-tile { display: flex; align-items: center; gap: 0.5rem; padding: 0.625rem; }
+  .h483-kpi-val, .h483-kpi-lbl { white-space: nowrap; }
+  .h483-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 0.375rem; }
+  .h483-tab { flex-shrink: 0; }
+  .h483-scheme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 479.98px) {
+  .h483-filter-pills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
