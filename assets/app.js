@@ -159,13 +159,35 @@ function csoSyncThemeUi(key){
   }
   const mbt=$('#cso-mob-theme-btn');
   if(mbt&&cur){
-    mbt.textContent='';
-    const msw=document.createElement('span');
-    msw.className='cso-theme-swatch is-'+cur.key;
-    mbt.append(msw,document.createTextNode(' Theme'));
+    mbt.replaceChildren(csoMobSvgIcon(csoResolveMode(cur.key)==='dark'?'sun':'moon'));
     mbt.title='Theme: '+cur.fullLabel;
-    mbt.setAttribute('aria-label','Switch theme, active: '+cur.fullLabel);
+    mbt.setAttribute('aria-label','Toggle Theme (active: '+cur.fullLabel+')');
+    mbt.setAttribute('data-active-theme',cur.key);
   }
+}
+function csoMobSvgIcon(kind){
+  const ns='http://www.w3.org/2000/svg';
+  const s=document.createElementNS(ns,'svg');
+  s.setAttribute('width','18');s.setAttribute('height','18');s.setAttribute('viewBox','0 0 24 24');
+  s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','2');
+  s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');
+  s.setAttribute('aria-hidden','true');s.setAttribute('focusable','false');
+  const add=(tag,attrs)=>{const n=document.createElementNS(ns,tag);Object.keys(attrs).forEach(k=>n.setAttribute(k,attrs[k]));s.appendChild(n);};
+  if(kind==='globe'){
+    add('circle',{cx:'12',cy:'12',r:'10'});
+    add('path',{d:'M2 12h20'});
+    add('path',{d:'M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z'});
+  }else if(kind==='sun'){
+    add('circle',{cx:'12',cy:'12',r:'4'});
+    add('path',{d:'M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41'});
+  }else if(kind==='moon'){
+    add('path',{d:'M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'});
+  }else if(kind==='close'){
+    add('path',{d:'M18 6 6 18M6 6l12 12'});
+  }else{
+    add('path',{d:'M4 6h16M4 12h16M4 18h16'});
+  }
+  return s;
 }
 if(!window.CSOTheme){
   let _curTheme=csoGetStoredTheme()||'system';
@@ -208,15 +230,19 @@ function syncHeaderHubText(){
  if(hub)hub.textContent=S.lang==='or'?'ପ୍ରାର୍ଥୀ ହବ୍':'Candidate Hub';
  const mobLang=$('#cso-mob-lang-btn');
  if(mobLang){
-  mobLang.textContent=S.lang==='or'?'EN':'ଓଡ଼ିଆ';
-  mobLang.setAttribute('data-cso-lang',S.lang==='or'?'en':'or');
-  mobLang.setAttribute('aria-label',S.lang==='or'?'Switch language to English':'Switch language to Odia');
+  const nextL=S.lang==='or'?'en':'or';
+  mobLang.replaceChildren(csoMobSvgIcon('globe'));
+  mobLang.setAttribute('data-cso-lang',nextL);
+  mobLang.setAttribute('data-lang',S.lang);
+  mobLang.setAttribute('aria-label','Switch Language (Odia / English)');
+  mobLang.title=S.lang==='or'?'Switch language to English':'Switch language to Odia';
  }
  const hdrMenu=$('#cso-header-menu-toggle');
  if(hdrMenu){
-  hdrMenu.replaceChildren();
-  const hIc=mk('span','','☰');hIc.setAttribute('aria-hidden','true');
-  hdrMenu.append(hIc,mk('span','',S.lang==='or'?'ମେନୁ':'Menu'));
+  const isOpen=hdrMenu.getAttribute('aria-expanded')==='true';
+  hdrMenu.replaceChildren(csoMobSvgIcon(isOpen?'close':'menu'));
+  hdrMenu.setAttribute('aria-label',isOpen?'Close Navigation Menu':'Open Navigation Menu');
+  hdrMenu.title=isOpen?'Close Navigation Menu':'Open Navigation Menu';
  }
 }
 
@@ -227,13 +253,13 @@ function ensureMobileTopActions(){
  let box=$('#cso-mobile-top-actions');
  if(!box){
   box=mk('div','cso-mobile-top-actions');box.id='cso-mobile-top-actions';
-  const mobLang=mk('button','pill cso-mob-quick-btn',S.lang==='or'?'EN':'ଓଡ଼ିଆ');
+  const mobLang=mk('button','pill cso-mob-quick-btn cso-mob-icon-btn');
   mobLang.type='button';mobLang.id='cso-mob-lang-btn';
   const tWrap=mk('span','cso-popup-anchor');
-  const mobTheme=mk('button','pill cso-mob-quick-btn');mobTheme.type='button';mobTheme.id='cso-mob-theme-btn';
+  const mobTheme=mk('button','pill cso-mob-quick-btn cso-mob-icon-btn');mobTheme.type='button';mobTheme.id='cso-mob-theme-btn';
   mobTheme.setAttribute('aria-haspopup','menu');mobTheme.setAttribute('aria-expanded','false');
   tWrap.appendChild(mobTheme);
-  const menuBtn=mk('button','cso-nav-mobile cso-header-menu-btn');menuBtn.type='button';menuBtn.id='cso-header-menu-toggle';
+  const menuBtn=mk('button','cso-nav-mobile cso-header-menu-btn cso-mob-icon-btn');menuBtn.type='button';menuBtn.id='cso-header-menu-toggle';
   menuBtn.setAttribute('aria-expanded','false');menuBtn.setAttribute('aria-controls','cso-nav-items');
   menuBtn.setAttribute('aria-label','Open Navigation Menu');
   box.append(mobLang,tWrap,menuBtn);

@@ -514,3 +514,42 @@ footer .w.cso-footer-grid {
     white-space: nowrap !important;
   }
 }
+
+/* v495: icon-only mobile topbar buttons (2.25rem x 2.25rem) + full readable brand name */
+#cso-mob-lang-btn,
+#cso-mob-theme-btn,
+#cso-header-menu-toggle,
+.cso-mob-icon-btn {
+  width: 2.25rem !important;
+  height: 2.25rem !important;
+  min-width: 2.25rem !important;
+  min-height: 2.25rem !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 0.625rem !important;
+  flex-shrink: 0 !important;
+}
+#cso-mob-lang-btn svg,
+#cso-mob-theme-btn svg,
+#cso-header-menu-toggle svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+  flex-shrink: 0;
+}
+@media (max-width: 479.98px) {
+  .cso-brand-link,
+  .cso-brand-title,
+  .cso-brand-name,
+  .cso-logo-text {
+    max-width: none !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+  .cso-mobile-top-actions,
+  #cso-mobile-top-actions {
+    gap: 6px !important;
+  }
+}
