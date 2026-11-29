@@ -32555,3 +32555,123 @@ body[data-cso-job-detail="1"]:not([data-cso-detail-ready="1"]) #cso-jobs-workspa
   outline: 2px solid var(--cso-brand-accent, var(--cso-accent));
   outline-offset: 2px;
 }
+
+/* ==========================================================================
+ * v460 — Inline PDF Viewer Toolbar & Full-Screen Mode
+ * 100% var(--cso-*) semantic 4-theme tokens (zero hardcoded hex colors)
+ * ========================================================================== */
+
+body.cso-pdf-fs-lock {
+  overflow: hidden !important;
+}
+
+.jp-inline-pdf-mount {
+  margin-top: 0.75rem;
+}
+
+.jp-inline-pdf-viewer {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--cso-border-subtle, var(--cso-border));
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--cso-surface, var(--cso-bg));
+  box-shadow: var(--cso-card-shadow, none);
+}
+
+.jp-inline-pdf-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.65rem 0.9rem;
+  background: var(--cso-card-subtle, var(--cso-surface-alt));
+  border-bottom: 1px solid var(--cso-border-subtle, var(--cso-border));
+}
+
+.jp-inline-pdf-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.jp-inline-pdf-doc-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--cso-ink-primary, var(--cso-ink));
+}
+
+.jp-inline-pdf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.jp-inline-pdf-btn {
+  min-height: 44px;
+  padding: 0.45rem 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.jp-inline-pdf-btn--fs {
+  background: var(--cso-cta-bg, var(--cso-accent));
+  color: var(--cso-cta-fg, var(--cso-accent-ink));
+  border-color: var(--cso-cta-bg, var(--cso-accent));
+}
+
+.jp-inline-pdf-btn--fs:hover,
+.jp-inline-pdf-btn--fs:focus-visible,
+.jp-inline-pdf-btn:focus-visible {
+  outline: 2px solid var(--cso-brand-accent, var(--cso-accent));
+  outline-offset: 2px;
+}
+
+.jp-inline-pdf-viewer .jp-pdf-frame {
+  width: 100%;
+  min-height: 540px;
+  height: 68vh;
+  max-height: 760px;
+  border: 0;
+  border-radius: 0;
+  background: var(--cso-surface, var(--cso-bg));
+}
+
+.jp-inline-pdf-viewer--fullscreen {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  z-index: 9999;
+  border-radius: 0;
+  border: 0;
+  background: var(--cso-surface, var(--cso-bg));
+}
+
+.jp-inline-pdf-viewer--fullscreen .jp-pdf-frame {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+}
+
+@media (max-width: 640px) {
+  .jp-inline-pdf-viewer .jp-pdf-frame {
+    min-height: 440px;
+    height: 62vh;
+  }
+}
+
+@media print {
+  .jp-inline-pdf-toolbar {
+    display: none !important;
+  }
+}

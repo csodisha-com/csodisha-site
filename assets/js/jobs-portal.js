@@ -775,29 +775,152 @@
     ];
     tables.forEach(function (t) { if (t) wrap.appendChild(t); });
 
-    // 10. Inline PDF Viewer with Quick-Jump Page Bookmarks + Download Cards
+    // 10. Inline PDF Viewer with Quick-Jump Page Bookmarks, Full Screen Toolbar & Download Cards (v460)
+    function isPdfAttachmentUrl(rawUrl) {
+      var u = String(rawUrl || '').trim();
+      return /\.pdf(?:$|[?#])/i.test(u) || /^\/api\/media\//i.test(u);
+    }
+
     var pdfList = [];
+    var portalLinks = [];
     if (a.notification_pdf_url && safeHref(a.notification_pdf_url)) pdfList.push({ title: 'Official Notification PDF', url: safeHref(a.notification_pdf_url) });
     if (a.syllabus_pdf_url && safeHref(a.syllabus_pdf_url)) pdfList.push({ title: 'Official Syllabus & Exam Pattern PDF', url: safeHref(a.syllabus_pdf_url) });
     (a.extra_attachments || []).forEach(function (att) {
-      if (att && att.url && safeHref(att.url)) pdfList.push({ title: att.title || 'Annexure PDF', url: safeHref(att.url) });
+      if (!att || !att.url || !safeHref(att.url)) return;
+      var safeU = safeHref(att.url);
+      if (isPdfAttachmentUrl(safeU) || String(att.type || '').toLowerCase() === 'pdf') {
+        pdfList.push({ title: att.title || 'Annexure PDF', url: safeU });
+      } else {
+        portalLinks.push({ title: att.title || 'Official Portal Link', url: safeU });
+      }
     });
 
-    if (pdfList.length) {
-      var pdfSec = el('section', 'jp-card');
-      pdfSec.appendChild(el('h2', 'jp-h2', 'Official PDFs & Inline Document Viewer'));
-      var cardsRow = el('div', 'jp-pdf-cards');
-      if (!state.activePdfUrl) state.activePdfUrl = pdfList[0].url;
+    if (document.body && document.body.classList) {
+      document.body.classList.remove('cso-pdf-fs-lock');
+    }
 
-      var frameWrap = el('div', '');
-      function mountPdfFrame(url, pageNum) {
+    if (pdfList.length || portalLinks.length) {
+      var isOrPdf = state.lang === 'or';
+      var pdfSec = el('section', 'jp-card');
+      pdfSec.appendChild(el('h2', 'jp-h2', isOrPdf ? 'ଅଫିସିଆଲ୍ PDF ଏବଂ ଡକ୍ୟୁମେଣ୍ଟ୍ ଭ୍ୟୁଅର୍' : 'Official PDFs & Inline Document Viewer'));
+      var cardsRow = el('div', 'jp-pdf-cards');
+      if (pdfList.length && !state.activePdfUrl) state.activePdfUrl = pdfList[0].url;
+
+      var frameWrap = el('div', 'jp-inline-pdf-mount');
+      var activeViewer = null;
+      var isFullscreen = false;
+
+      function setFullscreenState(nextFs, viewerNode, fsBtn) {
+        isFullscreen = Boolean(nextFs);
+        if (viewerNode && viewerNode.classList) {
+          viewerNode.classList.toggle('jp-inline-pdf-viewer--fullscreen', isFullscreen);
+        }
+        if (document.body && document.body.classList) {
+          document.body.classList.toggle('cso-pdf-fs-lock', isFullscreen);
+        }
+        if (fsBtn) {
+          fsBtn.setAttribute('aria-pressed', isFullscreen ? 'true' : 'false');
+          fsBtn.textContent = isFullscreen
+            ? (isOrPdf ? '✕ ପୂର୍ଣ୍ଣ ସ୍କ୍ରିନ୍ ବନ୍ଦ' : '✕ Exit Full Screen')
+            : (isOrPdf ? '⤢ ପୂର୍ଣ୍ଣ ସ୍କ୍ରିନ୍' : '⤢ Full Screen');
+        }
+      }
+
+      function exitNativeFullscreen() {
+        try {
+          if (document.fullscreenElement && typeof document.exitFullscreen === 'function') {
+            var p = document.exitFullscreen();
+            if (p && typeof p.catch === 'function') p.catch(function () {});
+          }
+        } catch (_) {}
+      }
+
+      function mountPdfFrame(url, pageNum, docTitle) {
+        if (!url) return;
         clear(frameWrap);
-        var isSameOrigin = url.startsWith('/api/media/') || url.indexOf(window.location.origin) === 0;
+        setFullscreenState(false, null, null);
+        var normalizedUrl = String(url).replace(/^https:\/\/csodisha\.com(\/assets\/)/i, '$1');
+        var isSameOrigin = normalizedUrl.startsWith('/api/media/') || normalizedUrl.startsWith('/assets/') || url.indexOf(window.location.origin) === 0;
+        var resolvedTitle = docTitle || (pdfList.find(function (p) { return p.url === url; }) || {}).title || (isOrPdf ? 'ଅଫିସିଆଲ୍ PDF ପ୍ରିଭ୍ୟୁ' : 'Official PDF Preview');
+
         if (isSameOrigin) {
+          var viewer = el('div', 'jp-inline-pdf-viewer');
+          viewer.setAttribute('role', 'region');
+          viewer.setAttribute('aria-label', resolvedTitle);
+          activeViewer = viewer;
+
+          var toolbar = el('div', 'jp-inline-pdf-toolbar');
+          var titleGroup = el('div', 'jp-inline-pdf-title-group');
+          titleGroup.appendChild(el('span', 'jp-badge jp-badge--gov', isOrPdf ? '📄 ଅଫିସିଆଲ୍ PDF ପ୍ରିଭ୍ୟୁ' : '📄 Official PDF Preview'));
+          titleGroup.appendChild(el('strong', 'jp-inline-pdf-doc-title', resolvedTitle));
+          toolbar.appendChild(titleGroup);
+
+          var toolBtns = el('div', 'jp-inline-pdf-actions');
+          var fsBtn = el('button', 'jp-btn jp-inline-pdf-btn jp-inline-pdf-btn--fs', isOrPdf ? '⤢ ପୂର୍ଣ୍ଣ ସ୍କ୍ରିନ୍' : '⤢ Full Screen');
+          fsBtn.type = 'button';
+          fsBtn.setAttribute('aria-pressed', 'false');
+          fsBtn.setAttribute('aria-label', isOrPdf ? 'PDF କୁ ପୂର୍ଣ୍ଣ ସ୍କ୍ରିନ୍‌ରେ ଦେଖନ୍ତୁ' : 'Toggle full screen PDF preview');
+          fsBtn.addEventListener('click', function () {
+            var next = !isFullscreen;
+            setFullscreenState(next, viewer, fsBtn);
+            if (next) {
+              try {
+                if (typeof viewer.requestFullscreen === 'function') {
+                  var req = viewer.requestFullscreen();
+                  if (req && typeof req.catch === 'function') req.catch(function () {});
+                }
+              } catch (_) {}
+            } else {
+              exitNativeFullscreen();
+            }
+          });
+          toolBtns.appendChild(fsBtn);
+
+          var openNewTabA = el('a', 'jp-btn jp-inline-pdf-btn', isOrPdf ? '↗ ନୂଆ ଟ୍ୟାବ୍‌ରେ ଖୋଲନ୍ତୁ' : '↗ Open in New Tab');
+          openNewTabA.href = normalizedUrl + (pageNum > 1 ? ('#page=' + pageNum) : '');
+          openNewTabA.target = '_blank';
+          openNewTabA.rel = 'noopener noreferrer';
+          toolBtns.appendChild(openNewTabA);
+
+          var closeBtn = el('button', 'jp-btn jp-inline-pdf-btn jp-inline-pdf-btn--close', isOrPdf ? '✕ ବନ୍ଦ କରନ୍ତୁ' : '✕ Close');
+          closeBtn.type = 'button';
+          closeBtn.setAttribute('aria-label', isOrPdf ? 'PDF ପ୍ରିଭ୍ୟୁ ବନ୍ଦ କରନ୍ତୁ' : 'Close inline PDF preview');
+          closeBtn.addEventListener('click', function () {
+            setFullscreenState(false, viewer, fsBtn);
+            exitNativeFullscreen();
+            activeViewer = null;
+            clear(frameWrap);
+          });
+          toolBtns.appendChild(closeBtn);
+          toolbar.appendChild(toolBtns);
+          viewer.appendChild(toolbar);
+
           var iframe = el('iframe', 'jp-pdf-frame');
-          iframe.title = 'Official Notification PDF Viewer';
-          iframe.src = url + (pageNum > 1 ? ('#page=' + pageNum) : '');
-          frameWrap.appendChild(iframe);
+          iframe.title = resolvedTitle;
+          iframe.src = normalizedUrl + (pageNum > 1 ? ('#page=' + pageNum) : '');
+          viewer.appendChild(iframe);
+
+          if (typeof document.addEventListener === 'function') {
+            var onFsChange = function () {
+              if (!activeViewer || activeViewer !== viewer) return;
+              var nativeFs = Boolean(document.fullscreenElement === viewer);
+              if (!nativeFs && isFullscreen && document.fullscreenElement === null) {
+                setFullscreenState(false, viewer, fsBtn);
+              } else if (nativeFs && !isFullscreen) {
+                setFullscreenState(true, viewer, fsBtn);
+              }
+            };
+            var onKeyDown = function (ev) {
+              if (ev && ev.key === 'Escape' && isFullscreen && activeViewer === viewer) {
+                setFullscreenState(false, viewer, fsBtn);
+                exitNativeFullscreen();
+              }
+            };
+            document.addEventListener('fullscreenchange', onFsChange);
+            document.addEventListener('keydown', onKeyDown);
+          }
+
+          frameWrap.appendChild(viewer);
         } else {
           var note = el('div', 'jp-callout');
           note.appendChild(el('span', '', 'External official PDF hosted at source portal. '));
@@ -814,15 +937,15 @@
         var c = el('div', 'jp-pdf-card');
         c.appendChild(el('strong', '', '📄 ' + pdf.title));
         var pActs = el('div', 'jp-pills-row');
-        var viewBtn = el('button', 'jp-btn jp-btn--xs jp-btn--primary', 'View Inline');
+        var viewBtn = el('button', 'jp-btn jp-btn--xs jp-btn--primary', isOrPdf ? 'ଇନଲାଇନ୍ ଦେଖନ୍ତୁ' : 'View Inline');
         viewBtn.type = 'button';
         viewBtn.addEventListener('click', function () {
           state.activePdfUrl = pdf.url;
           state.activePdfPage = 1;
-          mountPdfFrame(pdf.url, 1);
+          mountPdfFrame(pdf.url, 1, pdf.title);
         });
         pActs.appendChild(viewBtn);
-        var dlA = el('a', 'jp-btn jp-btn--xs', '⬇ Download PDF');
+        var dlA = el('a', 'jp-btn jp-btn--xs', isOrPdf ? '⬇ PDF ଡାଉନଲୋଡ୍' : '⬇ Download PDF');
         dlA.href = pdf.url;
         dlA.target = '_blank';
         dlA.rel = 'noopener noreferrer';
@@ -831,9 +954,23 @@
         c.appendChild(pActs);
         cardsRow.appendChild(c);
       });
+
+      portalLinks.forEach(function (lnk) {
+        var pc = el('div', 'jp-pdf-card');
+        pc.appendChild(el('strong', '', '🔗 ' + lnk.title));
+        var lActs = el('div', 'jp-pills-row');
+        var portA = el('a', 'jp-btn jp-btn--xs jp-btn--primary', isOrPdf ? 'ଅଫିସିଆଲ୍ ପୋର୍ଟାଲ୍ ଖୋଲନ୍ତୁ ↗' : 'Open Official Portal ↗');
+        portA.href = lnk.url;
+        portA.target = '_blank';
+        portA.rel = 'noopener noreferrer';
+        lActs.appendChild(portA);
+        pc.appendChild(lActs);
+        cardsRow.appendChild(pc);
+      });
+
       pdfSec.appendChild(cardsRow);
 
-      if (Array.isArray(a.pdf_index_bookmarks) && a.pdf_index_bookmarks.length) {
+      if (pdfList.length && Array.isArray(a.pdf_index_bookmarks) && a.pdf_index_bookmarks.length) {
         var bmRow = el('div', 'jp-pills-row');
         bmRow.appendChild(el('span', 'jp-label', 'Quick-Jump Bookmarks:'));
         a.pdf_index_bookmarks.forEach(function (bm) {
@@ -849,8 +986,10 @@
         pdfSec.appendChild(bmRow);
       }
 
-      mountPdfFrame(state.activePdfUrl, state.activePdfPage);
-      pdfSec.appendChild(frameWrap);
+      if (pdfList.length) {
+        mountPdfFrame(state.activePdfUrl, state.activePdfPage, pdfList[0].title);
+        pdfSec.appendChild(frameWrap);
+      }
       wrap.appendChild(pdfSec);
     }
 
