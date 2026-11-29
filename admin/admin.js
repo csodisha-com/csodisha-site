@@ -1391,6 +1391,25 @@
       if (window.innerWidth <= 900) closeMobileDrawer();
       return;
     }
+    if (targetRoute === 'jobs/pdf') {
+      closeCreateDropdown();
+      if (window.CSOJobsPublishingStudio && typeof window.CSOJobsPublishingStudio.openPdfToPostModal === 'function') {
+        openJobsPublishingStudio('articles');
+        window.CSOJobsPublishingStudio.openPdfToPostModal();
+      } else if (window.CSOAdminFullSiteSync && typeof window.CSOAdminFullSiteSync.openPdfToPost === 'function') {
+        window.CSOAdminFullSiteSync.openPdfToPost();
+      } else {
+        openJobsPublishingStudio('new');
+      }
+      if (window.innerWidth <= 900) closeMobileDrawer();
+      return;
+    }
+    if (targetRoute === 'custom-wizard') {
+      closeCreateDropdown();
+      openNeuralSection('custom-wizard', 'Website Hubs', 'Add New Module Wizard');
+      if (window.innerWidth <= 900) closeMobileDrawer();
+      return;
+    }
     if (targetRoute === 'jobs/new' && window.CSOJobsPublishingStudio) {
       closeCreateDropdown();
       openJobsPublishingStudio('new');
@@ -1627,6 +1646,13 @@
             selectModule(CH_FOLDER_ID, CH_MODULE_ID);
           } else if (action === 'ops') {
             selectModule(SO_FOLDER_ID, SO_MODULE_ID);
+          } else if (action === 'translator') {
+            if (window.CSOStudioTranslator && typeof window.CSOStudioTranslator.open === 'function') {
+              window.CSOStudioTranslator.open();
+            } else {
+              showToast('EN → ଓଡ଼ିଆ Translator is ready inside every bilingual editor.', 'info');
+            }
+          } else if (action === 'sync-purge') {
             fetch('/api/admin/purge-caches', {
               method: 'POST',
               credentials: 'same-origin',
@@ -1636,8 +1662,14 @@
               .then(function (r) { if (r.ok) showToast('Public edge caches purged!', 'ok'); })
               .catch(function () {});
           } else if (action === 'signout') {
-            var signOutBtn = document.getElementById('btnSignOut');
-            if (signOutBtn) signOutBtn.click();
+            try {
+              localStorage.removeItem('cso_active_module_id');
+              localStorage.removeItem('cso_admin_active');
+              sessionStorage.clear();
+            } catch (_e) {}
+            fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', keepalive: true, headers: { 'X-CSO-CSRF': '1' } })
+              .catch(function () {})
+              .then(function () { window.location.replace('/admin/login?reason=out'); });
           }
         });
       });
@@ -1791,8 +1823,9 @@
     var daylightBtn = document.getElementById('btnAdminThemeDaylight');
     var daylightLbl = document.getElementById('adminThemeToggleLabel');
     function applyAdminDaylight(isDaylight) {
-      if (isDaylight) document.documentElement.setAttribute('data-admin-theme', 'daylight');
-      else document.documentElement.removeAttribute('data-admin-theme');
+      document.documentElement.setAttribute('data-admin-theme', isDaylight ? 'daylight' : 'obsidian');
+      document.documentElement.setAttribute('data-cso-theme', isDaylight ? 'system' : 'dark');
+      document.documentElement.setAttribute('data-cso-resolved-mode', isDaylight ? 'light' : 'dark');
       if (daylightBtn) daylightBtn.setAttribute('aria-pressed', String(!!isDaylight));
       if (daylightLbl) daylightLbl.textContent = isDaylight ? 'Obsidian Glass' : 'Civic Daylight';
       try { localStorage.setItem('cso_admin_daylight', isDaylight ? '1' : '0'); } catch (_e) {}

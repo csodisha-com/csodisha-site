@@ -195,8 +195,8 @@ for (const sec of ['id="aim"', 'id="creator"', 'id="editorial-policy"', 'id="pri
 // 7. SW & ops-sentinel v468 parity + zero deleted JS in sw.js + strict CSP on new JS + v468 footer/jobs polish
 const swSrc = read('sw.js');
 const sentinelSrc = read('functions/_lib/ops-sentinel.js');
-assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v471'"), 'sw.js must use cso-candidate-cache-v471');
-assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v471'"), 'ops-sentinel.js must use cso-candidate-cache-v471');
+assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v472'"), 'sw.js must use cso-candidate-cache-v472');
+assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v472'"), 'ops-sentinel.js must use cso-candidate-cache-v472');
 for (const bad of DELETED_WIDGET_PATTERNS) {
   assert.equal(swSrc.includes(bad), false, `sw.js must not precache deleted asset ${bad}`);
 }

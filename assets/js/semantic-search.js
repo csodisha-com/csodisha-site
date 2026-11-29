@@ -13,6 +13,29 @@
     return n;
   }
 
+  var zeroLogTimer = null;
+  function scheduleZeroResultLog(rawQuery, pillar, isExplicitSubmit) {
+    var q = String(rawQuery || '').trim();
+    if (zeroLogTimer) {
+      clearTimeout(zeroLogTimer);
+      zeroLogTimer = null;
+    }
+    if (q.length < 3) return;
+    var send = function () {
+      fetch('/api/public/search-zero', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query_text: q.slice(0, 120), pillar: String(pillar || 'all') })
+      }).catch(function () {});
+    };
+    if (isExplicitSubmit) {
+      send();
+    } else {
+      zeroLogTimer = setTimeout(send, 1200);
+    }
+  }
+
   var TYPE_LABELS = {
     job: 'Job',
     scheme: 'Scheme',
@@ -173,6 +196,9 @@
         })
         .then(function (data) {
           renderSemanticResults(heroResults, q, data);
+          if (!data || !Array.isArray(data.results) || data.results.length === 0) {
+            scheduleZeroResultLog(q, reqType, true);
+          }
         })
         .catch(function (err) {
           if (err && err.name === 'AbortError') return;
@@ -187,7 +213,10 @@
     }
 
     if (clearBtn) clearBtn.addEventListener('click', resetHeroSearch);
-    heroInput.addEventListener('input', syncClearVisibility);
+    heroInput.addEventListener('input', function () {
+      syncClearVisibility();
+      if (zeroLogTimer) { clearTimeout(zeroLogTimer); zeroLogTimer = null; }
+    });
     heroForm.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && (!heroResults.hidden || heroInput.value.trim())) {
         e.preventDefault();
@@ -309,7 +338,10 @@
     }
 
     clearBtn.addEventListener('click', resetSearch);
-    input.addEventListener('input', syncClearVisibility);
+    input.addEventListener('input', function () {
+      syncClearVisibility();
+      if (zeroLogTimer) { clearTimeout(zeroLogTimer); zeroLogTimer = null; }
+    });
     bar.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -345,6 +377,9 @@
         })
         .then(function (data) {
           renderSemanticResults(resultsBox, q, data);
+          if (!data || !Array.isArray(data.results) || data.results.length === 0) {
+            scheduleZeroResultLog(q, sel.value, true);
+          }
         })
         .catch(function (err) {
           if (err && err.name === 'AbortError') return;

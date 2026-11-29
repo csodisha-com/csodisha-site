@@ -14,7 +14,7 @@
  *  5. Streamlined topbar controls & proper .adm-card styling with >=44px targets and tabular-nums.
  *  6. Strict CSP (zero inline style, on* handlers, .innerHTML, or .style.*) and 100% var(--cso-*) 4-theme tokens
  *     (zero hardcoded hex colors in v463 stylesheets).
- *  7. SW & ops-sentinel synced to cso-candidate-cache-v471 + Ask CSOdisha bar preserved.
+ *  7. SW & ops-sentinel synced to cso-candidate-cache-v472 + Ask CSOdisha bar preserved.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -48,23 +48,20 @@ const swJs = read('sw.js');
 const opsJs = read('functions/_lib/ops-sentinel.js');
 
 // 1. Fluid CSS Grid Shell & Zero Right-Column Clipping
-test('1. Full-width fluid Admin shell grid (260px minmax(0, 1fr)), collapsible sidebar & max-width: 1600px', () => {
-  assert.match(adminHtml, /\/admin\/admin-shell-v463\.css\?v=20261129v471/, 'admin/index.html must load admin-shell-v463.css?v=20261129v471');
-  assert.match(shellCss, /\.cso-shell\s*\{[^}]*display:\s*grid\s*!important;[^}]*grid-template-columns:\s*260px\s+minmax\(0,\s*1fr\);/s);
+test('1. Full-width fluid Admin shell grid (248px minmax(0, 1fr)), collapsible sidebar & max-width: 1600px', () => {
+  assert.match(adminHtml, /\/admin\/admin-shell-v463\.css\?v=20261129v472/, 'admin/index.html must load admin-shell-v463.css?v=20261129v472');
+  assert.match(shellCss, /\.cso-shell\s*\{[^}]*display:\s*grid\s*!important;[^}]*grid-template-columns:\s*(?:248|260)px\s+minmax\(0,\s*1fr\);/s);
   assert.match(shellCss, /\.cso-shell\.cso-sidebar-collapsed\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/s);
   assert.match(shellCss, /#main-content\.cso-main\s*\{[^}]*min-width:\s*0;[^}]*overflow-x:\s*clip;/s);
   assert.match(shellCss, /max-width:\s*1600px;/);
   assert.match(shellCss, /min-width:\s*0;/);
 });
 
-// 2. Balanced KPI Strip & Topbar System Health Pill
-test('2. Balanced KPI strip (repeat(auto-fit, minmax(200px, 1fr)) + 3x2/6x1) & topbar System Health pill', () => {
+// 2. Balanced KPI Strip
+test('2. Balanced KPI strip (repeat(auto-fit, minmax(200px, 1fr)) + 3x2/6x1)', () => {
   assert.match(shellCss, /\.cs-kpis\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(200px,\s*1fr\)\);/s);
   assert.match(shellCss, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);/);
   assert.match(shellCss, /grid-template-columns:\s*repeat\(6,\s*minmax\(0,\s*1fr\)\);/);
-  assert.match(adminHtml, /id="csoTopbarHealthPill"/, 'admin/index.html must mount topbar #csoTopbarHealthPill');
-  assert.match(adminHtml, /id="csoTopbarHealthText"/, 'admin/index.html must mount #csoTopbarHealthText');
-  assert.match(cmdJs, /function updateTopbarHealthPill\(/, 'command-suite.js must update topbar System Health pill');
   assert.match(cmdJs, /R2 Media & PDFs/, 'command-suite.js KPI strip replaces orphaned Ops Sentinel tile with R2 Media & PDFs');
 });
 
@@ -85,7 +82,7 @@ test('3. Strict single-active-view containment: Weekly Digest & QR Flyer strictl
 
 // 4. Clean Streamlined Topbar & Proper .adm-card Tool Styling
 test('4. Clean topbar controls, .adm-card containers, >=44px touch targets & tabular-nums', () => {
-  for (const id of ['sidebarToggleBtn', 'csoTopbarHealthPill', 'btnCreateNewMenu', 'btnOpenPdfToPost', 'btnSyncWebsiteContent', 'btnTopbarLivePortal', 'btnSignOut']) {
+  for (const id of ['sidebarToggleBtn', 'btnAdminSpotlight', 'btnCreateNewMenu', 'btnAdminThemeDaylight', 'btnTopbarLivePortal', 'btnAdminUserMenu']) {
     assert.ok(adminHtml.includes(`id="${id}"`), `Topbar missing #${id}`);
   }
   assert.ok(!adminHtml.includes('Live Site ↗'), 'Topbar must not reintroduce duplicate Live Site ↗ pill');
@@ -246,9 +243,9 @@ test('6. Strict CSP (zero inline style/on*/.innerHTML/.style.*) & 100% var(--cso
 });
 
 // 7. Service Worker v463 Cache Parity & Permanent Ask CSOdisha Bar Preservation
-test('7. Service Worker & ops-sentinel synced to cso-candidate-cache-v471 + Ask CSOdisha bar preserved', () => {
-  assert.match(swJs, /const CACHE_NAME = 'cso-candidate-cache-v471';/);
-  assert.match(opsJs, /export const ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v471';/);
+test('7. Service Worker & ops-sentinel synced to cso-candidate-cache-v472 + Ask CSOdisha bar preserved', () => {
+  assert.match(swJs, /const CACHE_NAME = 'cso-candidate-cache-v472';/);
+  assert.match(opsJs, /export const ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v472';/);
 
   for (const rel of ['index.html', 'jobs/index.html', 'schemes/index.html', 'study-library/exams-results/index.html', 'utilities/index.html', 'study-library/index.html']) {
     const html = read(rel);

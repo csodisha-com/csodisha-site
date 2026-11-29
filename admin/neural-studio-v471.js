@@ -313,6 +313,14 @@
     topCard.appendChild(topPagesHost);
 
     var zeroCard = card('Ask CSOdisha Zero-Result Queries', 'Unmet public demand — 1-click Draft Post →');
+    var zeroActRow = el('div', 'cs-btn-row');
+    zeroActRow.appendChild(btn('🧹 Clear Short/Noise Queries', 'cs-btn cs-btn--xs', function () {
+      api('/api/admin/neural/zero-results/clear-noise', { method: 'POST', body: {} }).then(function (r) {
+        toast('Cleared ' + String((r && r.deleted) || 0) + ' short/noise queries.', 'emerald');
+        load(range);
+      }).catch(function (e) { toast(e.message, 'crimson'); });
+    }));
+    zeroCard.appendChild(zeroActRow);
     zeroCard.appendChild(zeroHost);
 
     root.append(velCard, topCard, zeroCard);
@@ -625,7 +633,7 @@
       ];
       try {
         var ov = await api('/api/admin/overview-stats');
-        checks.push({ label: 'Active SW Version', ok: true, val: ov.sw_cache_version || 'cso-candidate-cache-v471' });
+        checks.push({ label: 'Active SW Version', ok: true, val: ov.sw_cache_version || 'cso-candidate-cache-v472' });
       } catch (_) {}
       checks.forEach(function (c) {
         var chip = el('div', 'cs-route-chip');

@@ -37,7 +37,7 @@ const opsJs = read('functions/_lib/ops-sentinel.js');
 test('1. Strictly 13 core sidebar items in exact order + Add New Module + 0 legacy duplicate groups', () => {
   assert.equal(adminHtml.includes('csoUnifiedContentFoldersNav'), false, 'admin/index.html must not contain legacy #csoUnifiedContentFoldersNav');
   assert.equal(adminHtml.includes('csoAdvancedStudiosGroup'), false, 'admin/index.html must not contain legacy #csoAdvancedStudiosGroup');
-  assert.ok(adminHtml.includes('neural-studio-v471.js?v=20261129v471'), 'admin/index.html must load neural-studio-v471.js?v=20261129v471');
+  assert.ok(adminHtml.includes('neural-studio-v471.js?v=20261129v472'), 'admin/index.html must load neural-studio-v471.js?v=20261129v472');
 
   const expected13 = [
     'Overview & Live Monitor',
@@ -101,9 +101,25 @@ test('4. D1 schema 0156 & SW v471 parity', () => {
     assert.ok(migSql.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), `0156_neural_studio_v471.sql missing ${tbl}`);
   }
   assert.ok(migSql.includes('deleted_at') && migSql.includes('corrigendum_json'), '0156_neural_studio_v471.sql must alter job_articles with deleted_at & corrigendum_json');
-  assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v471'"), 'sw.js must use cso-candidate-cache-v471');
-  assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v471'"), 'ops-sentinel.js must use cso-candidate-cache-v471');
+  assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v472'"), 'sw.js must use cso-candidate-cache-v472');
+  assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v472'"), 'ops-sentinel.js must use cso-candidate-cache-v472');
   assert.ok(swJs.includes("url.pathname.startsWith('/admin')") && swJs.includes("url.pathname.startsWith('/api/')"), 'sw.js must keep /admin* and /api/* network-only');
 });
 
-console.log(`\nALL ${passed} v471 NEURAL STUDIO & SITE-WIDE OPS CHECKS PASSED.`);
+test('5. v472 Topbar declutter, Obsidian default, SVG sparkline, pipeline dedup & zero-result noise filter', () => {
+  assert.ok(adminHtml.includes('data-admin-theme="obsidian"'), 'admin/index.html must default to data-admin-theme="obsidian"');
+  for (const removedId of ['themeMenuWrap', 'btnSyncWebsiteContent', 'csoTopbarHealthPill', 'btnOpenPdfToPost']) {
+    assert.equal(adminHtml.includes(`id="${removedId}"`), false, `admin/index.html must not contain decluttered #${removedId}`);
+  }
+  assert.equal((adminHtml.match(/id="btnAdminSpotlight"/g) || []).length, 1, 'admin/index.html must have a single #btnAdminSpotlight');
+  assert.equal((adminHtml.match(/id="btnAdminThemeDaylight"/g) || []).length, 1, 'admin/index.html must have a single #btnAdminThemeDaylight');
+  assert.equal(/5 MCQs|5 pillars/i.test(cmdJs), false, 'admin/command-suite.js must not contain stale 5 MCQs or 5 pillars copy');
+  assert.equal(/5 MCQs|5 pillars/i.test(adminHtml), false, 'admin/index.html must not contain stale 5 MCQs or 5 pillars copy');
+  assert.ok(cmdCss.includes('.cs-spark-line') && /fill:\s*none/.test(cmdCss), 'admin/command-suite.css must style .cs-spark-line with fill: none');
+  assert.ok(cmdJs.includes('is-empty'), 'admin/command-suite.js renderPipeline must mark 0-count rows .is-empty');
+  const semanticJs = read('assets/js/semantic-search.js');
+  assert.ok(semanticJs.includes('1200') && semanticJs.includes('length < 3'), 'assets/js/semantic-search.js must enforce >= 3 char and 1200ms zero-result debounce');
+  assert.ok(fnNeural.includes('clear-noise') && neuralJs.includes('clear-noise'), 'neural-studio-v471 backend & UI must implement zero-results/clear-noise');
+});
+
+console.log(`\nALL ${passed} v471/v472 NEURAL STUDIO & SITE-WIDE OPS CHECKS PASSED.`);

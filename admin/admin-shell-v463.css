@@ -14,14 +14,15 @@
  * ========================================================================== */
 
 /* 0. Obsidian Glass (Default Dark) + Civic Daylight (Light) Semantic Tokens (Zero Hex) */
-html.cso-studio-html {
+html.cso-studio-html[data-admin-theme="obsidian"],
+html.cso-studio-html:not([data-admin-theme="daylight"]) {
   --studio-bg: rgb(9, 13, 22);
-  --studio-surface: rgba(17, 24, 39, 0.74);
-  --studio-card: rgba(20, 28, 46, 0.78);
-  --studio-card-elev: rgba(30, 41, 59, 0.84);
+  --studio-surface: rgba(17, 24, 39, 0.78);
+  --studio-card: rgba(20, 28, 46, 0.82);
+  --studio-card-elev: rgba(30, 41, 59, 0.88);
   --studio-text: rgb(241, 245, 249);
   --studio-muted: rgb(148, 163, 184);
-  --studio-border: rgba(148, 163, 184, 0.18);
+  --studio-border: rgba(148, 163, 184, 0.2);
   --studio-accent: rgb(20, 184, 166);
   --studio-accent-fg: rgb(6, 18, 22);
   --studio-amber: rgb(245, 158, 11);
@@ -33,6 +34,9 @@ html.cso-studio-html {
   --cso-bg: var(--studio-bg);
   --cso-surface: var(--studio-card);
   --cso-surface-alt: var(--studio-card-elev);
+  --cso-surface-elevated: var(--studio-card-elev);
+  --cso-surface-subtle: rgba(30, 41, 59, 0.65);
+  --cso-input-bg: rgba(15, 23, 42, 0.85);
   --cso-card-bg: var(--studio-card);
   --cso-card-subtle: var(--studio-card-elev);
   --cso-ink: var(--studio-text);
@@ -43,16 +47,24 @@ html.cso-studio-html {
   --cso-border: var(--studio-border);
   --cso-border-subtle: var(--studio-border);
   --cso-brand-primary: var(--studio-accent);
+  --cso-brand-accent: var(--studio-accent);
   --cso-accent: var(--studio-accent);
   --cso-accent-ink: var(--studio-accent-fg);
   --cso-cta-bg: var(--studio-accent);
   --cso-cta-fg: var(--studio-accent-fg);
-  --cso-card-shadow: 0 12px 32px rgba(2, 6, 23, 0.42);
+  --cso-link: rgb(45, 212, 191);
+  --cso-badge-verified-bg: rgba(20, 184, 166, 0.18);
+  --cso-badge-verified-fg: rgb(94, 234, 212);
+  --cso-warn-bg: rgba(245, 158, 11, 0.16);
+  --cso-warn-fg: rgb(253, 230, 138);
+  --cso-danger-bg: rgba(248, 113, 113, 0.16);
+  --cso-danger-fg: rgb(254, 202, 202);
+  --cso-card-shadow: 0 12px 32px rgba(2, 6, 23, 0.45);
 }
 
 html.cso-studio-html[data-admin-theme="daylight"] {
   --studio-bg: rgb(246, 248, 252);
-  --studio-surface: rgba(255, 255, 255, 0.92);
+  --studio-surface: rgba(255, 255, 255, 0.94);
   --studio-card: rgb(255, 255, 255);
   --studio-card-elev: rgb(241, 245, 249);
   --studio-text: rgb(15, 23, 42);
@@ -65,6 +77,35 @@ html.cso-studio-html[data-admin-theme="daylight"] {
   --studio-err-fg: rgb(185, 28, 28);
   --studio-err-border: rgba(220, 38, 38, 0.35);
   --studio-aurora: radial-gradient(880px 360px at 10% -5%, rgba(13, 148, 136, 0.08), transparent 65%), radial-gradient(720px 340px at 92% 6%, rgba(14, 165, 233, 0.06), transparent 60%);
+  --cso-canvas-bg: var(--studio-bg);
+  --cso-bg: var(--studio-bg);
+  --cso-surface: var(--studio-card);
+  --cso-surface-alt: var(--studio-card-elev);
+  --cso-surface-elevated: var(--studio-card-elev);
+  --cso-surface-subtle: rgb(241, 245, 249);
+  --cso-input-bg: rgb(255, 255, 255);
+  --cso-card-bg: var(--studio-card);
+  --cso-card-subtle: var(--studio-card-elev);
+  --cso-ink: var(--studio-text);
+  --cso-ink-primary: var(--studio-text);
+  --cso-ink-secondary: var(--studio-muted);
+  --cso-text: var(--studio-text);
+  --cso-muted: var(--studio-muted);
+  --cso-border: var(--studio-border);
+  --cso-border-subtle: var(--studio-border);
+  --cso-brand-primary: var(--studio-accent);
+  --cso-brand-accent: var(--studio-accent);
+  --cso-accent: var(--studio-accent);
+  --cso-accent-ink: var(--studio-accent-fg);
+  --cso-cta-bg: var(--studio-accent);
+  --cso-cta-fg: var(--studio-accent-fg);
+  --cso-link: rgb(13, 148, 136);
+  --cso-badge-verified-bg: rgba(13, 148, 136, 0.12);
+  --cso-badge-verified-fg: rgb(15, 118, 110);
+  --cso-warn-bg: rgba(217, 119, 6, 0.12);
+  --cso-warn-fg: rgb(146, 64, 14);
+  --cso-danger-bg: rgba(220, 38, 38, 0.12);
+  --cso-danger-fg: rgb(185, 28, 28);
   --cso-card-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
 }
 
@@ -82,19 +123,31 @@ body.cso-studio-body {
   color: var(--studio-text);
 }
 
-.cso-topbar,
-#sidebarConsole.cso-sidebar,
-.cso-card,
-.studio-card,
-.adm-card,
-.cs-card {
+html.cso-studio-html .cso-topbar,
+html.cso-studio-html #sidebarConsole.cso-sidebar,
+html.cso-studio-html .cso-subheader,
+html.cso-studio-html .cso-card,
+html.cso-studio-html .studio-card,
+html.cso-studio-html .adm-card,
+html.cso-studio-html .cs-card,
+html.cso-studio-html .cso-create-dropdown,
+html.cso-studio-html .cso-user-dropdown,
+html.cso-studio-html .cso-global-modal-card {
+  background: var(--studio-card);
+  color: var(--studio-text);
+  border-color: var(--studio-border);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
 }
 
+html.cso-studio-html #main-content.cso-main {
+  background: transparent;
+  color: var(--studio-text);
+}
+
 .cso-shell {
   display: grid !important;
-  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-columns: 248px minmax(0, 1fr);
   width: 100%;
   max-width: 100%;
   flex: 1 1 auto;
@@ -111,7 +164,7 @@ body.cso-studio-body {
 }
 
 #sidebarConsole.cso-sidebar {
-  width: 260px;
+  width: 248px;
   min-width: 0;
   max-width: 100%;
   position: sticky;
@@ -119,10 +172,12 @@ body.cso-studio-body {
   height: calc(100dvh - 60px);
   overflow-y: auto;
   overflow-x: hidden;
-  background: var(--cso-card-bg, var(--cso-surface));
-  border-right: 1px solid var(--cso-border-subtle, var(--cso-border));
+  scrollbar-width: thin;
+  background: var(--studio-surface);
+  border-right: 1px solid var(--studio-border);
   display: flex;
   flex-direction: column;
+  padding-bottom: 14px;
 }
 
 #main-content.cso-main {
@@ -1026,8 +1081,8 @@ body.cso-studio-body {
 .cso-nav-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px 8px;
+  gap: 2px;
+  padding: 4px 6px;
 }
 
 .cso-nav-group-head {
@@ -1040,6 +1095,26 @@ body.cso-studio-body {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--studio-muted, var(--cso-muted));
+}
+
+html.cso-studio-html .cso-nav-folder-btn {
+  min-height: 36px;
+  padding: 6px 8px;
+  gap: 6px;
+  align-items: center;
+}
+
+html.cso-studio-html .cso-nav-folder-left {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+html.cso-studio-html .cso-nav-folder-title {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.25;
+  font-size: 0.82rem;
 }
 
 .cso-nav-add-module-btn {

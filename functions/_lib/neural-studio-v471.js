@@ -260,7 +260,7 @@ export async function handlePublicSearchZeroApi(request, env) {
   const body = await readJson(request, 4000);
   const q = String(body.query_text || body.q || '').trim().toLowerCase().slice(0, 120);
   const pillar = String(body.pillar || 'all').trim().toLowerCase().slice(0, 40) || 'all';
-  if (q.length < 2) return json({ ok: true, skipped: true }, 200);
+  if (q.length < 3) return json({ ok: true, skipped: true }, 200);
   await env.DB.prepare(
     `INSERT INTO search_zero_results (query_text, pillar, hit_count, status, last_seen_at)
      VALUES (?, ?, 1, 'open', datetime('now'))
@@ -617,10 +617,19 @@ export async function handleNeuralStudioAdminApi(request, env, ctx = null) {
   }
 
   // 4. Zero-Result Search Queries & Analytics
-  if (parts[0] === 'search-zero') {
+  if (parts[0] === 'search-zero' || parts[0] === 'zero-results') {
     if (!parts[1] && method === 'GET') {
-      const rows = await safeAll(env.DB, 'SELECT * FROM search_zero_results ORDER BY hit_count DESC, last_seen_at DESC LIMIT 100');
-      return json({ ok: true, queries: rows });
+      const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit') || 100)));
+      const rows = await safeAll(env.DB, 'SELECT * FROM search_zero_results ORDER BY hit_count DESC, last_seen_at DESC LIMIT ?', [limit]);
+      return json({ ok: true, items: rows, queries: rows });
+    }
+    if (parts[1] === 'clear-noise' && method === 'POST') {
+      const r = await env.DB.prepare(
+        `DELETE FROM search_zero_results
+         WHERE length(trim(query_text)) < 3
+            OR lower(trim(query_text)) IN ('test', 'testing', 'asdf', 'aaa', '123', '1234', 'qqq', 'xxx', 'st', 'sts', 'stsc')`
+      ).run();
+      return json({ ok: true, deleted: (r.meta && r.meta.changes) || 0 });
     }
     if (parts[1] && (method === 'PATCH' || method === 'PUT')) {
       const body = await readJson(request, 4000);

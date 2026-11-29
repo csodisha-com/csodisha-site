@@ -115,7 +115,7 @@
 
     if (window.CSOVisualAnalytics) {
       var VA = window.CSOVisualAnalytics;
-      box.appendChild(VA.kpiSparklineTile({ label: 'Published Content', value: num(d.totals.published), sub: '5 pillars + Homepage Studio', tone: 'emerald', series: actSeries, deltaText: '14d: ' + num(sum(actSeries)) + ' actions' }));
+      box.appendChild(VA.kpiSparklineTile({ label: 'Published Content', value: num(d.totals.published), sub: '8 hubs + Homepage Studio', tone: 'emerald', series: actSeries, deltaText: '14d: ' + num(sum(actSeries)) + ' actions' }));
       box.appendChild(VA.kpiSparklineTile({ label: 'Pending Drafts', value: num(d.totals.draft), sub: 'Awaiting review or publish', tone: 'amber', deltaText: d.totals.draft ? 'Review queue' : 'All clear' }));
       box.appendChild(VA.kpiSparklineTile({ label: 'Registered Candidates', value: num(d.candidates), sub: num(d.staff) + ' staff accounts', tone: 'cobalt', series: regSeries, deltaText: '+14d: ' + num(sum(regSeries)) }));
       box.appendChild(VA.kpiSparklineTile({ label: 'Categories & Menus', value: num(d.categories.published) + ' / ' + num(d.menus.published), sub: num(d.categories.total) + ' cats · ' + num(d.menus.total) + ' menus', tone: 'violet', series: pushSeries, deltaText: '14d pushes: ' + num(sum(pushSeries)) }));
@@ -137,17 +137,26 @@
     var box = clear(ov.refs.pipeline);
     var wsTotal = (d.web_studio ? (Number(d.web_studio.homepage_blocks || 0) + Number(d.web_studio.institutional_pages || 0) + Number(d.web_studio.site_snippets || 0)) : d.homepage.total);
     var wsLive = d.homepage.published + (d.web_studio ? (Number(d.web_studio.institutional_pages || 0) + Number(d.web_studio.site_snippets || 0)) : 0);
-    var rows = d.pillars.concat([
+    var rawRows = d.pillars.concat([
       { key: 'web_studio', label: 'Web & Page Studio', available: d.homepage.available, total: wsTotal, published: wsLive, draft: d.homepage.draft },
       { key: 'files', label: 'File & Media Manager (R2)', available: true, total: d.files ? Number(d.files.total || 0) : 0, published: d.files ? Number(d.files.total || 0) : 0, draft: 0 },
       { key: 'system_ops', label: 'Active Redirects & Sessions', available: true, total: d.system_ops ? (Number(d.system_ops.redirects_total || 0) + Number(d.system_ops.active_admin_sessions || 0)) : 0, published: d.system_ops ? (Number(d.system_ops.redirects_active || 0) + Number(d.system_ops.active_admin_sessions || 0)) : 0, draft: 0 }
     ]);
+    var seenKeys = {};
+    var rows = [];
+    rawRows.forEach(function (p) {
+      var dedupKey = String(p.key || p.label || '').toLowerCase();
+      if (!dedupKey || seenKeys[dedupKey]) return;
+      seenKeys[dedupKey] = true;
+      rows.push(p);
+    });
     rows.forEach(function (p) {
       var row = el('div', 'cs-pipe-row');
       row.appendChild(el('span', 'cs-pipe-label', p.label));
-      var prog = el('progress', 'cs-progress');
-      prog.max = Math.max(p.total, 1);
-      prog.value = p.published;
+      var isEmpty = Number(p.published || 0) === 0 && Number(p.draft || 0) === 0;
+      var prog = el('progress', 'cs-progress' + (isEmpty ? ' is-empty' : ''));
+      prog.max = Math.max(Number(p.total || 0), 1);
+      prog.value = isEmpty ? 0 : Number(p.published || 0);
       prog.setAttribute('aria-label', p.label + ' published share');
       row.appendChild(prog);
       row.appendChild(el('span', 'cs-pipe-nums', p.available === false ? 'no table yet' : num(p.published) + ' live · ' + num(p.draft) + ' draft'));
@@ -252,24 +261,28 @@
     var ns = 'http://www.w3.org/2000/svg';
     var svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 120 32');
-    svg.setAttribute('class', 'cs-svg-spark');
+    svg.setAttribute('class', 'cs-spark-svg');
     svg.setAttribute('aria-hidden', 'true');
     var arr = (Array.isArray(values) && values.length) ? values.map(function (v) { return Number(v || 0); }) : [2, 4, 3, 5, 4, 6, 7];
     var max = Math.max.apply(null, arr.concat([1]));
     var step = arr.length > 1 ? 116 / (arr.length - 1) : 116;
-    var pts = arr.map(function (v, i) {
+    var coords = arr.map(function (v, i) {
       var x = 2 + i * step;
       var y = 28 - Math.round((v / max) * 24);
-      return x.toFixed(1) + ',' + y.toFixed(1);
-    }).join(' ');
+      return [x.toFixed(1), y.toFixed(1)];
+    });
+    var pts = coords.map(function (c) { return c[0] + ',' + c[1]; }).join(' ');
+    var areaPts = '2,30 ' + pts + ' ' + coords[coords.length - 1][0] + ',30';
+
+    var area = document.createElementNS(ns, 'polygon');
+    area.setAttribute('class', 'cs-spark-area');
+    area.setAttribute('points', areaPts);
+
     var poly = document.createElementNS(ns, 'polyline');
-    poly.setAttribute('fill', 'none');
-    poly.setAttribute('stroke', 'currentColor');
-    poly.setAttribute('stroke-width', '2');
-    poly.setAttribute('stroke-linecap', 'round');
-    poly.setAttribute('stroke-linejoin', 'round');
+    poly.setAttribute('class', 'cs-spark-line');
     poly.setAttribute('points', pts);
-    svg.appendChild(poly);
+
+    svg.append(area, poly);
     return svg;
   }
 
@@ -425,7 +438,7 @@
     box.appendChild(hubCard);
 
     // Card 3: Ops-Sentinel SW Version, 1-Click Purge Edge Cache & Animated 15-Route Health Check
-    var opsCard = section('Ops-Sentinel & 15-Route Health', 'SW: ' + (d.sw_cache_version || 'cso-candidate-cache-v471'));
+    var opsCard = section('Ops-Sentinel & 15-Route Health', 'SW: ' + (d.sw_cache_version || 'cso-candidate-cache-v472'));
     var opsBar = el('div', 'cs-filters');
     var scanBar = el('div', 'cs-scan-bar');
     scanBar.hidden = true;
@@ -698,7 +711,6 @@
       lg.appendChild(VA.quickActionTile({ title: 'Job Notice', desc: 'Recruitment, vacancies & deadlines', icon: '💼', tone: 'emerald', onClick: function () { studio().openRoute('jobs/new'); } }));
       lg.appendChild(VA.quickActionTile({ title: 'Government Scheme', desc: 'Welfare & scholarship schemes', icon: '🏛', tone: 'cobalt', onClick: function () { goFolder('folder-schemes-benefits'); } }));
       lg.appendChild(VA.quickActionTile({ title: 'Study Material / PYQ', desc: 'Notes, syllabus & previous papers', icon: '📖', tone: 'violet', onClick: function () { goFolder('folder-study-library'); } }));
-      lg.appendChild(VA.quickActionTile({ title: 'Current Affairs Capsule', desc: 'Daily brief + 5 MCQs', icon: '📰', tone: 'amber', onClick: function () { studio().openRoute('current-affairs/new'); } }));
       lg.appendChild(VA.quickActionTile({ title: 'Homepage Block', desc: 'Chip, card, tool or hub item', icon: '🏠', tone: 'rose', onClick: newHomepageBlock }));
       lg.appendChild(VA.quickActionTile({ title: 'Candidate Push / Hub', desc: 'Roster, UI & direct R2 file push', icon: '🎓', tone: 'cobalt', onClick: function () { goFolder('folder-candidate-hub'); } }));
     } else {
@@ -706,7 +718,6 @@
       lg.appendChild(launchCard('Job Notice', 'Recruitment, vacancies & deadlines', function () { studio().openRoute('jobs/new'); }));
       lg.appendChild(launchCard('Government Scheme', 'Welfare & scholarship schemes', function () { goFolder('folder-schemes-benefits'); }));
       lg.appendChild(launchCard('Study Material / PYQ', 'Notes, syllabus & previous papers', function () { goFolder('folder-study-library'); }));
-      lg.appendChild(launchCard('Current Affairs Capsule', 'Daily brief + 5 MCQs', function () { studio().openRoute('current-affairs/new'); }));
       lg.appendChild(launchCard('Homepage Block', 'Chip, card, tool or hub item', newHomepageBlock));
       lg.appendChild(launchCard('Navigation Category', 'Header menu & categories', function () { studio().openRoute('nav-manager'); }));
     }
@@ -972,27 +983,12 @@
     clearInterval(ov.timer);
     if (forcedTab && ['overview', 'analytics', 'system', 'bulk'].indexOf(forcedTab) !== -1) {
       ov.tab = forcedTab;
+    } else if (!forcedTab) {
+      ov.tab = 'overview';
     }
     ov.refs = {};
     clear(root);
     var wrap = el('div', 'cs-suite');
-    var tabs = el('div', 'cs-tabs'); tabs.setAttribute('role', 'tablist');
-    [
-      ['overview', '📊 Overview'],
-      ['analytics', '📈 Analytics & Traffic'],
-      ['system', '🛡️ System Health & Audit'],
-      ['bulk', '⚡ Bulk Content']
-    ].forEach(function (t) {
-      var b = btn(t[1], 'cs-tab' + (ov.tab === t[0] ? ' is-active' : ''), function () {
-        ov.tab = t[0];
-        renderOverview(root, null);
-      });
-      b.setAttribute('role', 'tab');
-      b.setAttribute('aria-selected', String(ov.tab === t[0]));
-      b.setAttribute('data-cs-tab', t[0]);
-      tabs.appendChild(b);
-    });
-    wrap.appendChild(tabs);
     root.appendChild(wrap);
     syncOverviewHeaderForTab(ov.tab);
 
@@ -1013,7 +1009,6 @@
     if (headerActions) {
       ov.refs.stamp = el('span', 'cs-muted cs-num', '');
       headerActions.appendChild(ov.refs.stamp);
-      headerActions.appendChild(btn('Command Palette  Ctrl+K', 'cs-btn', function () { openPalette(); }));
       headerActions.appendChild(btn('Media Library', 'cs-btn', function () { toggleDrawer(true); }));
       headerActions.appendChild(btn('Refresh', 'cs-btn', function () { renderOverview(root, null); }));
     }
