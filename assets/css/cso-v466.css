@@ -869,3 +869,48 @@ footer .w.cso-footer-grid {
     flex-shrink: 0;
   }
 }
+
+/* v501: strictly hide upper mobile Menu button (<900px) beating style.css specificity + make User icon & popover reliably interactive */
+@media (max-width: 899.98px) {
+  body.cso-v342-mobile-hdr #header-top .cso-mobile-top-actions #cso-header-menu-toggle,
+  body.cso-v342-mobile-hdr #header-top .cso-mobile-top-actions .cso-header-menu-btn,
+  #header-top #cso-header-menu-toggle,
+  #header-top .cso-header-menu-btn,
+  #navw #cso-menu-toggle,
+  #navw .cso-nav-mobile {
+    display: none !important;
+  }
+  #cso-auth-trigger,
+  #cso-mob-acct-btn {
+    position: relative !important;
+    z-index: 20 !important;
+    pointer-events: auto !important;
+    cursor: pointer !important;
+  }
+  #cso-auth-menu:not([hidden]) {
+    position: fixed !important;
+    top: 3.5rem !important;
+    right: 0.75rem !important;
+    left: auto !important;
+    z-index: 1400 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    min-width: 12.5rem !important;
+    padding: 0.4rem !important;
+    background: var(--cso-surface) !important;
+    color: var(--cso-ink) !important;
+    border: 1px solid var(--cso-border) !important;
+    border-radius: 0.75rem !important;
+    box-shadow: var(--cso-card-hover-shadow) !important;
+  }
+  #cso-auth-menu .cso-auth-item {
+    display: flex !important;
+    align-items: center !important;
+    padding: 0.55rem 0.75rem !important;
+    color: var(--cso-ink) !important;
+    text-decoration: none !important;
+    border-radius: 0.5rem !important;
+    font-size: 0.85rem !important;
+    font-weight: 600 !important;
+  }
+}

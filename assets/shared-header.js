@@ -718,6 +718,11 @@
       trigger.setAttribute('aria-label', 'Candidate Hub & Account');
       trigger.title = 'Candidate Hub & Account';
       trigger.appendChild(headerSvgIcon('user-check'));
+      trigger.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleAuthDropdown();
+      });
 
       const menu = el('div', 'cso-auth-dropdown-menu');
       menu.id = 'cso-auth-menu';
@@ -768,6 +773,11 @@
     trigger.setAttribute('aria-label', 'Login or Sign Up');
     trigger.title = 'Login or Sign Up';
     trigger.appendChild(headerSvgIcon('user'));
+    trigger.addEventListener('click', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      toggleAuthDropdown();
+    });
 
     const menu = el('div', 'cso-auth-dropdown-menu');
     menu.id = 'cso-auth-menu';
