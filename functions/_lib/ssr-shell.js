@@ -6,16 +6,16 @@ import { buildPublicHomeFeed } from '../api/public/home-feed.js';
 export const CSO_SHELL_HEAD_LINKS = [
   '<link rel="alternate" type="application/rss+xml" title="Common Sense Odisha — Bilingual Alerts (RSS)" href="https://csodisha.com/feed.xml">',
   '<link rel="alternate" type="application/feed+json" title="Common Sense Odisha — Bilingual Alerts (JSON Feed)" href="https://csodisha.com/feed.json">',
-  '<link rel="stylesheet" href="/assets/css/cso-themes.css?v=20261129v486">',
-  '<link rel="stylesheet" href="/assets/style.css?v=20261129v486">',
-  '<link rel="stylesheet" href="/assets/css/portal-shell.css?v=20261129v486">',
-  '<link rel="stylesheet" href="/assets/css/semantic-search.css?v=20261129v486">',
-  '<link rel="stylesheet" href="/assets/css/cso-v466.css?v=20261129v486">',
+  '<link rel="stylesheet" href="/assets/css/cso-themes.css?v=20261129v487">',
+  '<link rel="stylesheet" href="/assets/style.css?v=20261129v487">',
+  '<link rel="stylesheet" href="/assets/css/portal-shell.css?v=20261129v487">',
+  '<link rel="stylesheet" href="/assets/css/semantic-search.css?v=20261129v487">',
+  '<link rel="stylesheet" href="/assets/css/cso-v466.css?v=20261129v487">',
   '<link rel="stylesheet" href="/assets/css/pages/cso-dir-topbar.css?v=20261125v304">',
   '<link rel="stylesheet" href="/assets/css/pages/cso-detail-page.css?v=20261125v304">',
-  '<script src="/assets/js/semantic-search.js?v=20261129v486" defer></script>',
-  '<script src="/assets/shared-header.js?v=20261129v486" defer></script>',
-  '<script src="/assets/js/cso-nav-v466.js?v=20261129v486" defer></script>',
+  '<script src="/assets/js/semantic-search.js?v=20261129v487" defer></script>',
+  '<script src="/assets/shared-header.js?v=20261129v487" defer></script>',
+  '<script src="/assets/js/cso-nav-v466.js?v=20261129v487" defer></script>',
   '<script src="/assets/js/voice-search.js?v=20261125v304" defer></script>'
 ].join('\n  ');
 
@@ -59,28 +59,26 @@ export const CSO_SHELL_FOOTER = `<footer><div class="w cso-footer-grid">
       <a href="/careers/">Careers</a>
       <a href="/schemes/">Schemes &amp; Benefits</a>
       <a href="/study-library/">Study Library</a>
-      <a href="/exam-updates/">Exam Updates &amp; Results</a>
-      <a href="/utilities/">Utilities</a>
-      <a href="/guides/">Informative Guides</a>
-      <a href="/updates/">All Updates (Newsroom)</a>
+      <a href="/exam-updates/">Exam Updates</a>
+      <a href="/utilities/">24 Utilities</a>
     </div>
     <div class="cso-footer-col">
       <h4>Quick Hubs</h4>
-      <a href="/current-affairs/">Daily Current Affairs</a>
-      <a href="/community/">Community</a>
-      <a href="/about/">About CSO</a>
-      <a href="/feed.xml">RSS Feed</a>
-      <a href="/feed.json">JSON Feed</a>
+      <a href="/current-affairs/">Current Affairs</a>
+      <a href="/schemes/scholarship-finder/">Scholarship Finder</a>
+      <a href="/community/">Community Desk</a>
+      <a href="/utilities/odisha-atlas">District Atlas</a>
+      <a href="/sitemap.xml">Sitemap</a>
     </div>
     <div class="cso-footer-col">
-      <h4>Transparency &amp; Legal</h4>
+      <h4>Legal &amp; Trust</h4>
+      <a href="/about/">About CSO</a>
       <a href="/about/editorial-policy">Editorial Policy</a>
-      <a href="/about/disclaimer">Official Sources &amp; Disclaimer</a>
-      <a href="/about/privacy-policy">Privacy &amp; DPDP Policy</a>
+      <a href="/about/disclaimer">Disclaimer</a>
+      <a href="/about/privacy-policy">Privacy &amp; DPDP</a>
       <a href="/about/terms">Terms of Use</a>
-      <a href="/about/contact">Contact &amp; Grievance Officer</a>
-      <a href="/about/advertise">Advertise &amp; Partnerships</a>
-      <a href="/community/report-correction" data-cso-report-link="1">Report Outdated Date / Broken Link</a>
+      <a href="/about/contact">Contact &amp; Grievance</a>
+      <a href="/community/report-correction" data-cso-report-link="1">Report Error</a>
     </div>
   </div>
   <div class="cso-footer-zone3">
