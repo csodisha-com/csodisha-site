@@ -233,8 +233,192 @@ export function buildJobDetailJsonLdBlocks(row, origin = SITE_ORIGIN) {
   if (validThrough) {
     jobPostingLd.validThrough = validThrough;
   }
+  const qualStr = String(row.qualification_summary || row.qualification_level || '').trim();
+  if (qualStr) {
+    jobPostingLd.qualifications = qualStr;
+  }
+  const payRaw = String(row.salary_pay_scale || '').trim();
+  if (payRaw) {
+    const nums = payRaw.replace(/,/g, '').match(/\b(\d{4,7})\b/g);
+    if (nums && nums.length) {
+      const vals = nums.map(Number).filter((n) => n >= 1000 && n <= 5000000);
+      if (vals.length) {
+        const minV = Math.min(...vals);
+        const maxV = Math.max(...vals);
+        const unitText = /per\s+day|daily|per\s+class|per\s+lecture/i.test(payRaw)
+          ? 'DAY'
+          : (/per\s+annum|yearly|annual/i.test(payRaw) ? 'YEAR' : 'MONTH');
+        jobPostingLd.baseSalary = {
+          '@type': 'MonetaryAmount',
+          currency: 'INR',
+          value: minV === maxV
+            ? { '@type': 'QuantitativeValue', value: minV, unitText }
+            : { '@type': 'QuantitativeValue', minValue: minV, maxValue: maxV, unitText }
+        };
+      }
+    }
+  }
 
   return [jobPostingLd, newsArticleLd, breadcrumbLd];
+}
+
+export function buildJobSsrFallbackArticleHtml(row, origin = SITE_ORIGIN) {
+  if (!row || typeof row !== 'object') return '';
+  const cleanOrigin = String(origin || SITE_ORIGIN).replace(/\/+$/, '');
+  const slug = String(row.slug || row.id || '').trim();
+  const titleEn = escapeHtmlAttr(row.title_en || 'Odisha Recruitment Notification');
+  const titleOr = escapeHtmlAttr(row.title_or || '');
+  const org = escapeHtmlAttr(row.organisation_en || row.sector_badge || 'Government of Odisha');
+  const district = escapeHtmlAttr(row.location_district || 'All Odisha');
+  const advt = escapeHtmlAttr(row.advt_number || '');
+  const vacancies = Number(row.total_vacancies || 0);
+  const lastDate = escapeHtmlAttr(row.last_date || '');
+  const qual = escapeHtmlAttr(row.qualification_summary || row.qualification_level || '');
+  const salary = escapeHtmlAttr(row.salary_pay_scale || '');
+  const summary = escapeHtmlAttr(row.summary_en || row.title_en || '');
+  const pdfUrl = toAbsoluteHttpsUrl(row.notification_pdf_url || row.notification_url || '', cleanOrigin);
+  const applyUrl = toAbsoluteHttpsUrl(row.official_apply_url || row.official_website_url || '', cleanOrigin);
+
+  const pills = [];
+  if (org) pills.push(`<span class="cso-ssr-detail-article__pill">🏛️ ${org}</span>`);
+  if (district) pills.push(`<span class="cso-ssr-detail-article__pill">📍 ${district}, Odisha</span>`);
+  if (vacancies > 0) pills.push(`<span class="cso-ssr-detail-article__pill">👥 ${vacancies} Posts</span>`);
+  if (lastDate) pills.push(`<span class="cso-ssr-detail-article__pill">📅 Last / Walk-in Date: ${lastDate}</span>`);
+  if (advt) pills.push(`<span class="cso-ssr-detail-article__pill">🔖 Ref: ${advt}</span>`);
+
+  const details = [];
+  if (qual) details.push(`<p class="cso-ssr-detail-article__summary"><strong>Eligibility / Qualification:</strong> ${qual}</p>`);
+  if (salary) details.push(`<p class="cso-ssr-detail-article__summary"><strong>Pay / Remuneration:</strong> ${salary}</p>`);
+
+  const links = [];
+  if (pdfUrl) {
+    links.push(`<a class="cso-ssr-detail-article__link" href="${escapeHtmlAttr(pdfUrl)}" target="_blank" rel="noopener noreferrer">📄 Official Notification PDF ↗</a>`);
+  }
+  if (applyUrl && applyUrl !== pdfUrl) {
+    links.push(`<a class="cso-ssr-detail-article__link" href="${escapeHtmlAttr(applyUrl)}" target="_blank" rel="noopener noreferrer">🌐 Official Portal ↗</a>`);
+  }
+
+  return `<article class="cso-ssr-detail-article" data-cso-ssr-article="1" data-cso-ssr-type="job" data-slug="${escapeHtmlAttr(slug)}">
+  <div class="cso-ssr-detail-article__eyebrow">OFFICIAL RECRUITMENT NOTICE · COMMON SENSE ODISHA</div>
+  <h1 class="cso-ssr-detail-article__title">${titleEn}</h1>
+  ${titleOr ? `<p class="cso-ssr-detail-article__title-or" lang="or">${titleOr}</p>` : ''}
+  <div class="cso-ssr-detail-article__meta">${pills.join('')}</div>
+  ${summary ? `<p class="cso-ssr-detail-article__summary">${summary}</p>` : ''}
+  ${details.join('\n  ')}
+  ${links.length ? `<div class="cso-ssr-detail-article__links">${links.join('')}</div>` : ''}
+</article>`;
+}
+
+export function buildSchemeDetailJsonLdBlocks(row, origin = SITE_ORIGIN) {
+  const cleanOrigin = String(origin || SITE_ORIGIN).replace(/\/+$/, '');
+  const slug = String(row.slug || row.id || '').trim();
+  const canonical = `${cleanOrigin}/schemes/${encodeURIComponent(slug)}`;
+  const title = cleanHeadline(row.title_en || 'Odisha Government Welfare Scheme', 110);
+  const summary = String(row.summary_en || row.benefit_headline || row.title_en || '').trim();
+  const dept = String(row.department_en || row.sponsor_level || 'Government of Odisha').trim();
+  const datePublished = toIso8601Ist(row.published_at || row.created_at || row.updated_at || new Date().toISOString(), false);
+  const dateModified = toIso8601Ist(row.updated_at || row.published_at || row.created_at || new Date().toISOString(), false);
+  const coverUrl = toAbsoluteHttpsUrl(row.cover_image_url || row.cover_image, cleanOrigin) || FALLBACK_COVER_URL;
+  const officialUrl = toAbsoluteHttpsUrl(row.official_apply_url || row.official_portal_url || '', cleanOrigin);
+
+  const govServiceLd = {
+    '@context': 'https://schema.org',
+    '@type': 'GovernmentService',
+    name: title,
+    alternateName: row.title_or || undefined,
+    description: summary,
+    serviceType: String(row.benefit_type || 'Public Welfare Scheme').trim(),
+    provider: {
+      '@type': 'GovernmentOrganization',
+      name: dept
+    },
+    areaServed: {
+      '@type': 'AdministrativeArea',
+      name: 'Odisha, India'
+    },
+    audience: {
+      '@type': 'Audience',
+      audienceType: String(row.beneficiary_group || 'Citizens of Odisha').trim()
+    },
+    url: canonical
+  };
+  if (officialUrl) {
+    govServiceLd.serviceOperator = {
+      '@type': 'GovernmentOrganization',
+      name: dept,
+      url: officialUrl
+    };
+  }
+
+  const articleLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: title,
+    alternativeHeadline: row.title_or || undefined,
+    description: summary,
+    image: [coverUrl],
+    datePublished,
+    dateModified,
+    inLanguage: ['en', 'or'],
+    author: {
+      '@type': 'Organization',
+      name: 'Common Sense Odisha Editorial Desk',
+      url: `${cleanOrigin}/about/`
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: 'Common Sense Odisha',
+      url: `${cleanOrigin}/`,
+      logo: {
+        '@type': 'ImageObject',
+        url: `${cleanOrigin}/assets/img/cso-logo-192.png`
+      }
+    },
+    mainEntityOfPage: {
+      '@type': 'WebPage',
+      '@id': canonical
+    }
+  };
+  if (officialUrl) articleLd.isBasedOn = officialUrl;
+
+  const breadcrumbLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+      { '@type': 'ListItem', position: 2, name: 'Schemes & Benefits', item: `${cleanOrigin}/schemes/` },
+      { '@type': 'ListItem', position: 3, name: title, item: canonical }
+    ]
+  };
+
+  return [govServiceLd, articleLd, breadcrumbLd];
+}
+
+export function buildSchemeSsrFallbackArticleHtml(row, origin = SITE_ORIGIN) {
+  if (!row || typeof row !== 'object') return '';
+  const cleanOrigin = String(origin || SITE_ORIGIN).replace(/\/+$/, '');
+  const slug = String(row.slug || row.id || '').trim();
+  const titleEn = escapeHtmlAttr(row.title_en || 'Odisha Welfare Scheme');
+  const titleOr = escapeHtmlAttr(row.title_or || '');
+  const dept = escapeHtmlAttr(row.department_en || 'Government of Odisha');
+  const benefit = escapeHtmlAttr(row.benefit_headline || '');
+  const summary = escapeHtmlAttr(row.summary_en || row.benefit_headline || row.title_en || '');
+  const officialUrl = toAbsoluteHttpsUrl(row.official_apply_url || row.official_portal_url || '', cleanOrigin);
+
+  const pills = [
+    `<span class="cso-ssr-detail-article__pill">🏛️ ${dept}</span>`
+  ];
+  if (benefit) pills.push(`<span class="cso-ssr-detail-article__pill">💰 ${benefit}</span>`);
+  if (row.application_mode) pills.push(`<span class="cso-ssr-detail-article__pill">📋 ${escapeHtmlAttr(row.application_mode)}</span>`);
+
+  return `<article class="cso-ssr-detail-article" data-cso-ssr-article="1" data-cso-ssr-type="scheme" data-slug="${escapeHtmlAttr(slug)}">
+  <div class="cso-ssr-detail-article__eyebrow">GOVERNMENT WELFARE SCHEME · COMMON SENSE ODISHA</div>
+  <h1 class="cso-ssr-detail-article__title">${titleEn}</h1>
+  ${titleOr ? `<p class="cso-ssr-detail-article__title-or" lang="or">${titleOr}</p>` : ''}
+  <div class="cso-ssr-detail-article__meta">${pills.join('')}</div>
+  ${summary ? `<p class="cso-ssr-detail-article__summary">${summary}</p>` : ''}
+  ${officialUrl ? `<div class="cso-ssr-detail-article__links"><a class="cso-ssr-detail-article__link" href="${escapeHtmlAttr(officialUrl)}" target="_blank" rel="noopener noreferrer">🌐 Official Scheme Portal ↗</a></div>` : ''}
+</article>`;
 }
 
 export function buildGuideDetailJsonLdBlocks(guide, origin = SITE_ORIGIN, categoryLabelEn = 'Exam Strategy', faqs = []) {

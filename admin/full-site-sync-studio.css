@@ -468,3 +468,82 @@
   color: var(--cso-ink-primary, var(--cso-ink));
   font-size: 0.84rem;
 }
+
+/* ==========================================================================
+ * v462 — One-Click PDF-to-Post Draft Generator Card
+ * 100% var(--cso-*) semantic 4-theme tokens (zero hardcoded hex colors)
+ * ========================================================================== */
+
+.cso-ptp-card {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.15rem 1.25rem;
+  border-radius: 16px;
+  border: 1.5px solid var(--cso-brand-primary, var(--cso-accent));
+  background: var(--cso-card-bg, var(--cso-surface));
+  box-shadow: var(--cso-card-shadow);
+}
+
+.cso-ptp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cso-ptp-title {
+  margin: 0.15rem 0 0.25rem;
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--cso-ink-primary, var(--cso-ink));
+}
+
+.cso-ptp-subhead {
+  margin: 0 0 0.65rem;
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--cso-ink-primary, var(--cso-ink));
+}
+
+.cso-ptp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 0.75rem;
+}
+
+.cso-ptp-textarea {
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--cso-border-subtle, var(--cso-border));
+  background: var(--cso-card-subtle, var(--cso-surface-alt));
+  color: var(--cso-ink-primary, var(--cso-ink));
+  font-family: inherit;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.cso-ptp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.cso-ptp-draft-box {
+  display: grid;
+  gap: 0.85rem;
+  padding: 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--cso-border-subtle, var(--cso-border));
+  background: var(--cso-card-subtle, var(--cso-surface-alt));
+}
+
+.cso-ptp-live-link {
+  margin-left: 0.4rem;
+  color: var(--cso-brand-primary, var(--cso-accent));
+  font-weight: 800;
+  text-decoration: underline;
+}

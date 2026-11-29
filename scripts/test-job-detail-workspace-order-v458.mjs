@@ -41,7 +41,7 @@ const idxWorkspace = jobsHtml.indexOf('id="cso-jobs-workspace-tabs"');
 assert.ok(idxHub > 0 && idxLiveFeed > idxHub, 'jobs/index.html must contain #cso-jobs-hub-root with live feed');
 assert.ok(idxPortal > idxLiveFeed, 'jobs/index.html must keep #cso-jobs-hub-root before #cso-jobs-portal-root');
 assert.ok(idxWorkspace > idxPortal, 'jobs/index.html must place #cso-jobs-portal-root BEFORE #cso-jobs-workspace-tabs');
-assert.ok(jobsHtml.includes('/assets/js/semantic-search.js?v=20261129v461'), 'jobs/index.html must preserve permanent Ask CSOdisha bar');
+assert.ok(jobsHtml.includes('/assets/js/semantic-search.js?v=20261129v462'), 'jobs/index.html must preserve permanent Ask CSOdisha bar');
 assert.ok(indexHtml.includes('Ask CSOdisha') && indexHtml.includes('id="cso-ask-input"'), 'index.html must preserve permanent Ask CSOdisha bar');
 
 // 2. Worker SSR marks detail mode & unhides #cso-jobs-portal-root on byte 0
@@ -393,8 +393,8 @@ assert.ok(v458Css.includes('var(--cso-'), 'v458 CSS must use var(--cso-*) semant
 assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(v458Css), 'v458 CSS must contain zero hardcoded hex colors');
 
 // 8. SW & Ops-Sentinel v459 version synchronization
-assert.ok(swJs.includes("const CACHE_NAME = 'cso-candidate-cache-v461'"), 'sw.js CACHE_NAME must be cso-candidate-cache-v461');
-assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v461'"), 'ops-sentinel.js ACTIVE_SW_CACHE_VERSION must be cso-candidate-cache-v461');
-assert.ok(jobsHtml.includes('cso-candidate-cache-v461') && jobsHtml.includes('?v=20261129v461'), 'jobs/index.html must reference v459 cache & assets');
+assert.ok(swJs.includes("const CACHE_NAME = 'cso-candidate-cache-v462'"), 'sw.js CACHE_NAME must be cso-candidate-cache-v462');
+assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v462'"), 'ops-sentinel.js ACTIVE_SW_CACHE_VERSION must be cso-candidate-cache-v462');
+assert.ok(jobsHtml.includes('cso-candidate-cache-v462') && jobsHtml.includes('?v=20261129v462'), 'jobs/index.html must reference v459 cache & assets');
 
 console.log('PASS: v458/v459 Job Detail Workspace Ordering, Zero-Flash Gate, Active-Job QR Pre-fill, Jump-Bar & Ask CSOdisha verified.');

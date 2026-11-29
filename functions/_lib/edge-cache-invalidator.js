@@ -15,6 +15,7 @@ export const NAV_PUBLIC_PATHS = [
   '/index.html',
   '/jobs/',
   '/exams/',
+  '/results/',
   '/scholarships/',
   '/study-materials/',
   '/career-paths/',

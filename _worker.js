@@ -53,7 +53,14 @@ import { invalidateAllPublicCaches } from './functions/_lib/edge-cache-invalidat
 import { getPublishedNavBatch2Config } from './functions/_lib/categories-nav-batch2.js';
 import { getPublishedNavBatch3Config } from './functions/_lib/categories-nav-batch3.js';
 import { handlePublicJobsRoute } from './functions/_lib/jobs-directory-ssr.js';
-import { buildJobDetailJsonLdBlocks, injectJsonLdAndMetaIntoHtml, toAbsoluteHttpsUrl } from './functions/_lib/rich-results-jsonld.js';
+import {
+  buildJobDetailJsonLdBlocks,
+  buildJobSsrFallbackArticleHtml,
+  buildSchemeDetailJsonLdBlocks,
+  buildSchemeSsrFallbackArticleHtml,
+  injectJsonLdAndMetaIntoHtml,
+  toAbsoluteHttpsUrl
+} from './functions/_lib/rich-results-jsonld.js';
 import { buildArticleMiniQuizPayload, handlePublicArticleQuizApi, serializeQuizJson } from './functions/_lib/article-mini-quiz.js';
 import { handleDynamicSitemapXml, handleDynamicRobotsTxt } from './functions/_lib/dynamic-sitemap.js';
 import { isIndexNowKeyPath, handleIndexNowKeyTxt } from './functions/_lib/indexnow-pinger.js';
@@ -525,7 +532,16 @@ async function handleStrictD1Login(request, env, ctx = null) {
 // Track anonymous GET cache URLs (including query strings) for immediate invalidation on admin mutations
 const TRACKED_PUBLIC_CACHE_URLS = new Set();
 const PUBLIC_EDGE_CACHE_CONTROL = 'public, max-age=15, s-maxage=300, stale-while-revalidate=60';
+const PUBLIC_LIST_EDGE_CACHE_CONTROL = 'public, max-age=120, stale-while-revalidate=300';
 const EDGE_CACHE_KEY_VERSION = 'v260';
+
+const SECURITY_TXT_BODY = [
+  'Contact: mailto:contact@csodisha.com',
+  'Expires: 2027-11-29T00:00:00.000Z',
+  'Preferred-Languages: en, or',
+  'Canonical: https://csodisha.com/.well-known/security.txt',
+  ''
+].join('\n');
 
 function buildEdgeCacheKey(request) {
   const u = new URL(request.url);
@@ -543,9 +559,9 @@ function recordPublicCachePut(edgeCache, request, response, ctx) {
   } catch {}
 }
 
-async function serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, handler) {
+async function serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, handler, cacheControl = PUBLIC_EDGE_CACHE_CONTROL) {
   const u = new URL(request.url);
-  const bypass = u.searchParams.has('preview_token') || u.searchParams.has('refresh') || u.searchParams.has('_cb');
+  const bypass = u.searchParams.has('preview_token') || u.searchParams.has('preview_id') || u.searchParams.has('refresh') || u.searchParams.has('_cb');
   const cacheReq = buildEdgeCacheKey(request);
   if (edgeCache && isAnonGet && !bypass) {
     const hit = await edgeCache.match(cacheReq);
@@ -554,7 +570,7 @@ async function serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, hand
   const res = await handler();
   if (isAnonGet && !bypass && res && res.status === 200) {
     const headers = new Headers(res.headers);
-    headers.set('Cache-Control', PUBLIC_EDGE_CACHE_CONTROL);
+    headers.set('Cache-Control', cacheControl);
     headers.set('Vary', 'Accept-Encoding');
     const cacheable = new Response(res.body, { status: res.status, statusText: res.statusText, headers });
     recordPublicCachePut(edgeCache, cacheReq, cacheable, ctx);
@@ -572,7 +588,7 @@ async function invalidatePublicEdgeCache(edgeCache, origin) {
     '/api/content/schemes', '/api/content/mock-tests', '/api/content/resources', '/api/marketing/banners', '/api/marketing/landing-pages', '/api/seo/meta', '/api/seo/robots.txt', '/api/seo/autocomplete',
     '/api/events/upcoming', '/api/config/public', '/api/events/calendar/odisha-all-exams.ics', '/api/events/calendar/opsc-ossc-osssc-deadlines.ics', '/api/events/calendar/admit-cards-results.ics', '/api/events/calendar/workshops-webinars.ics',
     '/api/public/jobs', '/api/public/jobs/list', '/api/public/jobs/tree', '/api/public/jobs/bootstrap', '/api/public/jobs/article', '/api/public/jobs-hub', '/api/public/exams-hub', '/api/public/scholarships-hub', '/api/public/study-hub', '/api/public/careers-hub', '/api/public/odisha-hub', '/api/public/search-index',
-    '/api/public/careers/bootstrap', '/api/public/careers/list', '/careers/', '/jobs/', '/exams/', '/scholarships/', '/study-materials/', '/career-paths/', '/odisha-special/', '/updates/',
+    '/api/public/careers/bootstrap', '/api/public/careers/list', '/careers/', '/jobs/', '/exams/', '/results/', '/scholarships/', '/study-materials/', '/career-paths/', '/odisha-special/', '/updates/',
     '/api/public/schemes', '/api/public/schemes/list', '/api/public/schemes/tree', '/api/public/schemes/bootstrap', '/api/public/schemes/article', '/schemes/',
     '/api/public/study', '/api/public/study/tree', '/api/public/study/bootstrap', '/api/public/study/article', '/api/public/study-library/bootstrap', '/api/public/study-library/list', '/study-library/',
     '/api/public/community/tree', '/api/public/community/posts', '/api/public/community/list', '/api/public/community/bootstrap', '/api/public/community/post', '/community/', '/student-dashboard/',
@@ -604,6 +620,18 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
     const pathname = url.pathname;
+
+    // 0a-sec. RFC 9116 /.well-known/security.txt served directly from edge worker (v462)
+    if (pathname === '/.well-known/security.txt' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return new Response(request.method === 'HEAD' ? null : SECURITY_TXT_BODY, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Cache-Control': 'public, max-age=86400',
+          'X-Content-Type-Options': 'nosniff'
+        }
+      });
+    }
 
     // 0a. Never serve server source / schema / config files from the static asset bucket
     //     (the assets directory is the repo root).
@@ -1200,7 +1228,7 @@ export default {
       return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicJobsTreeApi(request, env));
     }
     if ((pathname === '/api/public/jobs' || pathname === '/api/public/jobs/list') && (request.method === 'GET' || request.method === 'HEAD')) {
-      return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicJobsListApi(request, env, ctx));
+      return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicJobsListApi(request, env, ctx), PUBLIC_LIST_EDGE_CACHE_CONTROL);
     }
     if (pathname === '/api/public/jobs/article' && (request.method === 'GET' || request.method === 'HEAD')) {
       return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicJobsArticleApi(request, env));
@@ -1215,7 +1243,7 @@ export default {
       if (url.searchParams.has('preview_id') || url.searchParams.has('preview_token')) {
         return handlePublicCareersList(request, env, ctx);
       }
-      return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicCareersList(request, env, ctx));
+      return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicCareersList(request, env, ctx), PUBLIC_LIST_EDGE_CACHE_CONTROL);
     }
     if (pathname === '/api/public/jobs-directory/overview' && (request.method === 'GET' || request.method === 'HEAD')) {
       return handlePublicJobsOverviewApi(request, env);
@@ -1244,7 +1272,7 @@ export default {
       return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicSchemesTreeApi(request, env));
     }
     if ((pathname === '/api/public/schemes' || pathname === '/api/public/schemes/list') && (request.method === 'GET' || request.method === 'HEAD')) {
-      return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicSchemesListApi(request, env, ctx));
+      return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicSchemesListApi(request, env, ctx), PUBLIC_LIST_EDGE_CACHE_CONTROL);
     }
     if (pathname === '/api/public/schemes/article' && (request.method === 'GET' || request.method === 'HEAD')) {
       return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicSchemesArticleApi(request, env));
@@ -1358,15 +1386,7 @@ export default {
       return caRes;
     }
     if (pathname === '/api/public/search-index' && (request.method === 'GET' || request.method === 'HEAD')) {
-      if (edgeCache && isAnonGet) {
-        const hit = await edgeCache.match(request);
-        if (hit) return hit;
-      }
-      const searchRes = await handlePublicSearchIndexApi(request, env);
-      if (isAnonGet && searchRes.status === 200) {
-        recordPublicCachePut(edgeCache, request, searchRes, ctx);
-      }
-      return searchRes;
+      return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicSearchIndexApi(request, env), PUBLIC_LIST_EDGE_CACHE_CONTROL);
     }
     if ((request.method === 'GET' || request.method === 'HEAD') && isIndexNowKeyPath(pathname, env)) {
       return handleIndexNowKeyTxt(env);
@@ -1751,7 +1771,8 @@ export default {
               const ogImage = toAbsoluteHttpsUrl(row.cover_image_url, origin) || `${origin}/assets/img/cso-logo-400.webp`;
               const jsonLdBlocks = buildJobDetailJsonLdBlocks(row, origin);
               const quizPayload = buildArticleMiniQuizPayload(row, 'job');
-              const hydratedHtml = injectJsonLdAndMetaIntoHtml(baseHtml, {
+              const ssrFallbackArticle = buildJobSsrFallbackArticleHtml(row, origin);
+              let hydratedHtml = injectJsonLdAndMetaIntoHtml(baseHtml, {
                 title: row.title_en,
                 description: row.summary_en || '',
                 body: row.article_body_en || '',
@@ -1768,10 +1789,20 @@ export default {
               ).replace(
                 /<section\s+id="cso-jobs-hub-root"\s+class="cso-jobs-hub-root"\s+aria-label="Live Jobs and Recruitment Hub">/i,
                 '<section id="cso-jobs-hub-root" class="cso-jobs-hub-root" aria-label="Live Jobs and Recruitment Hub" hidden>'
-              ).replace(
-                /<section\s+id="cso-jobs-portal-root"\s+class="cso-jobs-portal-root"\s+aria-label="Live Jobs Publishing Portal"\s+hidden>/i,
-                '<section id="cso-jobs-portal-root" class="cso-jobs-portal-root" aria-label="Live Jobs Publishing Portal">'
-              ).replace(
+              );
+              const jobPortalRootRe = /<section\s+id="cso-jobs-portal-root"\s+class="cso-jobs-portal-root"\s+aria-label="Live Jobs Publishing Portal"\s+hidden>[\s\S]*?cso-portal-skeleton[\s\S]*?<\/div>\s*<\/div>\s*<\/div>\s*<\/section>/i;
+              if (jobPortalRootRe.test(hydratedHtml)) {
+                hydratedHtml = hydratedHtml.replace(
+                  jobPortalRootRe,
+                  `<section id="cso-jobs-portal-root" class="cso-jobs-portal-root" aria-label="Live Jobs Publishing Portal">\n${ssrFallbackArticle}\n      </section>`
+                );
+              } else {
+                hydratedHtml = hydratedHtml.replace(
+                  /<section\s+id="cso-jobs-portal-root"\s+class="cso-jobs-portal-root"\s+aria-label="Live Jobs Publishing Portal"\s+hidden>/i,
+                  `<section id="cso-jobs-portal-root" class="cso-jobs-portal-root" aria-label="Live Jobs Publishing Portal">\n${ssrFallbackArticle}`
+                );
+              }
+              hydratedHtml = hydratedHtml.replace(
                 /<\/body>/i,
                 `  <script type="application/json" id="cso-article-quiz-data">${serializeQuizJson(quizPayload)}</script>\n</body>`
               );
@@ -1797,9 +1828,62 @@ export default {
       if (jobsRes) return jobsRes;
     }
     if (pathname.startsWith('/schemes/')) {
+      const sRest = pathname.replace(/^\/schemes\//, '').replace(/\/+$/, '');
+      const sQuerySlug = (url.searchParams.get('slug') || '').trim();
+      const schemeArticleSlug = (sRest && !sRest.includes('/') && !/\.[a-z0-9]{2,5}$/i.test(sRest) && sRest !== 'index.html')
+        ? decodeURIComponent(sRest)
+        : ((pathname === '/schemes/' || pathname === '/schemes/index.html') && sQuerySlug ? sQuerySlug : '');
+
+      if (schemeArticleSlug && env.DB && env.ASSETS) {
+        try {
+          const sRow = await env.DB.prepare(
+            `SELECT * FROM scheme_articles WHERE slug = ? AND is_published = 1 LIMIT 1`
+          ).bind(schemeArticleSlug).first();
+          if (sRow) {
+            const shellRes = await env.ASSETS.fetch(new Request(new URL('/schemes/index.html', url.origin)));
+            if (shellRes.ok) {
+              const baseHtml = await shellRes.text();
+              const origin = url.origin || 'https://csodisha.com';
+              const canonical = `${origin}/schemes/${encodeURIComponent(sRow.slug)}`;
+              const ogImage = toAbsoluteHttpsUrl(sRow.cover_image_url, origin) || `${origin}/assets/img/cso-logo-400.webp`;
+              const jsonLdBlocks = buildSchemeDetailJsonLdBlocks(sRow, origin);
+              const ssrFallbackArticle = buildSchemeSsrFallbackArticleHtml(sRow, origin);
+              let hydratedHtml = injectJsonLdAndMetaIntoHtml(baseHtml, {
+                title: sRow.title_en,
+                description: sRow.summary_en || sRow.benefit_headline || '',
+                body: sRow.article_body_en || '',
+                canonical,
+                ogImage,
+                ogType: 'article',
+                publishedTime: sRow.published_at || sRow.updated_at || '',
+                modifiedTime: sRow.updated_at || sRow.published_at || '',
+                origin,
+                jsonLdBlocks
+              }).replace(
+                /<body\s+class="cso-portal-page"\s+data-cso-portal="schemes">/i,
+                '<body class="cso-portal-page" data-cso-portal="schemes" data-cso-scheme-detail="1">'
+              );
+              const schemePortalRootRe = /<section\s+id="cso-schemes-portal-root"\s+class="cso-schemes-portal-root"\s+aria-label="Live Schemes Publishing Portal">[\s\S]*?cso-portal-skeleton[\s\S]*?<\/div>\s*<\/div>\s*<\/div>\s*<\/section>/i;
+              if (schemePortalRootRe.test(hydratedHtml)) {
+                hydratedHtml = hydratedHtml.replace(
+                  schemePortalRootRe,
+                  `<section id="cso-schemes-portal-root" class="cso-schemes-portal-root" aria-label="Live Schemes Publishing Portal">\n${ssrFallbackArticle}\n      </section>`
+                );
+              }
+              return new Response(hydratedHtml, {
+                status: 200,
+                headers: {
+                  'Content-Type': 'text/html; charset=utf-8',
+                  'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=60'
+                }
+              });
+            }
+          }
+        } catch { /* fall through to legacy schemes directory / SPA redirect */ }
+      }
+
       const schemesRes = await handlePublicSchemesRoute(request, env, pathname);
       if (schemesRes && schemesRes.status !== 404) return schemesRes;
-      const sRest = pathname.replace(/^\/schemes\//, '').replace(/\/+$/, '');
       if (sRest && !sRest.includes('/') && !/\.[a-z0-9]{2,5}$/i.test(sRest) && sRest !== 'index.html') {
         const dest = new URL('/schemes/', url.origin);
         dest.searchParams.set('slug', decodeURIComponent(sRest));
