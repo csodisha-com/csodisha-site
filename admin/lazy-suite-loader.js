@@ -7,14 +7,7 @@
     '02': [],
     '03': [],
     '04': [],
-    '05': [
-      '/admin/edu-resources-batch1.js?v=20261116d',
-      '/admin/edu-resources-batch2.js?v=20261116e',
-      '/admin/edu-resources-batch3.js?v=20261116f',
-      '/admin/edu-resources-batch4.js?v=20261116g',
-      '/admin/edu-resources-batch5.js?v=20261116h',
-      '/admin/edu-resources-batch6.js?v=20261116i'
-    ],
+    '05': [],
     '06': [
       '/admin/categories-nav-batch1.js?v=20261116j',
       '/admin/categories-nav-batch2.js?v=20261116k',
@@ -98,7 +91,6 @@
     const m = String(moduleId || '');
     const f = String(folderId || '');
     if (m.startsWith('module-nav-') || m.startsWith('cat-') || f === 'nav-manager') return '06';
-    if (m.startsWith('edu-')) return '05';
     if (m.startsWith('files-')) return '07';
     if (m.startsWith('module-08-') || m.startsWith('pay-') || f === 'folder-08') return '08';
     if (m.startsWith('module-09-') || m.startsWith('usr-') || f === 'folder-09') return '09';

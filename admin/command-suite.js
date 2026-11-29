@@ -248,10 +248,107 @@
     }
   }
 
+  function runHubRoutesHealthCheck(triggerBtn, outGrid) {
+    var routes = [
+      '/', '/jobs/', '/careers/', '/schemes/', '/study-library/', '/utilities/', '/community/', '/about/',
+      '/jobs/teaching/', '/jobs/odisha-govt/', '/jobs/central-govt/', '/jobs/district-walkin/', '/jobs/private/', '/jobs/apprenticeships/'
+    ];
+    if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = 'Checking 14 routes…'; }
+    clear(outGrid);
+    Promise.all(routes.map(function (r) {
+      var t0 = Date.now();
+      return fetch(r, { method: 'GET', cache: 'no-store', credentials: 'same-origin' })
+        .then(function (res) { return { route: r, status: res.status, ok: res.ok, ms: Date.now() - t0 }; })
+        .catch(function () { return { route: r, status: 0, ok: false, ms: Date.now() - t0 }; });
+    })).then(function (results) {
+      results.forEach(function (res) {
+        var chip = el('div', 'cs-route-chip');
+        chip.appendChild(el('span', '', res.route));
+        chip.appendChild(el('span', 'cs-pill ' + (res.ok ? 'cs-pill--ok' : 'cs-pill--bad'), (res.status || 'ERR') + ' · ' + res.ms + 'ms'));
+        outGrid.appendChild(chip);
+      });
+      if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = '🩺 Check 8 Hubs + 6 Job Routes'; }
+    });
+  }
+
+  function renderLiveMonitor(d) {
+    if (!ov.refs.liveMonitor) return;
+    var box = clear(ov.refs.liveMonitor);
+
+    // Card 1: 6-Category Jobs Breakdown (Active, Closing Soon <= 72h, Expired, Draft)
+    var jobCard = section('Jobs Live Monitor (6 Categories)', 'Active · Closing <= 72h · Expired · Draft');
+    var jTbl = el('table', 'cs-cat-table');
+    var jHead = el('thead');
+    var jHr = el('tr');
+    ['Category', 'Active', 'Closing <=72h', 'Expired', 'Draft'].forEach(function (h) { jHr.appendChild(el('th', '', h)); });
+    jHead.appendChild(jHr);
+    jTbl.appendChild(jHead);
+    var jBody = el('tbody');
+    (d.job_categories || []).forEach(function (c) {
+      var tr = el('tr');
+      tr.appendChild(el('td', '', c.label));
+      var tdA = el('td'); tdA.appendChild(el('span', 'cs-pill cs-pill--ok', num(c.active)));
+      var tdC = el('td'); tdC.appendChild(el('span', 'cs-pill ' + (c.closing_soon ? 'cs-pill--warn' : ''), num(c.closing_soon)));
+      var tdE = el('td'); tdE.appendChild(el('span', 'cs-pill ' + (c.expired ? 'cs-pill--bad' : ''), num(c.expired)));
+      var tdD = el('td'); tdD.appendChild(el('span', 'cs-pill', num(c.draft)));
+      tr.append(tdA, tdC, tdE, tdD);
+      jBody.appendChild(tr);
+    });
+    jTbl.appendChild(jBody);
+    jobCard.appendChild(jTbl);
+    box.appendChild(jobCard);
+
+    // Card 2: Careers, Schemes, 4 Study Subpages & Community Moderation Queue
+    var hubCard = section('Careers, Schemes & 4 Study Subpages', 'Published vs Draft + Pending Community Queue');
+    var hTbl = el('table', 'cs-cat-table');
+    var hHead = el('thead');
+    var hHr = el('tr');
+    ['Hub / Subpage', 'Published', 'Draft'].forEach(function (h) { hHr.appendChild(el('th', '', h)); });
+    hHead.appendChild(hHr);
+    hTbl.appendChild(hHead);
+    var hBody = el('tbody');
+    var carP = (d.pillars || []).find(function (p) { return p.key === 'careers'; }) || { published: 0, draft: 0 };
+    var schP = (d.pillars || []).find(function (p) { return p.key === 'schemes'; }) || { published: 0, draft: 0 };
+    [
+      { label: 'Careers (/careers/)', published: carP.published, draft: carP.draft },
+      { label: 'Schemes (/schemes/)', published: schP.published, draft: schP.draft }
+    ].concat(d.study_subpages || []).forEach(function (row) {
+      var tr = el('tr');
+      tr.appendChild(el('td', '', row.label));
+      var tdP = el('td'); tdP.appendChild(el('span', 'cs-pill cs-pill--ok', num(row.published)));
+      var tdD = el('td'); tdD.appendChild(el('span', 'cs-pill ' + (row.draft ? 'cs-pill--warn' : ''), num(row.draft)));
+      tr.append(tdP, tdD);
+      hBody.appendChild(tr);
+    });
+    hTbl.appendChild(hBody);
+    hubCard.appendChild(hTbl);
+
+    var modRow = el('div', 'cs-filters');
+    var pendingCount = d.community_moderation ? Number(d.community_moderation.pending || 0) : 0;
+    modRow.appendChild(el('span', 'cs-pill ' + (pendingCount ? 'cs-pill--warn' : 'cs-pill--ok'), 'Community Pending Moderation: ' + num(pendingCount)));
+    modRow.appendChild(btn('Approve / Reject Queue →', 'cs-btn cs-btn--xs is-primary', function () {
+      if (studio().openCommunityPublishingTab) studio().openCommunityPublishingTab('pending');
+      else goFolder('folder-community');
+    }));
+    hubCard.appendChild(modRow);
+    box.appendChild(hubCard);
+
+    // Card 3: Ops-Sentinel SW Version, 1-Click Purge Edge Cache & Live Route Health
+    var opsCard = section('Ops-Sentinel & Edge Telemetry', 'SW: ' + (d.sw_cache_version || 'cso-candidate-cache-v470'));
+    var opsBar = el('div', 'cs-filters');
+    var routeGrid = el('div', 'cs-route-grid');
+    var chkBtn = btn('🩺 Check 8 Hubs + 6 Job Routes', 'cs-btn is-primary', function () { runHubRoutesHealthCheck(chkBtn, routeGrid); });
+    opsBar.appendChild(chkBtn);
+    opsBar.appendChild(btn('⚡ Purge Edge Cache', 'cs-btn is-danger', purgeAll));
+    opsCard.appendChild(opsBar);
+    opsCard.appendChild(routeGrid);
+    box.appendChild(opsCard);
+  }
+
   function loadOverview() {
     return Promise.all([api('overview-stats'), api('visual-analytics').catch(function () { return null; })]).then(function (pair) {
       var d = pair[0]; var va = pair[1];
-      renderKpis(d, va); renderPipeline(d); renderHealth(d); renderVisualCharts(d, va);
+      renderKpis(d, va); renderLiveMonitor(d); renderPipeline(d); renderHealth(d); renderVisualCharts(d, va);
       if (ov.refs.stamp) ov.refs.stamp.textContent = 'Updated ' + when(d.generated_at);
     }).catch(function (e) { toast('Overview failed: ' + e.message, 'crimson'); });
   }
@@ -549,6 +646,9 @@
     radarGrid.appendChild(linkSec);
     radarGrid.appendChild(zeroSec);
     wrap.appendChild(radarGrid);
+
+    ov.refs.liveMonitor = el('div', 'cs-monitor-grid');
+    wrap.appendChild(ov.refs.liveMonitor);
 
     var pipe = section('Content Pipeline', 'Published vs draft per pillar');
     ov.refs.pipeline = el('div', 'cs-pipeline');
@@ -895,7 +995,7 @@
     items.push({ group: 'Schemes Publishing House', label: 'Schemes Publishing House › + Publish New Scheme Article', keywords: 'schemes welfare subhadra scholarship cm-kisan dbt', run: function () { if (studio().openSchemesPublishingTab) studio().openSchemesPublishingTab('new'); else goFolder('folder-schemes-benefits'); } });
     items.push({ group: 'Schemes Publishing House', label: 'Schemes Publishing House › 3-Layer Scheme Hierarchy', keywords: 'scheme taxonomy government domain benefit type', run: function () { if (studio().openSchemesPublishingTab) studio().openSchemesPublishingTab('taxonomy'); else goFolder('folder-schemes-benefits'); } });
     items.push({ group: 'Schemes Publishing House', label: 'Schemes Publishing House › Reusable Bilingual Snippets', keywords: 'npci dbt income resident otr snippets', run: function () { if (studio().openSchemesPublishingTab) studio().openSchemesPublishingTab('snippets'); else goFolder('folder-schemes-benefits'); } });
-    items.push({ group: 'Study Library Studio', label: 'Study Library Studio › + Publish New Study Material', keywords: 'study notes syllabus pyq mcq flashcards opsc ossc', run: function () { if (studio().openStudyPublishingTab) studio().openStudyPublishingTab('new'); else goFolder('folder-study-library'); } });
+    items.push({ group: 'Study Library Studio', label: 'Study Library Studio › + Publish New Study Material', keywords: 'study notes syllabus pyq exams results opsc ossc', run: function () { if (studio().openStudyPublishingTab) studio().openStudyPublishingTab('new'); else goFolder('folder-study-library'); } });
     items.push({ group: 'Study Library Studio', label: 'Study Library Studio › 3-Layer Curriculum Hierarchy', keywords: 'exam track subject paper chapter taxonomy', run: function () { if (studio().openStudyPublishingTab) studio().openStudyPublishingTab('taxonomy'); else goFolder('folder-study-library'); } });
     items.push({ group: 'Study Library Studio', label: 'Study Library Studio › Reader Doubts & PYQ Corrections Queue', keywords: 'doubts pyq typo corrections feedback', run: function () { if (studio().openStudyPublishingTab) studio().openStudyPublishingTab('doubts'); else goFolder('folder-study-library'); } });
     items.push({ group: 'Informative Articles & Guides', label: 'Informative Articles & Guides › All Articles & Guides', keywords: 'guides informative articles how-to handbooks explainers odisha gk drafts', run: function () { if (studio().openGuidesPublishingTab) studio().openGuidesPublishingTab('all'); else goFolder('folder-informative-guides'); } });

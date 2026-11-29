@@ -7,6 +7,7 @@
  */
 
 import { invalidateAllPublicCaches } from './edge-cache-invalidator.js';
+import { syncAndPurgeJobPublish } from './admin-full-site-sync.js';
 import { extractJobMetadataFromPdfBytes } from './jobs-publishing-house.js';
 
 export const ODISHA_30_DISTRICTS = [
@@ -117,6 +118,11 @@ function normalizeDateString(raw) {
 }
 
 export const RESERVED_JOB_CATEGORY_SLUGS = ['teaching', 'odisha-govt', 'central-govt', 'district-walkin', 'private', 'apprenticeships'];
+
+export function sanitizeJobSlug(input, fallback = 'odisha-job-notice') {
+  const s = slugify(input, fallback);
+  return RESERVED_JOB_CATEGORY_SLUGS.includes(s) ? `${s}-notice` : s;
+}
 
 export function detectJobCategory(text, districtObj = { en: 'All Odisha' }) {
   const hay = String(text || '');
@@ -403,7 +409,7 @@ export function parseNoticeToBilingualJobDraft({ rawText = '', pdfUrl = '', file
   ].filter(Boolean).join('\n');
 
   return {
-    slug,
+    slug: sanitizeJobSlug(slug, 'odisha-job-notice'),
     job_category: catDetected.job_category,
     sector_slug: catDetected.sector_slug,
     region_scope: catDetected.region_scope,
@@ -454,7 +460,7 @@ export async function handleAdminPdfToPostApi(request, env, actor, subAction = '
     if (!titleEn) {
       return jsonRes({ ok: false, error: 'English job title (title_en) is required.' }, 400);
     }
-    const slug = slugify(body.slug || titleEn, 'job-' + Date.now().toString(36));
+    const slug = sanitizeJobSlug(body.slug || titleEn, 'job-' + Date.now().toString(36));
     const titleOr = str(body.title_or, 260);
     const summaryEn = str(body.summary_en, 800);
     const summaryOr = str(body.summary_or, 800);
@@ -533,6 +539,7 @@ export async function handleAdminPdfToPostApi(request, env, actor, subAction = '
     }
 
     await invalidateAllPublicCaches(request);
+    await syncAndPurgeJobPublish(request, env, slug, ctx);
     return jsonRes({
       ok: true,
       id: recordId,

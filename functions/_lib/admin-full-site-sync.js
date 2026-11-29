@@ -9,6 +9,8 @@
  */
 import { HttpError, json, readJson, validationError } from './http.js';
 import { invalidateAllPublicCaches, invalidateEdgePaths } from './edge-cache-invalidator.js';
+import { collectLiveSitemapData } from './dynamic-sitemap.js';
+import { handlePublicSearchIndexApi } from './public-search-index.js';
 import { ensureCareersSchema } from './careers-portal.js';
 import { ensureInformativeGuidesSchema } from './informative-guides.js';
 import { ensureHomepageBlocksSchema } from './homepage-studio.js';
@@ -1450,10 +1452,12 @@ const ALL_SYNC_PURGE_PATHS = [
   '/api/public/careers/list',
   '/utilities/',
   '/api/public/odisha-hub',
-  '/community/'
+  '/community/',
+  '/sitemap.xml',
+  '/api/public/search-index'
 ];
 
-async function purgeFullSiteCaches(request, extraPaths = [], ctx = null) {
+export async function purgeFullSiteCaches(request, extraPaths = [], ctx = null) {
   const mergedPaths = [...new Set([...ALL_SYNC_PURGE_PATHS, ...extraPaths])];
   const task = Promise.all([
     invalidateAllPublicCaches(request, mergedPaths).catch(() => {}),
@@ -1463,8 +1467,28 @@ async function purgeFullSiteCaches(request, extraPaths = [], ctx = null) {
   await task;
 }
 
+export async function syncAndPurgeJobPublish(request, env, slug = '', ctx = null) {
+  const extra = slug ? [`/jobs/${encodeURIComponent(slug)}`] : [];
+  await purgeFullSiteCaches(request, extra, ctx);
+  const bg = Promise.all([
+    env ? collectLiveSitemapData(env).catch(() => null) : Promise.resolve(null),
+    env ? handlePublicSearchIndexApi(new Request('https://csodisha.com/api/public/search-index'), env).catch(() => null) : Promise.resolve(null)
+  ]);
+  if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(bg);
+  else await bg;
+}
+
 export async function handleAdminContentSyncApi(request, env, actor, subAction, ctx = null) {
   const method = request.method;
+
+  if (method === 'POST' && subAction === 'purge-jobs') {
+    let body = {};
+    try { body = await readJson(request, 10000); } catch { body = {}; }
+    const slug = String(body.slug || '').trim();
+    await syncAndPurgeJobPublish(request, env, slug, ctx);
+    recordAdminAuditLog(env, request, actor, 'content_sync.purge_jobs', slug || 'all', {}, ctx);
+    return json({ ok: true, purged: true, slug }, 200, { 'X-CSO-Cache-Purged': '1' });
+  }
 
   if ((method === 'GET' || method === 'HEAD') && (!subAction || subAction === 'overview')) {
     const overview = await getAdminFullSiteOverview(env.DB);

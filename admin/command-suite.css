@@ -166,7 +166,7 @@
 .cs-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--studio-muted, var(--cso-muted)); }
 .cs-dot--ok { background: var(--studio-accent, var(--cso-primary)); }
 .cs-dot--warn { background: var(--studio-amber, var(--cso-accent)); }
-.cs-dot--bad { background: var(--studio-red, #dc2626); }
+.cs-dot--bad { background: var(--cso-danger, var(--studio-red)); }
 .cs-table-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; }
 .cs-table-cell {
   display: flex; justify-content: space-between; align-items: center; gap: 8px;
@@ -423,4 +423,78 @@
     width: 100%;
     justify-content: center;
   }
+}
+
+/* ---- v470 Live Monitor Telemetry & Route Health ---- */
+.cs-monitor-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.cs-cat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.cs-cat-table th,
+.cs-cat-table td {
+  padding: 8px 6px;
+  text-align: left;
+  border-bottom: 1px solid var(--cso-border-subtle, var(--studio-border));
+}
+
+.cs-cat-table th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--cso-ink-secondary, var(--studio-muted));
+}
+
+.cs-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: var(--cso-card-subtle, var(--studio-surface-2));
+  color: var(--cso-ink-primary, var(--studio-text));
+}
+
+.cs-pill--ok {
+  background: var(--cso-badge-verified-bg, var(--studio-surface-2));
+  color: var(--cso-badge-verified-fg, var(--studio-accent));
+}
+
+.cs-pill--warn {
+  background: var(--cso-warn-bg, var(--studio-surface-2));
+  color: var(--cso-warn-fg, var(--studio-text));
+}
+
+.cs-pill--bad {
+  background: var(--cso-danger-bg, var(--studio-surface-2));
+  color: var(--cso-danger, var(--studio-text));
+}
+
+.cs-route-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.cs-route-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--cso-border-subtle, var(--studio-border));
+  background: var(--cso-card-bg, var(--studio-surface));
+  font-size: 0.8rem;
 }

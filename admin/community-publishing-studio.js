@@ -232,6 +232,27 @@
     });
     shell.appendChild(kpis);
 
+    var modStrip = el('div', 'cmps-filter-bar');
+    var pendingPill = el('button', 'cmps-btn cmps-btn-sm' + (S.filters.status === 'pending_review' ? ' cmps-btn-primary' : ''), '⏳ Pending Moderation Queue (' + (S.kpis.pending_moderation || 0) + ')');
+    pendingPill.type = 'button';
+    pendingPill.addEventListener('click', function () {
+      S.filters.status = S.filters.status === 'pending_review' ? '' : 'pending_review';
+      refreshAndRender();
+    });
+    modStrip.appendChild(pendingPill);
+    nodesByLevel(1).filter(function (n) { return Number(n.is_published) !== 0; }).slice(0, 5).forEach(function (ch) {
+      var chBtn = el('button', 'cmps-btn cmps-btn-sm' + (S.filters.l1 === ch.id ? ' cmps-btn-primary' : ''), ch.title_en);
+      chBtn.type = 'button';
+      chBtn.addEventListener('click', function () {
+        S.filters.l1 = S.filters.l1 === ch.id ? '' : ch.id;
+        S.filters.l2 = '';
+        S.filters.l3 = '';
+        refreshAndRender();
+      });
+      modStrip.appendChild(chBtn);
+    });
+    shell.appendChild(modStrip);
+
     var fbar = el('div', 'cmps-filter-bar');
     var selL1 = el('select', 'cmps-select');
     selL1.appendChild(new Option('All Channels (L1)', ''));
@@ -359,9 +380,9 @@
         acts.appendChild(bCand);
       }
 
-      var bHide = el('button', 'cmps-btn cmps-btn-sm', p.moderation_status === 'hidden' ? 'Restore' : 'Hide'); bHide.type = 'button';
+      var bHide = el('button', 'cmps-btn cmps-btn-sm', p.moderation_status === 'hidden' ? 'Restore' : '✕ Reject'); bHide.type = 'button';
       bHide.addEventListener('click', function () {
-        patchPost(p.id, { moderation_status: p.moderation_status === 'hidden' ? 'published' : 'hidden' }, 'Visibility updated live.');
+        patchPost(p.id, { moderation_status: p.moderation_status === 'hidden' ? 'published' : 'hidden' }, p.moderation_status === 'hidden' ? 'Post restored live.' : 'Post rejected & hidden from public feed.');
       });
 
       var bDel = el('button', 'cmps-btn cmps-btn-sm cmps-btn-danger', 'Delete'); bDel.type = 'button';
@@ -935,6 +956,14 @@
       if (initialTab === 'new') {
         S.activeTab = 'feed';
         loadAllData().then(function () { openComposer(null); }).catch(function () { openComposer(null); });
+        return;
+      }
+      if (initialTab === 'pending') {
+        S.composerOpen = false;
+        S.activeTab = 'feed';
+        S.filters.status = 'pending_review';
+        renderWorkspace();
+        refreshAndRender();
         return;
       }
       S.composerOpen = false;

@@ -915,3 +915,42 @@ body.cso-studio-body {
     transition: none !important;
   }
 }
+
+/* 9. Utilities Status & Preset Manager (4 Active Public Tools) */
+.cso-utilities-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.cso-utility-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--cso-border-subtle, var(--cso-border));
+  background: var(--cso-card-bg, var(--cso-surface));
+  color: var(--cso-ink-primary, var(--cso-ink));
+}
+
+.cso-utility-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cso-utility-card-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--cso-ink-primary, var(--cso-ink));
+}
+
+.cso-utility-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}

@@ -194,7 +194,7 @@ assert.equal(/\sstyle\s*=|\son[a-z]+\s*=/i.test(schemesHtml), false, 'schemes/in
 // 5. SW & ops-sentinel cache version sync
 const swSrc = read('sw.js');
 const sentinelSrc = read('functions/_lib/ops-sentinel.js');
-assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v469'"), 'sw.js must use cso-candidate-cache-v469');
-assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v469'"), 'ops-sentinel.js must use cso-candidate-cache-v469');
+assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v470'"), 'sw.js must use cso-candidate-cache-v470');
+assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v470'"), 'ops-sentinel.js must use cso-candidate-cache-v470');
 
 console.log('✅ test-schemes-hub-fix-v465.mjs: all assertions passed');

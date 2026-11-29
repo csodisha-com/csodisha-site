@@ -28,9 +28,23 @@
   ];
 
   var QUAL_LEVELS = [
-    '10th Pass', '12th / +2 Pass', 'ITI / Diploma', 'Graduate (Any Discipline)',
+    '10th', '+2', 'ITI / Diploma', 'Graduate', 'B.Ed / PG',
+    '10th Pass', '12th / +2 Pass', 'Graduate (Any Discipline)',
     'B.Tech / Engineering', 'B.Ed / Teaching', 'Post Graduate / NET',
     'Medical / Nursing / Pharma', 'Law / Commerce / CA', 'Other / See Notification'
+  ];
+
+  var RESERVED_JOB_CATEGORY_SLUGS = [
+    'teaching', 'odisha-govt', 'central-govt', 'district-walkin', 'private', 'apprenticeships'
+  ];
+
+  var JOB_CATEGORIES_V466 = [
+    ['teaching', 'Teaching'],
+    ['odisha-govt', 'Odisha Govt'],
+    ['central-govt', 'Central Govt'],
+    ['district-walkin', 'District Walk-in'],
+    ['private', 'Private'],
+    ['apprenticeships', 'Apprenticeships']
   ];
 
   var STAGES = [
@@ -55,7 +69,7 @@
     snippets: [],
     studyOptions: [],
     revisions: [],
-    filters: { l1: '', l2: '', l3: '', region: '', stage: '', status: '', q: '' },
+    filters: { l1: '', l2: '', l3: '', cat_v466: '', region: '', stage: '', status: '', q: '' },
     taxSel: { l1: '', l2: '' },
     draft: null,
     extractedDraft: null,
@@ -113,6 +127,58 @@
 
   function slugify(raw) {
     return String(raw || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 110);
+  }
+
+  function sanitizeJobSlugClient(raw) {
+    var s = slugify(raw);
+    if (s && RESERVED_JOB_CATEGORY_SLUGS.indexOf(s) !== -1) return s + '-notice';
+    return s;
+  }
+
+  function jobHaystack(j) {
+    return [j.title_en, j.summary_en, j.organisation_en, j.qualification_summary, j.qualification_level, j.selection_mode, j.salary_pay_scale].join(' ');
+  }
+
+  function categoriesOfJob(j) {
+    var h = jobHaystack(j);
+    var cats = [];
+    var region = String(j.region_scope || '').toLowerCase();
+    var sector = String(j.sector_slug || '').toLowerCase();
+    var tax = j.taxonomy || {};
+    var taxSlugs = [tax.l1, tax.l2, tax.l3].map(function (n) { return n && n.slug ? String(n.slug).toLowerCase() : ''; }).join(' ');
+    if (/(teacher|teaching|faculty|lecturer|professor|principal|\bpgt\b|\btgt\b|\bitep\b|b\.?\s?ed\b|educator)/i.test(h)) cats.push('teaching');
+    if (/(apprentic|\bnaps\b|\bnats\b|trainee)/i.test(h)) cats.push('apprenticeships');
+    if (sector === 'private' || region === 'private') cats.push('private');
+    if (/walk[\s-]?in/i.test(h) || /district-block/.test(taxSlugs)) cats.push('district-walkin');
+    if (sector !== 'private' && region !== 'private') {
+      if (region === 'odisha') cats.push('odisha-govt');
+      else if (region === 'central' || region === 'all-india') cats.push('central-govt');
+    }
+    return cats;
+  }
+
+  function isPrivateOrApprenticeJob(j) {
+    var c = categoriesOfJob(j);
+    return c.indexOf('private') !== -1 || c.indexOf('apprenticeships') !== -1;
+  }
+
+  function jobDeadlineMeta(j) {
+    var raw = j.walkin_date || j.last_date;
+    if (!raw) return null;
+    var end = new Date(String(raw).slice(0, 10) + 'T23:59:59+05:30').getTime();
+    if (isNaN(end)) return null;
+    var now = Date.now();
+    var ms = end - now;
+    return {
+      ms: ms,
+      days: Math.ceil(ms / 86400000),
+      expired: ms < 0,
+      closingSoon: ms >= 0 && ms <= 72 * 3600 * 1000
+    };
+  }
+
+  function triggerFullSiteJobSync(slug) {
+    return api('/api/admin/content-sync/purge-jobs', 'POST', { slug: slug || '' }).catch(function () {});
   }
 
   function emptyDraft() {
@@ -422,6 +488,256 @@
       var m = document.getElementById('globalModal');
       if (m) m.hidden = true;
     }
+  }
+
+  function openPdfToPostModal() {
+    var fileInp = el('input', 'jph-input');
+    fileInp.type = 'file';
+    fileInp.accept = 'application/pdf,.pdf';
+    var urlInp = el('input', 'jph-input');
+    urlInp.type = 'url';
+    urlInp.placeholder = 'https://...official-notification.pdf (optional if uploading PDF)';
+    var rawInp = el('textarea', 'jph-textarea');
+    rawInp.placeholder = 'Optional: paste raw recruitment notice text for instant bilingual EN + ଓଡ଼ିଆ extraction…';
+    var statusNode = el('div', 'jph-muted', 'Upload a PDF, paste a public .pdf URL, or paste notice text to auto-generate a bilingual draft.');
+
+    openStudioModal('📄 Upload PDF-to-Post Auto-Extractor', function (body) {
+      var w1 = el('div', 'jph-field');
+      w1.appendChild(el('label', 'jph-label', '1. Upload Official Notification PDF (<= 25 MB)'));
+      w1.appendChild(fileInp);
+      body.appendChild(w1);
+
+      var w2 = el('div', 'jph-field');
+      w2.appendChild(el('label', 'jph-label', '2. Or Public PDF URL'));
+      w2.appendChild(urlInp);
+      body.appendChild(w2);
+
+      var w3 = el('div', 'jph-field');
+      w3.appendChild(el('label', 'jph-label', '3. Or Raw Notice Text'));
+      w3.appendChild(rawInp);
+      body.appendChild(w3);
+
+      body.appendChild(statusNode);
+    }, [
+      btn('Cancel', 'jph-btn', closeStudioModal),
+      btn('Extract & Open Editor →', 'jph-btn jph-btn--primary', function () {
+        var file = fileInp.files && fileInp.files[0];
+        var pdfUrl = urlInp.value.trim();
+        var rawText = rawInp.value.trim();
+        if (!file && !pdfUrl && !rawText) {
+          toast('Select a PDF file, enter a PDF URL, or paste notice text.', 'crimson');
+          return;
+        }
+        statusNode.textContent = 'Extracting bilingual metadata & uploading PDF to R2…';
+        var req;
+        if (file) {
+          var fd = new FormData();
+          fd.append('file', file);
+          if (pdfUrl) fd.append('pdf_url', pdfUrl);
+          if (rawText) fd.append('raw_text', rawText);
+          req = api('/api/admin/pdf-to-post', 'POST', fd, true);
+        } else {
+          req = api('/api/admin/pdf-to-post', 'POST', { pdf_url: pdfUrl, raw_text: rawText });
+        }
+        req.then(function (res) {
+          var draft = (res && res.draft) || {};
+          if (draft.slug) draft.slug = sanitizeJobSlugClient(draft.slug);
+          closeStudioModal();
+          openComposer(draft);
+          toast('PDF-to-Post draft ready (' + num(res && res.extracted_chars) + ' chars extracted)!', 'ok');
+        }).catch(function (err) {
+          statusNode.textContent = 'Extraction failed: ' + err.message;
+          toast('PDF-to-Post failed: ' + err.message, 'crimson');
+        });
+      })
+    ]);
+  }
+
+  function openLivePreviewModal(d) {
+    var rec = d || state.draft || emptyDraft();
+    var activeTab = 'card';
+    var stage = el('div', 'jph-pv-stage');
+    var tabBtns = {};
+
+    function renderCardTab(host) {
+      var cats = categoriesOfJob(rec);
+      var catLabel = 'Govt Recruitment';
+      for (var i = 0; i < JOB_CATEGORIES_V466.length; i += 1) {
+        if (cats.indexOf(JOB_CATEGORIES_V466[i][0]) !== -1) { catLabel = JOB_CATEGORIES_V466[i][1]; break; }
+      }
+      var dl = jobDeadlineMeta(rec);
+      var priv = isPrivateOrApprenticeJob(rec);
+      var card = el('article', 'jv-card jph-pv-card-box');
+
+      var top = el('div', 'jv-card-top');
+      top.appendChild(el('span', 'jv-chip jv-chip--cat', catLabel));
+      if (rec.location_district) top.appendChild(el('span', 'jv-chip jv-chip--dist', rec.location_district));
+      if (dl && dl.expired) {
+        top.appendChild(el('span', 'jv-expired', 'Closed / ବନ୍ଦ'));
+      } else if (dl && dl.closingSoon) {
+        top.appendChild(el('span', 'jv-urgency', 'Closing in ' + Math.max(1, dl.days) + (dl.days === 1 ? ' Day' : ' Days')));
+      } else {
+        top.appendChild(el('span', 'jv-chip jv-chip--status', rec.lifecycle_stage || 'Notification Open'));
+      }
+      card.appendChild(top);
+
+      var h3 = el('h3', 'jv-card-title', rec.title_en || 'Untitled Job Notification');
+      card.appendChild(h3);
+      if (rec.title_or) card.appendChild(el('div', 'jph-title-or', rec.title_or));
+      card.appendChild(el('p', 'jv-card-org', rec.organisation_en || 'Organisation / Authority'));
+
+      var metrics = el('div', 'jv-metrics');
+      var m1 = el('div', 'jv-metric');
+      m1.appendChild(el('span', 'jv-metric-k', 'Vacancies'));
+      m1.appendChild(el('span', 'jv-metric-v', rec.total_vacancies ? String(rec.total_vacancies) : 'See Notice'));
+      var m2 = el('div', 'jv-metric');
+      m2.appendChild(el('span', 'jv-metric-k', rec.walkin_date ? 'Walk-in Date' : 'Last Date'));
+      m2.appendChild(el('span', 'jv-metric-v', rec.walkin_date || rec.last_date || 'See Notice'));
+      metrics.append(m1, m2);
+      card.appendChild(metrics);
+
+      var meta = el('div', 'jv-meta');
+      var rows = priv
+        ? [
+            ['CTC / Stipend', rec.salary_pay_scale || 'As per norms'],
+            ['Experience', rec.experience_level || (/(fresher|0\s*-?\s*1)/i.test(jobHaystack(rec)) ? 'Fresher' : 'Fresher / Any')],
+            ['Work Mode', rec.work_mode || (/remote/i.test(jobHaystack(rec)) ? 'Remote' : (/hybrid/i.test(jobHaystack(rec)) ? 'Hybrid' : 'On-site'))]
+          ]
+        : [
+            ['Advt. No.', rec.advt_number || '—'],
+            ['Pay Level', rec.salary_pay_scale || '—']
+          ];
+      rows.forEach(function (pair) {
+        var r = el('div', 'jv-meta-row');
+        r.appendChild(el('span', 'jv-meta-k', pair[0]));
+        r.appendChild(el('span', 'jv-meta-v', pair[1]));
+        meta.appendChild(r);
+      });
+      card.appendChild(meta);
+
+      var foot = el('div', 'jv-card-foot');
+      foot.appendChild(el('span', 'jv-btn jv-btn--primary', 'View Details →'));
+      if (rec.official_apply_url || rec.official_website_url) {
+        foot.appendChild(el('span', 'jv-btn', 'Official Portal ↗'));
+      }
+      card.appendChild(foot);
+      host.appendChild(card);
+    }
+
+    function renderDetailTab(host) {
+      var dl = jobDeadlineMeta(rec);
+      var priv = isPrivateOrApprenticeJob(rec);
+      var wrap = el('div', 'jph-pv-detail');
+
+      if (dl && dl.expired) {
+        var ban = el('div', 'jv-expired-banner');
+        ban.setAttribute('role', 'status');
+        ban.appendChild(el('strong', '', 'This notice has closed. / ଏହି ବିଜ୍ଞପ୍ତି ବନ୍ଦ ହୋଇଛି।'));
+        ban.appendChild(el('span', '', ' Expired Banner Check: PASS — public page will display reference notice & active jobs CTA.'));
+        wrap.appendChild(ban);
+      } else {
+        var okBan = el('div', 'jph-pv-check-ok', '✓ Deadline Check: Active (' + (rec.last_date || rec.walkin_date || 'No fixed closing date') + ')');
+        wrap.appendChild(okBan);
+      }
+
+      var trust = el('div', 'jv-trust');
+      var offUrl = String(rec.official_apply_url || rec.official_website_url || '');
+      var hostName = '';
+      try { hostName = new URL(offUrl).hostname; } catch (_) {}
+      if (priv) {
+        trust.appendChild(el('span', 'jv-trust-chip', '✔ Direct Company Career Portal / NAPS-NATS Verified'));
+        trust.appendChild(el('span', 'jv-trust-chip jv-trust-chip--warn', '⚠ Zero Placement Fee Advisory: never pay money for a job.'));
+      } else {
+        trust.appendChild(el('span', 'jv-trust-chip', '✔ Official Advt. PDF Verified'));
+        if (/\.(gov|ac|nic)\.in$/i.test(hostName)) {
+          trust.appendChild(el('span', 'jv-trust-chip', '🏛 ' + hostName));
+        }
+      }
+      wrap.appendChild(trust);
+
+      wrap.appendChild(el('h2', 'jph-pv-h2', rec.title_en || 'Untitled Job'));
+      if (rec.title_or) wrap.appendChild(el('div', 'jph-title-or', rec.title_or));
+      wrap.appendChild(el('div', 'jph-muted', 'Canonical URL: /jobs/' + sanitizeJobSlugClient(rec.slug || rec.title_en || 'job')));
+
+      if (rec.summary_en) {
+        var sumBox = el('div', 'jph-pv-prose');
+        sumBox.appendChild(el('strong', '', 'Summary (EN): '));
+        sumBox.appendChild(document.createTextNode(rec.summary_en));
+        wrap.appendChild(sumBox);
+      }
+      if (rec.summary_or) {
+        var sumOrBox = el('div', 'jph-pv-prose');
+        sumOrBox.appendChild(el('strong', '', 'ସାରାଂଶ (ଓଡ଼ିଆ): '));
+        sumOrBox.appendChild(document.createTextNode(rec.summary_or));
+        wrap.appendChild(sumOrBox);
+      }
+      if (rec.article_body_en) {
+        wrap.appendChild(el('pre', 'jph-pv-pre', String(rec.article_body_en).slice(0, 1400)));
+      }
+      host.appendChild(wrap);
+    }
+
+    function renderPdfTab(host) {
+      var pdfUrl = String(rec.notification_pdf_url || rec.notification_url || '').trim();
+      var sylUrl = String(rec.syllabus_pdf_url || '').trim();
+      var wrap = el('div', 'jph-pv-pdf');
+      if (!pdfUrl && !sylUrl) {
+        wrap.appendChild(el('div', 'jph-pv-check-warn', '⚠ No Notification PDF or Syllabus PDF attached yet. Upload a PDF in Section 2 before publishing.'));
+        host.appendChild(wrap);
+        return;
+      }
+      [['Notification PDF', pdfUrl], ['Syllabus PDF', sylUrl]].forEach(function (pair) {
+        if (!pair[1]) return;
+        var row = el('div', 'jph-pv-pdf-row');
+        row.appendChild(el('strong', '', pair[0] + ': '));
+        row.appendChild(el('span', 'jph-muted', pair[1]));
+        var openA = el('a', 'jph-btn jph-btn--xs', '↗ Open in New Tab');
+        openA.href = pair[1];
+        openA.target = '_blank';
+        openA.rel = 'noopener noreferrer';
+        row.appendChild(openA);
+        wrap.appendChild(row);
+      });
+      var targetPdf = pdfUrl || sylUrl;
+      if (/^(\/api\/media\/|\/files\/|https:\/\/)/i.test(targetPdf)) {
+        var frame = el('iframe', 'jph-pv-pdf-frame');
+        frame.src = targetPdf;
+        frame.title = 'Inline PDF Check';
+        wrap.appendChild(frame);
+      }
+      host.appendChild(wrap);
+    }
+
+    function redrawStage() {
+      clear(stage);
+      Object.keys(tabBtns).forEach(function (k) {
+        tabBtns[k].classList.toggle('is-active', k === activeTab);
+      });
+      if (activeTab === 'card') renderCardTab(stage);
+      else if (activeTab === 'detail') renderDetailTab(stage);
+      else renderPdfTab(stage);
+    }
+
+    openStudioModal('👁️ Live Public Preview (v469 Markup)', function (body) {
+      var tabs = el('div', 'jph-pv-tabs');
+      [
+        ['card', '1. Card View'],
+        ['detail', '2. Full Detail + Trust/Expiry Check'],
+        ['pdf', '3. Inline PDF Check']
+      ].forEach(function (pair) {
+        var b = btn(pair[1], 'jph-pv-tab' + (activeTab === pair[0] ? ' is-active' : ''), function () {
+          activeTab = pair[0];
+          redrawStage();
+        });
+        tabBtns[pair[0]] = b;
+        tabs.appendChild(b);
+      });
+      body.appendChild(tabs);
+      body.appendChild(stage);
+      redrawStage();
+    }, [
+      btn('Close Preview', 'jph-btn jph-btn--primary', closeStudioModal)
+    ]);
   }
 
   function nodesByLevel(level, parentId) {
@@ -740,12 +1056,15 @@
     fhRight.appendChild(btn('↻ Refresh', 'jph-btn', function () {
       loadArticles().then(renderCurrentView).catch(function (e) { toast(e.message, 'crimson'); });
     }));
+    fhRight.appendChild(btn('📄 Upload PDF-to-Post', 'jph-btn', function () {
+      openPdfToPostModal();
+    }));
     if (window.CSOPublishTools && window.CSOPublishTools.openBulkImporter) {
       fhRight.appendChild(btn('📥 Bulk CSV/JSON Import', 'jph-btn', function () {
         window.CSOPublishTools.openBulkImporter('jobs', function () { loadArticles().then(renderCurrentView); });
       }));
     }
-    fhRight.appendChild(btn('+ Publish New Job Article', 'jph-btn jph-btn--primary', function () {
+    fhRight.appendChild(btn('+ Add New', 'jph-btn jph-btn--primary', function () {
       openComposer(null);
     }));
     fHead.appendChild(fhRight);
@@ -788,6 +1107,10 @@
       state.filters.l3 = v;
       loadArticles().then(renderCurrentView);
     }));
+    fGrid.appendChild(makeSelect('Category (6 Public Routes)', [['', 'All 6 Categories']].concat(JOB_CATEGORIES_V466), state.filters.cat_v466, function (v) {
+      state.filters.cat_v466 = v;
+      renderCurrentView();
+    }));
     fGrid.appendChild(makeSelect('Geographic Scope', [['', 'All Scopes']].concat(REGION_SCOPES), state.filters.region, function (v) {
       state.filters.region = v;
       loadArticles().then(renderCurrentView);
@@ -796,9 +1119,10 @@
       state.filters.stage = v;
       loadArticles().then(renderCurrentView);
     }));
-    fGrid.appendChild(makeSelect('Status', [['', 'All Statuses'], ['published', 'Published'], ['scheduled', 'Scheduled'], ['draft', 'Draft']], state.filters.status, function (v) {
+    fGrid.appendChild(makeSelect('Status', [['', 'All Statuses'], ['published', 'Published'], ['closing_soon', 'Closing Soon (<=72h)'], ['expired', 'Expired'], ['scheduled', 'Scheduled'], ['draft', 'Draft']], state.filters.status, function (v) {
       state.filters.status = v;
-      loadArticles().then(renderCurrentView);
+      if (v === 'closing_soon' || v === 'expired') renderCurrentView();
+      else loadArticles().then(renderCurrentView);
     }));
 
     var qWrap = el('div', 'jph-field');
@@ -828,19 +1152,28 @@
     thead.appendChild(hr);
     table.appendChild(thead);
 
+    var visibleArticles = (state.articles || []).filter(function (a) {
+      if (state.filters.cat_v466 && categoriesOfJob(a).indexOf(state.filters.cat_v466) === -1) return false;
+      var dl = jobDeadlineMeta(a);
+      if (state.filters.status === 'closing_soon') return Boolean(dl && dl.closingSoon);
+      if (state.filters.status === 'expired') return Boolean(a.is_expired || (dl && dl.expired));
+      return true;
+    });
+
     var tbody = el('tbody');
-    if (!state.articles.length) {
+    if (!visibleArticles.length) {
       var er = el('tr');
       var etd = el('td');
       etd.colSpan = 5;
-      etd.appendChild(el('div', 'jph-muted', 'No job articles found yet. Click "+ Publish New Job Article" to create your first rich bilingual job post.'));
+      etd.appendChild(el('div', 'jph-muted', 'No job articles match the current filters. Click "+ Add New" or "Upload PDF-to-Post" to publish a job notification.'));
       er.appendChild(etd);
       tbody.appendChild(er);
     } else {
-      state.articles.forEach(function (a) {
+      visibleArticles.forEach(function (a) {
         var tr = el('tr');
+        var dl = jobDeadlineMeta(a);
 
-        // Col 1: Title + 3-Layer Breadcrumb
+        // Col 1: Title + 3-Layer Breadcrumb + Status Pills
         var td1 = el('td');
         var tc = el('div', 'jph-title-cell');
         tc.appendChild(el('div', 'jph-title-main', a.title_en));
@@ -848,6 +1181,11 @@
         var crumbs = el('div', 'jph-crumb-pills');
         var stCls = a.publication_status === 'published' ? 'published' : (a.publication_status === 'scheduled' ? 'scheduled' : 'draft');
         crumbs.appendChild(el('span', 'jph-pill jph-pill--' + stCls, a.publication_status.toUpperCase()));
+        if (a.is_expired || (dl && dl.expired)) {
+          crumbs.appendChild(el('span', 'jph-pill jph-pill--expired', 'EXPIRED'));
+        } else if (dl && dl.closingSoon) {
+          crumbs.appendChild(el('span', 'jph-pill jph-pill--closing', 'CLOSING SOON'));
+        }
         if (a.taxonomy && a.taxonomy.l1) crumbs.appendChild(el('span', 'jph-pill', a.taxonomy.l1.title_en));
         if (a.taxonomy && a.taxonomy.l2) crumbs.appendChild(el('span', 'jph-pill', '› ' + a.taxonomy.l2.title_en));
         if (a.taxonomy && a.taxonomy.l3) crumbs.appendChild(el('span', 'jph-pill', '› ' + a.taxonomy.l3.title_en));
@@ -887,9 +1225,12 @@
             openComposer(d.item || a);
           }).catch(function () { openComposer(a); });
         }));
+        act.appendChild(btn('Live Modal', 'jph-btn jph-btn--xs', function () {
+          openLivePreviewModal(a);
+        }));
         act.appendChild(btn('Preview ↗', 'jph-btn jph-btn--xs jph-btn--preview', function () {
           if (a.is_published) {
-            window.open('/jobs/?slug=' + encodeURIComponent(a.slug), '_blank', 'noopener');
+            window.open('/jobs/' + encodeURIComponent(a.slug), '_blank', 'noopener');
           } else {
             api('/api/admin/jobs/' + encodeURIComponent(a.id) + '/preview-token', 'POST', {}).then(function (p) {
               window.open(p.preview_url, '_blank', 'noopener');
@@ -910,7 +1251,8 @@
         act.appendChild(btn('Delete', 'jph-btn jph-btn--xs jph-btn--danger', function () {
           if (!window.confirm('Delete "' + a.title_en + '" permanently?')) return;
           api('/api/admin/jobs/articles/' + encodeURIComponent(a.id), 'DELETE').then(function () {
-            toast('Job article deleted & caches purged', 'ok');
+            triggerFullSiteJobSync(a.slug);
+            toast('Job article deleted & full-site caches purged', 'ok');
             loadArticles().then(renderCurrentView);
           }).catch(function (e) { toast(e.message, 'crimson'); });
         }));
@@ -968,10 +1310,14 @@
       }
     }
     if (!d.slug) d.slug = slugify(d.title_en);
-    var RESERVED_JOB_SLUGS = ['teaching', 'odisha-govt', 'central-govt', 'district-walkin', 'private', 'apprenticeships'];
-    if (RESERVED_JOB_SLUGS.indexOf(String(d.slug || '').toLowerCase()) !== -1) {
-      d.slug = d.slug + '-notice';
+    var sanitizedSlug = sanitizeJobSlugClient(d.slug);
+    if (sanitizedSlug !== slugify(d.slug)) {
+      d.slug = sanitizedSlug;
+      var slugInpEl = document.getElementById('jphSlugInput');
+      if (slugInpEl) slugInpEl.value = d.slug;
       toast('Reserved /jobs/ category slug detected — auto-adjusted to "' + d.slug + '" to avoid route collision.', 'amber');
+    } else {
+      d.slug = sanitizedSlug;
     }
     var payload = Object.assign({}, d, {
       is_published: publishFlag !== undefined ? (publishFlag ? 1 : 0) : (d.is_published ? 1 : 0)
@@ -1001,7 +1347,8 @@
         } catch (_) {}
       }
       var pingNote = (res && res.indexnow && res.indexnow.queued) ? ' · 📡 Sitemap & IndexNow Pinged' : '';
-      toast(payload.is_published ? ('Published & Homepage Cache Purged' + pingNote + ' — View Live on Homepage ↗') : 'Draft saved to D1!', 'ok');
+      triggerFullSiteJobSync(state.draft.slug);
+      toast(payload.is_published ? ('Published & Full-Site Caches Purged' + pingNote + ' — View Live on Homepage ↗') : 'Draft saved to D1 & Caches Synced!', 'ok');
       if (payload.is_published && !openPreviewAfter && window.CSOPublishTools && window.CSOPublishTools.runPublishChain) {
         window.CSOPublishTools.runPublishChain('jobs', state.draft);
       }
@@ -1052,15 +1399,34 @@
     barRight.appendChild(btn('📋 Copy Broadcast (EN+ଓଡ଼ିଆ)', 'jph-btn', function () {
       copyToClipboard(buildBroadcastText(d), 'Bilingual Telegram / WhatsApp broadcast copied!');
     }));
-    barRight.appendChild(btn('Save Draft & Open Public Preview ↗', 'jph-btn jph-btn--preview', function () {
+    barRight.appendChild(btn('👁️ Live Preview Modal', 'jph-btn jph-btn--preview', function () {
+      openLivePreviewModal(d);
+    }));
+    barRight.appendChild(btn('Save Draft & Open Public Preview ↗', 'jph-btn', function () {
       saveDraftToServer(false, true);
     }));
     barRight.appendChild(btn('Save Draft', 'jph-btn', function () {
       saveDraftToServer(false, false);
     }));
+    if (d.id && d.is_published) {
+      barRight.appendChild(btn('Unpublish', 'jph-btn', function () {
+        saveDraftToServer(false, false);
+      }));
+    }
     barRight.appendChild(btn('Publish Live →', 'jph-btn jph-btn--primary', function () {
       saveDraftToServer(true, false);
     }));
+    if (d.id) {
+      barRight.appendChild(btn('Delete', 'jph-btn jph-btn--danger', function () {
+        if (!window.confirm('Delete "' + (d.title_en || d.slug) + '" permanently?')) return;
+        api('/api/admin/jobs/articles/' + encodeURIComponent(d.id), 'DELETE').then(function () {
+          triggerFullSiteJobSync(d.slug);
+          toast('Job article deleted & full-site caches purged', 'ok');
+          state.mode = 'list';
+          loadArticles().then(renderCurrentView);
+        }).catch(function (e) { toast(e.message, 'crimson'); });
+      }));
+    }
     bar.appendChild(barRight);
     container.appendChild(bar);
 
@@ -1376,14 +1742,26 @@
       inp.addEventListener('input', function () {
         d[key] = opts.type === 'number' ? (inp.value === '' ? '' : Number(inp.value)) : inp.value;
         if (key === 'title_en' && !d.id && !d._slugTouched) {
-          d.slug = slugify(inp.value);
+          d.slug = sanitizeJobSlugClient(inp.value);
           var slugNode = document.getElementById('jphSlugInput');
           if (slugNode) slugNode.value = d.slug;
         }
-        if (key === 'slug') d._slugTouched = true;
+        if (key === 'slug') {
+          d._slugTouched = true;
+          var warnNode = document.getElementById('jphSlugWarn');
+          var rawSlug = slugify(inp.value);
+          var isReserved = RESERVED_JOB_CATEGORY_SLUGS.indexOf(rawSlug) !== -1;
+          if (warnNode) warnNode.hidden = !isReserved;
+        }
       });
       if (opts.id) inp.id = opts.id;
       w.appendChild(inp);
+      if (key === 'slug') {
+        var sw = el('div', 'jph-slug-warn', '⚠ Reserved category slug (/jobs/' + '…) — will auto-suffix "-notice" on save.');
+        sw.id = 'jphSlugWarn';
+        sw.hidden = RESERVED_JOB_CATEGORY_SLUGS.indexOf(slugify(d.slug)) === -1;
+        w.appendChild(sw);
+      }
       cg.appendChild(w);
     }
 
@@ -1482,12 +1860,17 @@
       placementWrap.appendChild(shareBar);
     }
     cg.appendChild(placementWrap);
-    addInput('Organisation / Commission (EN)', 'organisation_en', { placeholder: 'e.g., Odisha Public Service Commission (OPSC)' });
-    addInput('Organisation (ଓଡ଼ିଆ)', 'organisation_or', { translateFrom: 'organisation_en', placeholder: 'ଓଡ଼ିଶା ଲୋକସେବା ଆୟୋଗ' });
-    addInput('Advt. / Notification No.', 'advt_number', { placeholder: 'e.g., Advt. No. 12 of 2026-27' });
+    var isPrivComp = isPrivateOrApprenticeJob(d);
+    addInput(isPrivComp ? 'Company / Employer (EN)' : 'Organisation / Commission (EN)', 'organisation_en', { placeholder: isPrivComp ? 'e.g., Tata Steel / NALCO NAPS' : 'e.g., Odisha Public Service Commission (OPSC)' });
+    addInput(isPrivComp ? 'Company / Employer (ଓଡ଼ିଆ)' : 'Organisation (ଓଡ଼ିଆ)', 'organisation_or', { translateFrom: 'organisation_en', placeholder: 'ସଂସ୍ଥା / କମ୍ପାନୀ ନାମ' });
+    addInput(isPrivComp ? 'Job Code / NAPS-NATS ID' : 'Advt. / Notification No.', 'advt_number', { placeholder: isPrivComp ? 'e.g., NAPS-OD-2026-04' : 'e.g., Advt. No. 12 of 2026-27' });
     addInput('Total Vacancies', 'total_vacancies', { type: 'number', placeholder: '399' });
-    addInput('Salary / Pay Scale', 'salary_pay_scale', { placeholder: 'ORSP Level-12 (₹56,100 – ₹1,77,500)' });
-    addInput('Selection Mode', 'selection_mode', { placeholder: 'Prelims + Mains + Viva-Voce' });
+    addInput(isPrivComp ? 'CTC / Monthly Stipend' : 'Salary / Pay Scale', 'salary_pay_scale', { placeholder: isPrivComp ? '₹12,000 – ₹18,000/month or 4.5 LPA' : 'ORSP Level-12 (₹56,100 – ₹1,77,500)' });
+    addInput('Selection Mode', 'selection_mode', { placeholder: isPrivComp ? 'Walk-in Interview / Skill Test' : 'Prelims + Mains + Viva-Voce' });
+    if (isPrivComp) {
+      addSelect('Work Mode (Private / Apprenticeship)', 'work_mode', [['On-site', 'On-site'], ['Hybrid', 'Hybrid'], ['Remote', 'Remote']]);
+      addSelect('Experience Level', 'experience_level', [['Fresher / Any', 'Fresher / Any'], ['Fresher', 'Fresher (0–1 yr)'], ['Experience required', 'Experience required']]);
+    }
     addSelect('Qualification Level', 'qualification_level', [['', '-- Select Level --']].concat(QUAL_LEVELS.map(function (q) { return [q, q]; })));
     addInput('Qualification Summary', 'qualification_summary', { span: 2, placeholder: 'Bachelor Degree in any discipline + Odia proficiency' });
     addInput('Min Age (Years)', 'min_age', { type: 'number', placeholder: '21' });

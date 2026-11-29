@@ -267,8 +267,8 @@
     var grid = el('div', { class: 'cso-mod-grid-3' });
     var cards = [
       { title: 'New Job Alert', desc: 'Publish a recruitment notification to D1 & Jobs Directory.', btn: 'Create Job', fn: function () { window.CSOStudio && window.CSOStudio.openRoute('jobs/new'); } },
-      { title: 'New Current Affairs', desc: 'Author daily Odisha & national updates with Markdown preview.', btn: 'Create Post', fn: function () { window.CSOStudio && window.CSOStudio.openRoute('current-affairs/new'); } },
-      { title: 'New Mock Test', desc: 'Build a timed CBT exam with negative marking & questions.', btn: 'Create Exam', fn: function () { window.CSOStudio && window.CSOStudio.openRoute('mock-tests/new'); } },
+      { title: 'New Scheme Guide', desc: 'Publish a bilingual Odisha or Central welfare scheme guide.', btn: 'Create Scheme', fn: function () { window.CSOStudio && window.CSOStudio.openRoute('schemes/new'); } },
+      { title: 'New Study Resource', desc: 'Publish Syllabus, PYQ, Subject Notes, or Exam & Result updates.', btn: 'Create Study Post', fn: function () { window.CSOStudio && window.CSOStudio.openRoute('study/new'); } },
       { title: 'Upload Syllabus / PYQ', desc: 'Upload official PDFs directly to Cloudflare R2.', btn: 'Upload PDF', fn: function () { window.CSOStudio && window.CSOStudio.openRoute('syllabus'); } },
       { title: 'Homepage Broadcast', desc: 'Configure or deactivate the live top announcement bar.', btn: 'Open Banner', fn: function () { window.CSOStudio && window.CSOStudio.openRoute('banner'); } },
       {
@@ -8977,9 +8977,9 @@
         // 8-card (4x2) balanced KPI grid with quick-create + action links
         var kpis = [
           ['Active Jobs', (stats.jobs && stats.jobs.live) || 0, trend, openRt('jobs/new'), 'Create Job'],
-          ['Expiring <72h', expiring.length, null, openMod('folder-05', 'module-05-008'), 'Manage Jobs'],
-          ['Current Affairs', (stats.current_affairs && stats.current_affairs.live) || 0, trend, openRt('current-affairs/new'), 'Create Digest'],
-          ['Mock Tests', (stats.mock_tests && stats.mock_tests.live) || 0, null, openRt('mock-tests/new'), 'Create Mock Test'],
+          ['Expiring <72h', expiring.length, null, openMod('folder-jobs-careers', 'folder-jobs-careers'), 'Manage Jobs'],
+          ['Schemes & Benefits', (stats.schemes && stats.schemes.live) || 0, trend, openRt('schemes/new'), 'Create Scheme'],
+          ['Study Library', (stats.study && stats.study.live) || 0, null, openRt('study/new'), 'Create Study Post'],
           ['Live Pages & Portals', pagesRes.total || (pagesRes.pages && pagesRes.pages.length) || 0, null, openMod('folder-02', 'module-02-002'), 'Create Page'],
           ['CBT Attempts', stats.attempts_total || 0, null, openMod('folder-05', 'module-05-014'), 'View Tests'],
           ['Bookmarks', stats.bookmarks_total || 0, null, openMod('folder-10', 'module-10-001'), 'Analytics'],

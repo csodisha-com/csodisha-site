@@ -11,7 +11,7 @@
  *  - Background `sync` event drains the IndexedDB mutation queue
  */
 
-const CACHE_NAME = 'cso-candidate-cache-v469';
+const CACHE_NAME = 'cso-candidate-cache-v470';
 const OFFLINE_STUDY_CACHE = 'cso-offline-study-packs-v1';
 const EXPECTED_CACHES = [CACHE_NAME, OFFLINE_STUDY_CACHE];
 
@@ -36,24 +36,24 @@ const CANDIDATE_TOOLKIT_URLS = [
   '/about/',
   '/guides/',
   '/current-affairs/',
-  '/assets/style.css?v=20261129v469',
-  '/assets/css/cso-themes.css?v=20261129v469',
-  '/assets/css/cso-v466.css?v=20261129v469',
-  '/assets/shared-header.js?v=20261129v469',
-  '/assets/js/cso-nav-v466.js?v=20261129v469',
-  '/assets/js/jobs-v466.js?v=20261129v469',
-  '/assets/js/study-sections-v466.js?v=20261129v469',
-  '/assets/js/age-cutoff-calculator.js?v=20261129v469',
-  '/assets/js/photo-signature-resizer.js?v=20261129v469',
-  '/assets/js/schemes-eligibility-finder.js?v=20261129v469',
-  '/assets/js/scholarship-aid-finder.js?v=20261129v469',
-  '/assets/js/odisha-districts.js?v=20261129v469',
-  '/assets/js/odisha-admin-directory.js?v=20261129v469',
-  '/assets/js/odisha-special-hub.js?v=20261129v469',
-  '/assets/js/odisha-district-filter.js?v=20261129v469',
-  '/assets/js/semantic-search.js?v=20261129v469',
-  '/assets/js/current-affairs-hub.js?v=20261129v469',
-  '/assets/js/ics-calendar-export.js?v=20261129v469'
+  '/assets/style.css?v=20261129v470',
+  '/assets/css/cso-themes.css?v=20261129v470',
+  '/assets/css/cso-v466.css?v=20261129v470',
+  '/assets/shared-header.js?v=20261129v470',
+  '/assets/js/cso-nav-v466.js?v=20261129v470',
+  '/assets/js/jobs-v466.js?v=20261129v470',
+  '/assets/js/study-sections-v466.js?v=20261129v470',
+  '/assets/js/age-cutoff-calculator.js?v=20261129v470',
+  '/assets/js/photo-signature-resizer.js?v=20261129v470',
+  '/assets/js/schemes-eligibility-finder.js?v=20261129v470',
+  '/assets/js/scholarship-aid-finder.js?v=20261129v470',
+  '/assets/js/odisha-districts.js?v=20261129v470',
+  '/assets/js/odisha-admin-directory.js?v=20261129v470',
+  '/assets/js/odisha-special-hub.js?v=20261129v470',
+  '/assets/js/odisha-district-filter.js?v=20261129v470',
+  '/assets/js/semantic-search.js?v=20261129v470',
+  '/assets/js/current-affairs-hub.js?v=20261129v470',
+  '/assets/js/ics-calendar-export.js?v=20261129v470'
 ];
 
 // Authenticated, auth & account routes that must NEVER be served from or written to SW HTML cache.

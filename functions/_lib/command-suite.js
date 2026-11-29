@@ -23,7 +23,7 @@ const AUDIT_PILLAR_PATTERNS = {
   jobs: ['%job%'],
   careers: ['%career%'],
   schemes: ['%scheme%'],
-  study: ['%study%', '%current_affair%', '%current-affair%', '%mock%', '%syllabus%', '%edu%'],
+  study: ['%study%', '%current_affair%', '%current-affair%', '%syllabus%', '%pyq%', '%edu%'],
   guides: ['%guide%'],
   community: ['%communit%', '%forum%'],
   about: ['%about%'],
@@ -167,6 +167,95 @@ export async function handleOverviewStats(request, env) {
   const cats = await safeFirst(db, "SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN status='published' THEN 1 ELSE 0 END),0) AS published FROM nav_categories");
   const menus = await safeFirst(db, "SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN status='published' THEN 1 ELSE 0 END),0) AS published FROM nav_menu_items");
 
+  // v470: 6-category job breakdown (Active, Closing Soon <= 72h, Expired, Draft), 4 Study subpages, & Community pending moderation
+  const [jobRows, jobTaxRows, studyRows, commModRow] = await Promise.all([
+    safeAll(db, 'SELECT id, category_l1_id, category_l2_id, category_l3_id, sector_badge, title_en, organisation_en, selection_mode, location_district, last_date, is_published, lifecycle_stage FROM job_articles'),
+    safeAll(db, 'SELECT id, slug FROM job_taxonomy_nodes'),
+    safeAll(db, 'SELECT id, resource_type_badge, pyq_year, pyq_pdf_url, pyq_analysis_json, syllabus_pdf_url, syllabus_topics_json, notes_pdf_url, is_published FROM study_articles'),
+    safeFirst(db, "SELECT COUNT(*) AS pending FROM community_posts WHERE moderation_status IN ('pending_review', 'pending', 'flagged')")
+  ]);
+
+  const taxSlugById = new Map();
+  (jobTaxRows || []).forEach((n) => { if (n && n.id) taxSlugById.set(String(n.id), String(n.slug || '').toLowerCase()); });
+
+  const JOB_CAT_DEFS = [
+    { slug: 'teaching', label: 'Teaching' },
+    { slug: 'odisha-govt', label: 'Odisha Govt' },
+    { slug: 'central-govt', label: 'Central Govt' },
+    { slug: 'district-walkin', label: 'District Walk-in' },
+    { slug: 'private', label: 'Private' },
+    { slug: 'apprenticeships', label: 'Apprenticeships' }
+  ];
+  const jobCatMap = new Map(JOB_CAT_DEFS.map((c) => [c.slug, { ...c, active: 0, closing_soon: 0, expired: 0, draft: 0, total: 0 }]));
+  const nowMs = Date.now();
+  const soonMs = nowMs + 72 * 3600 * 1000;
+  const EXAM_STAGES = new Set(['result', 'admit_card', 'answer_key', 'exam_date', 'exam_update']);
+  let examsFromJobsPub = 0;
+  let examsFromJobsDraft = 0;
+
+  (jobRows || []).forEach((j) => {
+    const isPub = Number(j.is_published) === 1;
+    if (EXAM_STAGES.has(String(j.lifecycle_stage || '').toLowerCase())) {
+      if (isPub) examsFromJobsPub += 1;
+      else examsFromJobsDraft += 1;
+    }
+    const taxSlugs = [
+      taxSlugById.get(String(j.category_l1_id || '')) || '',
+      taxSlugById.get(String(j.category_l2_id || '')) || '',
+      taxSlugById.get(String(j.category_l3_id || '')) || ''
+    ].join(' ');
+    const h = `${j.title_en || ''} ${j.organisation_en || ''} ${j.sector_badge || ''} ${j.selection_mode || ''} ${j.location_district || ''} ${taxSlugs}`;
+    const badge = String(j.sector_badge || '').toLowerCase();
+    const l1 = String(j.category_l1_id || '').toLowerCase();
+    const dist = String(j.location_district || '').toLowerCase();
+    const isPrivate = badge.includes('private') || badge.includes('corporate') || l1.includes('private');
+    const isCentral = !isPrivate && (taxSlugs.includes('central') || l1.includes('central') || dist.includes('central') || dist === 'all india' || dist === 'all over india');
+
+    const matched = [];
+    if (/(teacher|teaching|faculty|lecturer|professor|principal|\bpgt\b|\btgt\b|\bitep\b|b\.?\s?ed\b|educator)/i.test(h)) matched.push('teaching');
+    if (/(apprentic|\bnaps\b|\bnats\b|trainee)/i.test(h)) matched.push('apprenticeships');
+    if (isPrivate) matched.push('private');
+    if (/walk[\s-]?in/i.test(h) || /district-block/.test(taxSlugs)) matched.push('district-walkin');
+    if (!isPrivate) matched.push(isCentral ? 'central-govt' : 'odisha-govt');
+
+    const lastDateStr = String(j.last_date || '').slice(0, 10);
+    const endMs = lastDateStr ? Date.parse(`${lastDateStr}T23:59:59+05:30`) : NaN;
+    const isExpired = !Number.isNaN(endMs) && endMs < nowMs;
+    const isClosingSoon = isPub && !isExpired && !Number.isNaN(endMs) && endMs <= soonMs;
+
+    matched.forEach((slug) => {
+      const bucket = jobCatMap.get(slug);
+      if (!bucket) return;
+      bucket.total += 1;
+      if (!isPub) bucket.draft += 1;
+      else if (isExpired) bucket.expired += 1;
+      else {
+        bucket.active += 1;
+        if (isClosingSoon) bucket.closing_soon += 1;
+      }
+    });
+  });
+
+  const studySubMap = {
+    syllabus: { slug: 'syllabus', label: 'Syllabus', path: '/study-library/syllabus/', published: 0, draft: 0, total: 0 },
+    pyq: { slug: 'pyq', label: 'PYQs', path: '/study-library/pyq/', published: 0, draft: 0, total: 0 },
+    notes: { slug: 'notes', label: 'Subject Notes', path: '/study-library/notes/', published: 0, draft: 0, total: 0 },
+    'exams-results': { slug: 'exams-results', label: 'Exams & Results', path: '/study-library/exams-results/', published: examsFromJobsPub, draft: examsFromJobsDraft, total: examsFromJobsPub + examsFromJobsDraft }
+  };
+  (studyRows || []).forEach((s) => {
+    const isPub = Number(s.is_published) === 1;
+    const bump = (key) => {
+      studySubMap[key].total += 1;
+      if (isPub) studySubMap[key].published += 1;
+      else studySubMap[key].draft += 1;
+    };
+    const hasSyl = Boolean(s.syllabus_pdf_url) || (s.syllabus_topics_json && s.syllabus_topics_json !== '[]');
+    const hasPyq = Boolean(s.pyq_pdf_url || s.pyq_year) || (s.pyq_analysis_json && s.pyq_analysis_json !== '[]');
+    if (hasSyl) bump('syllabus');
+    if (hasPyq) bump('pyq');
+    bump('notes');
+  });
+
   let health = { posture: 'UNKNOWN', subsystems: [], error: '' };
   try {
     const probe = await runSentinelProbe(request, env, { persist: false });
@@ -180,6 +269,9 @@ export async function handleOverviewStats(request, env) {
     generated_at: new Date().toISOString(),
     totals: { published, draft },
     pillars,
+    job_categories: Array.from(jobCatMap.values()),
+    study_subpages: Object.values(studySubMap),
+    community_moderation: { pending: Number((commModRow && commModRow.pending) || 0) },
     homepage,
     web_studio: {
       homepage_blocks: homepage.total,
