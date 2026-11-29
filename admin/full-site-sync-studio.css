@@ -216,8 +216,8 @@
 }
 
 .cso-fss-btn--xs {
-  min-height: 36px;
-  padding: 0.32rem 0.7rem;
+  min-height: 44px;
+  padding: 0.38rem 0.78rem;
   font-size: 0.78rem;
 }
 
@@ -357,12 +357,12 @@
 
 .cso-fss-search {
   flex: 1 1 260px;
-  min-height: 40px;
-  padding: 0.45rem 0.85rem;
+  min-height: 44px;
+  padding: 0.5rem 0.85rem;
   border-radius: 9px;
   border: 1px solid var(--cso-border-subtle, var(--cso-border));
-  background: var(--cso-card-subtle, var(--cso-surface-alt));
-  color: var(--cso-ink-primary, var(--cso-ink));
+  background: var(--cso-input-bg, var(--cso-card-subtle));
+  color: var(--cso-input-ink, var(--cso-ink-primary));
   font-size: 0.85rem;
 }
 
@@ -460,12 +460,12 @@
 }
 
 .cso-fss-input {
-  min-height: 38px;
-  padding: 0.35rem 0.65rem;
+  min-height: 44px;
+  padding: 0.45rem 0.75rem;
   border-radius: 8px;
   border: 1px solid var(--cso-border-subtle, var(--cso-border));
-  background: var(--cso-card-bg, var(--cso-surface));
-  color: var(--cso-ink-primary, var(--cso-ink));
+  background: var(--cso-input-bg, var(--cso-card-bg));
+  color: var(--cso-input-ink, var(--cso-ink-primary));
   font-size: 0.84rem;
 }
 
@@ -546,4 +546,23 @@
   color: var(--cso-brand-primary, var(--cso-accent));
   font-weight: 800;
   text-decoration: underline;
+}
+
+/* v463 — Containment & Tabular Numerals Parity */
+.cso-fss-hero,
+.cso-fss-health-card,
+.cso-fss-toolbar,
+.cso-fss-item-card,
+.cso-fss-folder-card,
+.cso-ptp-card {
+  min-width: 0;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.cso-fss-folder-card:hover,
+.cso-fss-folder-card:focus-visible {
+  border-color: var(--cso-brand-primary, var(--cso-accent));
+  outline: 2px solid var(--cso-brand-accent, var(--cso-accent));
+  outline-offset: 2px;
 }

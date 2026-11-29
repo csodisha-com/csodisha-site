@@ -81,16 +81,37 @@
     return c;
   }
 
+  function updateTopbarHealthPill(d) {
+    var pill = document.getElementById('csoTopbarHealthPill');
+    var txt = document.getElementById('csoTopbarHealthText');
+    if (!pill || !txt) return;
+    var posture = (d && d.health && d.health.posture) ? String(d.health.posture) : 'HEALTHY';
+    var latency = (d && d.health && d.health.total_latency_ms) ? (' · ' + d.health.total_latency_ms + ' ms') : '';
+    var freeze = (d && d.health && d.health.freeze_enabled) ? ' · FREEZE' : '';
+    pill.classList.remove('is-ok', 'is-warn', 'is-err');
+    if (posture === 'HEALTHY') pill.classList.add('is-ok');
+    else if (posture === 'DEGRADED' || posture === 'UNKNOWN') pill.classList.add('is-warn');
+    else pill.classList.add('is-err');
+    txt.textContent = posture + freeze;
+    pill.title = 'Ops Sentinel: ' + posture + latency + freeze + ' · ' + ((d && d.sw_cache_version) || 'Live') + ' — Click for System Health & Audit';
+  }
+
   function renderKpis(d, va) {
+    updateTopbarHealthPill(d);
+    if (!ov.refs.kpis) return;
     var box = clear(ov.refs.kpis);
-    var posture = d.health && d.health.posture ? d.health.posture : 'UNKNOWN';
-    var postureTone = posture === 'HEALTHY' ? 'emerald' : (posture === 'UNKNOWN' ? 'amber' : 'rose');
     var trend = (va && va.trend_14d) || [];
     var regSeries = trend.map(function (x) { return x.registrations; });
     var actSeries = trend.map(function (x) { return x.admin_actions; });
     var pushSeries = trend.map(function (x) { return x.content_pushes; });
     var ackSeries = trend.map(function (x) { return x.candidate_acks; });
     var sum = function (arr) { return arr.reduce(function (a, b) { return a + Number(b || 0); }, 0); };
+    var r2Files = (va && va.r2_storage && va.r2_storage.total_files !== undefined)
+      ? va.r2_storage.total_files
+      : (d.files ? Number(d.files.total || 0) : 0);
+    var r2Mb = (va && va.r2_storage && va.r2_storage.total_mb !== undefined)
+      ? (va.r2_storage.total_mb + ' MB stored')
+      : 'Cloudflare R2 bucket';
 
     if (window.CSOVisualAnalytics) {
       var VA = window.CSOVisualAnalytics;
@@ -99,20 +120,20 @@
       box.appendChild(VA.kpiSparklineTile({ label: 'Registered Candidates', value: num(d.candidates), sub: num(d.staff) + ' staff accounts', tone: 'cobalt', series: regSeries, deltaText: '+14d: ' + num(sum(regSeries)) }));
       box.appendChild(VA.kpiSparklineTile({ label: 'Categories & Menus', value: num(d.categories.published) + ' / ' + num(d.menus.published), sub: num(d.categories.total) + ' cats · ' + num(d.menus.total) + ' menus', tone: 'violet', series: pushSeries, deltaText: '14d pushes: ' + num(sum(pushSeries)) }));
       box.appendChild(VA.kpiSparklineTile({ label: 'Homepage Feature Clicks', value: num(d.homepage.clicks), sub: num(d.homepage.published) + ' of ' + num(d.homepage.total) + ' blocks live', tone: 'violet', series: ackSeries, deltaText: '14d acks: ' + num(sum(ackSeries)) }));
-      box.appendChild(VA.kpiSparklineTile({ label: 'Ops Sentinel & Edge', value: posture, sub: d.sw_cache_version + (d.health && d.health.freeze_enabled ? ' · FREEZE' : ''), tone: postureTone, deltaText: d.health && d.health.total_latency_ms ? d.health.total_latency_ms + ' ms' : 'Live' }));
+      box.appendChild(VA.kpiSparklineTile({ label: 'R2 Media & PDFs', value: num(r2Files), sub: r2Mb, tone: 'emerald', deltaText: d.sw_cache_version || 'Live R2' }));
       return;
     }
 
-    var tone = posture === 'HEALTHY' ? 'ok' : (posture === 'UNKNOWN' ? '' : 'warn');
-    box.appendChild(kpiCard('Published (5 pillars + Homepage)', num(d.totals.published), 'Live on the public site', 'ok'));
-    box.appendChild(kpiCard('Draft / unpublished', num(d.totals.draft), 'Awaiting review or publish', d.totals.draft ? 'warn' : ''));
-    box.appendChild(kpiCard('Registered candidates', num(d.candidates), num(d.staff) + ' staff accounts'));
-    box.appendChild(kpiCard('Active categories / menus', num(d.categories.published) + ' / ' + num(d.menus.published), num(d.categories.total) + ' categories · ' + num(d.menus.total) + ' menu items'));
-    box.appendChild(kpiCard('Homepage feature clicks', num(d.homepage.clicks), num(d.homepage.published) + ' of ' + num(d.homepage.total) + ' blocks live'));
-    box.appendChild(kpiCard('Edge cache · Ops Sentinel', posture, d.sw_cache_version + (d.health && d.health.freeze_enabled ? ' · READ-ONLY FREEZE' : ''), tone));
+    box.appendChild(kpiCard('Published Content', num(d.totals.published), 'Live on the public site', 'ok'));
+    box.appendChild(kpiCard('Pending Drafts', num(d.totals.draft), 'Awaiting review or publish', d.totals.draft ? 'warn' : ''));
+    box.appendChild(kpiCard('Registered Candidates', num(d.candidates), num(d.staff) + ' staff accounts'));
+    box.appendChild(kpiCard('Categories / Menus', num(d.categories.published) + ' / ' + num(d.menus.published), num(d.categories.total) + ' categories · ' + num(d.menus.total) + ' menus'));
+    box.appendChild(kpiCard('Homepage Feature Clicks', num(d.homepage.clicks), num(d.homepage.published) + ' of ' + num(d.homepage.total) + ' blocks live'));
+    box.appendChild(kpiCard('R2 Media & PDFs', num(r2Files), r2Mb, 'ok'));
   }
 
   function renderPipeline(d) {
+    if (!ov.refs.pipeline) return;
     var box = clear(ov.refs.pipeline);
     var wsTotal = (d.web_studio ? (Number(d.web_studio.homepage_blocks || 0) + Number(d.web_studio.institutional_pages || 0) + Number(d.web_studio.site_snippets || 0)) : d.homepage.total);
     var wsLive = d.homepage.published + (d.web_studio ? (Number(d.web_studio.institutional_pages || 0) + Number(d.web_studio.site_snippets || 0)) : 0);
@@ -135,6 +156,7 @@
   }
 
   function renderHealth(d) {
+    if (!ov.refs.health) return;
     var box = clear(ov.refs.health);
     var subs = (d.health && d.health.subsystems) || [];
     if (!subs.length) box.appendChild(el('p', 'cs-muted', d.health && d.health.error ? 'Sentinel unavailable: ' + d.health.error : 'No sentinel data.'));
@@ -528,7 +550,17 @@
     radarGrid.appendChild(zeroSec);
     wrap.appendChild(radarGrid);
 
+    var pipe = section('Content Pipeline', 'Published vs draft per pillar');
+    ov.refs.pipeline = el('div', 'cs-pipeline');
+    pipe.appendChild(ov.refs.pipeline);
+    wrap.appendChild(pipe);
+
+    loadOverview(); loadRadars();
+  }
+
+  function renderAnalyticsTab(wrap) {
     var trendSec = section('14-Day Activity & Publishing Trend', 'Live D1 time-series (click legend items to toggle)');
+    trendSec.id = 'cs-analytics-section';
     ov.refs.trend = el('div', '');
     trendSec.appendChild(ov.refs.trend);
     wrap.appendChild(trendSec);
@@ -563,24 +595,20 @@
     tableCols.appendChild(hpTblSec); tableCols.appendChild(mutTblSec);
     wrap.appendChild(tableCols);
 
+    loadOverview();
+  }
+
+  function renderSystemHealthTab(wrap) {
     var cols = el('div', 'cs-cols');
-    var pipe = section('Content Pipeline', 'Published vs draft per pillar');
-    ov.refs.pipeline = el('div', 'cs-pipeline');
-    pipe.appendChild(ov.refs.pipeline);
     var health = section('Ops Sentinel Health', 'D1 · R2 · Edge · Service Worker');
+    var hBar = el('div', 'cs-filters');
+    hBar.appendChild(btn('🛡️ Open Full Security, 2FA, Flags & Redirects Studio →', 'cs-btn is-primary', function () {
+      goFolder('folder-system-ops');
+    }));
+    health.appendChild(hBar);
     ov.refs.health = el('div', '');
     health.appendChild(ov.refs.health);
-    cols.appendChild(pipe); cols.appendChild(health);
-    wrap.appendChild(cols);
 
-    var cols2 = el('div', 'cs-cols');
-    var feed = section('Recent Activity & Audit Trail', 'Admin mutations, newest first');
-    var filters = el('div', 'cs-filters');
-    filters.appendChild(filterSelect('Pillar', [['', 'All pillars'], ['jobs', 'Jobs'], ['careers', 'Careers'], ['schemes', 'Schemes & Benefits'], ['study', 'Study Library'], ['guides', 'Informative Articles & Guides'], ['community', 'Community'], ['about', 'About'], ['homepage', 'Homepage Studio'], ['navigation', 'Navigation'], ['media', 'Media'], ['system', 'System']], ov.feed.pillar, function (v) { ov.feed.pillar = v; loadFeed(false); }));
-    filters.appendChild(filterSelect('Action', [['', 'All actions'], ['create', 'Created'], ['update', 'Edited'], ['publish', 'Published'], ['unpublish', 'Unpublished'], ['delete', 'Deleted']], ov.feed.type, function (v) { ov.feed.type = v; loadFeed(false); }));
-    feed.appendChild(filters);
-    ov.refs.feed = el('div', 'cs-feed');
-    feed.appendChild(ov.refs.feed);
     var diag = section('System Health, D1 & R2 Diagnostics', 'Live counts');
     var dbar = el('div', 'cs-filters');
     dbar.appendChild(btn('Refresh diagnostics', 'cs-btn', loadDiagnostics));
@@ -588,10 +616,19 @@
     diag.appendChild(dbar);
     ov.refs.diag = el('div', '');
     diag.appendChild(ov.refs.diag);
-    cols2.appendChild(feed); cols2.appendChild(diag);
-    wrap.appendChild(cols2);
+    cols.appendChild(health); cols.appendChild(diag);
+    wrap.appendChild(cols);
 
-    loadOverview(); loadRadars(); loadFeed(false); loadDiagnostics();
+    var feed = section('Recent Activity & Audit Trail', 'Admin mutations, newest first');
+    var filters = el('div', 'cs-filters');
+    filters.appendChild(filterSelect('Pillar', [['', 'All pillars'], ['jobs', 'Jobs'], ['careers', 'Careers'], ['schemes', 'Schemes & Benefits'], ['study', 'Study Library'], ['guides', 'Informative Articles & Guides'], ['community', 'Community'], ['about', 'About'], ['homepage', 'Homepage Studio'], ['navigation', 'Navigation'], ['media', 'Media'], ['system', 'System']], ov.feed.pillar, function (v) { ov.feed.pillar = v; loadFeed(false); }));
+    filters.appendChild(filterSelect('Action', [['', 'All actions'], ['create', 'Created'], ['update', 'Edited'], ['publish', 'Published'], ['unpublish', 'Unpublished'], ['delete', 'Deleted']], ov.feed.type, function (v) { ov.feed.type = v; loadFeed(false); }));
+    feed.appendChild(filters);
+    ov.refs.feed = el('div', 'cs-feed');
+    feed.appendChild(ov.refs.feed);
+    wrap.appendChild(feed);
+
+    loadOverview(); loadFeed(false); loadDiagnostics();
   }
 
   // ---- Bulk content tab ----
@@ -716,24 +753,69 @@
     loadBulk();
   }
 
-  function renderOverview(root, headerActions) {
+  function syncOverviewHeaderForTab(tabKey) {
+    var meta = {
+      overview: ['Command Center', 'Overview', 'Live D1 / R2'],
+      analytics: ['Command Center', 'Analytics & Traffic', '14-Day Telemetry'],
+      system: ['Command Center', 'System Health & Audit', 'Ops Sentinel · D1 · R2'],
+      bulk: ['Command Center', 'Bulk Content Operations', 'Batch Publish / Export']
+    }[tabKey] || ['Command Center', 'Overview', 'Live D1 / R2'];
+    var bf = document.getElementById('breadcrumbFolder');
+    var bm = document.getElementById('breadcrumbModule');
+    var ht = document.getElementById('activeModuleTitleText');
+    var hp = document.getElementById('activeModuleIdPill');
+    if (bf) bf.textContent = meta[0];
+    if (bm) bm.textContent = meta[1];
+    if (ht) ht.textContent = meta[1];
+    if (hp) hp.textContent = meta[2];
+    if (window.CSOAdminFullSiteSync && typeof window.CSOAdminFullSiteSync.syncRailActive === 'function') {
+      var railMap = { overview: 'overview', analytics: 'analytics', system: 'system-health', bulk: 'overview' };
+      window.CSOAdminFullSiteSync.syncRailActive(railMap[tabKey] || 'overview');
+    }
+  }
+
+  function renderOverview(root, headerActions, forcedTab) {
     clearInterval(ov.timer);
+    if (forcedTab && ['overview', 'analytics', 'system', 'bulk'].indexOf(forcedTab) !== -1) {
+      ov.tab = forcedTab;
+    }
+    ov.refs = {};
     clear(root);
     var wrap = el('div', 'cs-suite');
     var tabs = el('div', 'cs-tabs'); tabs.setAttribute('role', 'tablist');
-    [['overview', 'Command Overview'], ['bulk', 'Bulk Content']].forEach(function (t) {
-      var b = btn(t[1], 'cs-tab' + (ov.tab === t[0] ? ' is-active' : ''), function () { ov.tab = t[0]; renderOverview(root, null); });
-      b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(ov.tab === t[0]));
+    [
+      ['overview', '📊 Overview'],
+      ['analytics', '📈 Analytics & Traffic'],
+      ['system', '🛡️ System Health & Audit'],
+      ['bulk', '⚡ Bulk Content']
+    ].forEach(function (t) {
+      var b = btn(t[1], 'cs-tab' + (ov.tab === t[0] ? ' is-active' : ''), function () {
+        ov.tab = t[0];
+        renderOverview(root, null);
+      });
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(ov.tab === t[0]));
+      b.setAttribute('data-cs-tab', t[0]);
       tabs.appendChild(b);
     });
     wrap.appendChild(tabs);
     root.appendChild(wrap);
+    syncOverviewHeaderForTab(ov.tab);
+
     if (ov.tab === 'overview') {
       renderOverviewTab(wrap);
       ov.timer = setInterval(function () {
-        if (!document.hidden && ov.refs.kpis && document.body.contains(ov.refs.kpis)) loadOverview(); else if (!document.body.contains(wrap)) clearInterval(ov.timer);
+        if (!document.hidden && ov.refs.kpis && document.body.contains(ov.refs.kpis)) loadOverview();
+        else if (!document.body.contains(wrap)) clearInterval(ov.timer);
       }, 60000);
-    } else renderBulkTab(wrap);
+    } else if (ov.tab === 'analytics') {
+      renderAnalyticsTab(wrap);
+    } else if (ov.tab === 'system') {
+      renderSystemHealthTab(wrap);
+    } else {
+      renderBulkTab(wrap);
+    }
+
     if (headerActions) {
       ov.refs.stamp = el('span', 'cs-muted cs-num', '');
       headerActions.appendChild(ov.refs.stamp);
@@ -741,6 +823,12 @@
       headerActions.appendChild(btn('Media Library', 'cs-btn', function () { toggleDrawer(true); }));
       headerActions.appendChild(btn('Refresh', 'cs-btn', function () { renderOverview(root, null); }));
     }
+  }
+
+  function setCommandTab(tabKey) {
+    if (['overview', 'analytics', 'system', 'bulk'].indexOf(tabKey) === -1) tabKey = 'overview';
+    ov.tab = tabKey;
+    goFolder(OV_FOLDER);
   }
 
   // ======================================================================
@@ -766,7 +854,12 @@
 
   function buildStaticItems() {
     var items = [];
-    items.push({ group: 'Go to', label: 'Command Overview', hint: 'Alt+0', run: function () { goFolder(OV_FOLDER); } });
+    items.push({ group: 'Go to', label: 'Command Overview', hint: 'Alt+0', run: function () { setCommandTab('overview'); } });
+    items.push({ group: 'Go to', label: 'Analytics & Traffic', keywords: 'analytics charts 14d trend donuts districts exams', run: function () { setCommandTab('analytics'); } });
+    items.push({ group: 'Go to', label: 'System Health & Audit', keywords: 'ops sentinel diagnostics audit trail cache purge', run: function () { setCommandTab('system'); } });
+    items.push({ group: 'Publishing & Utilities', label: 'PDF-to-Post Generator', keywords: 'pdf extract recruitment draft bilingual', run: function () { if (window.CSOAdminFullSiteSync && window.CSOAdminFullSiteSync.openPdfToPost) window.CSOAdminFullSiteSync.openPdfToPost(); } });
+    items.push({ group: 'Publishing & Utilities', label: 'QR & Alert Studio', keywords: 'qr flyer poster whatsapp telegram weekly digest broadcast', run: function () { if (window.CSOAdminFullSiteSync && window.CSOAdminFullSiteSync.openBroadcastStudio) window.CSOAdminFullSiteSync.openBroadcastStudio(); } });
+    items.push({ group: 'Publishing & Utilities', label: 'Full-Site Sync & Edge Cache', keywords: 'sync d1 8 folders edge cache explorer', run: function () { if (window.CSOAdminFullSiteSync && window.CSOAdminFullSiteSync.openSyncOverview) window.CSOAdminFullSiteSync.openSyncOverview(); } });
     var schema = studio().getSchema ? studio().getSchema() : null;
     var folders = (schema && schema.folders) || [];
     folders.forEach(function (f, i) {
@@ -1376,10 +1469,17 @@
     trigger.appendChild(el('kbd', 'cs-kbd', 'Ctrl K'));
     trigger.addEventListener('click', openPalette);
     center.insertBefore(trigger, center.firstChild);
-    var media = el('button', 'cs-topbar-media', 'Media');
-    media.type = 'button'; media.id = 'csMediaTrigger'; media.setAttribute('aria-label', 'Open media library');
-    media.addEventListener('click', function () { toggleDrawer(!drawer.open); });
-    center.appendChild(media);
+    var healthPill = document.getElementById('csoTopbarHealthPill');
+    if (healthPill && !healthPill.getAttribute('data-health-bound')) {
+      healthPill.setAttribute('data-health-bound', '1');
+      healthPill.addEventListener('click', function () {
+        if (window.CSOAdminFullSiteSync && typeof window.CSOAdminFullSiteSync.openCommandView === 'function') {
+          window.CSOAdminFullSiteSync.openCommandView('system-health');
+        } else {
+          goFolder('folder-system-ops');
+        }
+      });
+    }
   }
 
   function init() {
@@ -1388,6 +1488,16 @@
     watchWorkspace();
   }
 
-  window.CSOCommandSuite = { OV_FOLDER: OV_FOLDER, OV_MODULE: OV_MODULE, render: renderOverview, openPalette: openPalette, toggleMedia: toggleDrawer, urlBadge: urlBadge, fuzzy: fuzzy };
+  window.CSOCommandSuite = {
+    OV_FOLDER: OV_FOLDER,
+    OV_MODULE: OV_MODULE,
+    render: renderOverview,
+    setTab: setCommandTab,
+    getTab: function () { return ov.tab; },
+    openPalette: openPalette,
+    toggleMedia: toggleDrawer,
+    urlBadge: urlBadge,
+    fuzzy: fuzzy
+  };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })(window, document);

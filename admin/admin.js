@@ -1094,7 +1094,11 @@
   }
 
   function goDashboardHome() {
-    selectModule(OV_FOLDER_ID, OV_MODULE_ID);
+    if (window.CSOCommandSuite && typeof window.CSOCommandSuite.setTab === 'function') {
+      window.CSOCommandSuite.setTab('overview');
+    } else {
+      selectModule(OV_FOLDER_ID, OV_MODULE_ID);
+    }
     if (dom.workspaceRoot && dom.workspaceRoot.scrollIntoView) {
       dom.workspaceRoot.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } else {
@@ -2004,6 +2008,11 @@
     if (dom.moduleSearchInput) {
       dom.moduleSearchInput.addEventListener('input', function (e) {
         CSOState.searchQuery = e.target.value;
+        if (window.CSOAdminFullSiteSync && typeof window.CSOAdminFullSiteSync.filterSidebarRail === 'function') {
+          window.CSOAdminFullSiteSync.filterSidebarRail(CSOState.searchQuery);
+        }
+        var advGrp = document.getElementById('csoAdvancedStudiosGroup');
+        if (advGrp) advGrp.open = Boolean(CSOState.searchQuery.trim());
         renderNavigationTree();
       });
     }
@@ -2011,6 +2020,11 @@
       dom.moduleSearchClearBtn.addEventListener('click', function () {
         dom.moduleSearchInput.value = '';
         CSOState.searchQuery = '';
+        if (window.CSOAdminFullSiteSync && typeof window.CSOAdminFullSiteSync.filterSidebarRail === 'function') {
+          window.CSOAdminFullSiteSync.filterSidebarRail('');
+        }
+        var advGrp = document.getElementById('csoAdvancedStudiosGroup');
+        if (advGrp) advGrp.open = false;
         renderNavigationTree();
         dom.moduleSearchInput.focus();
       });

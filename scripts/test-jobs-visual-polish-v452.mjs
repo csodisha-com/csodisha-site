@@ -28,8 +28,8 @@ const opsJs = read('functions/_lib/ops-sentinel.js');
 
 // 1. Permanently preserve Global 'Ask CSOdisha' search & assistant bar on / and /jobs/
 assert.ok(indexHtml.includes('id="cso-ask-input"') && indexHtml.includes('id="cso-hero-ask-btn"') && indexHtml.includes('Ask CSOdisha'), 'index.html must preserve global Ask CSOdisha search bar');
-assert.ok(indexHtml.includes('/assets/js/semantic-search.js?v=20261129v462'), 'index.html must load semantic-search.js v452');
-assert.ok(jobsHtml.includes('/assets/css/semantic-search.css?v=20261129v462') && jobsHtml.includes('/assets/js/semantic-search.js?v=20261129v462'), 'jobs/index.html must permanently load semantic-search Ask CSOdisha bar');
+assert.ok(indexHtml.includes('/assets/js/semantic-search.js?v=20261129v463'), 'index.html must load semantic-search.js v452');
+assert.ok(jobsHtml.includes('/assets/css/semantic-search.css?v=20261129v463') && jobsHtml.includes('/assets/js/semantic-search.js?v=20261129v463'), 'jobs/index.html must permanently load semantic-search Ask CSOdisha bar');
 assert.ok(semanticJs.includes("bar.id = 'csoAskSearchBar'") && semanticJs.includes("'Ask CSOdisha'"), 'semantic-search.js must mount #csoAskSearchBar with Ask CSOdisha CTA');
 assert.ok(!/\.cso-ask-bar\s*\{[^}]*display\s*:\s*none/i.test(styleCss), 'assets/style.css must never hide .cso-ask-bar');
 
@@ -114,7 +114,7 @@ assert.ok(mpeJs.includes("'danger'"), 'OVER-AGE uses dedicated high-contrast dan
 const headerSlice = jobsHtml.slice(jobsHtml.indexOf('<header'), jobsHtml.indexOf('</header>'));
 assert.ok(!/cso-candidate-cache-v\d+/.test(headerSlice), 'Header must not display technical cache-version pill');
 const footerSlice = jobsHtml.slice(jobsHtml.indexOf('<footer'));
-assert.ok(footerSlice.includes('class="cso-footer-build-pill"') && footerSlice.includes('cso-candidate-cache-v462'), 'Footer displays clean build cache pill');
+assert.ok(footerSlice.includes('class="cso-footer-build-pill"') && footerSlice.includes('cso-candidate-cache-v463'), 'Footer displays clean build cache pill');
 
 // 7. v452 CSS tokens, zero hardcoded hex, auto-fit 310px grid, primary brand CTA, zebra table, dot-grid stage, reduced-motion
 const v452Idx = styleCss.indexOf('v452: Visual Beautification & UI Organization Pass');
@@ -137,7 +137,7 @@ assert.ok(idxPortalRoot > 0 && idxWsTabs > idxPortalRoot, 'jobs/index.html must 
 assert.ok(hubJs.includes('resolveDetailSlugFromLocation'), 'jobs-hub.js must detect both clean /jobs/<slug> and ?slug= detail routes');
 
 // 9. SW & Ops-Sentinel v458 cache sync
-assert.ok(swJs.includes("const CACHE_NAME = 'cso-candidate-cache-v462'"), 'sw.js CACHE_NAME must be cso-candidate-cache-v462');
-assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v462'"), 'ops-sentinel.js must match cso-candidate-cache-v462');
+assert.ok(swJs.includes("const CACHE_NAME = 'cso-candidate-cache-v463'"), 'sw.js CACHE_NAME must be cso-candidate-cache-v463');
+assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v463'"), 'ops-sentinel.js must match cso-candidate-cache-v463');
 
 console.log('PASS: v452 /jobs/ Visual Polish & Permanent Ask CSOdisha Bar verified.');
