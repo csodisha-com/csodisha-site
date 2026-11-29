@@ -650,7 +650,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const fl of ['/about/editorial-policy', '/about/disclaimer', '/about/privacy-policy', '/about/terms', '/about/contact', '/community/report-correction']) {
     assert.ok(homeFooter.includes(`href="${fl}"`), `index.html footer must sync canonical v482 link ${fl}`);
   }
-  assert.ok(homeFooter.includes('cso-candidate-cache-v496'), 'index.html footer must display cso-candidate-cache-v496');
+  assert.ok(!homeFooter.includes('cso-footer-build-pill'), 'index.html footer must not display internal cache pill');
 
   // Strict CSP & Token checks on home-v483.js, home-v483.css & SSR hydration
   const homeJs = read('assets/js/home-v483.js');

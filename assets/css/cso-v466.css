@@ -637,8 +637,8 @@ footer .w.cso-footer-grid {
   footer .cso-footer-zone3 .cso-footer-lang-pills {
     flex: 0 1 auto !important;
   }
-  footer .cso-footer-zone3 .cso-footer-build-pill {
-    flex: 0 0 auto !important;
-    margin-left: auto !important;
+  footer .cso-footer-zone3 .cso-footer-build-pill,
+  footer .cso-footer-build-pill {
+    display: none !important;
   }
 }
