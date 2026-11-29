@@ -1,20 +1,21 @@
 /* v155: canonical homepage shell for every server-rendered (SSR) page. Zero inline <style>/<script>/style="". */
 
 import { hydrateJobsFeedResponse, renderSchemeCard } from './ssr-feeds.js';
+import { buildPublicHomeFeed } from '../api/public/home-feed.js';
 
 export const CSO_SHELL_HEAD_LINKS = [
   '<link rel="alternate" type="application/rss+xml" title="Common Sense Odisha — Bilingual Alerts (RSS)" href="https://csodisha.com/feed.xml">',
   '<link rel="alternate" type="application/feed+json" title="Common Sense Odisha — Bilingual Alerts (JSON Feed)" href="https://csodisha.com/feed.json">',
-  '<link rel="stylesheet" href="/assets/css/cso-themes.css?v=20261129v482">',
-  '<link rel="stylesheet" href="/assets/style.css?v=20261129v482">',
-  '<link rel="stylesheet" href="/assets/css/portal-shell.css?v=20261129v482">',
-  '<link rel="stylesheet" href="/assets/css/semantic-search.css?v=20261129v482">',
-  '<link rel="stylesheet" href="/assets/css/cso-v466.css?v=20261129v482">',
+  '<link rel="stylesheet" href="/assets/css/cso-themes.css?v=20261129v483">',
+  '<link rel="stylesheet" href="/assets/style.css?v=20261129v483">',
+  '<link rel="stylesheet" href="/assets/css/portal-shell.css?v=20261129v483">',
+  '<link rel="stylesheet" href="/assets/css/semantic-search.css?v=20261129v483">',
+  '<link rel="stylesheet" href="/assets/css/cso-v466.css?v=20261129v483">',
   '<link rel="stylesheet" href="/assets/css/pages/cso-dir-topbar.css?v=20261125v304">',
   '<link rel="stylesheet" href="/assets/css/pages/cso-detail-page.css?v=20261125v304">',
-  '<script src="/assets/js/semantic-search.js?v=20261129v482" defer></script>',
-  '<script src="/assets/shared-header.js?v=20261129v482" defer></script>',
-  '<script src="/assets/js/cso-nav-v466.js?v=20261129v482" defer></script>',
+  '<script src="/assets/js/semantic-search.js?v=20261129v483" defer></script>',
+  '<script src="/assets/shared-header.js?v=20261129v483" defer></script>',
+  '<script src="/assets/js/cso-nav-v466.js?v=20261129v483" defer></script>',
   '<script src="/assets/js/voice-search.js?v=20261125v304" defer></script>'
 ].join('\n  ');
 
@@ -221,7 +222,114 @@ async function safeBatch(db, stmts) {
   }
 }
 
-/** Hydrate /schemes/, /jobs-careers/, /community/, and /about/ initial HTML server-side via env.DB.batch(). */
+const H483_SVG = {
+  job: '<svg class="h483-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>',
+  exam: '<svg class="h483-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/></svg>',
+  scheme: '<svg class="h483-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 21V10M10 21V10M14 21V10M19 21V10M2 10l10-7 10 7"/></svg>',
+  result: '<svg class="h483-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4a2 2 0 0 1 0-4h2M18 9h2a2 2 0 0 0 0-4h-2M6 4h12v6a6 6 0 0 1-12 0V4zM9 21h6M12 16v5"/></svg>',
+  hourglass: '<svg class="h483-svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.41L12 12l-4.41 4.42A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.41L12 12l4.41-4.42A2 2 0 0 0 17 6.17V2"/></svg>',
+  qa: '<svg class="h483-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+  shield: '<svg class="h483-svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>'
+};
+
+function h483DaysLeft(rawDate) {
+  const s = String(rawDate || '').trim();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return null;
+  const target = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  const now = new Date();
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return Math.round((target - today) / 86400000);
+}
+
+function h483SafeHref(raw, fallback = '/') {
+  const u = String(raw || '').trim();
+  if (/^\/(?!\/)/.test(u) || /^https?:\/\//i.test(u)) return u;
+  return fallback;
+}
+
+function h483StatusPill(item, kind) {
+  const days = h483DaysLeft(item.last_date || item.exam_date);
+  if (days !== null && days >= 0 && days <= 5) {
+    const lbl = days === 0 ? 'Today' : (days === 1 ? '1d left' : `${days}d left`);
+    return { cls: 'h483-pill h483-pill--closing', html: `${H483_SVG.hourglass}<span>${escShell(lbl)}</span>` };
+  }
+  if (kind === 'exam' || kind === 'result') {
+    return { cls: 'h483-pill h483-pill--today', html: escShell(kind === 'result' ? 'Result' : 'Admit') };
+  }
+  return { cls: 'h483-pill h483-pill--open', html: 'Open' };
+}
+
+function h483RenderInterleavedUpdates(feed) {
+  const jobs = Array.isArray(feed.jobs) ? feed.jobs : [];
+  const exams = Array.isArray(feed.exam_updates) ? feed.exam_updates : [];
+  const schemes = Array.isArray(feed.schemes) ? feed.schemes : [];
+  const buckets = [
+    jobs.map((x) => ({ ...x, _kind: 'job' })),
+    exams.map((x) => ({ ...x, _kind: 'exam' })),
+    schemes.map((x) => ({ ...x, _kind: 'scheme' }))
+  ];
+  const rows = [];
+  const seen = new Set();
+  for (let round = 0; round < 4 && rows.length < 4; round += 1) {
+    for (const b of buckets) {
+      if (rows.length >= 4) break;
+      const item = b[round];
+      if (!item) continue;
+      const key = `${item._kind}:${item.slug || item.id || item.title_en}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      rows.push(item);
+    }
+  }
+  if (!rows.length) return '';
+  return rows.map((item) => {
+    const kind = item._kind || 'job';
+    const ico = H483_SVG[kind] || H483_SVG.job;
+    const href = h483SafeHref(item.href || item.url, kind === 'scheme' ? '/schemes/' : (kind === 'exam' ? '/exam-updates/' : '/jobs/'));
+    const pill = h483StatusPill(item, kind);
+    return `<a class="h483-sym-row" href="${escShell(href)}" data-lu-kind="${escShell(kind)}"><span class="h483-row-ico h483-row-ico--${escShell(kind)}" aria-hidden="true">${ico}</span><span class="h483-row-title">${escShell(item.title_en || 'Update')}</span><span class="${pill.cls}">${pill.html}</span><span class="h483-row-arr" aria-hidden="true">→</span></a>`;
+  }).join('');
+}
+
+function h483RenderJobsBoard(feed) {
+  const jobs = (Array.isArray(feed.jobs) ? feed.jobs : []).slice(0, 4);
+  if (!jobs.length) return '';
+  return jobs.map((j) => {
+    const href = h483SafeHref(j.href || j.url, '/jobs/');
+    const vac = Number(j.vacancies || 0) > 0 ? `${Number(j.vacancies).toLocaleString('en-IN')} Posts` : (j.org_badge || 'Active');
+    const days = h483DaysLeft(j.last_date);
+    const deadlineBadge = (days !== null && days >= 0 && days <= 5)
+      ? `<span class="h483-pill h483-pill--closing">${H483_SVG.hourglass}<span>${days === 0 ? 'Today' : `${days}d left`}</span></span>`
+      : `<span class="h483-pill h483-pill--open">Open</span>`;
+    return `<a class="h483-sym-row" href="${escShell(href)}"><span class="h483-row-ico h483-row-ico--job" aria-hidden="true">${H483_SVG.job}</span><span class="h483-row-title">${escShell(j.title_en || 'Recruitment Notice')}</span><span class="h483-pill h483-pill--neutral">${escShell(vac)}</span>${deadlineBadge}<span class="h483-row-arr" aria-hidden="true">→</span></a>`;
+  }).join('');
+}
+
+function h483RenderExamsBoard(feed) {
+  const exams = (Array.isArray(feed.exam_updates) ? feed.exam_updates : []).slice(0, 4);
+  if (!exams.length) return '';
+  return exams.map((ex) => {
+    const href = h483SafeHref(ex.href || ex.url, '/exam-updates/');
+    const badge = ex.org_badge || 'Admit';
+    return `<a class="h483-sym-row" href="${escShell(href)}"><span class="h483-row-ico h483-row-ico--exam" aria-hidden="true">${H483_SVG.exam}</span><span class="h483-row-title">${escShell(ex.title_en || 'Exam Update')}</span><span class="h483-pill h483-pill--today">${escShell(badge)}</span><span class="h483-row-arr" aria-hidden="true">→</span></a>`;
+  }).join('');
+}
+
+function h483RenderCommunityBoard(feed) {
+  const posts = (Array.isArray(feed.community_posts) ? feed.community_posts : []).slice(0, 3);
+  if (!posts.length) return '';
+  return posts.map((p) => {
+    const href = p.post_type === 'review' ? '/community/exam-reviews' : (p.post_type === 'story' ? '/community/success-stories' : '/community/ask-doubt');
+    const badge = p.is_district_helper
+      ? `<span class="h483-pill h483-pill--open" title="Verified District Helper">${H483_SVG.shield}<span>${escShell(p.helper_district ? `${p.helper_district} Helper` : 'District Helper')}</span></span>`
+      : (p.has_mentor_reply ? `<span class="h483-pill h483-pill--info">${H483_SVG.shield}<span>Mentor</span></span>` : '');
+    const up = Number(p.upvotes || 0);
+    return `<a class="h483-qa-row" href="${escShell(href)}"><span class="h483-row-ico h483-row-ico--exam" aria-hidden="true">${H483_SVG.qa}</span><span class="h483-row-title">${escShell(p.title || 'Aspirant Discussion')}</span>${badge}<span class="h483-qa-upvote" aria-label="${up} upvotes">▲ ${up}</span></a>`;
+  }).join('');
+}
+
+/** Hydrate /, /schemes/, /jobs-careers/, /community/, and /about/ initial HTML server-side via env.DB.batch(). */
 export async function hydrateExplorerIndexHtml(res, pathname, env, url) {
   const db = env && env.DB;
   if (!db) return res;
@@ -232,6 +340,42 @@ export async function hydrateExplorerIndexHtml(res, pathname, env, url) {
   }
 
   if (typeof HTMLRewriter === 'undefined') return res;
+
+  /* v483: SSR-hydrate homepage (/) with real D1 counts, 4-row Latest Updates, Jobs/Exam Board & Community Desk */
+  if (pathname === '/' || pathname === '/index.html') {
+    try {
+      const feed = await buildPublicHomeFeed(env);
+      const luHtml = h483RenderInterleavedUpdates(feed);
+      const jobsHtml = h483RenderJobsBoard(feed);
+      const examsHtml = h483RenderExamsBoard(feed);
+      const qaHtml = h483RenderCommunityBoard(feed);
+      const stats = (feed && feed.portal_stats) || {};
+      const jobsCount = Number(stats.jobs || 0);
+      const schemesCount = Number(stats.schemes || 0);
+      let rw = new HTMLRewriter();
+      if (jobsCount > 0) {
+        rw = rw.on('[data-home-kpi="jobs"]', { element(el) { el.setInnerContent(fmtNum(jobsCount), { html: false }); } });
+      }
+      if (schemesCount > 0) {
+        rw = rw.on('[data-home-kpi="schemes"]', { element(el) { el.setInnerContent(fmtNum(schemesCount), { html: false }); } });
+      }
+      if (luHtml) {
+        rw = rw.on('#cso-lu-list', { element(el) { el.setInnerContent(luHtml, { html: true }); el.setAttribute('data-ssr', '1'); } });
+      }
+      if (jobsHtml) {
+        rw = rw.on('#cso-home-jobs-list', { element(el) { el.setInnerContent(jobsHtml, { html: true }); el.setAttribute('data-ssr', '1'); } });
+      }
+      if (examsHtml) {
+        rw = rw.on('#cso-home-exams-list', { element(el) { el.setInnerContent(examsHtml, { html: true }); el.setAttribute('data-ssr', '1'); } });
+      }
+      if (qaHtml) {
+        rw = rw.on('#cso-home-qa-list', { element(el) { el.setInnerContent(qaHtml, { html: true }); el.setAttribute('data-ssr', '1'); } });
+      }
+      return rw.transform(res);
+    } catch {
+      return res;
+    }
+  }
 
   if (pathname === '/schemes/' || pathname === '/schemes/index.html') {
     const results = await safeBatch(db, [

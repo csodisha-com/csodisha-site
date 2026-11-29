@@ -82,7 +82,7 @@ assert.ok(v410Css.includes('prefers-reduced-motion: reduce'), 'v410 CSS must res
 assert.ok(v410Css.includes('@media print'), 'v410 CSS must include @media print support');
 assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(v410Css), 'v410 CSS block must have zero hardcoded hex values');
 
-assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v482'"), 'sw.js CACHE_NAME must be v410');
-assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v482'"), 'ops-sentinel.js ACTIVE_SW_CACHE_VERSION must be v410');
+assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v483'"), 'sw.js CACHE_NAME must be v410');
+assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v483'"), 'ops-sentinel.js ACTIVE_SW_CACHE_VERSION must be v410');
 
 console.log('✅ v410 Interactive Odisha Scheme & Scholarship Eligibility Finder Audit PASSED');

@@ -975,7 +975,7 @@ async function fetchLatestSchemes(db) {
 }
 
 async function fetchPortalStats(db) {
-  const stats = { districts: 30, guides: 0, mocks: 0 };
+  const stats = { districts: 30, utilities: 24, jobs: 0, schemes: 0, guides: 0, mocks: 0 };
   const count = async (sql) => {
     try {
       const r = await db.prepare(sql).first();
@@ -984,13 +984,99 @@ async function fetchPortalStats(db) {
       return 0;
     }
   };
-  const [g, m] = await Promise.all([
+  const [j, s, g, m] = await Promise.all([
+    count("SELECT COUNT(*) AS n FROM job_articles WHERE is_published = 1 AND LOWER(COALESCE(lifecycle_stage, 'notification')) NOT IN ('result', 'admit_card', 'answer_key', 'current_affairs')"),
+    count("SELECT COUNT(*) AS n FROM scheme_articles WHERE is_published = 1"),
     count("SELECT COUNT(*) AS n FROM informative_guides WHERE status = 'published'"),
     count('SELECT COUNT(*) AS n FROM mock_tests')
   ]);
+  stats.jobs = j;
+  stats.schemes = s;
   stats.guides = g;
   stats.mocks = m;
   return stats;
+}
+
+async function fetchLatestAnswerKeys(db) {
+  const out = [];
+  const seen = new Set();
+  try {
+    const { results } = await db.prepare(
+      `SELECT slug, title_en, title_or, conducting_body, exam_event_date, updated_at
+       FROM exam_updates
+       WHERE status = 'published' AND deleted_at IS NULL AND LOWER(COALESCE(category, '')) = 'answer-keys'
+       ORDER BY updated_at DESC LIMIT 4`
+    ).all();
+    for (const r of (results || [])) {
+      const slug = String(r.slug || '').trim();
+      if (!slug || seen.has(slug)) continue;
+      seen.add(slug);
+      out.push({
+        id: `ek_${slug}`,
+        slug,
+        title_en: String(r.title_en || ''),
+        title_or: String(r.title_or || ''),
+        org_badge: String(r.conducting_body || 'Official'),
+        exam_date: String(r.exam_event_date || ''),
+        href: `/exam-updates/${encodeURIComponent(slug)}`,
+        url: `/exam-updates/${encodeURIComponent(slug)}`
+      });
+    }
+  } catch { /* exam_updates optional */ }
+  try {
+    const { results } = await db.prepare(
+      `SELECT id, slug, title_en, title_or, organisation_en, last_date, updated_at
+       FROM job_articles
+       WHERE is_published = 1 AND LOWER(COALESCE(lifecycle_stage, '')) = 'answer_key'
+       ORDER BY COALESCE(NULLIF(published_at, ''), updated_at) DESC LIMIT 4`
+    ).all();
+    for (const r of (results || [])) {
+      const slug = String(r.slug || r.id || '').trim();
+      if (!slug || seen.has(slug)) continue;
+      seen.add(slug);
+      out.push({
+        id: String(r.id || slug),
+        slug,
+        title_en: String(r.title_en || ''),
+        title_or: String(r.title_or || ''),
+        org_badge: String(r.organisation_en || 'Official'),
+        exam_date: String(r.last_date || ''),
+        href: `/jobs/${encodeURIComponent(slug)}`,
+        url: `/jobs/${encodeURIComponent(slug)}`
+      });
+    }
+  } catch { /* job_articles optional */ }
+  return out.slice(0, 4);
+}
+
+async function fetchTopCommunityPosts(db) {
+  try {
+    const { results } = await db.prepare(
+      `SELECT id, ticket_code, post_type, exam_tag, district_slug, author_name,
+              COALESCE(NULLIF(title, ''), title_en) AS title,
+              is_pinned, is_district_helper, helper_district, upvotes, admin_reply, replied_by, created_at
+       FROM community_posts
+       WHERE status = 'approved' AND deleted_at IS NULL
+       ORDER BY is_pinned DESC, upvotes DESC, created_at DESC
+       LIMIT 3`
+    ).all();
+    return (results || []).map((r) => ({
+      id: String(r.id || ''),
+      ticket_code: String(r.ticket_code || ''),
+      post_type: String(r.post_type || 'doubt'),
+      exam_tag: String(r.exam_tag || ''),
+      district_slug: String(r.district_slug || ''),
+      author_name: String(r.author_name || 'Aspirant'),
+      title: String(r.title || ''),
+      is_pinned: Number(r.is_pinned || 0) === 1,
+      is_district_helper: Number(r.is_district_helper || 0) === 1,
+      helper_district: String(r.helper_district || ''),
+      upvotes: Number(r.upvotes || 0),
+      has_mentor_reply: Boolean(String(r.admin_reply || '').trim())
+    }));
+  } catch {
+    return [];
+  }
 }
 
 export async function buildPublicHomeFeed(env) {
@@ -1024,7 +1110,7 @@ export async function buildPublicHomeFeed(env) {
     fetchPublishedGuidesForFeed(db)
   ]);
 
-  const [broadcast, nav_header, homeSections, trending_topics, latest_updates, jobs, exam_updates, results, rawCa, rawMocks, rawStudy, rawCareers, rawSchemes] = await Promise.all([
+  const [broadcast, nav_header, homeSections, trending_topics, latest_updates, jobs, exam_updates, answer_keys, results, rawCa, rawMocks, rawStudy, rawCareers, rawSchemes, community_posts] = await Promise.all([
     fetchBroadcast(env),
     fetchNavHeader(db),
     readHomeSections(env).catch(() => ({ sections: defaultHomeSections() })),
@@ -1032,12 +1118,14 @@ export async function buildPublicHomeFeed(env) {
     buildUnifiedLatestUpdates(db, { limit: 18 }),
     fetchLatestJobs(db, publishedGuides),
     fetchLatestExamUpdates(db, publishedGuides),
+    fetchLatestAnswerKeys(db),
     fetchLatestResults(db, publishedGuides),
     fetchLatestCurrentAffairs(db),
     fetchLatestMockTests(db),
     fetchLatestSyllabusPyq(db),
     fetchLatestCareers(db),
-    fetchLatestSchemes(db)
+    fetchLatestSchemes(db),
+    fetchTopCommunityPosts(db)
   ]);
 
   const current_affairs = enrichCurrentAffairsWithGuides(rawCa, publishedGuides);
@@ -1048,7 +1136,7 @@ export async function buildPublicHomeFeed(env) {
 
   return {
     ok: true,
-    version: 'v387',
+    version: 'v483',
     generated_at: new Date().toISOString(),
     broadcast,
     nav_header,
@@ -1057,6 +1145,7 @@ export async function buildPublicHomeFeed(env) {
     latest_updates,
     jobs,
     exam_updates,
+    answer_keys,
     results,
     current_affairs,
     mock_tests,
@@ -1065,6 +1154,7 @@ export async function buildPublicHomeFeed(env) {
     study: syllabus_pyq,
     careers,
     schemes,
+    community_posts,
     portal_stats
   };
 }

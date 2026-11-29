@@ -267,8 +267,8 @@ check('3. Zero unguarded hardcoded hex light/dark collisions across ALL CSS file
   assert.equal(violations.length, 0, `Found ${violations.length} unguarded hex color leaks:\n  ${violations.slice(0, 10).join('\n  ')}`);
 
   const ssr = read('functions/_lib/ssr-shell.js');
-  assert.match(ssr, /\/assets\/style\.css\?v=20261125v(?:29[5-9]|3\d\d)/, 'ssr-shell.js must link versioned style.css');
-  assert.match(ssr, /\/assets\/css\/portal-shell\.css\?v=20261125v(?:29[5-9]|3\d\d)/, 'ssr-shell.js must link versioned portal-shell.css');
+  assert.match(ssr, /\/assets\/style\.css\?v=2026112[5-9]v(?:29[5-9]|3\d\d|4\d\d)/, 'ssr-shell.js must link versioned style.css');
+  assert.match(ssr, /\/assets\/css\/portal-shell\.css\?v=2026112[5-9]v(?:29[5-9]|3\d\d|4\d\d)/, 'ssr-shell.js must link versioned portal-shell.css');
   assert.match(ssr, /\/assets\/shared-header\.js\?v=2026112[5-9]v(?:29[5-9]|3\d\d|4\d\d)/, 'ssr-shell.js must link versioned shared-header.js');
 });
 

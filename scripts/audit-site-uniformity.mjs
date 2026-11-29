@@ -51,6 +51,19 @@ if (!canonicalNavNorm) {
     errors.push('index.html: canonical #cso-main-navbar missing #cso-mobile-drawer-backdrop');
   }
 }
+// v483: verify redesigned homepage structure, 4-row Latest Updates, 6 utility tiles & synced v482 /about/* footer
+if (!indexHtmlSrc.includes('home-v483.css') || !indexHtmlSrc.includes('home-v483.js')) {
+  errors.push('index.html: missing v483 homepage CSS/JS assets');
+}
+for (const reqHref of ['/utilities/photo-resizer', '/utilities/pdf-compressor', '/utilities/age-calculator', '/utilities/odisha-land-converter', '/utilities/odisha-salary-calculator', '/utilities/odisha-atlas', '/about/editorial-policy', '/about/disclaimer', '/about/privacy-policy', '/about/terms', '/about/contact', '/about/advertise']) {
+  if (!indexHtmlSrc.includes(`href="${reqHref}"`)) {
+    errors.push(`index.html: missing required v483/v482 link ${reqHref}`);
+  }
+}
+const homeLuMatch = indexHtmlSrc.match(/id="cso-lu-list"[\s\S]*?<\/aside>/);
+if (!homeLuMatch || (homeLuMatch[0].match(/class="h483-sym-row"/g) || []).length !== 4) {
+  errors.push('index.html: #cso-lu-list must contain exactly 4 single-line symbol rows (v483)');
+}
 for (const f of files) {
   const rel = relative(root, f);
   const h = readFileSync(f, 'utf8');

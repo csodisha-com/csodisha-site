@@ -98,7 +98,7 @@ for (const rel of CANON_PAGES) {
   }
 }
 assert.equal(read('index.html').includes('Free CBT Mocks'), false, 'index.html must not contain Free CBT Mocks');
-assert.ok(read('index.html').includes('Student Tools') && read('index.html').includes('href="/utilities/"'), 'index.html must link 4 Student Tools to /utilities/');
+assert.ok(read('index.html').includes('24 Tools') && read('index.html').includes('href="/utilities/"'), 'index.html must link 24 Tools to /utilities/');
 
 // Deleted widget files must not exist in assets/js/ (QR studio moved strictly to /admin/)
 for (const bad of DELETED_WIDGET_PATTERNS) {
@@ -199,8 +199,8 @@ for (const sec of ['id="aim"', 'id="creator"', 'id="editorial-policy"', 'id="pri
 // 7. SW & ops-sentinel v468 parity + zero deleted JS in sw.js + strict CSP on new JS + v468 footer/jobs polish
 const swSrc = read('sw.js');
 const sentinelSrc = read('functions/_lib/ops-sentinel.js');
-assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v482'"), 'sw.js must use cso-candidate-cache-v482');
-assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v482'"), 'ops-sentinel.js must use cso-candidate-cache-v482');
+assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v483'"), 'sw.js must use cso-candidate-cache-v483');
+assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v483'"), 'ops-sentinel.js must use cso-candidate-cache-v483');
 for (const bad of DELETED_WIDGET_PATTERNS) {
   assert.equal(swSrc.includes(bad), false, `sw.js must not precache deleted asset ${bad}`);
 }
@@ -316,9 +316,9 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const rel of ['careers/index.html', 'careers/by-qualification/index.html']) {
     const h = read(rel);
     assert.equal(/\sstyle="|\son[a-z]+="/i.test(h), false, `${rel} must have zero inline style / on* attributes`);
-    assert.ok(h.includes('?v=20261129v482'), `${rel} must use ?v=20261129v482`);
+    assert.ok(h.includes('?v=20261129v483'), `${rel} must use ?v=20261129v483`);
   }
-  assert.ok(read('sw.js').includes('cso-candidate-cache-v482') && read('functions/_lib/ops-sentinel.js').includes('cso-candidate-cache-v482'), 'SW + ops-sentinel must be v476');
+  assert.ok(read('sw.js').includes('cso-candidate-cache-v483') && read('functions/_lib/ops-sentinel.js').includes('cso-candidate-cache-v483'), 'SW + ops-sentinel must be v483');
 }
 
 // v476: Two-section Schemes & Benefits dropdown + Unstacked /schemes/ + Dedicated Finders (/schemes/eligibility-checker/ & /schemes/scholarship-finder/) + SSR Reader
@@ -368,7 +368,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const rel of ['schemes/index.html', 'schemes/eligibility-checker/index.html', 'schemes/scholarship-finder/index.html']) {
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must have zero inline style / on* attributes`);
-    assert.ok(h.includes('?v=20261129v482'), `${rel} must use ?v=20261129v482`);
+    assert.ok(h.includes('?v=20261129v483'), `${rel} must use ?v=20261129v483`);
   }
 
   const schCss = read('assets/css/schemes-v476.css');
@@ -436,7 +436,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const rel of studyRoutes) {
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must comply with strict CSP (zero inline style / on*)`);
-    assert.ok(h.includes('?v=20261129v482') && h.includes('csoAskBarSlot'), `${rel} must use v477 assets and host Ask CSOdisha slot`);
+    assert.ok(h.includes('?v=20261129v483') && h.includes('csoAskBarSlot'), `${rel} must use v483 assets and host Ask CSOdisha slot`);
   }
   assert.ok(read('study-library/share/index.html').includes('study-vidya-daan-v477.js'), '/study-library/share/ must load study-vidya-daan-v477.js');
   assert.ok(read('study-library/school/index.html').includes('CSO School Desk (Nursery–12)'), '/study-library/school/ must render CSO School Desk');
@@ -478,7 +478,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must comply with strict CSP (zero inline style / on*)`);
     assert.ok(h.includes(`https://csodisha.com/utilities/${slug}`), `${rel} must declare canonical extensionless URL`);
-    assert.ok(h.includes('?v=20261129v482') && h.includes('csoAskBarSlot') && h.includes('ut-sibling-strip'), `${rel} must include v478 assets, Ask CSOdisha & sibling pill strip`);
+    assert.ok(h.includes('?v=20261129v483') && h.includes('csoAskBarSlot') && h.includes('ut-sibling-strip'), `${rel} must include v483 assets, Ask CSOdisha & sibling pill strip`);
     assert.ok(/"@type"\s*:\s*"WebApplication"/.test(h) && /"@type"\s*:\s*"FAQPage"/.test(h), `${rel} must emit WebApplication + FAQPage JSON-LD`);
   }
 
@@ -524,11 +524,11 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must comply with strict CSP`);
     assert.ok(h.includes(`https://csodisha.com/community/${slug}`), `${rel} must declare canonical extensionless URL`);
-    assert.ok(h.includes('?v=20261129v482') && h.includes('csoAskBarSlot') && h.includes('cso-comm-v480-host'), `${rel} must include v480 assets, Ask CSOdisha & community host`);
+    assert.ok(h.includes('?v=20261129v483') && h.includes('csoAskBarSlot') && h.includes('cso-comm-v480-host'), `${rel} must include v483 assets, Ask CSOdisha & community host`);
   }
   const commHubHtml = read('community/index.html');
   assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(commHubHtml), false, 'community/index.html must comply with strict CSP');
-  assert.ok(commHubHtml.includes('?v=20261129v482') && commHubHtml.includes('data-comm-page="hub"'), 'community/index.html must render v480 hub');
+  assert.ok(commHubHtml.includes('?v=20261129v483') && commHubHtml.includes('data-comm-page="hub"'), 'community/index.html must render v480 hub');
 
   let checkedCommNav = 0;
   for (const rel of publicHtmlFiles) {
@@ -566,7 +566,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     const rel = `about/${slug}.html`;
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must comply with strict CSP`);
-    assert.ok(h.includes(`https://csodisha.com/about/${slug}`) && h.includes('?v=20261129v482') && h.includes('csoAskBarSlot'), `${rel} must include canonical extensionless URL, v482 assets & Ask CSOdisha`);
+    assert.ok(h.includes(`https://csodisha.com/about/${slug}`) && h.includes('?v=20261129v483') && h.includes('csoAskBarSlot'), `${rel} must include canonical extensionless URL, v483 assets & Ask CSOdisha`);
   }
   const abHome = read('about/index.html');
   assert.ok(abHome.includes('cso-about-stats-host') && abHome.includes('"Organization"') && abHome.includes('"AboutPage"'), 'about/index.html must include live D1 stats strip and Organization+AboutPage JSON-LD');
@@ -594,5 +594,68 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   assert.equal(/\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML\s*\(|\.style\.[a-zA-Z]+\s*=/.test(abJs), false, 'assets/js/about-v482.js must comply with strict CSP');
   assert.ok(abJs.includes('/api/public/about/stats') && abJs.includes('/api/public/about/contact') && abJs.includes('/api/public/about/tickets') && abJs.includes('classifyOfficialUrl') && abJs.includes('Clear All Local Browser Data'), 'about-v482.js must wire stats, URL checker, storage inspector & CSO-G* contact desk');
   assert.ok(wk.includes('ABOUT_SLUGS.includes(aSlug)') && wk.includes('V482_LEGAL_REDIRECTS') && fs.existsSync(path.join(ROOT, 'functions/api/public/about/[[route]].js')), '_worker.js must route flat /about/<slug> pages, legacy legal 301s and v482 APIs');
+
+  // v483: Simplified High-Contrast Symbol-Driven Homepage Command Center (5 Zones, 4-row Latest Updates, 6 Standalone /utilities/* Tiles, Synced v482 /about/* Footer, SSR Hydration & Strict CSP)
+  const homeHtml = read('index.html');
+  assert.ok(homeHtml.includes('cso-home-v483') && homeHtml.includes('/assets/css/home-v483.css?v=20261129v483') && homeHtml.includes('/assets/js/home-v483.js?v=20261129v483'), 'index.html must mount v483 homepage class, CSS & JS');
+  assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(homeHtml), false, 'index.html must comply with strict CSP (zero inline style or on* attributes)');
+  assert.equal(homeHtml.includes('cso-hero-subtagline') || homeHtml.includes('Popular Searches:'), false, 'index.html must remove legacy hero sub-tagline & popular search chip wall');
+
+  // Zone 1: Hero Left (Search + 30-District select + Cmd+K + 2x2 Visual Metric Grid) & Hero Right (4-tab, 4-row Latest Updates)
+  assert.ok(homeHtml.includes('id="sf"') && homeHtml.includes('id="cso-ask-input"') && homeHtml.includes('id="cso-dist-select"') && homeHtml.includes('id="cso-search-kbd"') && homeHtml.includes('⌘K'), 'Zone 1 Hero Left must include unified Ask search bar, 30-district selector & ⌘K pill');
+  assert.equal((homeHtml.match(/<option value="[A-Z][a-z]+">/g) || []).length, 30, 'Zone 1 district selector must list all 30 Odisha districts');
+  for (const kpiHref of ['/jobs/', '/utilities/', '/schemes/', '/utilities/odisha-atlas']) {
+    assert.ok(homeHtml.includes(`href="${kpiHref}"`), `Zone 1 2x2 metric grid must link ${kpiHref}`);
+  }
+  const luSection = homeHtml.slice(homeHtml.indexOf('id="cso-latest-updates-card"'), homeHtml.indexOf('</aside>', homeHtml.indexOf('id="cso-latest-updates-card"')));
+  for (const luTab of ['data-lu-tab="all"', 'data-lu-tab="jobs"', 'data-lu-tab="admit"', 'data-lu-tab="schemes"']) {
+    assert.ok(luSection.includes(luTab), `Zone 1 Latest Updates must include tab ${luTab}`);
+  }
+  assert.equal((luSection.match(/class="h483-sym-row"/g) || []).length, 4, 'Zone 1 Latest Updates must render exactly 4 single-line symbol rows');
+  assert.ok(homeHtml.includes('id="cso-home-returning-bar"') && homeHtml.includes('h483-is-hidden'), 'Zone 1 must include conditional returning-user strip hidden via CSS class');
+
+  // Zone 2: 6 On-Device Utilities Visual Icon Grid linking standalone v478 flat pages
+  const utilZone = homeHtml.slice(homeHtml.indexOf('id="cso-home-utilities"'), homeHtml.indexOf('</section>', homeHtml.indexOf('id="cso-home-utilities"')));
+  for (const [slug, lbl] of [
+    ['photo-resizer', 'Photo &amp; Sign'],
+    ['pdf-compressor', 'PDF Compress'],
+    ['age-calculator', 'Age Calculator'],
+    ['odisha-land-converter', 'Land Converter'],
+    ['odisha-salary-calculator', '7th Pay Salary'],
+    ['odisha-atlas', 'District Atlas']
+  ]) {
+    assert.ok(utilZone.includes(`href="/utilities/${slug}"`) && utilZone.includes(lbl), `Zone 2 must include standalone tile /utilities/${slug} (${lbl})`);
+  }
+  assert.equal((utilZone.match(/class="h483-util-tile"/g) || []).length, 6, 'Zone 2 must render exactly 6 visual utility icon tiles');
+
+  // Zone 3: Live Jobs & Exam Board (4 rows/column + Admit/Keys/Results switcher)
+  const boardZone = homeHtml.slice(homeHtml.indexOf('id="cso-home-board"'), homeHtml.indexOf('</section>', homeHtml.indexOf('id="cso-home-board"')));
+  assert.ok(boardZone.includes('id="cso-home-jobs-list"') && boardZone.includes('id="cso-home-exams-list"') && boardZone.includes('data-exam-tab="admit"') && boardZone.includes('data-exam-tab="keys"') && boardZone.includes('data-exam-tab="results"'), 'Zone 3 must include Latest Jobs & Admit/Keys/Results switcher');
+  assert.equal((boardZone.match(/class="h483-sym-row"/g) || []).length, 8, 'Zone 3 must render 4 rows per column (8 total)');
+
+  // Zone 4: Flagship Schemes (4 tiles + 4 pills) & Community Desk (Top 3 Q&As + Ask a Doubt + Join Channels)
+  const z4Zone = homeHtml.slice(homeHtml.indexOf('id="cso-home-schemes-community"'), homeHtml.indexOf('</section>', homeHtml.indexOf('id="cso-home-schemes-community"')));
+  for (const sLbl of ['Subhadra', 'CM-KISAN', 'GJAY Health', 'Scholarship', 'Women', 'Students', 'Farmers', 'Seniors']) {
+    assert.ok(z4Zone.includes(sLbl), `Zone 4 Flagship Schemes must include ${sLbl}`);
+  }
+  assert.ok(z4Zone.includes('id="cso-home-qa-list"') && z4Zone.includes('href="/community/ask-doubt"') && z4Zone.includes('href="/community/join"'), 'Zone 4 Community Desk must wire Q&A list, Ask a Doubt & Join Channels');
+  assert.equal((z4Zone.match(/class="h483-qa-row"/g) || []).length, 3, 'Zone 4 Community Desk must render top 3 approved Q&As');
+
+  // Zone 5: .gov.in Trust Strip, JSON-LD & Synced v482 /about/* Footer
+  assert.ok(homeHtml.includes('id="cso-home-trust-strip"') && homeHtml.includes('Verify .gov.in Link') && homeHtml.includes('Editorial Fact-Check') && homeHtml.includes('DPDP Privacy &amp; Local Data'), 'Zone 5 must include 3-link .gov.in Trust Strip');
+  assert.ok(homeHtml.includes('"@type": "WebSite"') && homeHtml.includes('"@type": "SearchAction"') && homeHtml.includes('"@type": "Organization"'), 'index.html must emit WebSite (SearchAction) + Organization JSON-LD');
+  const homeFooter = homeHtml.slice(homeHtml.indexOf('<footer>'));
+  for (const fl of ['/about/editorial-policy', '/about/disclaimer', '/about/privacy-policy', '/about/terms', '/about/contact', '/about/advertise', '/community/report-correction']) {
+    assert.ok(homeFooter.includes(`href="${fl}"`), `index.html footer must sync canonical v482 link ${fl}`);
+  }
+  assert.ok(homeFooter.includes('cso-candidate-cache-v483'), 'index.html footer must display cso-candidate-cache-v483');
+
+  // Strict CSP & Token checks on home-v483.js, home-v483.css & SSR hydration
+  const homeJs = read('assets/js/home-v483.js');
+  assert.equal(/\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML\s*\(|\.style\.[a-zA-Z]+\s*=/.test(homeJs), false, 'assets/js/home-v483.js must comply with strict CSP (zero innerHTML / .style.*)');
+  assert.ok(homeJs.includes('/api/public/home-feed') && homeJs.includes('/api/public/community/posts') && homeJs.includes('cso_v480_tickets_q') && homeJs.includes('cso_v482_tickets_g'), 'home-v483.js must hydrate live D1 feeds, community Q&As & returning tickets');
+  const homeCss = read('assets/css/home-v483.css');
+  assert.ok(homeCss.includes('#F1F5F9') && homeCss.includes('#0F4C5C') && homeCss.includes('#090E1A') && homeCss.includes('#2DD4BF') && homeCss.includes('var(--cso-surface)') && homeCss.includes('var(--cso-border)'), 'home-v483.css must define Coastal Daylight & Deep Konark Night tokens and consume var(--cso-*)');
+  assert.ok(ssrShellJs.includes('buildPublicHomeFeed') && ssrShellJs.includes('#cso-lu-list') && ssrShellJs.includes('#cso-home-jobs-list') && ssrShellJs.includes('#cso-home-qa-list'), 'functions/_lib/ssr-shell.js must SSR-hydrate / with real D1 data');
 }
 console.log('✅ test-v466-master-portal.mjs: all assertions passed!');
