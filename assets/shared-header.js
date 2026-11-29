@@ -1757,6 +1757,15 @@
     navItems.id = 'cso-nav-items';
     if (wasDrawerOpen) navItems.classList.add('cso-mobile-open');
 
+    const drawerHead = el('div', 'cso-drawer-sticky-head');
+    drawerHead.appendChild(el('span', 'cso-drawer-brand', 'Common Sense Odisha'));
+    const drawerCloseBtn = el('button', 'cso-drawer-close-btn', '✕');
+    drawerCloseBtn.type = 'button';
+    drawerCloseBtn.setAttribute('aria-label', 'Close Navigation Menu');
+    drawerCloseBtn.addEventListener('click', () => setSharedDrawerOpen(false));
+    drawerHead.appendChild(drawerCloseBtn);
+    navItems.appendChild(drawerHead);
+
     if (lastLiveNavPayload) {
       renderPillarNodes(navItems, lastLiveNavPayload.items, lastLiveNavPayload.megaByParent);
     } else {

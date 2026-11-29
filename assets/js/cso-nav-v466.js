@@ -283,12 +283,26 @@
     var scrim = el('div', 'cso-v466-scrim'); scrim.id = 'cso-v466-scrim';
     var drawer = el('aside', 'cso-v466-drawer'); drawer.id = 'cso-v466-drawer';
     drawer.setAttribute('aria-label', 'Site menu');
+    var dHead = el('div', 'cso-drawer-sticky-head');
+    dHead.appendChild(el('span', 'cso-drawer-brand', 'Common Sense Odisha'));
+    var dClose = el('button', 'cso-drawer-close-btn', '✕');
+    dClose.type = 'button';
+    dClose.setAttribute('aria-label', 'Close Navigation Menu');
+    dClose.addEventListener('click', function () {
+      drawer.classList.remove('is-open');
+      scrim.classList.remove('is-open');
+      var mt = document.getElementById('cso-header-menu-toggle') || document.getElementById('cso-menu-toggle');
+      if (mt) mt.setAttribute('aria-expanded', 'false');
+    });
+    dHead.appendChild(dClose);
+    drawer.appendChild(dHead);
     NAV.forEach(function (it) {
-      var acc = el('div', 'cso-v466-acc');
+      var acc = el('div', 'cso-v466-acc' + (it.key === act ? ' is-active' : ''));
       if (it.menu) {
-        var btn = el('button', 'cso-v466-acc-btn');
+        var btn = el('button', 'cso-v466-acc-btn' + (it.key === act ? ' is-active' : ''));
         btn.type = 'button';
         btn.setAttribute('aria-expanded', 'false');
+        if (it.key === act) btn.setAttribute('aria-current', 'page');
         btn.appendChild(el('span', '', or ? it.or : it.full));
         btn.appendChild(el('span', 'cso-v466-caret', '▾'));
         var panel = el('div', 'cso-v466-acc-panel');

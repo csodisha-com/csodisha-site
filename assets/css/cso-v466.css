@@ -751,3 +751,92 @@ footer .w.cso-footer-grid {
     background: transparent !important;
   }
 }
+
+/* v499: full-screen mobile drawer (inset: 0, 100vw, 100dvh, z-index 1300) + sticky close header + 16px chevrons */
+.cso-drawer-sticky-head {
+  display: none;
+}
+@media (max-width: 899.98px) {
+  .cso-v466-drawer,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open,
+  #navw #cso-nav-items.cso-mobile-open,
+  .cso-nav-items.cso-mobile-open {
+    position: fixed !important;
+    inset: 0 !important;
+    top: 0 !important;
+    width: 100vw !important;
+    max-width: 100vw !important;
+    height: 100dvh !important;
+    z-index: 1300 !important;
+    overflow-y: auto !important;
+    background: var(--cso-surface) !important;
+    color: var(--cso-ink) !important;
+    padding: 0 0 2rem !important;
+    box-sizing: border-box !important;
+  }
+  .cso-v466-drawer .cso-drawer-sticky-head,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open .cso-drawer-sticky-head,
+  .cso-nav-items.cso-mobile-open .cso-drawer-sticky-head {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--cso-border);
+    background: var(--cso-surface);
+    color: var(--cso-ink);
+  }
+  .cso-drawer-brand {
+    font-weight: 800;
+    font-size: 0.95rem;
+    color: var(--cso-ink);
+  }
+  .cso-drawer-close-btn {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.5rem;
+    border: 1px solid var(--cso-border);
+    background: transparent;
+    color: var(--cso-ink);
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .cso-v466-drawer .cso-v466-acc-btn.is-active,
+  .cso-v466-drawer .is-active > .cso-v466-acc-btn,
+  .cso-v466-drawer [aria-current="page"],
+  #cso-main-navbar #cso-nav-items.cso-mobile-open .is-active > .cso-v466-link,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open a.is-active,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open a.active,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open a.on,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open a[aria-current="page"],
+  #cso-main-navbar #cso-nav-items.cso-mobile-open .ni.cso-active > .cso-nav-parent {
+    background: var(--cso-primary-soft, var(--cso-surface-subtle)) !important;
+    color: var(--cso-primary, var(--cso-brand)) !important;
+    font-weight: 700 !important;
+    border-left: 3px solid var(--cso-primary, var(--cso-brand)) !important;
+    border-radius: 0 !important;
+  }
+  .cso-v466-drawer .cso-v466-caret,
+  .cso-v466-drawer .cso-v466-fly,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open .cso-v466-caret,
+  #cso-main-navbar #cso-nav-items.cso-mobile-open .cso-nav-arrow {
+    font-size: 0.95rem !important;
+    width: 1.5rem !important;
+    height: 1.5rem !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    color: var(--cso-ink-muted) !important;
+    flex-shrink: 0 !important;
+  }
+}
