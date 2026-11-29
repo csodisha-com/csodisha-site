@@ -453,7 +453,7 @@
     box.appendChild(hubCard);
 
     // Card 3: Ops-Sentinel SW Version, 1-Click Purge Edge Cache & Animated 54-Route Health Check
-    var opsCard = section('Ops-Sentinel & 54-Route Health', 'SW: ' + (d.sw_cache_version || 'cso-candidate-cache-v478'));
+    var opsCard = section('Ops-Sentinel & 54-Route Health', 'SW: ' + (d.sw_cache_version || 'cso-candidate-cache-v479'));
     var opsBar = el('div', 'cs-filters');
     var scanBar = el('div', 'cs-scan-bar');
     scanBar.hidden = true;

@@ -39,10 +39,43 @@
       ['💼 All Jobs', '/jobs/'], ['🎓 Teaching Jobs', '/jobs/teaching/'], ['🏛️ Odisha Govt Jobs', '/jobs/odisha-govt/'],
       ['🇮🇳 Central Govt Jobs', '/jobs/central-govt/'], ['📍 District Walk-ins', '/jobs/district-walkin/'],
       ['🏢 Private Jobs', '/jobs/private/'], ['🛠️ Apprenticeships', '/jobs/apprenticeships/']] },
-    { key: 'exam-updates', full: 'Exam Updates', short: 'Exams', or: 'ପରୀକ୍ଷା ସୂଚନା', href: '/exam-updates/', icon: 'exams', menu: [
-      ['📝 All Exam Updates', '/exam-updates/'], ['📅 Exam Dates', '/exam-updates/exam-dates/'],
-      ['🪪 Admit Cards', '/exam-updates/admit-cards/'], ['🔑 Answer Keys', '/exam-updates/answer-keys/'],
-      ['🏆 Results', '/exam-updates/results/']] },
+    { key: 'utilities', full: 'Utilities', short: 'Tools', or: 'ଉପକରଣ', href: '/utilities/', icon: 'tools', menu: [
+      ['🛠️ All Citizen & Exam Utilities', '/utilities/'],
+      ['__SUB__', '🗺️ Odisha Geography, Blocks & PIN', [
+        ['🗺️ 30-District & 314-Block Atlas', '/utilities/odisha-atlas'],
+        ['📮 Odisha PIN Code Finder', '/utilities/pincode-finder'],
+        ['📐 Odisha Land Unit Converter', '/utilities/odisha-land-converter']
+      ]],
+      ['__SUB__', '🖼️ Photo, PDF, Media & Resume Studio', [
+        ['🖼️ Exam Photo & Signature Resizer', '/utilities/photo-resizer'],
+        ['🪪 Passport Photo Print Sheet', '/utilities/passport-photo-sheet'],
+        ['📄 PDF Compressor, Split & Merge', '/utilities/pdf-compressor'],
+        ['📑 Images to A4 PDF Maker', '/utilities/images-to-pdf'],
+        ['🔄 Image Format & DPI Converter', '/utilities/media-converter'],
+        ['📷 Document & Certificate Scanner', '/utilities/document-scanner'],
+        ['📝 Odisha Resume & Biodata Maker', '/utilities/resume-maker']
+      ]],
+      ['__SUB__', '🧮 Age, Marks, CGPA & Pay Calculators', [
+        ['🎂 Age-on-Cutoff Calculator', '/utilities/age-calculator'],
+        ['🎯 Negative Marking Simulator', '/utilities/negative-marking-calculator'],
+        ['🎓 CGPA to Percentage Converter', '/utilities/cgpa-percentage-converter'],
+        ['💰 Odisha ORSP Salary Calculator', '/utilities/odisha-salary-calculator'],
+        ['🏃 Police / Forest PET Checker', '/utilities/pet-physical-checker'],
+        ['⌨️ Odia Phonetic Typing & Counter', '/utilities/odia-typing-counter'],
+        ['⚡ Odisha Bill & Solar Calculator', '/utilities/electricity-solar-calculator']
+      ]],
+      ['__SUB__', '🏛️ Odisha .gov.in Portals & DBT Helper', [
+        ['🏛️ Verified .gov.in Portals Directory', '/utilities/govt-portals'],
+        ['📜 e-District Certificate Helper', '/utilities/edistrict-certificate-helper'],
+        ['🏦 DBT, NPCI & IFSC Lookup', '/utilities/dbt-ifsc-lookup'],
+        ['🆔 APAAR / ABC ID & DigiLocker Guide', '/utilities/apaar-abc-id-helper']
+      ]],
+      ['📅 Odisha Holiday & Exam Calendar (2026–27)', '/utilities/calendar'],
+      ['__SUB__', '☎️ Odisha Helplines & Citizen Checklists', [
+        ['☎️ Odisha Emergency & Citizen Helplines', '/utilities/helplines'],
+        ['✅ OPSC / OSSC / OSSSC OTR Checklist', '/utilities/otr-document-checklist']
+      ]]
+    ] },
     { key: 'careers', full: 'Careers', short: 'Careers', or: 'କ୍ୟାରିୟର', href: '/careers/', icon: 'careers', menu: [
       ['__HEAD__', 'Explore & Formats'],
       ['🧭 Career by Qualification — What Can I Be?', '/careers/by-qualification/'],
@@ -82,43 +115,10 @@
       ['__DIV__', ''],
       ['__HEAD__', 'Community Contribution'],
       ['🤝 CSO Vidya Daan — Share & Request Notes', '/study-library/share/']] },
-    { key: 'utilities', full: 'Utilities', short: 'Tools', or: 'ଉପକରଣ', href: '/utilities/', icon: 'tools', menu: [
-      ['🛠️ All Citizen & Exam Utilities', '/utilities/'],
-      ['__SUB__', '🗺️ Odisha Geography, Blocks & PIN', [
-        ['🗺️ 30-District & 314-Block Atlas', '/utilities/odisha-atlas'],
-        ['📮 Odisha PIN Code Finder', '/utilities/pincode-finder'],
-        ['📐 Odisha Land Unit Converter', '/utilities/odisha-land-converter']
-      ]],
-      ['__SUB__', '🖼️ Photo, PDF, Media & Resume Studio', [
-        ['🖼️ Exam Photo & Signature Resizer', '/utilities/photo-resizer'],
-        ['🪪 Passport Photo Print Sheet', '/utilities/passport-photo-sheet'],
-        ['📄 PDF Compressor, Split & Merge', '/utilities/pdf-compressor'],
-        ['📑 Images to A4 PDF Maker', '/utilities/images-to-pdf'],
-        ['🔄 Image Format & DPI Converter', '/utilities/media-converter'],
-        ['📷 Document & Certificate Scanner', '/utilities/document-scanner'],
-        ['📝 Odisha Resume & Biodata Maker', '/utilities/resume-maker']
-      ]],
-      ['__SUB__', '🧮 Age, Marks, CGPA & Pay Calculators', [
-        ['🎂 Age-on-Cutoff Calculator', '/utilities/age-calculator'],
-        ['🎯 Negative Marking Simulator', '/utilities/negative-marking-calculator'],
-        ['🎓 CGPA to Percentage Converter', '/utilities/cgpa-percentage-converter'],
-        ['💰 Odisha ORSP Salary Calculator', '/utilities/odisha-salary-calculator'],
-        ['🏃 Police / Forest PET Checker', '/utilities/pet-physical-checker'],
-        ['⌨️ Odia Phonetic Typing & Counter', '/utilities/odia-typing-counter'],
-        ['⚡ Odisha Bill & Solar Calculator', '/utilities/electricity-solar-calculator']
-      ]],
-      ['__SUB__', '🏛️ Odisha .gov.in Portals & DBT Helper', [
-        ['🏛️ Verified .gov.in Portals Directory', '/utilities/govt-portals'],
-        ['📜 e-District Certificate Helper', '/utilities/edistrict-certificate-helper'],
-        ['🏦 DBT, NPCI & IFSC Lookup', '/utilities/dbt-ifsc-lookup'],
-        ['🆔 APAAR / ABC ID & DigiLocker Guide', '/utilities/apaar-abc-id-helper']
-      ]],
-      ['📅 Odisha Holiday & Exam Calendar (2026–27)', '/utilities/calendar'],
-      ['__SUB__', '☎️ Odisha Helplines & Citizen Checklists', [
-        ['☎️ Odisha Emergency & Citizen Helplines', '/utilities/helplines'],
-        ['✅ OPSC / OSSC / OSSSC OTR Checklist', '/utilities/otr-document-checklist']
-      ]]
-    ] },
+    { key: 'exam-updates', full: 'Exam Updates', short: 'Exams', or: 'ପରୀକ୍ଷା ସୂଚନା', href: '/exam-updates/', icon: 'exams', menu: [
+      ['📝 All Exam Updates', '/exam-updates/'], ['📅 Exam Dates', '/exam-updates/exam-dates/'],
+      ['🪪 Admit Cards', '/exam-updates/admit-cards/'], ['🔑 Answer Keys', '/exam-updates/answer-keys/'],
+      ['🏆 Results', '/exam-updates/results/']] },
     { key: 'community', full: 'Community', short: 'Community', or: 'ସମୁଦାୟ', href: '/community/', icon: 'community', menu: [
       ['❓ Exam & Career Q&A', '/community/?channel=exam-career-qa'], ['🏛️ Odisha Schemes & Citizen Help', '/community/?channel=schemes-citizen-help'],
       ['📚 Study Groups & Peer Notes', '/community/?channel=study-groups-notes'], ['🏆 Success Stories & Mentorship', '/community/?channel=success-stories-mentorship'],
@@ -199,10 +199,12 @@
             (m[2] || []).forEach(function (subIt) {
               var sa = el('a', '', subIt[0]); sa.href = subIt[1]; sa.setAttribute('role', 'menuitem'); sm.appendChild(sa);
             });
+            sb.setAttribute('data-cso-subbtn-bound', '1');
             sb.addEventListener('click', function (ev) {
               ev.preventDefault(); ev.stopPropagation();
               var open = sw.classList.toggle('is-open');
               sb.setAttribute('aria-expanded', open ? 'true' : 'false');
+              if (open) checkFlyoutBoundary(sw);
             });
             sw.append(sb, sm);
             menu.appendChild(sw);
@@ -215,6 +217,47 @@
         a.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown') { e.preventDefault(); li.classList.add('is-open'); var f = menu.querySelector('a'); if (f) f.focus(); } });
       }
       container.appendChild(li);
+    });
+    bindFlyoutGuards(container);
+  }
+
+  function checkFlyoutBoundary(subwrap) {
+    if (!subwrap || typeof window === 'undefined') return;
+    var submenu = subwrap.querySelector(':scope > .cso-v466-submenu');
+    if (!submenu) return;
+    subwrap.classList.remove('cso-flyout--flip-left');
+    subwrap.removeAttribute('data-flyout-flip');
+    submenu.classList.remove('cso-flyout--flip-left');
+    submenu.removeAttribute('data-flyout-flip');
+    var flyoutRect = submenu.getBoundingClientRect();
+    var rightEdge = flyoutRect.width > 0 ? flyoutRect.right : (subwrap.getBoundingClientRect().right + 288);
+    if (rightEdge > window.innerWidth - 16) {
+      subwrap.classList.add('cso-flyout--flip-left');
+      subwrap.setAttribute('data-flyout-flip', 'left');
+      submenu.classList.add('cso-flyout--flip-left');
+      submenu.setAttribute('data-flyout-flip', 'left');
+    }
+  }
+
+  function bindFlyoutGuards(container) {
+    if (!container) return;
+    var wraps = container.querySelectorAll('.cso-v466-subwrap');
+    wraps.forEach(function (sw) {
+      if (sw.getAttribute('data-cso-fly-bound') === '1') return;
+      sw.setAttribute('data-cso-fly-bound', '1');
+      var trigger = function () { checkFlyoutBoundary(sw); };
+      sw.addEventListener('mouseenter', trigger);
+      sw.addEventListener('focusin', trigger);
+      var sb = sw.querySelector(':scope > .cso-v466-subbtn');
+      if (sb && sb.getAttribute('data-cso-subbtn-bound') !== '1') {
+        sb.setAttribute('data-cso-subbtn-bound', '1');
+        sb.addEventListener('click', function (ev) {
+          ev.preventDefault(); ev.stopPropagation();
+          var open = sw.classList.toggle('is-open');
+          sb.setAttribute('aria-expanded', open ? 'true' : 'false');
+          if (open) checkFlyoutBoundary(sw);
+        });
+      }
     });
   }
 
@@ -336,6 +379,8 @@
     }
     if (container && !isValidNav(container)) {
       buildDesktop(container);
+    } else if (container) {
+      bindFlyoutGuards(container);
     }
   }
 

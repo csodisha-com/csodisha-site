@@ -68,6 +68,12 @@ a.cso-hero-kpi { text-decoration: none; color: inherit; }
 .cso-v466-subbtn:hover, .cso-v466-subbtn:focus-visible, .cso-v466-subwrap.is-open > .cso-v466-subbtn { background: var(--cso-card-subtle, var(--cso-surface)); color: var(--cso-brand-primary, var(--cso-brand)); }
 .cso-v466-fly { opacity: 0.75; font-size: 0.85em; margin-left: auto; }
 .cso-v466-submenu { display: none; position: absolute; top: -6px; left: calc(100% + 4px); min-width: 280px; padding: 6px; border-radius: 12px; background: var(--cso-surface-elevated, var(--cso-surface)); border: 1px solid var(--cso-border); box-shadow: 0 12px 28px var(--cso-shadow-color, rgba(0, 0, 0, 0.16)); z-index: 620; flex-direction: column; }
+.cso-v466-subwrap.cso-flyout--flip-left > .cso-v466-submenu,
+.cso-v466-subwrap[data-flyout-flip="left"] > .cso-v466-submenu,
+.cso-v466-submenu.cso-flyout--flip-left,
+.cso-v466-submenu[data-flyout-flip="left"] { left: auto; right: calc(100% + 4px); }
+.cso-v466-subwrap.cso-flyout--flip-left > .cso-v466-subbtn .cso-v466-fly,
+.cso-v466-subwrap[data-flyout-flip="left"] > .cso-v466-subbtn .cso-v466-fly { transform: rotate(180deg); }
 .cso-v466-subwrap:hover > .cso-v466-submenu, .cso-v466-subwrap:focus-within > .cso-v466-submenu, .cso-v466-subwrap.is-open > .cso-v466-submenu { display: flex; }
 .cso-v466-mob-sub { margin: 2px 0 4px 10px; padding-left: 8px; border-left: 2px solid var(--cso-border-subtle, var(--cso-border)); display: none; flex-direction: column; }
 .cso-v466-mob-sub.is-open { display: flex; }
