@@ -405,6 +405,12 @@ function nav(){
  const w=$('#navw');
  if(!w)return;
  ensureMobileTopActions();
+ if(window.CSONavV466||$('#cso-nav-items[data-cso-nav="v466"]')){
+  csoSyncThemeUi(window.CSOTheme.getTheme());
+  syncMobileNavAuth();
+  if(window.CSONavV466&&typeof window.CSONavV466.mount==='function')window.CSONavV466.mount();
+  return;
+ }
  w.replaceChildren();
  const bar=mk('div','cso-nav-bar-container');
  const mobBtn=mk('button','cso-nav-mobile');mobBtn.type='button';mobBtn.id='cso-menu-toggle';

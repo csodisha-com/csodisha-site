@@ -207,17 +207,41 @@
     apply();
   }
 
+  function isValidNav(container) {
+    if (!container || container.getAttribute('data-cso-nav') !== 'v466') return false;
+    var kids = container.children;
+    if (kids.length !== NAV.length) return false;
+    for (var i = 0; i < NAV.length; i += 1) {
+      if (!kids[i].classList.contains('cso-v466-item') || kids[i].getAttribute('data-nav-key') !== NAV[i].key) return false;
+    }
+    return true;
+  }
+
+  function mountNav() {
+    var navw = document.getElementById('navw');
+    var container = document.getElementById('cso-nav-items');
+    if (!container && navw) {
+      container = el('div', 'cso-nav-items cso-v466-nav');
+      container.id = 'cso-nav-items';
+      navw.appendChild(container);
+    }
+    if (container && !isValidNav(container)) {
+      buildDesktop(container);
+    }
+  }
+
   function init() {
     syncOdiaLineHeight();
-    var container = document.getElementById('cso-nav-items');
-    if (container) {
-      buildDesktop(container);
+    mountNav();
+    var navw = document.getElementById('navw');
+    if (navw) {
       var pending = false;
       new MutationObserver(function () {
-        if (pending || (container.getAttribute('data-cso-nav') === 'v466' && container.querySelectorAll(':scope > .cso-v466-item').length === NAV.length && container.children.length === NAV.length)) return;
+        var c = document.getElementById('cso-nav-items');
+        if (pending || isValidNav(c)) return;
         pending = true;
-        setTimeout(function () { pending = false; buildDesktop(container); }, 30);
-      }).observe(container, { childList: true });
+        setTimeout(function () { pending = false; mountNav(); }, 20);
+      }).observe(navw, { childList: true, subtree: true });
     }
     buildMobile();
     bindShortcuts();
@@ -236,7 +260,7 @@
     document.querySelectorAll('.cso-nav-saved-pill, #cso-menu-toggle').forEach(function (n) { n.setAttribute('data-cso-v466-hidden', '1'); });
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(init, 0); });
-  else setTimeout(init, 0);
-  window.CSONavV466 = { NAV: NAV, activeKey: activeKey, focusAsk: focusAsk };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+  window.CSONavV466 = { NAV: NAV, activeKey: activeKey, focusAsk: focusAsk, mount: mountNav };
 })();

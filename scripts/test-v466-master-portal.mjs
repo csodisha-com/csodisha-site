@@ -73,12 +73,19 @@ const DELETED_WIDGET_PATTERNS = [
   'tools-quick-jump-directory.js',
 ];
 
+const EXPECTED_NAV_LABELS = ['Home', 'Jobs', 'Careers', 'Schemes & Benefits', 'Study Library', 'Utilities', 'Community', 'About'];
 for (const rel of CANON_PAGES) {
   assert.ok(exists(rel), `Missing canonical page: ${rel}`);
   const html = read(rel);
-  for (const key of CANON_NAV_KEYS) {
-    assert.ok(html.includes(`data-nav-key="${key}"`), `${rel} missing nav item ${key}`);
-  }
+  const navMatch = html.match(/<nav\b[^>]*id="cso-main-navbar"[\s\S]*?<\/nav>/i);
+  assert.ok(navMatch, `${rel} missing #cso-main-navbar`);
+  const navHtml = navMatch[0];
+  const topKeys = Array.from(navHtml.matchAll(/class="cso-v466-item"[^>]*data-nav-key="([^"]+)"/g)).map((m) => m[1]);
+  assert.deepEqual(topKeys, CANON_NAV_KEYS, `${rel} must have exact 8 top-level navbar keys in order`);
+  const topLabels = Array.from(navHtml.matchAll(/<span class="cso-n-full">([^<]+)<\/span>/g)).map((m) => m[1].replace(/&amp;/g, '&'));
+  assert.deepEqual(topLabels, EXPECTED_NAV_LABELS, `${rel} must have exact 8 top-level navbar labels in order`);
+  assert.equal(topKeys.filter((k) => k === 'jobs').length, 1, `${rel} must have zero duplicate Jobs items`);
+  assert.ok(navHtml.includes('href="/utilities/"'), `${rel} Utilities item must link to /utilities/`);
   assert.ok(html.includes('semantic-search.js'), `${rel} must preserve Ask CSOdisha (semantic-search.js)`);
   assert.ok(html.includes('cso-nav-v466.js'), `${rel} must include cso-nav-v466.js`);
   assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(html), false, `${rel} must comply with strict CSP (no inline style or on* attributes)`);
@@ -86,6 +93,8 @@ for (const rel of CANON_PAGES) {
     assert.equal(html.includes(bad), false, `${rel} must not load deleted widget ${bad}`);
   }
 }
+assert.equal(read('index.html').includes('Free CBT Mocks'), false, 'index.html must not contain Free CBT Mocks');
+assert.ok(read('index.html').includes('Student Tools') && read('index.html').includes('href="/utilities/"'), 'index.html must link 4 Student Tools to /utilities/');
 
 // Deleted widget files must not exist in assets/js/ (QR studio moved strictly to /admin/)
 for (const bad of DELETED_WIDGET_PATTERNS) {
@@ -186,8 +195,8 @@ for (const sec of ['id="aim"', 'id="creator"', 'id="editorial-policy"', 'id="pri
 // 7. SW & ops-sentinel v466 parity + zero deleted JS in sw.js + strict CSP on new JS
 const swSrc = read('sw.js');
 const sentinelSrc = read('functions/_lib/ops-sentinel.js');
-assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v466'"), 'sw.js must use cso-candidate-cache-v466');
-assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v466'"), 'ops-sentinel.js must use cso-candidate-cache-v466');
+assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v467'"), 'sw.js must use cso-candidate-cache-v467');
+assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v467'"), 'ops-sentinel.js must use cso-candidate-cache-v467');
 for (const bad of DELETED_WIDGET_PATTERNS) {
   assert.equal(swSrc.includes(bad), false, `sw.js must not precache deleted asset ${bad}`);
 }

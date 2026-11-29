@@ -985,7 +985,7 @@
   function renderHeroKpis(stats) {
     var strip = document.getElementById('cso-hero-kpis');
     if (!strip || !stats) return;
-    ['districts', 'guides', 'mocks'].forEach(function (k) {
+    ['districts', 'guides'].forEach(function (k) {
       var n = strip.querySelector('[data-kpi="' + k + '"]');
       var v = Number(stats[k]);
       if (n && isFinite(v) && v >= 0) n.textContent = v.toLocaleString('en-IN');

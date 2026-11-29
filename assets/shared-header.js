@@ -1613,6 +1613,10 @@
   function renderNav() {
     const navw = document.getElementById('navw');
     if (!navw) return;
+    if (window.CSONavV466 || navw.querySelector('#cso-nav-items[data-cso-nav="v466"]')) {
+      if (window.CSONavV466 && typeof window.CSONavV466.mount === 'function') window.CSONavV466.mount();
+      return;
+    }
     const prevItems = document.getElementById('cso-nav-items');
     const wasDrawerOpen = Boolean(prevItems && prevItems.classList.contains('cso-mobile-open'));
     const prevOpenKey = getOpenPillarKey(prevItems);
@@ -1692,6 +1696,7 @@
 
   function hydrateHeaderNavFromApi() {
     if (typeof fetch !== 'function') return;
+    if (window.CSONavV466 || document.querySelector('#cso-nav-items[data-cso-nav="v466"]')) return;
     fetch('/api/nav/config', { credentials: 'same-origin', cache: 'no-store' })
       .then(r => (r.ok ? r.json() : null))
       .then(data => {

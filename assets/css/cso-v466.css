@@ -39,10 +39,10 @@ html[lang="or"] body, body.cso-lang-or { line-height: 1.65; }
 }
 
 /* ---- Desktop 8-item navbar ---- */
-#cso-nav-items.cso-v466-nav { display: flex; align-items: stretch; justify-content: space-between; gap: 2px; width: 100%; margin: 0; padding: 0; }
-.cso-v466-item { position: relative; display: flex; align-items: stretch; flex: 1 1 auto; }
-.cso-v466-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: 1 1 auto; min-height: 44px;
-  padding-inline: clamp(8px, 1.2vw, 18px); color: var(--cso-nav-fg, var(--cso-ink)); text-decoration: none; font-weight: 600; font-size: 0.9rem;
+#cso-nav-items.cso-v466-nav { display: flex; align-items: center; justify-content: space-between; gap: clamp(2px, 0.5vw, 8px); width: 100%; margin: 0; padding: 0; }
+.cso-v466-item { position: relative; display: flex; align-items: stretch; flex: 0 1 auto; min-width: 0; }
+.cso-v466-link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px;
+  padding-inline: clamp(8px, 1vw, 14px); color: var(--cso-nav-fg, var(--cso-ink)); text-decoration: none; font-weight: 600; font-size: 0.9rem;
   white-space: nowrap; border-bottom: 3px solid transparent; background: none; border-top: 0; border-left: 0; border-right: 0; cursor: pointer; font-family: inherit; }
 .cso-v466-link:hover, .cso-v466-link:focus-visible { background: var(--cso-nav-hover-bg, var(--cso-card-subtle, var(--cso-surface))); }
 .cso-v466-item.is-active > .cso-v466-link { border-bottom-color: var(--cso-brand-accent, var(--cso-brand)); color: var(--cso-brand-primary, var(--cso-brand)); }
@@ -54,6 +54,7 @@ html[lang="or"] body, body.cso-lang-or { line-height: 1.65; }
   .cso-n-short { display: inline; }
   .cso-v466-link { font-size: 0.85rem; padding-inline: 8px; }
 }
+a.cso-hero-kpi { text-decoration: none; color: inherit; }
 .cso-v466-menu { position: absolute; top: 100%; left: 0; min-width: 260px; z-index: 60; display: none; flex-direction: column; padding: 6px;
   background: var(--cso-surface); border: 1px solid var(--cso-border); border-radius: 12px; box-shadow: var(--cso-card-shadow); }
 .cso-v466-item:last-child .cso-v466-menu, .cso-v466-item:nth-last-child(2) .cso-v466-menu { left: auto; right: 0; }
