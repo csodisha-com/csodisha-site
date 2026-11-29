@@ -430,7 +430,7 @@
   max-height: 380px;
   object-fit: contain;
   object-position: center;
-  background: var(--gp-surface-alt, var(--cso-surface-alt, #0f172a));
+  background: var(--gp-surface-alt, var(--cso-surface-alt, var(--cso-card-subtle)));
   display: block;
   border-radius: 14px;
   margin: 0;

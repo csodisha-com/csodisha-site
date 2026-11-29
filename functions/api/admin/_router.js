@@ -146,6 +146,7 @@ import { handleAdminAiProvidersApi, requireAdmin } from './ai-providers.js';
 import { handleAdminSemanticReindexApi } from './semantic-reindex.js';
 import { handleAdminGuidesApi } from './guides.js';
 import { handleAdminTrendingTopicsApi } from './trending-topics.js';
+import { handleAdminContentSyncApi } from '../../_lib/admin-full-site-sync.js';
 import {
   handleJobsDirectoryAdmin,
   handleSchemesAdmin,
@@ -265,6 +266,12 @@ async function dispatchAdminApi(request, env, ctx = null) {
       const actor = await requireRole(request, env, STAFF_ROLES);
       if (write) await rateLimit(env, `admin-ai:${actor.userId}`, 20, 600);
       return await handleAdminSemanticReindexApi(request, env, actor);
+    }
+
+    if (resource === 'content-sync') {
+      const actor = await requireRole(request, env, STAFF_ROLES);
+      if (write) await rateLimit(env, `admin-write:${actor.userId}`, 120, 300);
+      return await handleAdminContentSyncApi(request, env, actor, id, ctx);
     }
 
     if (resource === 'guides') {

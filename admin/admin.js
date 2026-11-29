@@ -172,6 +172,9 @@
   };
 
   function clearNode(node) {
+    if (node && node === dom.workspaceRoot && window.CSOAdminFullSiteSync && typeof window.CSOAdminFullSiteSync.closeExplorer === 'function') {
+      window.CSOAdminFullSiteSync.closeExplorer();
+    }
     while (node && node.firstChild) node.removeChild(node.firstChild);
     return node;
   }

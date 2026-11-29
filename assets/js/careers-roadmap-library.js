@@ -1774,13 +1774,47 @@
     };
   }
 
+  function mergeD1OverBuiltin(builtin, raw) {
+    if (!builtin) return raw;
+    var merged = Object.assign({}, builtin);
+    var textFields = [
+      'id', 'slug', 'title_en', 'title_or', 'track_slug', 'subtrack_slug', 'role_stream_slug',
+      'summary_en', 'summary_or', 'roadmap_body_en', 'roadmap_body_or',
+      'eligibility_summary', 'salary_band', 'key_exams', 'status'
+    ];
+    textFields.forEach(function (k) {
+      if (raw[k] !== undefined && raw[k] !== null && String(raw[k]).trim() !== '') {
+        merged[k] = raw[k];
+      }
+    });
+    if (raw.region_scope) {
+      var rs = String(raw.region_scope).toLowerCase().trim();
+      merged.region_scope = rs === 'odisha' ? 'odisha-state' : (rs === 'central' ? 'national-central' : (rs === 'all-india' ? 'both' : rs));
+    }
+    if (raw.career_stage && String(raw.career_stage).trim()) {
+      merged.career_stage = raw.career_stage;
+    }
+    if (Array.isArray(raw.official_links) && raw.official_links.length) {
+      merged.official_links = raw.official_links;
+    }
+    if (raw.featured !== undefined) merged.featured = raw.featured ? 1 : 0;
+    merged.is_d1_synced = true;
+    return merged;
+  }
+
   function getAllCareerRoadmaps(liveD1Items) {
     var liveList = Array.isArray(liveD1Items) ? liveD1Items : [];
+    var builtinMap = {};
+    BUILT_IN_ROADMAPS.forEach(function (b) {
+      builtinMap[String(b.slug || '').toLowerCase()] = b;
+    });
     var bySlug = {};
     var merged = [];
 
     liveList.forEach(function (raw, idx) {
-      var norm = normalizeLiveItem(raw, idx);
+      var rawKey = String((raw && raw.slug) || '').toLowerCase().trim();
+      var combined = rawKey && builtinMap[rawKey] ? mergeD1OverBuiltin(builtinMap[rawKey], raw) : raw;
+      var norm = normalizeLiveItem(combined, idx);
       if (!norm) return;
       var key = norm.slug.toLowerCase();
       if (bySlug[key]) return;

@@ -151,7 +151,7 @@ function classifyJobType(stageRaw) {
   return { type: 'job_alert', label_en: 'Job Alert', label_or: 'ଚାକିରି ବିଜ୍ଞପ୍ତି' };
 }
 
-export function buildSearchIndexRecords({ jobRows = [], guideRows = [] }) {
+export function buildSearchIndexRecords({ jobRows = [], guideRows = [], careerRows = [], schemeRows = [], studyRows = [], caRows = [] }) {
   const items = [];
   const seen = new Set();
 
@@ -218,6 +218,102 @@ export function buildSearchIndexRecords({ jobRows = [], guideRows = [] }) {
     });
   }
 
+  for (const c of (Array.isArray(careerRows) ? careerRows : [])) {
+    if (!c || !c.slug) continue;
+    if (c.status !== undefined && String(c.status).toLowerCase() !== 'published') continue;
+    const slug = String(c.slug).trim();
+    const url = `/careers/?slug=${encodeURIComponent(slug)}`;
+    if (seen.has(url)) continue;
+    seen.add(url);
+    items.push({
+      id: `career:${slug}`,
+      type: 'career_roadmap',
+      url,
+      title_en: cleanStr(c.title_en, 180),
+      title_or: cleanStr(c.title_or, 220),
+      org: cleanStr(c.track_slug || 'Career Roadmap', 80),
+      district: cleanStr(c.region_scope === 'central' ? 'All India' : 'All Odisha', 60),
+      category_label_en: 'Career Roadmap',
+      category_label_or: 'କ୍ୟାରିୟର୍ ରୋଡମ୍ୟାପ୍',
+      deadline_iso: '',
+      deadline_label: '',
+      keywords: cleanStr([c.track_slug, c.career_stage, c.salary_band, c.key_exams, c.summary_en].filter(Boolean).join(' '), 240),
+      updated_at: String(c.updated_at || '')
+    });
+  }
+
+  for (const sc of (Array.isArray(schemeRows) ? schemeRows : [])) {
+    if (!sc || !sc.slug) continue;
+    if (sc.is_published !== undefined && Number(sc.is_published) !== 1) continue;
+    const slug = String(sc.slug).trim();
+    const url = `/schemes/?slug=${encodeURIComponent(slug)}`;
+    if (seen.has(url)) continue;
+    seen.add(url);
+    items.push({
+      id: `scheme:${slug}`,
+      type: 'scheme',
+      url,
+      title_en: cleanStr(sc.title_en, 180),
+      title_or: cleanStr(sc.title_or, 220),
+      org: cleanStr(sc.department_en || sc.gov_badge || 'Govt. of Odisha', 90),
+      district: 'All 30 Odisha Districts',
+      category_label_en: 'Scheme & Scholarship',
+      category_label_or: 'ଯୋଜନା ଓ ବୃତ୍ତି',
+      deadline_iso: cleanStr(sc.last_date || '', 24),
+      deadline_label: sc.last_date ? 'Last Date' : '',
+      keywords: cleanStr([sc.gov_badge, sc.benefit_amount_summary, sc.target_beneficiaries, sc.summary_en].filter(Boolean).join(' '), 240),
+      updated_at: String(sc.updated_at || '')
+    });
+  }
+
+  for (const st of (Array.isArray(studyRows) ? studyRows : [])) {
+    if (!st || !st.slug) continue;
+    if (st.is_published !== undefined && Number(st.is_published) !== 1) continue;
+    const slug = String(st.slug).trim();
+    const url = `/study-library/?slug=${encodeURIComponent(slug)}`;
+    if (seen.has(url)) continue;
+    seen.add(url);
+    items.push({
+      id: `study:${slug}`,
+      type: 'study_module',
+      url,
+      title_en: cleanStr(st.title_en, 180),
+      title_or: cleanStr(st.title_or, 220),
+      org: cleanStr(st.exam_board_tag || 'Study Library', 80),
+      district: 'All Odisha & National',
+      category_label_en: cleanStr(st.resource_type_badge || 'Study Notes', 40),
+      category_label_or: 'ଅଧ୍ୟୟନ ସାମଗ୍ରୀ',
+      deadline_iso: '',
+      deadline_label: '',
+      keywords: cleanStr([st.paper_code, st.exam_board_tag, st.resource_type_badge, st.summary_en].filter(Boolean).join(' '), 240),
+      updated_at: String(st.updated_at || '')
+    });
+  }
+
+  for (const ca of (Array.isArray(caRows) ? caRows : [])) {
+    if (!ca || (!ca.slug && !ca.id)) continue;
+    if (ca.is_published !== undefined && Number(ca.is_published) !== 1) continue;
+    const slug = String(ca.slug || ca.id).trim();
+    const url = `/current-affairs/#${encodeURIComponent(slug)}`;
+    if (seen.has(url)) continue;
+    seen.add(url);
+    items.push({
+      id: `ca:${slug}`,
+      type: 'current_affairs',
+      url: '/current-affairs/',
+      title_en: cleanStr(ca.title_en, 180),
+      title_or: cleanStr(ca.title_or, 220),
+      org: cleanStr(ca.category || 'Current Affairs', 80),
+      district: 'All Odisha',
+      category_label_en: 'Current Affairs',
+      category_label_or: 'ସାମ୍ପ୍ରତିକ ଘଟଣାବଳୀ',
+      deadline_iso: cleanStr(ca.capsule_date || '', 24),
+      deadline_label: ca.capsule_date ? 'Bulletin' : '',
+      keywords: cleanStr([ca.category, ca.summary_en].filter(Boolean).join(' '), 220),
+      updated_at: String(ca.capsule_date || ca.created_at || '')
+    });
+  }
+
   for (const h of CORE_SEARCH_HUBS) {
     if (seen.has(h.url)) continue;
     seen.add(h.url);
@@ -244,9 +340,13 @@ export function buildSearchIndexRecords({ jobRows = [], guideRows = [] }) {
 export async function handlePublicSearchIndexApi(request, env) {
   let jobRows = [];
   let guideRows = [];
+  let careerRows = [];
+  let schemeRows = [];
+  let studyRows = [];
+  let caRows = [];
 
   if (env && env.DB) {
-    const [jobsRes, guidesRes] = await Promise.all([
+    const [jobsRes, guidesRes, careersRes, schemesRes, studyRes, caRes] = await Promise.all([
       env.DB.prepare(
         `SELECT slug, title_en, title_or, summary_en, organisation_en, organisation_or,
                 advt_number, sector_badge, location_district, qualification_level,
@@ -255,21 +355,53 @@ export async function handlePublicSearchIndexApi(request, env) {
          FROM job_articles
          WHERE is_published = 1
          ORDER BY updated_at DESC
-         LIMIT 250`
+         LIMIT 200`
       ).all().catch(() => ({ results: [] })),
       env.DB.prepare(
         `SELECT slug, category, title_en, title_or, summary_en, tags, scope, is_exam, status, created_at, updated_at
          FROM informative_guides
          WHERE status = 'published'
          ORDER BY updated_at DESC
-         LIMIT 250`
+         LIMIT 200`
+      ).all().catch(() => ({ results: [] })),
+      env.DB.prepare(
+        `SELECT slug, title_en, title_or, summary_en, track_slug, region_scope, career_stage, salary_band, key_exams, status, updated_at
+         FROM careers_articles
+         WHERE status = 'published'
+         ORDER BY featured DESC, updated_at DESC
+         LIMIT 100`
+      ).all().catch(() => ({ results: [] })),
+      env.DB.prepare(
+        `SELECT slug, title_en, title_or, summary_en, gov_badge, department_en, benefit_amount_summary, target_beneficiaries, last_date, is_published, updated_at
+         FROM scheme_articles
+         WHERE is_published = 1
+         ORDER BY updated_at DESC
+         LIMIT 100`
+      ).all().catch(() => ({ results: [] })),
+      env.DB.prepare(
+        `SELECT slug, title_en, title_or, summary_en, resource_type_badge, exam_board_tag, paper_code, is_published, updated_at
+         FROM study_articles
+         WHERE is_published = 1
+         ORDER BY updated_at DESC
+         LIMIT 100`
+      ).all().catch(() => ({ results: [] })),
+      env.DB.prepare(
+        `SELECT id, slug, capsule_date, category, title_en, title_or, summary_en, is_published, created_at
+         FROM cso_current_affairs
+         WHERE is_published = 1
+         ORDER BY capsule_date DESC
+         LIMIT 60`
       ).all().catch(() => ({ results: [] }))
     ]);
     jobRows = (jobsRes && jobsRes.results) || [];
     guideRows = (guidesRes && guidesRes.results) || [];
+    careerRows = (careersRes && careersRes.results) || [];
+    schemeRows = (schemesRes && schemesRes.results) || [];
+    studyRows = (studyRes && studyRes.results) || [];
+    caRows = (caRes && caRes.results) || [];
   }
 
-  const items = buildSearchIndexRecords({ jobRows, guideRows });
+  const items = buildSearchIndexRecords({ jobRows, guideRows, careerRows, schemeRows, studyRows, caRows });
   const payload = {
     ok: true,
     version: 'v396',
