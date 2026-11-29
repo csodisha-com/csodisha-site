@@ -8,9 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const V = '20261129v481';
+const V = '20261129v482';
 const header = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-header.part'), 'utf8');
-const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v481');
+const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v482');
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
@@ -651,3 +651,325 @@ ${navPills}
     }
   }));
 }
+
+// ---------------- v482 About, Trust, Editorial & Statutory Compliance Desk (about/index.html + 6 flat .html pages) ----------------
+const ABOUT_V482_NAV = [
+  { key: 'about', rel: 'about/index.html', href: '/about/', label: '🏛️ About CSO' },
+  { key: 'editorial-policy', rel: 'about/editorial-policy.html', href: '/about/editorial-policy', label: '✅ Editorial Policy' },
+  { key: 'disclaimer', rel: 'about/disclaimer.html', href: '/about/disclaimer', label: '🛡️ Disclaimer & URL Checker' },
+  { key: 'privacy-policy', rel: 'about/privacy-policy.html', href: '/about/privacy-policy', label: '🔒 Privacy & DPDP' },
+  { key: 'terms', rel: 'about/terms.html', href: '/about/terms', label: '📄 Terms & IT Rules' },
+  { key: 'contact', rel: 'about/contact.html', href: '/about/contact', label: '✉️ Contact & Grievance' },
+  { key: 'advertise', rel: 'about/advertise.html', href: '/about/advertise', label: '🤝 Advertise & Partnerships' }
+];
+
+function aboutShell(activeKey, h1, badge, bodyHtml) {
+  const pills = ABOUT_V482_NAV.map((n) => {
+    const act = n.key === activeKey;
+    return `      <a class="jv-cat${act ? ' is-active' : ''}" href="${n.href}"${act ? ' aria-current="page"' : ''}>${esc(n.label)}</a>`;
+  }).join('\n');
+  return `<div id="about-v482-shell" class="cso-jobs-shell">
+<main id="main-content" class="cso-v466-main">
+  <section class="jv-root ab-root" aria-label="${esc(h1)}">
+    <div class="jv-row1">
+      <div class="jv-row1-head"><h1 class="jv-h1">${esc(h1)}</h1><span class="jv-count-pill">${esc(badge)}</span></div>
+      <div id="csoAskBarSlot" class="jv-row1-ask" data-ask-compact="1"></div>
+    </div>
+    <nav class="ab-subnav" aria-label="About, Trust and Statutory Compliance sections">
+${pills}
+    </nav>
+${bodyHtml}
+  </section>
+</main>
+</div>`;
+}
+
+// 1. about/index.html
+write('about/index.html', page({
+  title: 'About Common Sense Odisha — Independent Public-Interest Charter & Live Transparency | CS Odisha',
+  desc: 'Common Sense Odisha (csodisha.com) is an independent, non-government bilingual (EN / ଓଡ଼ିଆ) public-interest portal for Odisha jobs, exam updates, welfare schemes, school/competitive study library and free on-device utilities.',
+  canonical: 'https://csodisha.com/about/',
+  bodyAttrs: 'class="cso-portal-page" data-cso-portal="about" data-about-page="about"',
+  css: ['/assets/css/about-v482.css'],
+  scripts: ['/assets/js/about-v482.js'],
+  main: aboutShell('about', 'About Common Sense Odisha', 'Independent · Bilingual EN / ଓଡ଼ିଆ', `
+    <section aria-label="Live Platform Transparency Stats">
+      <div id="cso-about-stats-host" class="ab-stats-grid" aria-live="polite">
+        <div class="ab-stat"><span class="ab-stat__val">…</span><span class="ab-stat__lbl">Verified Live Jobs</span></div>
+        <div class="ab-stat"><span class="ab-stat__val">…</span><span class="ab-stat__lbl">Welfare Scheme Guides</span></div>
+        <div class="ab-stat"><span class="ab-stat__val">…</span><span class="ab-stat__lbl">Exam Updates</span></div>
+        <div class="ab-stat"><span class="ab-stat__val">24</span><span class="ab-stat__lbl">On-Device Utilities</span></div>
+        <div class="ab-stat"><span class="ab-stat__val">30 / 314</span><span class="ab-stat__lbl">Odisha Districts / Blocks</span></div>
+        <div class="ab-stat"><span class="ab-stat__val">…</span><span class="ab-stat__lbl">Resolved Corrections</span></div>
+      </div>
+    </section>
+    <div class="ab-grid--2">
+      <article id="aim" class="ab-card ab-card--accent">
+        <h2>🏛️ Independent Public-Interest Charter</h2>
+        <p><strong>Common Sense Odisha (csodisha.com)</strong> is an independent, open-access public information portal serving students, job aspirants, parents, farmers and citizens across all <strong>30 districts and 314 blocks of Odisha</strong>.</p>
+        <p>We simplify official government recruitment notifications, exam schedules, state &amp; central welfare schemes, SCERT/BSE/CHSE/NCERT school study resources and everyday citizen calculators in clear <strong>English and ଓଡ଼ିଆ</strong>—without paywalls, misleading download buttons, or invasive tracking.</p>
+      </article>
+      <article id="creator" class="ab-card">
+        <h2>👤 Founder &amp; Editorial Independence</h2>
+        <p>Built and maintained independently from Odisha with a strict public-first architecture: zero third-party ad-tech trackers, 100% client-side on-device PDF/photo utilities, and direct linking to primary <code>.gov.in</code> and <code>.nic.in</code> official gazettes.</p>
+        <p>CSOdisha is <strong>not</strong> affiliated with the Government of Odisha, OPSC, OSSC, OSSSC, or any central ministry. All official applications and fee payments happen strictly on government portals.</p>
+      </article>
+    </div>
+    <div class="ab-grid--3">
+      <article id="editorial-policy" class="ab-card">
+        <h3>✅ Editorial &amp; Verification Policy</h3>
+        <p>Every job, exam notice and scheme guide undergoes 3-step primary <code>.gov.in</code> / <code>.nic.in</code> gazette verification and bilingual review.</p>
+        <a class="jv-btn" href="/about/editorial-policy">Read Editorial Policy →</a>
+      </article>
+      <article id="privacy" class="ab-card">
+        <h3>🔒 Privacy, DPDP 2025 &amp; Local Storage</h3>
+        <p>Full India DPDP Act 2023 &amp; DPDP Rules 2025 disclosure, zero-upload utility guarantee, and a live browser storage inspector.</p>
+        <a class="jv-btn" href="/about/privacy-policy">Open Privacy &amp; Storage Inspector →</a>
+      </article>
+      <article id="terms" class="ab-card">
+        <h3>📄 Terms, Disclaimer &amp; Anti-Scam Check</h3>
+        <p>IT Rules 2021 (amended Feb 2026) compliance, non-govt disclaimer and an instant official <code>.gov.in</code> URL authenticity checker.</p>
+        <div class="ab-actions">
+          <a class="jv-btn" href="/about/disclaimer">URL Checker →</a>
+          <a class="jv-btn" href="/about/terms">Terms →</a>
+        </div>
+      </article>
+    </div>
+    <article id="contact" class="ab-card ab-card--accent">
+      <h2>✉️ Grievance Officer, Corrections &amp; Institutional Partnerships</h2>
+      <p>Report an outdated date or broken link via our Citizen Corrections Desk, file a DPDP/IT Rules grievance with guaranteed 24-hour acknowledgment &amp; 15-day resolution SLA, or explore ethical institutional partnerships.</p>
+      <div class="ab-actions">
+        <a class="jv-btn jv-btn--primary" href="/about/contact">Open Contact &amp; Grievance Desk →</a>
+        <a class="jv-btn" href="/community/report-correction">Report Outdated Date / Broken Link</a>
+        <a class="jv-btn" href="/about/advertise">Advertise &amp; Partnerships</a>
+      </div>
+    </article>`),
+  jsonLd: {
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'Organization', name: 'Common Sense Odisha', alternateName: 'CSOdisha', url: 'https://csodisha.com', logo: 'https://csodisha.com/assets/img/cso-logo-96.webp', email: 'contact@csodisha.com', sameAs: ['https://t.me/csodisha', 'https://x.com/csodisha', 'https://www.youtube.com/@CSOdisha', 'https://www.instagram.com/csodisha.official/'] },
+      { '@type': 'AboutPage', name: 'About Common Sense Odisha', url: 'https://csodisha.com/about/', description: 'Independent bilingual public-interest portal for Odisha jobs, schemes, study library and citizen utilities.' }
+    ]
+  }
+}));
+
+// 2. about/editorial-policy.html
+write('about/editorial-policy.html', page({
+  title: 'Editorial Policy & 3-Step Fact-Checking Workflow | About | Common Sense Odisha',
+  desc: 'How Common Sense Odisha verifies Odisha government jobs, exam notices, welfare schemes and study notes against primary .gov.in and .nic.in notifications with EN / ଓଡ଼ିଆ review and rapid correction SLAs.',
+  canonical: 'https://csodisha.com/about/editorial-policy',
+  bodyAttrs: 'class="cso-portal-page" data-cso-portal="about" data-about-page="editorial-policy"',
+  css: ['/assets/css/about-v482.css'],
+  scripts: ['/assets/js/about-v482.js'],
+  main: aboutShell('editorial-policy', 'Editorial Policy & Fact-Checking', '3-Step Gazette Verification', `
+    <div class="ab-grid--3">
+      <article class="ab-card ab-card--accent">
+        <h2>Step 1 · Primary .gov.in Source</h2>
+        <p>No recruitment, exam date, admit card, result, or welfare scheme is published from unverified social forwards. Editors retrieve the primary PDF or gazette directly from <code>odisha.gov.in</code>, <code>opsc.gov.in</code>, <code>ossc.gov.in</code>, <code>osssc.gov.in</code>, <code>bseodisha.ac.in</code>, <code>chseodisha.nic.in</code>, or central ministry portals.</p>
+      </article>
+      <article class="ab-card ab-card--accent">
+        <h2>Step 2 · Structured Data Cross-Check</h2>
+        <p>Advertisement numbers, vacancy tables, age cutoff dates, category relaxations (UR/SEBC/SC/ST/Women/PwBD), income ceilings and closing timestamps are checked line-by-line against the official PDF before going live.</p>
+      </article>
+      <article class="ab-card ab-card--accent">
+        <h2>Step 3 · Bilingual EN / ଓଡ଼ିଆ Review</h2>
+        <p>Key headings, eligibility rules, and citizen checklists are reviewed in both English and natural Odia (ଓଡ଼ିଆ) so rural and Odia-medium students understand exact requirements without ambiguity.</p>
+      </article>
+    </div>
+    <article class="ab-card">
+      <h2>Corrigendum &amp; Correction Turnaround SLAs</h2>
+      <ul class="ab-list">
+        <li><strong>Urgent Deadline / Date Extensions:</strong> Updated within <strong>6 hours</strong> of official commission corrigendum notice, with a visible Corrigendum Banner on the article page.</li>
+        <li><strong>Broken PDF / Portal Links:</strong> Triaged and repaired within <strong>24 hours</strong> via the Citizen Corrections Inbox (<code>CSO-R*</code> ticket tracking).</li>
+        <li><strong>Community Study Notes (CSO Vidya Daan):</strong> Every uploaded PDF is scanned for valid <code>%PDF-</code> magic bytes, checked for copyright compliance, and manually reviewed before public publication.</li>
+        <li><strong>Archival Integrity:</strong> Expired recruitments remain transparently labeled <em>Closed / Archived</em> for future reference and PYQ preparation—never disguised as active openings.</li>
+      </ul>
+      <div class="ab-actions">
+        <a class="jv-btn jv-btn--primary" href="/community/report-correction">🚩 Report a Correction / Dead Link →</a>
+        <a class="jv-btn" href="/about/disclaimer">Official Sources &amp; Anti-Scam Checker</a>
+      </div>
+    </article>`),
+  jsonLd: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Editorial Policy & Fact-Checking — Common Sense Odisha', url: 'https://csodisha.com/about/editorial-policy' }
+}));
+
+// 3. about/disclaimer.html
+write('about/disclaimer.html', page({
+  title: 'Official Sources, Non-Govt Disclaimer & .gov.in URL Authenticity Checker | Common Sense Odisha',
+  desc: 'Common Sense Odisha is an independent non-government portal. Use our instant client-side Official .gov.in / .nic.in URL Authenticity Checker to verify recruitment and scholarship links against lookalike scams.',
+  canonical: 'https://csodisha.com/about/disclaimer',
+  bodyAttrs: 'class="cso-portal-page" data-cso-portal="about" data-about-page="disclaimer"',
+  css: ['/assets/css/about-v482.css'],
+  scripts: ['/assets/js/about-v482.js'],
+  main: aboutShell('disclaimer', 'Official Sources & Anti-Scam Disclaimer', 'Non-Government Portal', `
+    <article class="ab-card ab-card--warn">
+      <h2>⚠️ Non-Government Independent Portal Notice</h2>
+      <p><strong>Common Sense Odisha (csodisha.com) is NOT a government website</strong> and is not affiliated with, endorsed by, or operated on behalf of the Government of Odisha, Government of India, OPSC, OSSC, OSSSC, BSE Odisha, CHSE Odisha, or any public recruitment board.</p>
+      <p>All summaries, eligibility calculators, salary estimates and bilingual translations are provided strictly for public-interest informational convenience. In the event of any discrepancy, the <strong>official gazette notification published on the respective .gov.in / .nic.in portal shall prevail</strong>.</p>
+    </article>
+    <section class="ab-card ab-card--accent" aria-label="Official .gov.in and .nic.in URL Authenticity Checker">
+      <h2>🛡️ Official .gov.in / .nic.in URL Authenticity Checker (100% On-Device)</h2>
+      <p>Received a recruitment, Subhadra Yojana, scholarship, or admit-card link on WhatsApp or Telegram? Paste the URL below to verify whether the hostname belongs to a genuine Indian government domain (<code>.gov.in</code>, <code>.nic.in</code>, <code>.ac.in</code>, <code>.org.in</code>) or a risky lookalike scam site.</p>
+      <div id="cso-url-checker-host" class="ab-grid"></div>
+    </section>
+    <article class="ab-card">
+      <h2>Anti-Scam Safety Rules for Odisha Citizens &amp; Aspirants</h2>
+      <ul class="ab-list">
+        <li>CSOdisha <strong>never</strong> charges application fees, sells leaked question papers, asks for Aadhaar OTPs, or promises guaranteed selection.</li>
+        <li>Always verify the browser address bar ends with <code>.gov.in</code> or <code>.nic.in</code> before making UPI/NetBanking exam fee payments.</li>
+        <li>Report recruitment fraud or cyber impersonation immediately on India's National Cyber Crime Helpline <strong>1930</strong> or <code>cybercrime.gov.in</code>.</li>
+      </ul>
+    </article>`),
+  jsonLd: { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Official .gov.in / .nic.in URL Authenticity Checker — Common Sense Odisha', url: 'https://csodisha.com/about/disclaimer', applicationCategory: 'SecurityApplication', operatingSystem: 'Any' }
+}));
+
+// 4. about/privacy-policy.html
+write('about/privacy-policy.html', page({
+  title: 'Privacy Policy, DPDP Rules 2025 & Browser Storage Inspector | Common Sense Odisha',
+  desc: 'Digital Personal Data Protection Act 2023 & DPDP Rules 2025 (G.S.R. 846(E)) compliant privacy notice, zero-upload on-device utility guarantee, and live localStorage/sessionStorage inspector.',
+  canonical: 'https://csodisha.com/about/privacy-policy',
+  bodyAttrs: 'class="cso-portal-page" data-cso-portal="about" data-about-page="privacy-policy"',
+  css: ['/assets/css/about-v482.css'],
+  scripts: ['/assets/js/about-v482.js'],
+  main: aboutShell('privacy-policy', 'Privacy, DPDP & Browser Storage Policy', 'DPDP Act 2023 · Rules 2025', `
+    <article class="ab-card ab-card--accent">
+      <h2>🔒 Digital Personal Data Protection Act, 2023 &amp; DPDP Rules, 2025 (G.S.R. 846(E))</h2>
+      <p>Common Sense Odisha is engineered for <strong>data minimization by default</strong>. You can browse every job, exam update, welfare scheme, school/competitive PDF, and run all 24 citizen utilities without creating an account.</p>
+      <div class="ab-table-wrap">
+        <table class="ab-table">
+          <thead><tr><th>DPDP Statutory Milestone</th><th>Effective Timeline</th><th>CSOdisha Compliance Posture</th></tr></thead>
+          <tbody>
+            <tr><td>Data Protection Board of India Constitution</td><td>November 2025</td><td>Published Grievance &amp; Privacy Contact Desk (<code>/about/contact</code>)</td></tr>
+            <tr><td>Consent Manager Framework &amp; Registration</td><td>November 2026</td><td>Itemized standalone consent checkboxes (<code>DPDP-2025-v1</code>) with auditable timestamps</td></tr>
+            <tr><td>Full Data Fiduciary Obligations &amp; Penalties</td><td>May 2027</td><td>Already implemented ahead of schedule: instant self-service erasure (<code>DELETE /api/public/community/erasure</code>), 365-day retention cap &amp; PII scrubbing</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </article>
+    <div class="ab-grid--2">
+      <article class="ab-card">
+        <h3>Key Statutory Protections Implemented</h3>
+        <ul class="ab-list">
+          <li><strong>Rule 3 (Itemized Notice):</strong> Every optional form (Community Join, Grievance Desk) displays exact fields collected, specific purpose, and retention duration before consent.</li>
+          <li><strong>Rule 8 (Purpose Limitation &amp; Erasure):</strong> Optional community roster data is retained for max 365 days and can be permanently erased immediately via your browser token on <a href="/community/join">/community/join</a>.</li>
+          <li><strong>Rule 9 (Privacy Contact):</strong> Reach our Privacy &amp; Grievance Officer directly via <a href="/about/contact">/about/contact</a> or <code>contact@csodisha.com</code>.</li>
+          <li><strong>Rules 10–12 (Minors &amp; Guardians):</strong> CSO School Desk (Nursery–12) requires zero login, zero behavioral profiling, and zero targeted advertising for students under 18.</li>
+        </ul>
+      </article>
+      <article class="ab-card">
+        <h3>🛡️ Zero-Upload On-Device Utilities Guarantee</h3>
+        <p>All 24 tools under <code>/utilities/*</code>—including the Exam Photo &amp; Signature Resizer, Passport Photo Sheet, PDF Compressor, Document Scanner, Resume Maker, Age Calculator and Salary Calculator—run <strong>100% inside your own browser memory</strong>.</p>
+        <p>Your passport photos, signatures, mark sheets, certificates and resumes are <strong>never uploaded to CSOdisha servers</strong>.</p>
+      </article>
+    </div>
+    <section class="ab-card" aria-label="Live Local Browser Storage Inspector">
+      <h2>🔍 Live localStorage &amp; sessionStorage Inspector</h2>
+      <p>Inspect every preference key (theme, language, Study Pack checklist, zero-login ticket IDs) currently stored on your device by <code>csodisha.com</code>, or wipe everything in one click.</p>
+      <div id="cso-storage-inspector-host" class="ab-grid"></div>
+    </section>`),
+  jsonLd: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Privacy, DPDP & Browser Storage Policy — Common Sense Odisha', url: 'https://csodisha.com/about/privacy-policy' }
+}));
+
+// 5. about/terms.html
+write('about/terms.html', page({
+  title: 'Terms of Use & IT (Intermediary Guidelines) Rules 2021 | Common Sense Odisha',
+  desc: 'Terms of Use, IT Act 2000 & IT (Intermediary Guidelines and Digital Media Ethics Code) Rules 2021 (as amended Feb 2026) Rule 3(1)(b) user conduct rules, fair-usage limits and intellectual property terms.',
+  canonical: 'https://csodisha.com/about/terms',
+  bodyAttrs: 'class="cso-portal-page" data-cso-portal="about" data-about-page="terms"',
+  css: ['/assets/css/about-v482.css'],
+  scripts: ['/assets/js/about-v482.js'],
+  main: aboutShell('terms', 'Terms of Use & Intermediary Rules', 'IT Act 2000 · IT Rules 2021 (Feb 2026)', `
+    <article class="ab-card ab-card--accent">
+      <h2>📄 Statutory Intermediary Notice (IT Act, 2000 &amp; IT Rules, 2021 as amended Feb 2026)</h2>
+      <p>By accessing <strong>Common Sense Odisha (csodisha.com)</strong> or submitting content to the Community Forum (<code>/community/*</code>) or CSO Vidya Daan (<code>/study-library/share/</code>), you agree to abide by these Terms of Use and Rule 3(1)(b) of the Information Technology (Intermediary Guidelines and Digital Media Ethics Code) Rules, 2021.</p>
+    </article>
+    <article class="ab-card">
+      <h2>Rule 3(1)(b) Prohibited User Content</h2>
+      <p>Users shall not host, display, upload, modify, publish, transmit, store, update, or share any information that:</p>
+      <ul class="ab-list">
+        <li>Belongs to another person without authorization, or infringes copyright, trademark, or proprietary publisher textbooks/paid coaching PDFs.</li>
+        <li>Is defamatory, obscene, pornographic, invasive of another's privacy (including posting phone numbers, Aadhaar, roll numbers, or admit-card PII), insulting, or promotes enmity or harassment.</li>
+        <li>Is patently false, fabricated recruitment news, synthetic/deepfake exam notices, or phishing links impersonating government departments.</li>
+        <li>Contains software viruses, malicious scripts, automated scraping floods, or attempts to bypass security/rate-limit controls.</li>
+        <li>Threatens the unity, integrity, defence, security or sovereignty of India, or violates any applicable Indian law.</li>
+      </ul>
+    </article>
+    <div class="ab-grid--2">
+      <article class="ab-card">
+        <h3>Fair-Usage &amp; Automated Access Limits</h3>
+        <p>Public APIs and community submission endpoints enforce automated IP-hash rate limits to protect service availability for students on mobile networks. Commercial bulk scraping or republishing our bilingual summaries without attribution is prohibited.</p>
+      </article>
+      <article class="ab-card">
+        <h3>Intellectual Property &amp; Attribution</h3>
+        <p>Original government notifications, gazettes and official syllabi remain the public property of their respective Government departments. CSOdisha's original bilingual guides, structured calculators and UI assets are protected under Indian copyright law; non-commercial student sharing with a link back to <code>csodisha.com</code> is welcomed.</p>
+      </article>
+    </div>`),
+  jsonLd: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Terms of Use & Intermediary Rules — Common Sense Odisha', url: 'https://csodisha.com/about/terms' }
+}));
+
+// 6. about/contact.html
+write('about/contact.html', page({
+  title: 'Contact & Statutory Grievance Officer Desk (CSO-G*) | Common Sense Odisha',
+  desc: 'IT Rules 2021 Rule 3(2) & DPDP Rules 2025 Rule 9/14 Grievance Officer contact desk with 24-hour acknowledgment SLA, 15-day resolution SLA, and zero-login CSO-G* ticket tracking.',
+  canonical: 'https://csodisha.com/about/contact',
+  bodyAttrs: 'class="cso-portal-page" data-cso-portal="about" data-about-page="contact"',
+  css: ['/assets/css/about-v482.css'],
+  scripts: ['/assets/js/about-v482.js'],
+  main: aboutShell('contact', 'Contact & Grievance Officer Desk', '24h Ack · 15-Day Statutory SLA', `
+    <article class="ab-card ab-card--accent">
+      <h2>⚖️ Statutory Grievance &amp; Privacy Officer (IT Rules 2021 Rule 3(2) · DPDP Rules 2025 Rule 9/14)</h2>
+      <div class="ab-kv-list">
+        <div class="ab-kv-row"><strong>Designation</strong><span>Grievance &amp; Privacy Compliance Officer, Common Sense Odisha</span></div>
+        <div class="ab-kv-row"><strong>Official Email</strong><span><a href="mailto:contact@csodisha.com">contact@csodisha.com</a></span></div>
+        <div class="ab-kv-row"><strong>Jurisdiction</strong><span>Odisha, India (Digital Public-Interest Portal)</span></div>
+        <div class="ab-kv-row"><strong>Acknowledgment SLA</strong><span>Within <strong>24 hours</strong> (instant automated <code>CSO-G*</code> ticket acknowledgment)</span></div>
+        <div class="ab-kv-row"><strong>Resolution SLA</strong><span>Within <strong>15 days</strong> from receipt (expedited 24–72 hours for urgent IT Rules takedowns)</span></div>
+        <div class="ab-kv-row"><strong>Statutory Escalation</strong><span>Unresolved IT Rules appeals may be escalated to the <strong>Grievance Appellate Committee (gac.gov.in)</strong>; personal data grievances may be escalated to the <strong>Data Protection Board of India</strong> under the DPDP Act, 2023.</span></div>
+      </div>
+    </article>
+    <section class="ab-card" aria-label="Submit Contact or Grievance Ticket">
+      <h2>✉️ Submit an Enquiry, Editorial Request or Statutory Grievance</h2>
+      <div id="cso-grievance-form-host"></div>
+    </section>
+    <section class="ab-card" aria-label="Zero-Login CSO-G Ticket Status Tracker">
+      <h2>🎫 Zero-Login Grievance &amp; Contact Ticket Status Tracker (<code>CSO-G*</code>)</h2>
+      <p>Track acknowledgment, SLA countdown and official Grievance Officer response directly without creating an account.</p>
+      <div id="cso-grievance-tracker-host" class="ab-grid"></div>
+    </section>`),
+  jsonLd: { '@context': 'https://schema.org', '@type': 'ContactPage', name: 'Contact & Grievance Officer Desk — Common Sense Odisha', url: 'https://csodisha.com/about/contact' }
+}));
+
+// 7. about/advertise.html
+write('about/advertise.html', page({
+  title: 'Advertise & Institutional Partnerships (CCPA Dark Patterns Compliant) | Common Sense Odisha',
+  desc: 'Ethical educational & institutional sponsorship policy strictly compliant with India Consumer Protection Act 2019 & CCPA Dark Patterns Guidelines 2023.',
+  canonical: 'https://csodisha.com/about/advertise',
+  bodyAttrs: 'class="cso-portal-page" data-cso-portal="about" data-about-page="advertise"',
+  css: ['/assets/css/about-v482.css'],
+  scripts: ['/assets/js/about-v482.js'],
+  main: aboutShell('advertise', 'Advertise & Institutional Partnerships', 'CCPA Dark-Patterns Free', `
+    <article class="ab-card ab-card--accent">
+      <h2>🛡️ Consumer Protection Act, 2019 &amp; CCPA Dark Patterns Guidelines, 2023 Compliance</h2>
+      <p>Every sponsorship or educational partnership on Common Sense Odisha must protect student trust. We enforce a <strong>zero dark-patterns policy</strong> under the Central Consumer Protection Authority (CCPA) Guidelines for Prevention and Regulation of Dark Patterns, 2023:</p>
+      <ul class="ab-list">
+        <li><strong>Zero Fake "Download / Apply Now" Buttons:</strong> Ads are strictly prohibited from mimicking government PDF download links, admit-card buttons, or official portal alerts.</li>
+        <li><strong>Clear "Sponsored" Labeling:</strong> All partner placements carry an unmistakable visual <code>Sponsored</code> disclosure and never alter our editorial ranking of jobs or schemes.</li>
+        <li><strong>No False Urgency or Misleading Claims:</strong> Fake countdown timers, "100% Guaranteed Govt Job" claims, predatory loan apps, betting/gaming promotions, and unverified coaching guarantees are strictly rejected.</li>
+        <li><strong>Zero Behavioral Tracking Scripts:</strong> Partner banners are self-hosted and CSP-compliant—no third-party retargeting pixels or student data harvesting.</li>
+      </ul>
+    </article>
+    <div class="ab-grid--2">
+      <article class="ab-card">
+        <h3>Who Can Partner With CSOdisha?</h3>
+        <ul class="ab-list">
+          <li>Recognized Odisha &amp; Indian universities, autonomous colleges, ITI/Polytechnic institutes and UGC/AICTE-approved scholarship programs.</li>
+          <li>Public-interest civic foundations, non-profit exam mentorship collectives, Odia book publishers and verified skill-development missions.</li>
+        </ul>
+      </article>
+      <article class="ab-card">
+        <h3>Start a Partnership Conversation</h3>
+        <p>Share your institution details, official registration/affiliation proof and proposed campaign dates via our transparent Partnership Desk.</p>
+        <a class="jv-btn jv-btn--primary" href="/about/contact?category=partnership">🤝 Submit Partnership Proposal →</a>
+      </article>
+    </div>`),
+  jsonLd: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Advertise & Institutional Partnerships — Common Sense Odisha', url: 'https://csodisha.com/about/advertise' }
+}));

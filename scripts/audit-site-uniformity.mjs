@@ -42,6 +42,10 @@ if (!canonicalNavNorm) {
     if (commSeg.includes('cso-v466-submenu') || commSeg.includes('cso-v466-subwrap') || commSeg.includes('cso-v466-fly')) {
       errors.push('index.html: Community dropdown must be a pure single-level vertical menu with zero slide-right flyouts (v480)');
     }
+    const aboutSeg = canonicalNavNorm.slice(aIdx);
+    if (aboutSeg.includes('cso-v466-submenu') || aboutSeg.includes('cso-v466-subwrap') || aboutSeg.includes('cso-v466-fly')) {
+      errors.push('index.html: About dropdown must be a pure single-level vertical menu with zero slide-right flyouts (v482)');
+    }
   }
   if (!canonicalNavNorm.includes('id="cso-mobile-drawer-backdrop"')) {
     errors.push('index.html: canonical #cso-main-navbar missing #cso-mobile-drawer-backdrop');

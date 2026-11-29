@@ -74,7 +74,13 @@ export const CORE_SITEMAP_HUBS = [
   { path: '/community/success-stories', changefreq: 'weekly', priority: '0.80' },
   { path: '/community/report-correction', changefreq: 'monthly', priority: '0.75' },
   { path: '/community/channels', changefreq: 'weekly', priority: '0.80' },
-  { path: '/about/', changefreq: 'monthly', priority: '0.85' }
+  { path: '/about/', changefreq: 'monthly', priority: '0.85' },
+  { path: '/about/editorial-policy', changefreq: 'monthly', priority: '0.80' },
+  { path: '/about/disclaimer', changefreq: 'monthly', priority: '0.80' },
+  { path: '/about/privacy-policy', changefreq: 'monthly', priority: '0.80' },
+  { path: '/about/terms', changefreq: 'monthly', priority: '0.75' },
+  { path: '/about/contact', changefreq: 'monthly', priority: '0.85' },
+  { path: '/about/advertise', changefreq: 'monthly', priority: '0.75' }
 ];
 
 function escXml(raw) {

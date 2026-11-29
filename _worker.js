@@ -136,6 +136,11 @@ import {
   handlePublicCommunityV480Api,
   handleAdminCommunityV480Api
 } from './functions/_lib/community-v480.js';
+import {
+  ABOUT_SLUGS,
+  handlePublicAboutV482Api,
+  handleAdminAboutGrievancesApi
+} from './functions/_lib/about-v482.js';
 import { handlePublicOdishaHubApi } from './functions/api/public/odisha-hub.js';
 import { handlePublicHomepageBlocksApi, handlePublicHomepageBlockClick } from './functions/_lib/homepage-studio.js';
 import {
@@ -647,7 +652,7 @@ async function invalidatePublicEdgeCache(edgeCache, origin) {
     '/api/public/utilities/districts', '/api/public/utilities/portals', '/api/public/utilities/holidays', '/utilities/',
     '/api/public/community/tree', '/api/public/community/posts', '/api/public/community/list', '/api/public/community/bootstrap', '/api/public/community/post', '/api/public/community/channels', '/api/public/community/tickets', '/community/', '/student-dashboard/',
     '/api/public/guides', '/guides/',
-    '/api/public/about/tree', '/api/public/about/pages', '/api/public/about/bootstrap', '/api/public/about/article', '/api/public/about/sources', '/about/',
+    '/api/public/about/tree', '/api/public/about/pages', '/api/public/about/bootstrap', '/api/public/about/article', '/api/public/about/sources', '/api/public/about/stats', '/about/',
     '/api/public/mock-tests', '/mock-tests/', '/api/public/ads',
     '/api/public/home-feed', '/api/home/feed', '/api/public/homepage-blocks', '/api/homepage/blocks', '/', '/index.html', '/api/content/exam-taxonomy', '/api/content/banner', '/api/content/search', '/api/content/leaderboard'
   ];
@@ -765,6 +770,13 @@ export default {
         try {
           const cmSub = pathname.replace(/^\/api\/admin\/community(?:-v480)?\/?/, '');
           adminRes = await handleAdminCommunityV480Api(request, env, ctx, cmSub);
+        } catch (err) {
+          adminRes = careersHubErrorResponse(err);
+        }
+      } else if (pathname === '/api/admin/about/grievances' || pathname.startsWith('/api/admin/about/grievances/')) {
+        try {
+          const grSub = pathname.replace(/^\/api\/admin\/about\/grievances\/?/, '');
+          adminRes = await handleAdminAboutGrievancesApi(request, env, ctx, grSub);
         } catch (err) {
           adminRes = careersHubErrorResponse(err);
         }
@@ -1486,6 +1498,13 @@ export default {
     if (pathname === '/api/public/community-directory/suggest' && request.method === 'POST') {
       return handlePublicCommunitySuggestApi(request, env);
     }
+    if (/^\/api\/public\/about\/(stats|contact|tickets)\/?$/i.test(pathname)) {
+      const abSub = pathname.replace(/^\/api\/public\/about\/?/, '');
+      if (abSub.toLowerCase() === 'stats' && (request.method === 'GET' || request.method === 'HEAD')) {
+        return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicAboutV482Api(request, env, 'stats'));
+      }
+      return handlePublicAboutV482Api(request, env, abSub);
+    }
     if (pathname === '/api/public/about/bootstrap' && (request.method === 'GET' || request.method === 'HEAD')) {
       return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicAboutBootstrapApi(request, env));
     }
@@ -1754,6 +1773,32 @@ export default {
       return Response.redirect(new URL('/student-dashboard/', url.origin).toString(), 301);
     }
 
+    // v482: Canonical 301 redirects for legacy root legal/about paths (before institutional fallback)
+    const V482_LEGAL_REDIRECTS = {
+      '/privacy': '/about/privacy-policy',
+      '/privacy/': '/about/privacy-policy',
+      '/privacy-policy': '/about/privacy-policy',
+      '/privacy-policy/': '/about/privacy-policy',
+      '/terms': '/about/terms',
+      '/terms/': '/about/terms',
+      '/terms-of-use': '/about/terms',
+      '/terms-of-use/': '/about/terms',
+      '/disclaimer': '/about/disclaimer',
+      '/disclaimer/': '/about/disclaimer',
+      '/contact': '/about/contact',
+      '/contact/': '/about/contact',
+      '/editorial-policy': '/about/editorial-policy',
+      '/editorial-policy/': '/about/editorial-policy',
+      '/advertise': '/about/advertise',
+      '/advertise/': '/about/advertise',
+      '/about-us': '/about/',
+      '/about-us/': '/about/'
+    };
+    const v482LegalDest = V482_LEGAL_REDIRECTS[pathname.toLowerCase()];
+    if (v482LegalDest) {
+      return Response.redirect(new URL(v482LegalDest + url.search, url.origin).toString(), 301);
+    }
+
     // v310: Dynamic D1 institutional & legal pages (/about/, /terms/, /privacy/, /copyright/, /disclaimer/, /contact/)
     // with graceful fallback to static HTML / canonical redirects when uncustomized
     const instRes = await handlePublicInstitutionalRoute(request, env, pathname, url);
@@ -1768,40 +1813,55 @@ export default {
       '/login.html': '/login',
       '/signup.html': '/signup',
       '/about.html': '/about/',
+      '/about-us': '/about/',
+      '/about-us/': '/about/',
+      '/about-us.html': '/about/',
       '/accessibility': '/about/',
       '/accessibility.html': '/about/',
-      '/editorial-policy': '/about/',
-      '/editorial-policy.html': '/about/',
+      '/editorial-policy': '/about/editorial-policy',
+      '/editorial-policy/': '/about/editorial-policy',
+      '/editorial-policy.html': '/about/editorial-policy',
       '/legal-revisions': '/about/',
       '/legal-revisions.html': '/about/',
       '/trust-layer': '/about/',
       '/trust-layer/': '/about/',
       '/trust-layer/index.html': '/about/',
-      '/contact': '/about/',
-      '/contact/': '/about/',
-      '/contact.html': '/about/',
-      '/privacy': '/privacy-policy/',
-      '/privacy.html': '/privacy-policy/',
-      '/cookie-policy': '/privacy-policy/',
-      '/cookie-policy.html': '/privacy-policy/',
-      '/terms': '/terms-of-use/',
-      '/terms.html': '/terms-of-use/',
-      '/delivery-policy': '/terms-of-use/',
-      '/delivery-policy.html': '/terms-of-use/',
-      '/refund-policy': '/terms-of-use/',
-      '/refund-policy.html': '/terms-of-use/',
-      '/disclaimer.html': '/disclaimer/',
+      '/contact': '/about/contact',
+      '/contact/': '/about/contact',
+      '/contact.html': '/about/contact',
+      '/advertise': '/about/advertise',
+      '/advertise/': '/about/advertise',
+      '/advertise.html': '/about/advertise',
+      '/privacy': '/about/privacy-policy',
+      '/privacy/': '/about/privacy-policy',
+      '/privacy.html': '/about/privacy-policy',
+      '/privacy-policy': '/about/privacy-policy',
+      '/privacy-policy/': '/about/privacy-policy',
+      '/privacy-policy/index.html': '/about/privacy-policy',
+      '/cookie-policy': '/about/privacy-policy',
+      '/cookie-policy.html': '/about/privacy-policy',
+      '/terms': '/about/terms',
+      '/terms/': '/about/terms',
+      '/terms.html': '/about/terms',
+      '/terms-of-use': '/about/terms',
+      '/terms-of-use/': '/about/terms',
+      '/terms-of-use/index.html': '/about/terms',
+      '/delivery-policy': '/about/terms',
+      '/delivery-policy.html': '/about/terms',
+      '/refund-policy': '/about/terms',
+      '/refund-policy.html': '/about/terms',
+      '/disclaimer': '/about/disclaimer',
+      '/disclaimer/': '/about/disclaimer',
+      '/disclaimer.html': '/about/disclaimer',
+      '/disclaimer/index.html': '/about/disclaimer',
       '/copyright': '/copyright-policy/',
       '/copyright.html': '/copyright-policy/',
-      '/corrections-policy': '/support/',
-      '/corrections-policy.html': '/support/',
+      '/corrections-policy': '/community/report-correction',
+      '/corrections-policy.html': '/community/report-correction',
       '/faqs': '/support/#faqs',
       '/faqs.html': '/support/#faqs',
       '/community-guidelines': '/community/',
       '/community-guidelines.html': '/community/',
-      '/community/join': '/community/',
-      '/community/join/': '/community/',
-      '/community/join/index.html': '/community/',
       '/career-guidance': '/careers/',
       '/career-guidance/': '/careers/',
       '/career-guidance/index.html': '/careers/',
@@ -1887,6 +1947,26 @@ export default {
           }
           if (env.ASSETS) {
             const assetReq = new Request(new URL(`/utilities/${uSlug}.html`, url.origin), { method: request.method, headers: request.headers });
+            const assetRes = await env.ASSETS.fetch(assetReq);
+            if (assetRes && assetRes.ok) {
+              const h = new Headers(assetRes.headers);
+              h.set('Content-Type', 'text/html; charset=utf-8');
+              return new Response(assetRes.body, { status: 200, headers: h });
+            }
+          }
+        }
+      }
+      // v482: Flat about pages canonical extensionless routing (/about/<slug>/ & .html -> 301 /about/<slug>; serve about/<slug>.html cleanly)
+      const aboutMatch = pathname.match(/^\/about\/([a-z0-9-]+)(\/|(?:\.html))?$/i);
+      if (aboutMatch) {
+        const aSlug = aboutMatch[1].toLowerCase();
+        const aSuffix = aboutMatch[2] || '';
+        if (ABOUT_SLUGS.includes(aSlug)) {
+          if (aSuffix === '/' || aSuffix.toLowerCase() === '.html') {
+            return Response.redirect(new URL(`/about/${aSlug}${url.search}`, url.origin).toString(), 301);
+          }
+          if (env.ASSETS) {
+            const assetReq = new Request(new URL(`/about/${aSlug}.html`, url.origin), { method: request.method, headers: request.headers });
             const assetRes = await env.ASSETS.fetch(assetReq);
             if (assetRes && assetRes.ok) {
               const h = new Headers(assetRes.headers);

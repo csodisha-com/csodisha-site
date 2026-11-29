@@ -3083,6 +3083,7 @@
       corrections: [],
       members: [],
       channels: [],
+      grievances: [],
       addingChannel: false
     };
 
@@ -3106,6 +3107,43 @@
       var [mRes, cRes] = await Promise.all([api(COMM_API + '/members'), api(COMM_API + '/channels')]);
       st.members = (mRes && mRes.items) || [];
       st.channels = (cRes && cRes.items) || [];
+    }
+    async function loadGrievances() {
+      var res = await api('/api/admin/about/grievances');
+      st.grievances = (res && res.items) || [];
+    }
+
+    function openGrievanceResponseModal(ticket) {
+      var ov = el('div', 'cs-modal-overlay');
+      var box = el('div', 'cs-modal');
+      var hd = el('div', 'cs-modal-head');
+      hd.appendChild(el('h3', '', 'Grievance Response · ' + ticket.ticket_code));
+      hd.appendChild(btn('✕', 'cs-btn cs-btn--xs', function () { ov.remove(); }));
+      var bd = el('div', 'cs-modal-body');
+      bd.appendChild(el('p', 'cs-muted', ticket.subject + ' (' + ticket.category + ') · by ' + ticket.sender_name + (ticket.sender_email ? ' <' + ticket.sender_email + '>' : '')));
+      bd.appendChild(el('p', '', ticket.details || ''));
+      var sel = el('select', 'cs-select');
+      ['acknowledged', 'in-review', 'resolved', 'closed'].forEach(function (sVal) {
+        var o = el('option', '', 'Status: ' + sVal); o.value = sVal;
+        if (ticket.status === sVal) o.selected = true;
+        sel.appendChild(o);
+      });
+      var ta = el('textarea', 'cs-textarea');
+      ta.rows = 5;
+      ta.value = ticket.admin_response || '';
+      ta.placeholder = 'Write official Grievance Officer response (visible immediately in citizen CSO-G* tracker)...';
+      bd.append(sel, ta);
+      var ft = el('div', 'cs-modal-foot');
+      ft.appendChild(btn('Cancel', 'cs-btn', function () { ov.remove(); }));
+      ft.appendChild(btn('Save Status & Response', 'cs-btn is-primary', async function () {
+        await api('/api/admin/about/grievances/' + encodeURIComponent(ticket.id), {
+          method: 'PUT',
+          body: { status: sel.value, admin_response: ta.value.trim() }
+        });
+        ov.remove();
+        await loadGrievances(); draw();
+      }));
+      box.append(hd, bd, ft); ov.appendChild(box); document.body.appendChild(ov);
     }
 
     function openMentorReplyModal(post) {
@@ -3142,6 +3180,7 @@
           if (st.mainTab === 'moderation') await loadPosts();
           else if (st.mainTab === 'reviews') await loadReviews();
           else if (st.mainTab === 'corrections') await loadCorrections();
+          else if (st.mainTab === 'grievances') await loadGrievances();
           else await loadMembersAndChannels();
           draw();
         }));
@@ -3162,6 +3201,9 @@
       }));
       topTabs.appendChild(btn('🤝 Tab 4: Members, District Volunteers & Channels', 'cs-tab' + (st.mainTab === 'members' ? ' is-active' : ''), async function () {
         st.mainTab = 'members'; await loadMembersAndChannels(); draw();
+      }));
+      topTabs.appendChild(btn('⚖️ Tab 5: Grievance & Contact (CSO-G*)', 'cs-tab' + (st.mainTab === 'grievances' ? ' is-active' : ''), async function () {
+        st.mainTab = 'grievances'; await loadGrievances(); draw();
       }));
       root.appendChild(topTabs);
 
@@ -3284,6 +3326,33 @@
           row.append(left, acts); cCard.appendChild(row);
         });
         root.appendChild(cCard);
+        return;
+      }
+
+      if (st.mainTab === 'grievances') {
+        var gCard = card('Grievance & Contact Officer Queue (CSO-G* · 24h Ack / 15-Day Statutory SLA)', st.grievances.length + ' tickets · /about/contact');
+        if (!st.grievances.length) gCard.appendChild(el('p', 'cs-muted', 'Zero open Contact or DPDP/IT Rules grievance tickets.'));
+        st.grievances.forEach(function (g) {
+          var row = el('div', 'cs-radar-row');
+          var left = el('div');
+          var slaLabel = (g.status === 'resolved' || g.status === 'closed')
+            ? 'Resolved'
+            : (g.sla_overdue ? '⚠️ SLA OVERDUE' : ('15d SLA: ' + g.sla_days_remaining + 'd left · due ' + g.sla_due_at));
+          left.appendChild(el('strong', '', '[' + g.ticket_code + '] ' + g.subject + ' (' + g.category + ' · ' + g.status + ')'));
+          left.appendChild(el('div', 'cs-muted', 'From: ' + g.sender_name + (g.sender_email ? ' <' + g.sender_email + '>' : '') + ' · 24h Ack: ' + (g.sla_ack_met ? '✓' : 'Late') + ' · ' + slaLabel));
+          if (g.target_url) left.appendChild(el('div', 'cs-muted', 'Target URL: ' + g.target_url));
+          if (g.admin_response) left.appendChild(el('div', 'cs-muted', 'Officer Response: ' + g.admin_response));
+          var acts = el('div', 'cs-radar-actions');
+          acts.appendChild(btn('Respond / Update Status', 'cs-btn cs-btn--xs is-primary', function () { openGrievanceResponseModal(g); }));
+          if (g.status === 'acknowledged') {
+            acts.appendChild(btn('Mark In-Review', 'cs-btn cs-btn--xs', async function () {
+              await api('/api/admin/about/grievances/' + encodeURIComponent(g.id), { method: 'PUT', body: { status: 'in-review', admin_response: g.admin_response || 'Under review by CSO Grievance Officer.' } });
+              await loadGrievances(); draw();
+            }));
+          }
+          row.append(left, acts); gCard.appendChild(row);
+        });
+        root.appendChild(gCard);
         return;
       }
 

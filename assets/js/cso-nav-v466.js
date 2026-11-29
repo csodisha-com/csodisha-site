@@ -128,8 +128,13 @@
       ['🚩 Report a Correction / Dead Link', '/community/report-correction'],
       ['📢 Official Channels Directory', '/community/channels']] },
     { key: 'about', full: 'About', short: 'About', or: 'ଆମ ବିଷୟରେ', href: '/about/', icon: 'about', menu: [
-      ['🎯 Aim & Objectives', '/about/#aim'], ['👤 About the Creator', '/about/#creator'], ['✅ Editorial & Verification Policy', '/about/#editorial-policy'],
-      ['🔒 Privacy Policy', '/about/#privacy'], ['📄 Terms & Disclaimer', '/about/#terms'], ['✉️ Contact', '/about/#contact']] }
+      ['🏛️ About Common Sense Odisha', '/about/'],
+      ['✅ Editorial Policy & Fact-Checking', '/about/editorial-policy'],
+      ['🛡️ Official Sources & Anti-Scam Disclaimer', '/about/disclaimer'],
+      ['🔒 Privacy, DPDP & Browser Storage Policy', '/about/privacy-policy'],
+      ['📄 Terms of Use & Intermediary Rules', '/about/terms'],
+      ['✉️ Contact & Grievance Officer Desk', '/about/contact'],
+      ['🤝 Advertise & Institutional Partnerships', '/about/advertise']] }
   ];
 
   function activeKey() {
@@ -188,7 +193,7 @@
       }
       li.appendChild(a);
       if (it.menu) {
-        var menu = el('div', 'cso-v466-menu' + ((it.key === 'careers' || it.key === 'schemes' || it.key === 'study-library') ? ' cso-v466-menu--grouped' : (it.key === 'utilities' ? ' cso-v466-menu--flyout' : (it.key === 'community' ? ' cso-v466-menu--right' : ''))));
+        var menu = el('div', 'cso-v466-menu' + ((it.key === 'careers' || it.key === 'schemes' || it.key === 'study-library') ? ' cso-v466-menu--grouped' : (it.key === 'utilities' ? ' cso-v466-menu--flyout' : ((it.key === 'community' || it.key === 'about') ? ' cso-v466-menu--right' : ''))));
         menu.setAttribute('role', 'menu');
         it.menu.forEach(function (m) {
           if (m[0] === '__DIV__') { var d = el('div', 'cso-v466-menu-divider'); d.setAttribute('role', 'separator'); menu.appendChild(d); return; }

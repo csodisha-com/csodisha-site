@@ -333,11 +333,65 @@ export const CORE_SEARCH_HUBS = [
   {
     id: 'hub:about',
     url: '/about/',
-    title_en: 'About Common Sense Odisha',
+    title_en: 'About Common Sense Odisha & Transparency Charter',
     title_or: 'ଆମ ବିଷୟରେ',
     org: 'Common Sense Odisha',
     district: 'Odisha',
-    keywords: 'about aim objectives creator editorial policy privacy terms contact'
+    keywords: 'about aim objectives creator mission transparency stats charter'
+  },
+  {
+    id: 'hub:about-editorial-policy',
+    url: '/about/editorial-policy',
+    title_en: 'Editorial Policy & 3-Step Fact-Checking Workflow',
+    title_or: 'ସମ୍ପାଦକୀୟ ଓ ଯାଞ୍ଚ ନୀତି',
+    org: 'CSOdisha Editorial Desk',
+    district: 'Odisha',
+    keywords: 'editorial policy fact checking verification gazette gov.in corrigendum sla'
+  },
+  {
+    id: 'hub:about-disclaimer',
+    url: '/about/disclaimer',
+    title_en: 'Official Sources Disclaimer & .gov.in URL Authenticity Checker',
+    title_or: 'ଅଫିସିଆଲ୍ ସୂତ୍ର ଓ ଅସ୍ୱୀକାର',
+    org: 'CSOdisha Trust Desk',
+    district: 'Odisha',
+    keywords: 'disclaimer anti scam fake link checker gov.in nic.in non-government'
+  },
+  {
+    id: 'hub:about-privacy-policy',
+    url: '/about/privacy-policy',
+    title_en: 'Privacy Policy, DPDP Rules 2025 & Browser Storage Inspector',
+    title_or: 'ଗୋପନୀୟତା ଓ DPDP ନୀତି',
+    org: 'CSOdisha Privacy Compliance',
+    district: 'Odisha',
+    keywords: 'privacy policy dpdp 2023 2025 gsr 846 localstorage sessionstorage clear data'
+  },
+  {
+    id: 'hub:about-terms',
+    url: '/about/terms',
+    title_en: 'Terms of Use & IT (Intermediary Guidelines) Rules 2021',
+    title_or: 'ବ୍ୟବହାର ସର୍ତ୍ତାବଳୀ',
+    org: 'CSOdisha Legal Desk',
+    district: 'Odisha',
+    keywords: 'terms of use it rules 2021 intermediary guidelines copyright fair usage'
+  },
+  {
+    id: 'hub:about-contact',
+    url: '/about/contact',
+    title_en: 'Contact & Statutory Grievance Officer Desk (CSO-G*)',
+    title_or: 'ଯୋଗାଯୋଗ ଓ ଅଭିଯୋଗ ଅଧିକାରୀ',
+    org: 'CSOdisha Grievance Officer',
+    district: 'Odisha',
+    keywords: 'contact grievance officer dpdp it rules takedown cso-g ticket 24h 15 day sla'
+  },
+  {
+    id: 'hub:about-advertise',
+    url: '/about/advertise',
+    title_en: 'Advertise & Institutional Partnerships (CCPA Compliant)',
+    title_or: 'ବିଜ୍ଞାପନ ଓ ସହଭାଗିତା',
+    org: 'CSOdisha Partnerships',
+    district: 'Odisha',
+    keywords: 'advertise sponsor institutional partnership ccpa dark patterns'
   }
 ];
 

@@ -532,12 +532,13 @@ function nav(){
    {slug:'channels',icon:'📢',title_en:'Official Channels Directory',title_or:'ଅଫିସିଆଲ୍ ଚ୍ୟାନେଲ୍ ତାଲିକା',href:'/community/channels'}
   ],
   about:[
-   {slug:'aim',icon:'🎯',title_en:'Aim & Objectives',title_or:'ଲକ୍ଷ୍ୟ ଓ ଉଦ୍ଦେଶ୍ୟ',href:'/about/#aim'},
-   {slug:'creator',icon:'👤',title_en:'About the Creator',title_or:'ପ୍ରତିଷ୍ଠାତାଙ୍କ ବିଷୟରେ',href:'/about/#creator'},
-   {slug:'editorial-policy',icon:'✅',title_en:'Editorial & Verification Policy',title_or:'ସମ୍ପାଦକୀୟ ଓ ଯାଞ୍ଚ ନୀତି',href:'/about/#editorial-policy'},
-   {slug:'privacy',icon:'🔒',title_en:'Privacy Policy',title_or:'ଗୋପନୀୟତା ନୀତି',href:'/about/#privacy'},
-   {slug:'terms',icon:'📄',title_en:'Terms & Disclaimer',title_or:'ସର୍ତ୍ତାବଳୀ ଓ ଅସ୍ୱୀକାର',href:'/about/#terms'},
-   {slug:'contact',icon:'✉️',title_en:'Contact',title_or:'ଯୋଗାଯୋଗ',href:'/about/#contact'}
+   {slug:'about-home',icon:'🏛️',title_en:'About Common Sense Odisha',title_or:'ଆମ ବିଷୟରେ',href:'/about/'},
+   {slug:'editorial-policy',icon:'✅',title_en:'Editorial Policy & Fact-Checking',title_or:'ସମ୍ପାଦକୀୟ ଓ ଯାଞ୍ଚ ନୀତି',href:'/about/editorial-policy'},
+   {slug:'disclaimer',icon:'🛡️',title_en:'Official Sources & Anti-Scam Disclaimer',title_or:'ଅଫିସିଆଲ୍ ସୂତ୍ର ଓ ଅସ୍ୱୀକାର',href:'/about/disclaimer'},
+   {slug:'privacy-policy',icon:'🔒',title_en:'Privacy, DPDP & Browser Storage Policy',title_or:'ଗୋପନୀୟତା ଓ DPDP ନୀତି',href:'/about/privacy-policy'},
+   {slug:'terms',icon:'📄',title_en:'Terms of Use & Intermediary Rules',title_or:'ବ୍ୟବହାର ସର୍ତ୍ତାବଳୀ',href:'/about/terms'},
+   {slug:'contact',icon:'✉️',title_en:'Contact & Grievance Officer Desk',title_or:'ଯୋଗାଯୋଗ ଓ ଅଭିଯୋଗ ଅଧିକାରୀ',href:'/about/contact'},
+   {slug:'advertise',icon:'🤝',title_en:'Advertise & Institutional Partnerships',title_or:'ବିଜ୍ଞାପନ ଓ ସହଭାଗିତା',href:'/about/advertise'}
   ]
  };
  window.CSO_CANONICAL_NAV_DROPDOWNS=CSO_CANONICAL_NAV_DROPDOWNS;
