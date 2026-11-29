@@ -10,6 +10,24 @@
   var HUB_ID = 'cso-jobs-hub-root';
   var PORTAL_ID = 'cso-jobs-portal-root';
 
+  function isJobDetailRouteSync() {
+    try {
+      var loc = window.location || {};
+      var params = new URLSearchParams(loc.search || '');
+      if ((params.get('slug') || '').trim() || (params.get('preview_token') || '').trim()) return true;
+      var p = String(loc.pathname || '');
+      if (/^\/jobs\/[^/]+/.test(p)) {
+        var rest = p.replace(/^\/jobs\//, '').replace(/\/+$/, '');
+        if (rest && rest !== 'index.html' && !/\.[a-z0-9]{2,5}$/i.test(rest)) return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  if (isJobDetailRouteSync() && document.body) {
+    document.body.setAttribute('data-cso-job-detail', '1');
+  }
+
   var state = {
     lang: 'en',
     allItems: [],
@@ -447,7 +465,10 @@
 
     hub.hidden = false;
     if (legacyPortal) legacyPortal.hidden = true;
-    if (document.body) document.body.removeAttribute('data-cso-job-detail');
+    if (document.body) {
+      document.body.removeAttribute('data-cso-job-detail');
+      document.body.removeAttribute('data-cso-detail-ready');
+    }
 
     state.filters.q = (params.get('q') || params.get('search') || '').trim();
     state.filters.org = (params.get('org') || 'all').trim().toLowerCase() || 'all';

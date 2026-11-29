@@ -86,9 +86,9 @@ assert.match(html, /role="tabpanel"[\s\S]*data-od-ws-panel="heritage-gk"[\s\S]*i
 assert.doesNotMatch(html, /cso-od-lang-toggle/, 'Duplicate hero EN/Odia toggle must be removed from odisha-special/index.html');
 assert.match(html, /cso-od-hero-pills/, 'Hero must render compact inline stat pills');
 assert.match(html, /cso-adm-icon-only cso-adm-stealth/, 'Admin link must carry cso-adm-stealth on /odisha-special/');
-assert.match(html, /semantic-search\.js\?v=20261129v458/, 'Must permanently preserve global Ask CSOdisha bar');
-assert.match(html, /odisha-special-workspace-tabs\.js\?v=20261129v458/, 'Must load odisha-special-workspace-tabs.js?v=20261129v458');
-assert.match(html, /cso-candidate-cache-v458/, 'Footer must display cso-candidate-cache-v458');
+assert.match(html, /semantic-search\.js\?v=20261129v459/, 'Must permanently preserve global Ask CSOdisha bar');
+assert.match(html, /odisha-special-workspace-tabs\.js\?v=20261129v459/, 'Must load odisha-special-workspace-tabs.js?v=20261129v459');
+assert.match(html, /cso-candidate-cache-v459/, 'Footer must display cso-candidate-cache-v459');
 
 // 6. Strict CSP across HTML and JS
 for (const [name, src] of [
@@ -113,8 +113,8 @@ assert.match(v457Css, /prefers-reduced-motion:\s*reduce/, 'Must respect prefers-
 assert.match(v457Css, /@media print/, 'Must include clean @media print rules');
 
 // 8. SW & ops-sentinel cache sync
-assert.match(swJs, /CACHE_NAME\s*=\s*'cso-candidate-cache-v458'/, 'sw.js CACHE_NAME must be cso-candidate-cache-v458');
-assert.match(swJs, /\/assets\/js\/odisha-special-workspace-tabs\.js\?v=20261129v458/, 'sw.js CANDIDATE_TOOLKIT_URLS must precache odisha-special-workspace-tabs.js?v=20261129v458');
-assert.match(opsJs, /ACTIVE_SW_CACHE_VERSION\s*=\s*'cso-candidate-cache-v458'/, 'ops-sentinel.js must match cso-candidate-cache-v458');
+assert.match(swJs, /CACHE_NAME\s*=\s*'cso-candidate-cache-v459'/, 'sw.js CACHE_NAME must be cso-candidate-cache-v459');
+assert.match(swJs, /\/assets\/js\/odisha-special-workspace-tabs\.js\?v=20261129v459/, 'sw.js CANDIDATE_TOOLKIT_URLS must precache odisha-special-workspace-tabs.js?v=20261129v459');
+assert.match(opsJs, /ACTIVE_SW_CACHE_VERSION\s*=\s*'cso-candidate-cache-v459'/, 'ops-sentinel.js must match cso-candidate-cache-v459');
 
 console.log('PASS: v457 /odisha-special/ unified 30-district & 314-block atlas, 3-tab workspace, emerald palette, CSP & SW audit passed.');

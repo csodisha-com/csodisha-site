@@ -32532,6 +32532,11 @@ body[data-cso-job-detail="1"] #cso-jobs-hub-root {
   display: none !important;
 }
 
+/* v459: Zero-flash gate — keep #cso-jobs-workspace-tabs hidden on detail routes until post mounts */
+body[data-cso-job-detail="1"]:not([data-cso-detail-ready="1"]) #cso-jobs-workspace-tabs {
+  display: none;
+}
+
 .jp-article .cso-jwt-root--detail {
   margin: 0.25rem 0;
   background: var(--cso-card-bg, var(--cso-surface));

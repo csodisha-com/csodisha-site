@@ -911,6 +911,7 @@
     wrap.appendChild(printFoot);
 
     mount.appendChild(wrap);
+    if (document.body) document.body.setAttribute('data-cso-detail-ready', '1');
     if (window.CSOJobReadiness && typeof window.CSOJobReadiness.mount === 'function') {
       window.CSOJobReadiness.mount(readinessMount, a, state.lang);
     }
@@ -1453,6 +1454,7 @@
         if (!res.ok || !res.data || !res.data.article) {
           preserveWorkspaceBeforeClear(mount);
           clear(mount).appendChild(el('div', 'jp-card', 'Job notification not found or preview link has expired.'));
+          if (document.body) document.body.setAttribute('data-cso-detail-ready', '1');
           return;
         }
         state.articlePayload = res.data;
@@ -1461,6 +1463,7 @@
       }).catch(function () {
         preserveWorkspaceBeforeClear(mount);
         clear(mount).appendChild(el('div', 'jp-card', 'Unable to load job notification right now. Please try again.'));
+        if (document.body) document.body.setAttribute('data-cso-detail-ready', '1');
       });
       return;
     }

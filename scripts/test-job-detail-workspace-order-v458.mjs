@@ -41,7 +41,7 @@ const idxWorkspace = jobsHtml.indexOf('id="cso-jobs-workspace-tabs"');
 assert.ok(idxHub > 0 && idxLiveFeed > idxHub, 'jobs/index.html must contain #cso-jobs-hub-root with live feed');
 assert.ok(idxPortal > idxLiveFeed, 'jobs/index.html must keep #cso-jobs-hub-root before #cso-jobs-portal-root');
 assert.ok(idxWorkspace > idxPortal, 'jobs/index.html must place #cso-jobs-portal-root BEFORE #cso-jobs-workspace-tabs');
-assert.ok(jobsHtml.includes('/assets/js/semantic-search.js?v=20261129v458'), 'jobs/index.html must preserve permanent Ask CSOdisha bar');
+assert.ok(jobsHtml.includes('/assets/js/semantic-search.js?v=20261129v459'), 'jobs/index.html must preserve permanent Ask CSOdisha bar');
 assert.ok(indexHtml.includes('Ask CSOdisha') && indexHtml.includes('id="cso-ask-input"'), 'index.html must preserve permanent Ask CSOdisha bar');
 
 // 2. Worker SSR marks detail mode & unhides #cso-jobs-portal-root on byte 0
@@ -208,10 +208,11 @@ function createMiniDom() {
   return { doc, main, body, mkEl, flatten };
 }
 
-// 5. Test jobs-hub.js route detection for /jobs/<slug>, /jobs/?slug=, and /jobs/ listing
+// 5. Test jobs-hub.js synchronous & init route detection for /jobs/<slug>, /jobs/?slug=, and /jobs/ listing
 for (const scenario of [
   { pathname: '/jobs/sb-womens-college-cuttack-itep-guest-faculty-2027-28', search: '', expectDetail: true },
   { pathname: '/jobs/', search: '?slug=sb-womens-college-cuttack-itep-guest-faculty-2027-28', expectDetail: true },
+  { pathname: '/jobs/', search: '?preview_token=abc123', expectDetail: true },
   { pathname: '/jobs/', search: '', expectDetail: false }
 ]) {
   const { doc, main, body, mkEl } = createMiniDom();
@@ -221,6 +222,8 @@ for (const scenario of [
   main.appendChild(hub);
   main.appendChild(portal);
 
+  // Verify synchronous detection runs immediately even when readyState === 'loading'
+  doc.readyState = 'loading';
   const win = {
     location: { pathname: scenario.pathname, search: scenario.search, origin: 'https://csodisha.com', href: 'https://csodisha.com' + scenario.pathname + scenario.search },
     addEventListener() {},
@@ -234,6 +237,11 @@ for (const scenario of [
     fetch: () => Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true, items: [], summary: {} }) }),
     console
   };
+  vm.runInNewContext(jobsHubJs, sb, { filename: 'assets/js/jobs-hub.js' });
+  assert.equal(body.getAttribute('data-cso-job-detail') === '1', scenario.expectDetail, `Synchronous body[data-cso-job-detail] mismatch before DOMContentLoaded for ${scenario.pathname}${scenario.search}`);
+
+  // Also run with readyState === 'complete' to verify init()
+  doc.readyState = 'complete';
   vm.runInNewContext(jobsHubJs, sb, { filename: 'assets/js/jobs-hub.js' });
   assert.equal(hub.hidden, scenario.expectDetail, `jobs-hub.js hub.hidden mismatch for ${scenario.pathname}${scenario.search}`);
   assert.equal(portal.hidden, !scenario.expectDetail, `jobs-hub.js portal.hidden mismatch for ${scenario.pathname}${scenario.search}`);
@@ -343,6 +351,7 @@ for (const scenario of [
   assert.equal(hub.hidden, true, 'Detail render must hide #cso-jobs-hub-root');
   assert.equal(portal.hidden, false, 'Detail render must show #cso-jobs-portal-root');
   assert.equal(body.getAttribute('data-cso-job-detail'), '1', 'Detail render must set body[data-cso-job-detail="1"]');
+  assert.equal(body.getAttribute('data-cso-detail-ready'), '1', 'Detail render must set body[data-cso-detail-ready="1"] after mounting post and workspace');
 
   const flat = flatten(main);
   const idxH1 = flat.findIndex((n) => n.tagName === 'H1' && n.classList && n.classList.contains('jp-article-h1'));
@@ -374,16 +383,18 @@ for (const scenario of [
   assert.ok(flatAfter.indexOf(ws) > flatAfter.findIndex((n) => n.tagName === 'H1'), 'Workspace must remain intact below job post after re-render');
 }
 
-// 7. CSS semantic tokens (zero hardcoded hex in v458 block)
+// 7. CSS semantic tokens & v459 zero-flash gate (zero hardcoded hex in v458/v459 block)
 const v458Idx = styleCss.indexOf('v458 — Job Detail Page Ordering');
 assert.ok(v458Idx > 0, 'assets/style.css must include v458 detail ordering CSS block');
 const v458Css = styleCss.slice(v458Idx);
+assert.ok(v458Css.includes('body[data-cso-job-detail="1"]:not([data-cso-detail-ready="1"]) #cso-jobs-workspace-tabs'), 'assets/style.css must hide #cso-jobs-workspace-tabs on detail pages until data-cso-detail-ready="1"');
+assert.ok(jobsPortalJs.includes("document.body.setAttribute('data-cso-detail-ready', '1')"), 'jobs-portal.js must set data-cso-detail-ready="1" on render and error fallback');
 assert.ok(v458Css.includes('var(--cso-'), 'v458 CSS must use var(--cso-*) semantic tokens');
 assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(v458Css), 'v458 CSS must contain zero hardcoded hex colors');
 
-// 8. SW & Ops-Sentinel v458 version synchronization
-assert.ok(swJs.includes("const CACHE_NAME = 'cso-candidate-cache-v458'"), 'sw.js CACHE_NAME must be cso-candidate-cache-v458');
-assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v458'"), 'ops-sentinel.js ACTIVE_SW_CACHE_VERSION must be cso-candidate-cache-v458');
-assert.ok(jobsHtml.includes('cso-candidate-cache-v458') && jobsHtml.includes('?v=20261129v458'), 'jobs/index.html must reference v458 cache & assets');
+// 8. SW & Ops-Sentinel v459 version synchronization
+assert.ok(swJs.includes("const CACHE_NAME = 'cso-candidate-cache-v459'"), 'sw.js CACHE_NAME must be cso-candidate-cache-v459');
+assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v459'"), 'ops-sentinel.js ACTIVE_SW_CACHE_VERSION must be cso-candidate-cache-v459');
+assert.ok(jobsHtml.includes('cso-candidate-cache-v459') && jobsHtml.includes('?v=20261129v459'), 'jobs/index.html must reference v459 cache & assets');
 
-console.log('PASS: v458 Job Detail Workspace Ordering, Active-Job QR Pre-fill, Jump-Bar & Ask CSOdisha verified.');
+console.log('PASS: v458/v459 Job Detail Workspace Ordering, Zero-Flash Gate, Active-Job QR Pre-fill, Jump-Bar & Ask CSOdisha verified.');
