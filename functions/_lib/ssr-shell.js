@@ -6,16 +6,16 @@ import { buildPublicHomeFeed } from '../api/public/home-feed.js';
 export const CSO_SHELL_HEAD_LINKS = [
   '<link rel="alternate" type="application/rss+xml" title="Common Sense Odisha — Bilingual Alerts (RSS)" href="https://csodisha.com/feed.xml">',
   '<link rel="alternate" type="application/feed+json" title="Common Sense Odisha — Bilingual Alerts (JSON Feed)" href="https://csodisha.com/feed.json">',
-  '<link rel="stylesheet" href="/assets/css/cso-themes.css?v=20261129v491">',
-  '<link rel="stylesheet" href="/assets/style.css?v=20261129v491">',
-  '<link rel="stylesheet" href="/assets/css/portal-shell.css?v=20261129v491">',
-  '<link rel="stylesheet" href="/assets/css/semantic-search.css?v=20261129v491">',
-  '<link rel="stylesheet" href="/assets/css/cso-v466.css?v=20261129v491">',
+  '<link rel="stylesheet" href="/assets/css/cso-themes.css?v=20261129v492">',
+  '<link rel="stylesheet" href="/assets/style.css?v=20261129v492">',
+  '<link rel="stylesheet" href="/assets/css/portal-shell.css?v=20261129v492">',
+  '<link rel="stylesheet" href="/assets/css/semantic-search.css?v=20261129v492">',
+  '<link rel="stylesheet" href="/assets/css/cso-v466.css?v=20261129v492">',
   '<link rel="stylesheet" href="/assets/css/pages/cso-dir-topbar.css?v=20261125v304">',
   '<link rel="stylesheet" href="/assets/css/pages/cso-detail-page.css?v=20261125v304">',
-  '<script src="/assets/js/semantic-search.js?v=20261129v491" defer></script>',
-  '<script src="/assets/shared-header.js?v=20261129v491" defer></script>',
-  '<script src="/assets/js/cso-nav-v466.js?v=20261129v491" defer></script>',
+  '<script src="/assets/js/semantic-search.js?v=20261129v492" defer></script>',
+  '<script src="/assets/shared-header.js?v=20261129v492" defer></script>',
+  '<script src="/assets/js/cso-nav-v466.js?v=20261129v492" defer></script>',
   '<script src="/assets/js/voice-search.js?v=20261125v304" defer></script>'
 ].join('\n  ');
 

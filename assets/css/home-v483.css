@@ -1274,3 +1274,31 @@ body.cso-home-v483 main.h483-main {
   body.cso-home-v483 #main-content.h483-main,
   body.cso-home-v483 main.h483-main { padding-inline: 0.5rem !important; }
 }
+
+/* v492: Row 1 (Hero + Latest Updates) — 2 parallel equal-height columns >=900px, strict 1 column below */
+@media (max-width: 899px) {
+  body.cso-home-v483 main.h483-main > section#cso-hero.h483-hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+}
+@media (min-width: 900px) {
+  body.cso-home-v483 main.h483-main > section#cso-hero.h483-hero-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 1rem;
+    align-items: stretch;
+  }
+  body.cso-home-v483 #cso-hero > .h483-hero-left,
+  body.cso-home-v483 #cso-hero > .h483-updates-card {
+    grid-column: auto !important;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    max-height: none;
+    box-sizing: border-box;
+  }
+  body.cso-home-v483 #cso-hero .h483-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.cso-home-v483 #cso-hero .h483-hero-left { overflow: hidden; }
+}
