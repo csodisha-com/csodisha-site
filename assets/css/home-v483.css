@@ -1302,3 +1302,17 @@ body.cso-home-v483 main.h483-main {
   body.cso-home-v483 #cso-hero .h483-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   body.cso-home-v483 #cso-hero .h483-hero-left { overflow: hidden; }
 }
+
+/* v493: edge-to-edge homepage content flush with the navbar */
+body.cso-home-v483 #main-content.h483-main,
+body.cso-home-v483 main.h483-main {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin-inline: 0 !important;
+  padding-inline: 1rem !important;
+  box-sizing: border-box;
+}
+@media (max-width: 899px) {
+  body.cso-home-v483 #main-content.h483-main,
+  body.cso-home-v483 main.h483-main { padding-inline: 0.5rem !important; }
+}

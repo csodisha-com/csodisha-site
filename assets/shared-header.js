@@ -2127,6 +2127,11 @@
       const seenCols = new Set();
       z2.querySelectorAll('.cso-footer-col').forEach(col => {
         const h4 = col.querySelector('h4');
+        const seenLinks = new Set();
+        col.querySelectorAll('a').forEach(a => {
+          const lk = (a.getAttribute('href') || '').trim().toLowerCase() + '|' + (a.textContent || '').trim().toLowerCase();
+          if (seenLinks.has(lk)) a.remove(); else seenLinks.add(lk);
+        });
         const key = (h4 ? h4.textContent : '').trim().toLowerCase();
         if (key && seenCols.has(key)) {
           col.remove();
