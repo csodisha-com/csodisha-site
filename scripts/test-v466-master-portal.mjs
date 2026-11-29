@@ -195,8 +195,8 @@ for (const sec of ['id="aim"', 'id="creator"', 'id="editorial-policy"', 'id="pri
 // 7. SW & ops-sentinel v468 parity + zero deleted JS in sw.js + strict CSP on new JS + v468 footer/jobs polish
 const swSrc = read('sw.js');
 const sentinelSrc = read('functions/_lib/ops-sentinel.js');
-assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v468'"), 'sw.js must use cso-candidate-cache-v468');
-assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v468'"), 'ops-sentinel.js must use cso-candidate-cache-v468');
+assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v469'"), 'sw.js must use cso-candidate-cache-v469');
+assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v469'"), 'ops-sentinel.js must use cso-candidate-cache-v469');
 for (const bad of DELETED_WIDGET_PATTERNS) {
   assert.equal(swSrc.includes(bad), false, `sw.js must not precache deleted asset ${bad}`);
 }
@@ -223,6 +223,53 @@ for (const jp of CANON_PAGES.filter((p) => p.startsWith('jobs/'))) {
 }
 const jobsV466Src = read('assets/js/jobs-v466.js');
 assert.ok(jobsV466Src.includes('jv-row2-filters') && jobsV466Src.includes('jv-metrics') && jobsV466Src.includes('formatHumanDate'), 'jobs-v466.js must implement Row 2 filters separation, 2-col metrics, and human-readable dates');
-assert.ok(v466Css.includes('.jv-row2-filters') && v466Css.includes('.cso-ask-bar--compact') && v466Css.includes('.jv-metrics'), 'cso-v466.css must style compact Ask bar, Row 2 filters, and 2-col job metrics');
+const semanticCss = read('assets/css/semantic-search.css');
+assert.ok(v466Css.includes('.jv-row2-filters') && v466Css.includes('.jv-metrics') && semanticCss.includes('.cso-ask-bar--compact'), 'cso-v466.css and semantic-search.css must style compact Ask bar, Row 2 filters, and 2-col job metrics');
+
+// 9. v469 regression checks: (a) 6 /jobs/<category>/ pages never load jobs-portal.js or detail-slug 404 mode, (b) bilingual empty states, (c) universal Ask CSOdisha bar
+for (const catSlug of jobsMod.RESERVED) {
+  const catHtml = read(`jobs/${catSlug}/index.html`);
+  assert.equal(catHtml.includes('jobs-portal.js'), false, `jobs/${catSlug}/index.html must NOT load jobs-portal.js`);
+  assert.equal(catHtml.includes('cso-jobs-portal-root'), false, `jobs/${catSlug}/index.html must NOT include #cso-jobs-portal-root`);
+  assert.ok(catHtml.includes('jobs-v466.js'), `jobs/${catSlug}/index.html must load jobs-v466.js`);
+  assert.ok(catHtml.includes(`data-cso-jobs-cat="${catSlug}"`), `jobs/${catSlug}/index.html must set data-cso-jobs-cat="${catSlug}"`);
+}
+assert.ok(jobsPortalJs.includes('RESERVED_JOB_CATEGORY_SLUGS') && jobsPortalJs.includes('data-cso-jobs-cat'), 'jobs-portal.js must skip reserved category slugs and data-cso-jobs-cat pages');
+for (const catSlug of jobsMod.RESERVED) {
+  assert.ok(jobsPortalJs.includes(`'${catSlug}'`), `jobs-portal.js must list reserved slug '${catSlug}'`);
+}
+
+for (const [file, cta] of [
+  ['assets/js/jobs-v466.js', 'View All Active Jobs'],
+  ['assets/js/study-sections-v466.js', 'Browse All Study Sections'],
+  ['assets/js/community-portal.js', 'View All Discussions'],
+  ['assets/js/careers-portal.js', 'View All Careers'],
+  ['assets/js/schemes-portal.js', 'View All Schemes'],
+]) {
+  const src = read(file);
+  assert.ok(/[\u0B00-\u0B7F]/.test(src), `${file} must include bilingual Odia empty-state copy`);
+  assert.ok(src.includes(cta), `${file} must include primary empty-state CTA '${cta}'`);
+}
+
+const publicHtmlFiles = [];
+(function walkPublicHtml(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (['node_modules', '.git', '.wrangler', 'dist', 'admin', 'student-dashboard'].includes(entry.name)) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walkPublicHtml(full);
+    else if (entry.name.endsWith('.html')) publicHtmlFiles.push(path.relative(ROOT, full));
+  }
+})(ROOT);
+for (const rel of publicHtmlFiles) {
+  if (/^(offline|login|signup|reset-password)\.html$/.test(rel)) continue;
+  const html = read(rel);
+  if (/http-equiv=["']refresh["']/i.test(html)) continue;
+  assert.equal((html.match(/semantic-search\.js/g) || []).length, 1, `${rel} must include semantic-search.js exactly once`);
+  assert.ok(html.includes('semantic-search.css'), `${rel} must include semantic-search.css`);
+}
+const semanticJs = read('assets/js/semantic-search.js');
+assert.ok(semanticJs.includes('csoAskUniversalBand') && semanticJs.includes('csoAskSearchBar') && semanticJs.includes('csoAskBarSlot'), 'semantic-search.js must mount #csoAskUniversalBand once without duplicating #csoAskBarSlot / #cso-hero / #sf');
+const ssrShellJs = read('functions/_lib/ssr-shell.js');
+assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('semantic-search.js'), 'functions/_lib/ssr-shell.js must include semantic-search.css and semantic-search.js');
 
 console.log('✅ test-v466-master-portal.mjs: all assertions passed!');

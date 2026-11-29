@@ -199,16 +199,8 @@ body[data-cso-job-detail="1"] #cso-jobs-v466-root { display: none; }
 .jv-row1-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
 .jv-row1-ask { flex: 1 1 360px; max-width: 620px; min-width: 0; }
 .jv-row1-ask .cso-ask-bar { margin: 0; }
-.jv-row1-ask .cso-ask-bar--compact { padding: 0; border: 0; background: transparent; box-shadow: none; }
-.jv-row1-ask .cso-ask-bar--compact .cso-ask-form { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 999px; border: 1px solid var(--cso-border); background: var(--cso-surface); }
-.jv-row1-ask .cso-ask-bar--compact .cso-ask-input { flex: 1 1 180px; min-height: 36px; padding: 4px 10px; border: 0; background: transparent; font-size: 0.9rem; }
-.jv-row1-ask .cso-ask-bar--compact .cso-ask-input:focus { outline: none; }
-.jv-row1-ask .cso-ask-bar--compact .cso-ask-select { min-height: 36px; padding: 4px 10px; border-radius: 999px; font-size: 0.82rem; }
-.jv-row1-ask .cso-ask-bar--compact .cso-ask-btn { min-height: 36px; padding: 6px 14px; border-radius: 999px; font-size: 0.84rem; white-space: nowrap; }
-.jv-row1-ask .cso-ask-bar--compact .cso-ask-clear-btn { min-height: 32px; padding: 4px 10px; border-radius: 999px; font-size: 0.8rem; }
 @media (max-width: 640px) {
   .jv-row1-ask { flex: 1 1 100%; max-width: 100%; }
-  .jv-row1-ask .cso-ask-bar--compact .cso-ask-form { flex-wrap: wrap; border-radius: 14px; padding: 6px; }
 }
 
 /* ---- Shared Distraction-Free Editorial Layout for /careers/ & /schemes/ (v466) ---- */

@@ -256,12 +256,45 @@
       grid.replaceChildren();
       pill.textContent = list.length + ' ' + t(state.activeOnly ? 'active' : 'listed', state.activeOnly ? 'ସକ୍ରିୟ' : 'ତାଲିକାଭୁକ୍ତ');
       if (!list.length) {
+        var isFiltered = Boolean(state.qual || state.district);
         var empty = el('div', 'jv-empty');
-        empty.appendChild(el('p', 'jv-empty-title', t('No openings in this category right now.', 'ବର୍ତ୍ତମାନ ଏହି ବର୍ଗରେ କୌଣସି ପଦବୀ ନାହିଁ।')));
-        empty.appendChild(el('p', 'jv-empty-sub', t('New verified notices appear here as soon as they are published.', 'ନୂତନ ଯାଞ୍ଚିତ ବିଜ୍ଞପ୍ତି ପ୍ରକାଶିତ ହେବା ମାତ୍ରେ ଏଠାରେ ଦେଖାଯିବ।')));
-        var back = el('a', 'jv-btn jv-btn--primary', t('See all jobs', 'ସମସ୍ତ ଚାକିରି ଦେଖନ୍ତୁ'));
+        empty.setAttribute('role', 'status');
+        empty.appendChild(el(
+          'p',
+          'jv-empty-title',
+          isFiltered
+            ? 'No job notifications match your selected filters.'
+            : 'No job notifications have been published in this category yet.'
+        ));
+        empty.appendChild(el(
+          'p',
+          'jv-empty-sub',
+          isFiltered
+            ? 'ଚୟନିତ ଫିଲ୍ଟର ପାଇଁ କୌଣସି ନିଯୁକ୍ତି ବିଜ୍ଞପ୍ତି ମିଳିଲା ନାହିଁ।'
+            : 'ଏହି ବର୍ଗରେ ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ନିଯୁକ୍ତି ବିଜ୍ଞପ୍ତି ପ୍ରକାଶିତ ହୋଇନାହିଁ।'
+        ));
+        empty.appendChild(el(
+          'p',
+          'jv-empty-sub',
+          'New verified notices appear here as soon as they are published. / ନୂତନ ଯାଞ୍ଚିତ ବିଜ୍ଞପ୍ତି ପ୍ରକାଶିତ ହେବା ମାତ୍ରେ ଏଠାରେ ଦେଖାଯିବ।'
+        ));
+        var actions = el('div', 'jv-card-foot');
+        var back = el('a', 'jv-btn jv-btn--primary', 'View All Active Jobs →');
         back.href = '/jobs/';
-        empty.appendChild(back);
+        actions.appendChild(back);
+        if (isFiltered) {
+          var resetBtn = el('button', 'jv-btn', t('Reset Filters', 'ଫିଲ୍ଟର ରିସେଟ୍ କରନ୍ତୁ'));
+          resetBtn.type = 'button';
+          resetBtn.addEventListener('click', function () {
+            state.qual = '';
+            state.district = '';
+            qual.value = '';
+            dist.value = '';
+            render();
+          });
+          actions.appendChild(resetBtn);
+        }
+        empty.appendChild(actions);
         grid.appendChild(empty);
         return;
       }
@@ -340,18 +373,40 @@
   }
 
   function currentSlug() {
+    var doc = win && win.document;
+    if (doc && doc.body && doc.body.getAttribute('data-cso-jobs-cat')) return '';
     var loc = win.location;
-    var q = new URLSearchParams(loc.search).get('slug');
-    if (q) return q;
+    var q = (new URLSearchParams(loc.search).get('slug') || '').trim();
+    if (q) return RESERVED.indexOf(q.toLowerCase()) === -1 ? q : '';
     var m = loc.pathname.match(/^\/jobs\/([^/]+)\/?$/);
-    if (m && RESERVED.indexOf(m[1]) === -1 && !/\.[a-z0-9]{2,5}$/i.test(m[1])) return decodeURIComponent(m[1]);
+    if (m && !/\.[a-z0-9]{2,5}$/i.test(m[1])) {
+      var seg = m[1];
+      try { seg = decodeURIComponent(m[1]); } catch (_) {}
+      if (seg && seg !== 'index.html' && RESERVED.indexOf(seg.toLowerCase()) === -1) return seg;
+    }
+    return '';
+  }
+
+  function resolveCategoryFromPage(body) {
+    var attr = (body && body.getAttribute('data-cso-jobs-cat')) || '';
+    if (attr) return attr;
+    var loc = win && win.location;
+    if (loc && loc.pathname) {
+      var m = String(loc.pathname).match(/^\/jobs\/([^/]+)\/?$/);
+      if (m) {
+        var seg = m[1];
+        try { seg = decodeURIComponent(m[1]); } catch (_) {}
+        if (RESERVED.indexOf(seg.toLowerCase()) !== -1) return seg.toLowerCase();
+      }
+    }
     return '';
   }
 
   function boot() {
     var body = document.body;
     if (!body || body.getAttribute('data-cso-portal') !== 'jobs') return;
-    var slug = currentSlug();
+    var catSlug = resolveCategoryFromPage(body);
+    var slug = catSlug ? '' : currentSlug();
     if (slug) {
       fetch('/api/public/jobs/article?slug=' + encodeURIComponent(slug), { credentials: 'same-origin' })
         .then(function (r) { return r.ok ? r.json() : null; })
@@ -369,7 +424,10 @@
     fetch('/api/public/jobs/list', { credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.json() : { items: [] }; })
       .catch(function () { return { items: [] }; })
-      .then(function (d) { mountListing(rootEl, body.getAttribute('data-cso-jobs-cat') || '', Array.isArray(d.items) ? d.items : []); });
+      .then(function (d) {
+        var list = Array.isArray(d.items) ? d.items : (Array.isArray(d.articles) ? d.articles : []);
+        mountListing(rootEl, catSlug, list);
+      });
   }
 
   return {

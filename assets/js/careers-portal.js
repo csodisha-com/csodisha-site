@@ -1235,20 +1235,35 @@
     var items = (result && Array.isArray(result.items)) ? result.items : [];
 
     if (!items.length) {
+      var hasFilter = Boolean(state.track || state.stage || state.scope || state.q || state.onlyEligible);
       var empty = el('section', 'crp-empty crp-empty--v453');
       empty.setAttribute('aria-label', 'Career Roadmaps Status');
       var icon = el('div', 'crp-empty-icon', '🧭');
       icon.setAttribute('aria-hidden', 'true');
       empty.append(
         icon,
-        el('h2', 'crp-empty-title', t.emptyTitle),
-        el('p', 'crp-empty-sub', t.emptySub)
+        el('h2', 'crp-empty-title', hasFilter
+          ? (COPY.en.emptyTitle + ' / ' + COPY.or.emptyTitle)
+          : 'No career roadmaps published here yet / ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି କ୍ୟାରିୟର୍ ରୋଡମ୍ୟାପ୍ ପ୍ରକାଶିତ ହୋଇନାହିଁ'),
+        el('p', 'crp-empty-sub', hasFilter
+          ? COPY.en.emptySub
+          : 'Verified Odisha & National career roadmaps will appear here as soon as they are published.'),
+        el('p', 'crp-empty-sub', hasFilter
+          ? COPY.or.emptySub
+          : 'ଯାଞ୍ଚକୃତ ଓଡ଼ିଶା ଓ ଜାତୀୟ କ୍ୟାରିୟର୍ ରୋଡମ୍ୟାପ୍ ପ୍ରକାଶିତ ହେବା ମାତ୍ରେ ଏଠାରେ ଦେଖାଯିବ।')
       );
       var actRow = el('div', 'crp-empty-actions');
-      var clrBtn = el('button', 'crp-btn crp-btn-primary', t.resetFiltersBtn);
-      clrBtn.type = 'button';
-      clrBtn.addEventListener('click', resetAllFilters);
-      actRow.appendChild(clrBtn);
+      var primaryLabel = state.lang === 'or' ? 'ସମସ୍ତ କ୍ୟାରିୟର୍ ଦେଖନ୍ତୁ →' : 'View All Careers →';
+      if (hasFilter) {
+        var clrBtn = el('button', 'crp-btn crp-btn-primary', primaryLabel);
+        clrBtn.type = 'button';
+        clrBtn.addEventListener('click', resetAllFilters);
+        actRow.appendChild(clrBtn);
+      } else {
+        var allCareersBtn = el('a', 'crp-btn crp-btn-primary', primaryLabel);
+        allCareersBtn.href = '/careers/';
+        actRow.appendChild(allCareersBtn);
+      }
 
       var orspBtn = el('a', 'crp-btn', t.orspCta);
       orspBtn.href = '/career-paths/';

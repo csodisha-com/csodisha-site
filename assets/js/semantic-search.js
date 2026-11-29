@@ -212,28 +212,32 @@
     // Homepage hero search bar handles Ask CSOdisha natively without mounting a duplicate bar
     if (wireHeroAskSearch()) return;
 
-    var main = document.getElementById('main-content') || document.querySelector('main');
-    if (!main || document.getElementById('csoAskSearchBar')) return;
+    // Never mount a duplicate Ask bar if an explicit Ask bar or hero search already exists
+    if (document.getElementById('cso-hero') || document.getElementById('sf') || document.getElementById('csoAskSearchBar')) return;
 
     var slot = document.getElementById('csoAskBarSlot');
-    var isCompact = !!(slot && (slot.hasAttribute('data-ask-compact') || slot.classList.contains('jv-row1-ask')));
+    var navbar = document.getElementById('cso-main-navbar');
+    var main = document.getElementById('main-content') || document.querySelector('main');
+    if (!slot && !navbar && !main) return;
 
-    var bar = el('section', 'cso-ask-bar' + (isCompact ? ' cso-ask-bar--compact' : ''));
+    var isCompact = true;
+
+    var bar = el('section', 'cso-ask-bar cso-ask-bar--compact');
     bar.id = 'csoAskSearchBar';
     bar.setAttribute('aria-label', 'Ask CSOdisha Smart Search');
 
     var form = el('form', 'cso-ask-form');
     form.noValidate = true;
 
-    var lbl = el('label', 'cso-sr-only', isCompact ? 'Ask CSOdisha' : 'Ask CSOdisha in English or Odia');
+    var lbl = el('label', 'cso-sr-only', 'Ask CSOdisha in English or Odia');
     lbl.setAttribute('for', 'csoAskSearchInput');
 
     var input = el('input', 'cso-ask-input');
     input.id = 'csoAskSearchInput';
     input.type = 'search';
-    input.placeholder = isCompact
+    input.placeholder = slot
       ? '✨ Ask CSOdisha (EN / ଓଡ଼ିଆ)...'
-      : '✨ Ask CSOdisha (EN / ଓଡ଼ିଆ): e.g. scholarship for +2 girls, OPSC OAS, ଓଡ଼ିଶା ପୋଲିସ...';
+      : '✨ Ask CSOdisha (EN / ଓଡ଼ିଆ) — jobs, schemes, syllabus, OPSC...';
     input.autocomplete = 'off';
 
     var sel = el('select', 'cso-ask-select');
@@ -268,9 +272,20 @@
     form.append(lbl, input, sel, btn, clearBtn);
     bar.append(form, resultsBox);
 
-    if (slot) slot.appendChild(bar);
-    else if (main.firstChild) main.insertBefore(bar, main.firstChild);
-    else main.appendChild(bar);
+    if (slot) {
+      slot.appendChild(bar);
+    } else if (navbar && navbar.parentNode) {
+      var band = el('div', 'cso-ask-universal-band');
+      band.id = 'csoAskUniversalBand';
+      var inner = el('div', 'cso-ask-universal-inner');
+      inner.appendChild(bar);
+      band.appendChild(inner);
+      navbar.parentNode.insertBefore(band, navbar.nextSibling);
+    } else if (main.firstChild) {
+      main.insertBefore(bar, main.firstChild);
+    } else {
+      main.appendChild(bar);
+    }
 
     var activeController = null;
 

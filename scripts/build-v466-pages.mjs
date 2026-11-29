@@ -8,9 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const V = '20261129v468';
+const V = '20261129v469';
 const header = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-header.part'), 'utf8');
-const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v468');
+const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v469');
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
@@ -72,20 +72,7 @@ for (const cat of JOB_CATEGORIES) {
     const active = c.slug === cat.slug;
     return `      <a class="jv-cat${active ? ' is-active' : ''}" href="${c.path}"${active ? ' aria-current="page"' : ''}>${esc(c.label)}</a>`;
   }).join('\n');
-  const jobsMain = `<div id="jobs-shell" class="cso-jobs-shell">
-<main id="main-content" class="cso-v466-main">
-  <section id="cso-jobs-v466-root" class="jv-root" aria-label="${esc(cat.h1)}">
-    <div class="jv-row1">
-      <div class="jv-row1-head"><h1 class="jv-h1">${esc(cat.h1)}</h1><span class="jv-count-pill">…</span></div>
-      <div id="csoAskBarSlot" class="jv-row1-ask" data-ask-compact="1"></div>
-    </div>
-    <nav class="jv-row2" aria-label="Jobs categories">
-      <div class="jv-row2-cats">
-${navLinks}
-      </div>
-    </nav>
-    <div class="jv-grid" aria-busy="true"></div>
-  </section>
+  const portalFallback = cat.slug ? '' : `
 
   <section id="cso-jobs-portal-root" class="cso-jobs-portal-root" aria-label="Live Jobs Publishing Portal" hidden>
     <div class="jp-root">
@@ -102,7 +89,22 @@ ${navLinks}
         <div class="cso-skel-grid"><div class="cso-skel-card"></div><div class="cso-skel-card"></div></div>
       </div>
     </div>
-  </section>
+  </section>`;
+
+  const jobsMain = `<div id="jobs-shell" class="cso-jobs-shell">
+<main id="main-content" class="cso-v466-main">
+  <section id="cso-jobs-v466-root" class="jv-root" aria-label="${esc(cat.h1)}">
+    <div class="jv-row1">
+      <div class="jv-row1-head"><h1 class="jv-h1">${esc(cat.h1)}</h1><span class="jv-count-pill">…</span></div>
+      <div id="csoAskBarSlot" class="jv-row1-ask" data-ask-compact="1"></div>
+    </div>
+    <nav class="jv-row2" aria-label="Jobs categories">
+      <div class="jv-row2-cats">
+${navLinks}
+      </div>
+    </nav>
+    <div class="jv-grid" aria-busy="true"></div>
+  </section>${portalFallback}
 </main>
 </div>`;
 
@@ -115,8 +117,10 @@ ${navLinks}
     desc: cat.desc,
     canonical: `https://csodisha.com${cat.path}`,
     bodyAttrs,
-    css: ['/assets/css/jobs-portal.css'],
-    scripts: ['/assets/js/article-mini-quiz.js', '/assets/js/jobs-portal.js', '/assets/js/jobs-v466.js'],
+    css: cat.slug ? [] : ['/assets/css/jobs-portal.css'],
+    scripts: cat.slug
+      ? ['/assets/js/jobs-v466.js']
+      : ['/assets/js/article-mini-quiz.js', '/assets/js/jobs-portal.js', '/assets/js/jobs-v466.js'],
     main: jobsMain,
     jsonLd: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: `${cat.h1} — Common Sense Odisha`, url: `https://csodisha.com${cat.path}`, isPartOf: { '@type': 'WebSite', name: 'Common Sense Odisha', url: 'https://csodisha.com/' } }
   }));

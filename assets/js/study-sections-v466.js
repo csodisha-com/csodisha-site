@@ -13,10 +13,13 @@
   function t(en, or) { return isOr() ? or : en; }
 
   function empty(host, en, or) {
-    var box = el('div', 'ss-empty');
-    box.appendChild(el('p', 'ss-empty-title', t(en, or)));
-    box.appendChild(el('p', 'ss-empty-sub', t('Verified material appears here as soon as it is published.', 'ଯାଞ୍ଚିତ ସାମଗ୍ରୀ ପ୍ରକାଶିତ ହେବା ମାତ୍ରେ ଏଠାରେ ଦେଖାଯିବ।')));
-    var a = el('a', 'ss-btn', t('Back to Study Library', 'ପାଠାଗାରକୁ ଫେରନ୍ତୁ')); a.href = '/study-library/';
+    var box = el('section', 'ss-empty');
+    box.setAttribute('aria-label', 'Study Section Status');
+    box.appendChild(el('p', 'ss-empty-title', en));
+    box.appendChild(el('p', 'ss-empty-sub', or));
+    box.appendChild(el('p', 'ss-empty-sub', 'Verified material appears here as soon as it is published. / ଯାଞ୍ଚିତ ସାମଗ୍ରୀ ପ୍ରକାଶିତ ହେବା ମାତ୍ରେ ଏଠାରେ ଦେଖାଯିବ।'));
+    var a = el('a', 'ss-btn ss-btn--primary', t('Browse All Study Sections →', 'ସମସ୍ତ ଅଧ୍ୟୟନ ବିଭାଗ ଦେଖନ୍ତୁ →'));
+    a.href = '/study-library/';
     box.appendChild(a);
     host.replaceChildren(box);
   }

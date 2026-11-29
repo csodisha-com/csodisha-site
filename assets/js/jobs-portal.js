@@ -12,6 +12,14 @@
   'use strict';
 
   var MOUNT_ID = 'cso-jobs-portal-root';
+  var RESERVED_JOB_CATEGORY_SLUGS = [
+    'teaching',
+    'odisha-govt',
+    'central-govt',
+    'district-walkin',
+    'private',
+    'apprenticeships'
+  ];
   var STAGE_ORDER = [
     ['notification', '1. Notification'],
     ['exam_date', '2. Exam Date'],
@@ -1575,14 +1583,25 @@
     state.lang = getLangPref();
 
     var params = new URLSearchParams(window.location.search || '');
+    var previewToken = (params.get('preview_token') || '').trim();
+    var isCategoryListingPage = Boolean(document.body && document.body.getAttribute('data-cso-jobs-cat'));
     var slug = (params.get('slug') || '').trim();
-    if (!slug) {
+    if (!slug && !isCategoryListingPage) {
       var pathRest = (window.location.pathname || '').replace(/^\/jobs\//, '').replace(/\/+$/, '');
-      if (pathRest && pathRest.indexOf('/') === -1 && pathRest !== 'index.html') {
-        try { slug = decodeURIComponent(pathRest); } catch (_) { slug = pathRest; }
+      if (pathRest && pathRest.indexOf('/') === -1 && pathRest !== 'index.html' && !/\.[a-z0-9]{2,5}$/i.test(pathRest)) {
+        var decodedRest = pathRest;
+        try { decodedRest = decodeURIComponent(pathRest); } catch (_) { decodedRest = pathRest; }
+        if (RESERVED_JOB_CATEGORY_SLUGS.indexOf(decodedRest.toLowerCase()) === -1) {
+          slug = decodedRest;
+        }
       }
     }
-    var previewToken = (params.get('preview_token') || '').trim();
+    if (slug && RESERVED_JOB_CATEGORY_SLUGS.indexOf(slug.toLowerCase()) !== -1 && !previewToken) {
+      slug = '';
+    }
+    if (isCategoryListingPage && !previewToken) {
+      slug = '';
+    }
 
     if (slug) {
       var hubEl = document.getElementById(HUB_ID);

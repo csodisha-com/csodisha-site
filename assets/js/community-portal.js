@@ -553,29 +553,32 @@
       var emp = el('section', 'cp-empty');
       emp.setAttribute('aria-label', 'Community Discussions Status');
       emp.appendChild(el('h2', 'com-empty-title', hasFilter
-        ? (S.lang === 'or' ? 'ଆପଣଙ୍କ ଫିଲ୍ଟର୍ ସହିତ କୌଣସି ଆଲୋଚନା ମିଳିଲା ନାହିଁ' : 'No Discussions Match Your Filters')
-        : (S.lang === 'or' ? 'ପ୍ରଥମ ଆଲୋଚନା ଆରମ୍ଭ କରନ୍ତୁ' : 'Start the First Community Discussion')));
+        ? 'No Discussions Match Your Filters / ଆପଣଙ୍କ ଫିଲ୍ଟର୍ ସହିତ କୌଣସି ଆଲୋଚନା ମିଳିଲା ନାହିଁ'
+        : 'No Discussions Published Yet / ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ଆଲୋଚନା ପ୍ରକାଶିତ ହୋଇନାହିଁ'));
       emp.appendChild(el('p', 'cp-muted com-empty-desc', hasFilter
-        ? (S.lang === 'or'
-          ? 'ଅନ୍ୟ ଚ୍ୟାନେଲ୍, କ୍ରମ କିମ୍ବା ପରିସର ବାଛନ୍ତୁ କିମ୍ବା ସମସ୍ତ ଫିଲ୍ଟର୍ ରିସେଟ୍ କରନ୍ତୁ।'
-          : 'Try selecting a different channel, sort, or scope — or reset filters to view all discussions.')
-        : (S.lang === 'or'
-          ? 'OPSC, OSSC, OSSSC, ଓଡ଼ିଶା ଯୋଜନା କିମ୍ବା ଅଧ୍ୟୟନ ରଣନୀତି ବିଷୟରେ ପ୍ରଶ୍ନ ପଚାରନ୍ତୁ।'
-          : 'Ask a question on OPSC, OSSC, OSSSC, Odisha schemes, or study strategies to kick off the conversation.')));
+        ? 'Try selecting a different circle, sort, or scope — or view all discussions.'
+        : 'Ask a question on OPSC, OSSC, OSSSC, Odisha schemes, or study strategies to start the conversation.'));
+      emp.appendChild(el('p', 'cp-muted com-empty-desc', hasFilter
+        ? 'ଅନ୍ୟ ଚ୍ୟାନେଲ୍, କ୍ରମ କିମ୍ବା ପରିସର ବାଛନ୍ତୁ କିମ୍ବା ସମସ୍ତ ଆଲୋଚନା ଦେଖନ୍ତୁ।'
+        : 'OPSC, OSSC, OSSSC, ଓଡ଼ିଶା ଯୋଜନା କିମ୍ବା ଅଧ୍ୟୟନ ରଣନୀତି ବିଷୟରେ ପ୍ରଶ୍ନ ପଚାରନ୍ତୁ।'));
       var empActs = el('div', 'cp-empty-actions');
-      var bStart = el('button', 'cp-btn cp-btn-primary', S.lang === 'or' ? '+ ଆଲୋଚନା ଆରମ୍ଭ କରନ୍ତୁ' : '+ Start a Discussion');
-      bStart.type = 'button';
-      bStart.addEventListener('click', openMemberComposerModal);
-      empActs.appendChild(bStart);
       if (hasFilter) {
-        var rBtn = el('button', 'cp-btn', S.lang === 'or' ? 'ସମସ୍ତ ଫିଲ୍ଟର୍ ରିସେଟ୍ କରନ୍ତୁ' : 'Reset Filters');
+        var rBtn = el('button', 'cp-btn cp-btn-primary', S.lang === 'or' ? 'ସମସ୍ତ ଆଲୋଚନା ଦେଖନ୍ତୁ →' : 'View All Discussions →');
         rBtn.type = 'button';
         rBtn.addEventListener('click', function () {
           S.filters = { l1: '', l2: '', l3: '', type: '', scope: 'all', sort: 'latest', joined_only: false, unanswered_only: false, featured_collections: false, pro_contributors: false, search: '' };
           reloadBrowse();
         });
         empActs.appendChild(rBtn);
+      } else {
+        var allDiscLink = el('a', 'cp-btn cp-btn-primary', S.lang === 'or' ? 'ସମସ୍ତ ଆଲୋଚନା ଦେଖନ୍ତୁ →' : 'View All Discussions →');
+        allDiscLink.href = '/community/';
+        empActs.appendChild(allDiscLink);
       }
+      var bStart = el('button', 'cp-btn', S.lang === 'or' ? '+ ଆଲୋଚନା ଆରମ୍ଭ କରନ୍ତୁ' : '+ Start a Discussion');
+      bStart.type = 'button';
+      bStart.addEventListener('click', openMemberComposerModal);
+      empActs.appendChild(bStart);
       emp.appendChild(empActs);
       feedCol.appendChild(emp);
     } else {
@@ -1054,10 +1057,16 @@
       S.root.appendChild(shell);
     } catch (e) {
       clear(S.root);
-      var nf = el('div', 'cp-empty');
-      nf.append(el('strong', '', e.message || 'Discussion not found'));
-      var back = el('a', 'cp-btn cp-btn-primary', '← Back to Community'); back.href = '/community/';
-      nf.appendChild(back);
+      var nf = el('section', 'cp-empty');
+      nf.setAttribute('aria-label', 'Community Thread Status');
+      nf.appendChild(el('h2', 'com-empty-title', 'Discussion Unavailable / ଆଲୋଚନା ଉପଲବ୍ଧ ନାହିଁ'));
+      nf.appendChild(el('p', 'cp-muted com-empty-desc', 'This discussion is not published yet or has been moved. Browse all active community threads below.'));
+      nf.appendChild(el('p', 'cp-muted com-empty-desc', 'ଏହି ଆଲୋଚନା ଏପର୍ଯ୍ୟନ୍ତ ପ୍ରକାଶିତ ହୋଇନାହିଁ କିମ୍ବା ସ୍ଥାନାନ୍ତରିତ ହୋଇଛି।'));
+      var nfActs = el('div', 'cp-empty-actions');
+      var back = el('a', 'cp-btn cp-btn-primary', S.lang === 'or' ? 'ସମସ୍ତ ଆଲୋଚନା ଦେଖନ୍ତୁ →' : 'View All Discussions →');
+      back.href = '/community/';
+      nfActs.appendChild(back);
+      nf.appendChild(nfActs);
       S.root.appendChild(nf);
     }
   }

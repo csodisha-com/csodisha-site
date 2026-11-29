@@ -1015,35 +1015,37 @@
       emptyCard.appendChild(art);
 
       emptyCard.appendChild(el('h2', 'sp-empty-title', hasFilter
-        ? (state.lang === 'or' ? 'ଆପଣଙ୍କ ଫିଲ୍ଟର୍ ସହିତ କୌଣସି ଯୋଜନା ମିଳିଲା ନାହିଁ' : 'No matching welfare schemes right now')
-        : (state.lang === 'or' ? 'ନୂତନ ଯାଞ୍ଚିତ ଯୋଜନା ଶୀଘ୍ର ପ୍ରକାଶିତ ହେବ' : 'No matching welfare schemes right now')));
+        ? 'No matching welfare schemes right now / ଆପଣଙ୍କ ଫିଲ୍ଟର୍ ସହିତ କୌଣସି ଯୋଜନା ମିଳିଲା ନାହିଁ'
+        : 'New verified welfare schemes coming soon / ନୂତନ ଯାଞ୍ଚିତ ଯୋଜନା ଶୀଘ୍ର ପ୍ରକାଶିତ ହେବ'));
 
       emptyCard.appendChild(el('p', 'sp-empty-desc', hasFilter
-        ? (state.lang === 'or'
-          ? 'ଅନ୍ୟ ବର୍ଗ, ସ୍କୋପ୍ କିମ୍ବା ହିତାଧିକାରୀ ବର୍ଗ ଚେଷ୍ଟା କରନ୍ତୁ କିମ୍ବା ଫିଲ୍ଟର୍ ରିସେଟ୍ କରନ୍ତୁ।'
-          : 'Try broadening your category, scope, or beneficiary filter — or reset filters to browse all schemes.')
-        : (state.lang === 'or'
-          ? 'ନୂତନ ଯାଞ୍ଚିତ ଓଡ଼ିଶା ଓ କେନ୍ଦ୍ର ସରକାରୀ ଯୋଜନା ପ୍ରକାଶିତ ହେବା ମାତ୍ରେ ଏଠାରେ ଦେଖାଯିବ।'
-          : 'Verified Odisha State & Central Government welfare schemes will appear here as soon as they are published.')));
+        ? 'Try broadening your category, scope, or beneficiary filter — or view all schemes.'
+        : 'Verified Odisha State & Central Government welfare schemes will appear here as soon as they are published.'));
+      emptyCard.appendChild(el('p', 'sp-empty-desc', hasFilter
+        ? 'ଅନ୍ୟ ବର୍ଗ, ସ୍କୋପ୍ କିମ୍ବା ହିତାଧିକାରୀ ବର୍ଗ ଚେଷ୍ଟା କରନ୍ତୁ କିମ୍ବା ସମସ୍ତ ଯୋଜନା ଦେଖନ୍ତୁ।'
+        : 'ନୂତନ ଯାଞ୍ଚିତ ଓଡ଼ିଶା ଓ କେନ୍ଦ୍ର ସରକାରୀ ଯୋଜନା ପ୍ରକାଶିତ ହେବା ମାତ୍ରେ ଏଠାରେ ଦେଖାଯିବ।'));
 
       var emptyActions = el('div', 'sp-pills-row');
+      var viewAllLabel = state.lang === 'or' ? 'ସମସ୍ତ ଯୋଜନା ଦେଖନ୍ତୁ →' : 'View All Schemes →';
       if (hasFilter) {
-        var resetBtn = el('button', 'sp-btn sp-btn--primary', state.lang === 'or' ? 'ଫିଲ୍ଟର୍ ରିସେଟ୍ କରନ୍ତୁ' : 'Reset Filters');
+        var resetBtn = el('button', 'sp-btn sp-btn--primary', viewAllLabel);
         resetBtn.type = 'button';
         resetBtn.addEventListener('click', function () {
           state.filters = { l1: '', l2: '', l3: '', scope: '', beneficiary: '', benefit: '', mode: '', renewal: '', status: '', search: '' };
           loadPortalSchemes(mount);
         });
         emptyActions.appendChild(resetBtn);
+      } else {
+        var viewAllLink = el('a', 'sp-btn sp-btn--primary', viewAllLabel);
+        viewAllLink.href = '/schemes/';
+        emptyActions.appendChild(viewAllLink);
       }
       if (state.isAdmin) {
-        var adminBtn = el('a', 'sp-btn sp-btn--primary', '+ Publish Scheme in Admin Studio ↗');
+        var adminBtn = el('a', 'sp-btn', '+ Publish Scheme in Admin Studio ↗');
         adminBtn.href = '/admin/#folder-schemes-benefits';
         emptyActions.appendChild(adminBtn);
       }
-      if (emptyActions.children.length) {
-        emptyCard.appendChild(emptyActions);
-      }
+      emptyCard.appendChild(emptyActions);
       wrap.appendChild(emptyCard);
     } else {
       var resBar = el('div', 'sp-results-bar');
@@ -1165,19 +1167,36 @@
     if (slug) {
       var url = '/api/public/schemes/article?slug=' + encodeURIComponent(slug) + (previewToken ? '&preview_token=' + encodeURIComponent(previewToken) : '');
       clear(mount).appendChild(el('div', 'sp-card', 'Loading welfare scheme guide…'));
+      var renderSchemeUnavailable = function () {
+        clear(mount);
+        var card = el('section', 'sp-empty-card');
+        card.setAttribute('aria-label', 'Welfare Scheme Status');
+        var artBox = el('div', 'sp-empty-art');
+        artBox.appendChild(buildEmptySchemeSvg());
+        card.appendChild(artBox);
+        card.appendChild(el('h2', 'sp-empty-title', 'Welfare Scheme Unavailable / ସରକାରୀ ଯୋଜନା ବର୍ତ୍ତମାନ ଉପଲବ୍ଧ ନାହିଁ'));
+        card.appendChild(el('p', 'sp-empty-desc', 'This welfare scheme guide is not published yet or has been moved. Browse all active schemes below.'));
+        card.appendChild(el('p', 'sp-empty-desc', 'ଏହି ସରକାରୀ ଯୋଜନା ଗାଇଡ୍ ଏପର୍ଯ୍ୟନ୍ତ ପ୍ରକାଶିତ ହୋଇନାହିଁ କିମ୍ବା ସ୍ଥାନାନ୍ତରିତ ହୋଇଛି।'));
+        var acts = el('div', 'sp-pills-row');
+        var allBtn = el('a', 'sp-btn sp-btn--primary', state.lang === 'or' ? 'ସମସ୍ତ ଯୋଜନା ଦେଖନ୍ତୁ →' : 'View All Schemes →');
+        allBtn.href = '/schemes/';
+        acts.appendChild(allBtn);
+        card.appendChild(acts);
+        mount.appendChild(card);
+      };
       Promise.all([
         fetch(url, { cache: 'no-store', credentials: 'same-origin' }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); }),
         loadCandidateProfile()
       ]).then(function (pair) {
         var res = pair[0];
         if (!res.ok || !res.data || !res.data.article) {
-          clear(mount).appendChild(el('div', 'sp-card', 'Scheme article not found or preview link has expired.'));
+          renderSchemeUnavailable();
           return;
         }
         renderArticleView(mount, res.data);
         if (!res.data.is_preview) sendTelemetry('view', res.data.article);
       }).catch(function () {
-        clear(mount).appendChild(el('div', 'sp-card', 'Unable to load scheme article right now.'));
+        renderSchemeUnavailable();
       });
       return;
     }

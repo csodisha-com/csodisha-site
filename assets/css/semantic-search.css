@@ -1,5 +1,32 @@
 /* "Ask CSOdisha" Smart Semantic Search Bar & Results Drawer (v320)
    100% Semantic --cso-* tokens, 4-theme WCAG AAA parity, 320px-1440px+ responsive */
+.cso-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.cso-ask-universal-band {
+  width: 100%;
+  background: var(--cso-surface-alt, var(--cso-card-subtle, var(--cso-bg)));
+  border-bottom: 1px solid var(--cso-border-subtle, var(--cso-border));
+  padding: 8px clamp(12px, 2vw, 24px);
+  box-sizing: border-box;
+}
+.cso-ask-universal-inner {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+.cso-ask-universal-band .cso-ask-bar {
+  margin: 0 auto;
+  max-width: 860px;
+}
 .cso-ask-bar {
   margin: 0 auto 16px;
   padding: 12px 14px;
@@ -8,6 +35,66 @@
   background: var(--cso-surface);
   color: var(--cso-text);
   box-shadow: var(--cso-card-shadow, none);
+}
+.cso-ask-bar--compact {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.cso-ask-bar--compact .cso-ask-form {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface);
+}
+.cso-ask-bar--compact .cso-ask-form:focus-within {
+  outline: 2px solid var(--cso-brand-primary, var(--cso-accent));
+  outline-offset: 1px;
+}
+.cso-ask-bar--compact .cso-ask-input {
+  flex: 1 1 180px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 0;
+  background: transparent;
+  font-size: 0.9rem;
+}
+.cso-ask-bar--compact .cso-ask-input:focus {
+  outline: none;
+}
+.cso-ask-bar--compact .cso-ask-select {
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+}
+.cso-ask-bar--compact .cso-ask-btn {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.84rem;
+  white-space: nowrap;
+  background: var(--cso-brand-primary, var(--cso-accent));
+  color: var(--cso-cta-fg, var(--cso-accent-ink));
+  border-color: transparent;
+}
+.cso-ask-bar--compact .cso-ask-clear-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+}
+@media (max-width: 640px) {
+  .cso-ask-bar--compact .cso-ask-form {
+    flex-wrap: wrap;
+    border-radius: 14px;
+    padding: 6px;
+  }
 }
 .cso-ask-form {
   display: flex;
