@@ -32518,3 +32518,35 @@ body[data-cso-portal="odisha-special"] .cso-drr-lang-toggle {
     display: none !important;
   }
 }
+
+/* ==========================================================================
+ * v458 — Job Detail Page Ordering & Candidate Utility Workspace Below Post
+ * 100% var(--cso-*) semantic 4-theme tokens (zero hardcoded hex colors)
+ * ========================================================================== */
+
+#cso-jobs-portal-root[hidden] {
+  display: none !important;
+}
+
+body[data-cso-job-detail="1"] #cso-jobs-hub-root {
+  display: none !important;
+}
+
+.jp-article .cso-jwt-root--detail {
+  margin: 0.25rem 0;
+  background: var(--cso-card-bg, var(--cso-surface));
+  border-color: var(--cso-border-subtle, var(--cso-border));
+}
+
+.cso-jp-qr-btn {
+  border-color: var(--cso-brand-primary, var(--cso-accent));
+  color: var(--cso-brand-primary, var(--cso-link));
+  background: var(--cso-card-bg, var(--cso-surface));
+}
+
+.cso-jp-qr-btn:hover,
+.cso-jp-qr-btn:focus-visible {
+  background: var(--cso-card-subtle, var(--cso-surface-alt));
+  outline: 2px solid var(--cso-brand-accent, var(--cso-accent));
+  outline-offset: 2px;
+}

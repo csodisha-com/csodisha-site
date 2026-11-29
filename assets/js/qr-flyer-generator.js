@@ -643,20 +643,27 @@
       container.replaceChildren(card);
     }
 
+    function applyExternalDetail(det) {
+      if (!det || typeof det !== 'object') return false;
+      if (det.board) state.board = det.board;
+      if (det.titleEn) state.titleEn = det.titleEn;
+      if (det.titleOr !== undefined) state.titleOr = det.titleOr || det.titleEn || state.titleOr;
+      if (det.vacancies) state.vacancies = det.vacancies;
+      if (det.qualification) state.qualification = det.qualification;
+      if (det.lastDate) state.lastDate = det.lastDate;
+      if (det.fee) state.fee = det.fee;
+      if (det.url) state.url = det.url;
+      return true;
+    }
+
     if (typeof win.addEventListener === 'function') {
       win.addEventListener('cso:qr-flyer-load', function (ev) {
-        var det = ev && ev.detail;
-        if (!det || typeof det !== 'object') return;
-        if (det.board) state.board = det.board;
-        if (det.titleEn) state.titleEn = det.titleEn;
-        if (det.titleOr !== undefined) state.titleOr = det.titleOr || det.titleEn || state.titleOr;
-        if (det.vacancies) state.vacancies = det.vacancies;
-        if (det.qualification) state.qualification = det.qualification;
-        if (det.lastDate) state.lastDate = det.lastDate;
-        if (det.fee) state.fee = det.fee;
-        if (det.url) state.url = det.url;
-        persistAndRender();
+        if (applyExternalDetail(ev && ev.detail)) persistAndRender();
       });
+    }
+
+    if (win.__csoPendingQrFlyerDetail) {
+      applyExternalDetail(win.__csoPendingQrFlyerDetail);
     }
 
     render();

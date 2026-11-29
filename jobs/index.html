@@ -15,29 +15,29 @@
   <meta property="og:description" content="Verified Odisha &amp; National recruitment notifications (OPSC, OSSC, OSSSC), career roadmaps, eligibility guides, scholarships, and official portals on Common Sense Odisha.">
   <meta property="og:url" content="https://csodisha.com/jobs/">
   <link rel="icon" href="/assets/img/favicon-32x32.png?v=20261126v330" type="image/png" sizes="32x32"><link rel="icon" href="/assets/img/favicon-16x16.png?v=20261126v330" type="image/png" sizes="16x16"><link rel="icon" href="/favicon.ico?v=20261126v330" sizes="any"><link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png?v=20261126v330">
-  <link rel="stylesheet" href="/assets/style.css?v=20261128v457">
+  <link rel="stylesheet" href="/assets/style.css?v=20261129v458">
   <link rel="stylesheet" href="/jobs/assets/jobs-explorer.css?v=20261115h">
   <link rel="stylesheet" href="/assets/css/portal-shell.css?v=20261125v304">
   <link rel="stylesheet" href="/assets/css/jobs-portal.css?v=20261125v300">
-  <link rel="stylesheet" href="/assets/css/semantic-search.css?v=20261128v457">
-  <script src="/assets/js/semantic-search.js?v=20261128v457" defer></script>
+  <link rel="stylesheet" href="/assets/css/semantic-search.css?v=20261129v458">
+  <script src="/assets/js/semantic-search.js?v=20261129v458" defer></script>
   <script src="/assets/js/deadline-tracker.js?v=20261122v204" defer></script>
   <script src="/jobs/assets/jobs-explorer.js?v=20261115h" defer></script>
-  <script src="/assets/js/odisha-district-filter.js?v=20261128v457" defer></script>
-  <script src="/assets/js/candidate-watchlist.js?v=20261128v457" defer></script>
-  <script src="/assets/js/jobs-hub.js?v=20261128v457" defer></script>
-  <script src="/assets/js/ics-calendar-export.js?v=20261128v457" defer></script>
-  <script src="/assets/js/saved-alerts-drawer.js?v=20261128v457" defer></script>
-  <script src="/assets/js/instant-search-overlay.js?v=20261128v457" defer></script>
-  <script src="/assets/js/job-readiness-checker.js?v=20261128v457" defer></script>
-  <script src="/assets/js/job-vacancy-fee-visualizer.js?v=20261128v457" defer></script>
-  <script src="/assets/js/multi-post-eligibility-matrix.js?v=20261128v457" defer></script>
-  <script src="/assets/js/candidate-profile-sync-bar.js?v=20261128v457" defer></script>
-  <script src="/assets/js/district-reservation-roster.js?v=20261128v457" defer></script>
-  <script src="/assets/js/qr-flyer-generator.js?v=20261128v457" defer></script>
-  <script src="/assets/js/application-status-grievance-tracker.js?v=20261128v457" defer></script>
-  <script src="/assets/js/jobs-workspace-tabs.js?v=20261128v457" defer></script>
-  <script src="/assets/js/jobs-portal.js?v=20261128v457" defer></script>
+  <script src="/assets/js/odisha-district-filter.js?v=20261129v458" defer></script>
+  <script src="/assets/js/candidate-watchlist.js?v=20261129v458" defer></script>
+  <script src="/assets/js/jobs-hub.js?v=20261129v458" defer></script>
+  <script src="/assets/js/ics-calendar-export.js?v=20261129v458" defer></script>
+  <script src="/assets/js/saved-alerts-drawer.js?v=20261129v458" defer></script>
+  <script src="/assets/js/instant-search-overlay.js?v=20261129v458" defer></script>
+  <script src="/assets/js/job-readiness-checker.js?v=20261129v458" defer></script>
+  <script src="/assets/js/job-vacancy-fee-visualizer.js?v=20261129v458" defer></script>
+  <script src="/assets/js/multi-post-eligibility-matrix.js?v=20261129v458" defer></script>
+  <script src="/assets/js/candidate-profile-sync-bar.js?v=20261129v458" defer></script>
+  <script src="/assets/js/district-reservation-roster.js?v=20261129v458" defer></script>
+  <script src="/assets/js/qr-flyer-generator.js?v=20261129v458" defer></script>
+  <script src="/assets/js/application-status-grievance-tracker.js?v=20261129v458" defer></script>
+  <script src="/assets/js/jobs-workspace-tabs.js?v=20261129v458" defer></script>
+  <script src="/assets/js/jobs-portal.js?v=20261129v458" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -196,6 +196,23 @@
         </div>
       </section>
 
+      <section id="cso-jobs-portal-root" class="cso-jobs-portal-root" aria-label="Live Jobs Publishing Portal" hidden>
+        <div class="jp-root">
+          <section class="jp-hero jp-hero--compact" aria-label="Verified Jobs &amp; Recruitment Notifications">
+            <div class="jp-hero-top">
+              <div class="jp-hero-copy">
+                <h2 class="jp-hero-title">Verified Jobs &amp; Recruitment Notifications</h2>
+                <p class="jp-hero-sub">Official Odisha State, Central, PSU, NGO &amp; Foreign job openings.</p>
+              </div>
+            </div>
+          </section>
+          <div class="cso-portal-skeleton" aria-busy="true" aria-label="Loading live recruitment data">
+            <div class="cso-skel-bar"></div>
+            <div class="cso-skel-grid"><div class="cso-skel-card"></div><div class="cso-skel-card"></div></div>
+          </div>
+        </div>
+      </section>
+
       <!-- Zone 3: 4-Tab Interactive Candidate Workspace -->
       <section id="cso-jobs-workspace-tabs" class="cso-jwt-root" aria-label="Interactive Candidate Tools Workspace">
         <div class="cso-jwt-sticky-bar">
@@ -230,23 +247,6 @@
           </div>
           <div id="cso-jobs-panel-qr" class="cso-jwt-panel" role="tabpanel" aria-labelledby="cso-jobs-tab-qr" data-jobs-panel="qr" hidden>
             <section id="cso-qr-flyer-generator-root" class="cso-qfg-root" aria-label="Odisha Govt Job Scannable QR Flyer and Alert Generator"></section>
-          </div>
-        </div>
-      </section>
-
-      <section id="cso-jobs-portal-root" class="cso-jobs-portal-root" aria-label="Live Jobs Publishing Portal" hidden>
-        <div class="jp-root">
-          <section class="jp-hero jp-hero--compact" aria-label="Verified Jobs &amp; Recruitment Notifications">
-            <div class="jp-hero-top">
-              <div class="jp-hero-copy">
-                <h2 class="jp-hero-title">Verified Jobs &amp; Recruitment Notifications</h2>
-                <p class="jp-hero-sub">Official Odisha State, Central, PSU, NGO &amp; Foreign job openings.</p>
-              </div>
-            </div>
-          </section>
-          <div class="cso-portal-skeleton" aria-busy="true" aria-label="Loading live recruitment data">
-            <div class="cso-skel-bar"></div>
-            <div class="cso-skel-grid"><div class="cso-skel-card"></div><div class="cso-skel-card"></div></div>
           </div>
         </div>
       </section>
@@ -346,11 +346,11 @@
         <span class="cso-footer-lang-sep" aria-hidden="true">·</span>
         <button type="button" class="cso-footer-lang-pill" data-cso-lang="hi">हिन्दी</button>
       </div>
-      <div class="cso-footer-build-pill" aria-label="Portal cache version">cso-candidate-cache-v457</div>
+      <div class="cso-footer-build-pill" aria-label="Portal cache version">cso-candidate-cache-v458</div>
     </div>
   </div></footer>
   <script src="/assets/cso-auth-client.js?v=20261114f" defer></script>
-  <script src="/assets/shared-header.js?v=20261128v457" defer></script>
-  <script src="/assets/js/article-mini-quiz.js?v=20261128v457" defer></script>
+  <script src="/assets/shared-header.js?v=20261129v458" defer></script>
+  <script src="/assets/js/article-mini-quiz.js?v=20261129v458" defer></script>
 </body>
 </html>

@@ -47,8 +47,7 @@ const idxWorkspace = jobsHtml.indexOf('id="cso-jobs-workspace-tabs"');
 assert.ok(idxProfile > 0 && idxLiveFeed > idxProfile && idxWorkspace > idxLiveFeed, 'Visual hierarchy must be Zone 1 Profile -> Zone 2 Live Job Feed -> Zone 3 4-Tab Workspace');
 
 // 3. Verify all 4 root mounts live intact inside #cso-jobs-workspace-tabs with valid ARIA tablist / tab / tabpanel roles
-const wsEnd = jobsHtml.indexOf('</section>', jobsHtml.indexOf('id="cso-qr-flyer-generator-root"')) + 10;
-const wsSlice = jobsHtml.slice(idxWorkspace, jobsHtml.indexOf('id="cso-jobs-portal-root"'));
+const wsSlice = jobsHtml.slice(idxWorkspace, jobsHtml.indexOf('id="jobs-categories-panel"'));
 assert.ok(wsSlice.includes('role="tablist"'), '#cso-jobs-workspace-tabs must declare role="tablist"');
 assert.ok(wsSlice.includes('data-jobs-expand-all="1"'), '#cso-jobs-workspace-tabs must include Show All Expanded toggle');
 
@@ -66,7 +65,7 @@ for (const [key, tabId, panelId, mountId] of expectedTabs) {
   assert.equal((jobsHtml.match(new RegExp(`id=["']${mountId}["']`, 'g')) || []).length, 1, `Exactly one #${mountId} in jobs/index.html`);
 }
 assert.ok(wsSlice.includes('id="cso-multi-post-eligibility-root"') && wsSlice.includes('data-cso-compact-profile="1"'), '#cso-multi-post-eligibility-root on /jobs/ must enable compact deduplicated profile mode');
-assert.ok(jobsHtml.includes('/assets/js/jobs-workspace-tabs.js?v=20261128v457'), 'jobs/index.html must load jobs-workspace-tabs.js?v=20261128v457');
+assert.ok(jobsHtml.includes('/assets/js/jobs-workspace-tabs.js?v=20261129v458'), 'jobs/index.html must load jobs-workspace-tabs.js?v=20261129v458');
 
 // 4. Interactive sandbox test for window.CSOJobsWorkspaceTabs (click, keyboard arrows, localStorage, expand-all, cso:jobs-open-tab)
 function makeNode(tag, attrs = {}) {
@@ -187,8 +186,8 @@ assert.ok(v451Css.includes('var(--cso-'), 'v451 CSS must use semantic var(--cso-
 assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(v451Css), 'v451 CSS must have zero hardcoded hex colors');
 
 // 8. SW & Ops-Sentinel v451 cache sync
-assert.ok(swJs.includes("const CACHE_NAME = 'cso-candidate-cache-v457'"), 'sw.js CACHE_NAME must be cso-candidate-cache-v457');
-assert.ok(swJs.includes("'/assets/js/jobs-workspace-tabs.js?v=20261128v457'"), 'sw.js must precache jobs-workspace-tabs.js?v=20261128v457');
-assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v457'"), 'ops-sentinel.js must match cso-candidate-cache-v457');
+assert.ok(swJs.includes("const CACHE_NAME = 'cso-candidate-cache-v458'"), 'sw.js CACHE_NAME must be cso-candidate-cache-v458');
+assert.ok(swJs.includes("'/assets/js/jobs-workspace-tabs.js?v=20261129v458'"), 'sw.js must precache jobs-workspace-tabs.js?v=20261129v458');
+assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v458'"), 'ops-sentinel.js must match cso-candidate-cache-v458');
 
 console.log('PASS: v451 Compact /jobs/ Hierarchy, Deduplicated Profile, 4-Tab Workspace & 2-Col QR Studio verified.');

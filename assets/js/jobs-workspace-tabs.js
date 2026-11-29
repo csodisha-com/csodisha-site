@@ -95,6 +95,30 @@
     var tabBtns = Array.prototype.slice.call(container.querySelectorAll('[role="tab"][data-jobs-tab]'));
     var panels = Array.prototype.slice.call(container.querySelectorAll('[role="tabpanel"][data-jobs-panel]'));
     var expandBtn = container.querySelector('[data-jobs-expand-all]');
+    var jumpLink = container.querySelector('.cso-jwt-jump-link');
+
+    function isDetailView() {
+      return Boolean(
+        (doc.body && doc.body.getAttribute && doc.body.getAttribute('data-cso-job-detail') === '1') ||
+        (container.getAttribute && container.getAttribute('data-cso-detail-position') === 'below-article')
+      );
+    }
+
+    function syncDetailJumpLink() {
+      if (!jumpLink) return;
+      if (isDetailView()) {
+        var detailTarget = doc.getElementById && doc.getElementById('cso-job-detail-article')
+          ? '#cso-job-detail-article'
+          : '#cso-jobs-portal-root';
+        jumpLink.setAttribute('href', detailTarget);
+        jumpLink.setAttribute('data-en', '📄 Back to Job Post ↑');
+        jumpLink.setAttribute('data-or', '📄 ଚାକିରି ପୋଷ୍ଟକୁ ଫେରନ୍ତୁ ↑');
+      } else {
+        jumpLink.setAttribute('href', '#cso-jobs-live-feed');
+        jumpLink.setAttribute('data-en', '💼 Live Jobs ↑');
+        jumpLink.setAttribute('data-or', '💼 ଲାଇଭ୍ ଚାକିରି ↑');
+      }
+    }
 
     function readBadgeCounts() {
       var counts = { eligibility: 8, roster: 30, applications: 2, qr: 3 };
@@ -126,6 +150,7 @@
     }
 
     function localize() {
+      syncDetailJumpLink();
       var isOr = state.lang === 'or';
       container.querySelectorAll('[data-en]').forEach(function (n) {
         var txt = isOr ? n.getAttribute('data-or') : n.getAttribute('data-en');
@@ -231,6 +256,9 @@
       win.addEventListener('cso:profile-synced', function () {
         syncBadges();
       });
+      win.addEventListener('cso:job-detail-mounted', function () {
+        localize();
+      });
       win.addEventListener('storage', function () {
         syncBadges();
       });
@@ -241,6 +269,7 @@
     var controller = {
       activateTab: activateTab,
       toggleExpandAll: toggleExpandAll,
+      syncDetailJumpLink: syncDetailJumpLink,
       getState: function () { return Object.assign({}, state); }
     };
     container._csoJobsWorkspaceTabs = controller;

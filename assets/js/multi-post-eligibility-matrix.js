@@ -477,7 +477,15 @@
         editJump.setAttribute('href', '#cso-candidate-profile-sync-root');
         editJump.addEventListener('click', function (ev) {
           var target = doc.getElementById('cso-candidate-profile-sync-root');
-          if (target && typeof target.scrollIntoView === 'function') {
+          var isDetailPage = Boolean(doc.body && doc.body.getAttribute && doc.body.getAttribute('data-cso-job-detail') === '1');
+          var hubHidden = Boolean(doc.getElementById('cso-jobs-hub-root') && doc.getElementById('cso-jobs-hub-root').hidden);
+          if (isDetailPage || hubHidden || !target) {
+            ev.preventDefault();
+            state.showLocalOverride = true;
+            render();
+            return;
+          }
+          if (typeof target.scrollIntoView === 'function') {
             ev.preventDefault();
             try { win.dispatchEvent(new win.CustomEvent('cso:open-profile-editor')); } catch (_) {}
             try { target.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) { target.scrollIntoView(); }

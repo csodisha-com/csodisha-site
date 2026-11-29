@@ -418,22 +418,36 @@
     });
   }
 
+  function resolveDetailSlugFromLocation() {
+    var params = new URLSearchParams(window.location.search || '');
+    var qSlug = (params.get('slug') || '').trim();
+    if (qSlug) return qSlug;
+    if ((params.get('preview_token') || '').trim()) return '__preview__';
+    var pathRest = String(window.location.pathname || '').replace(/^\/jobs\//, '').replace(/\/+$/, '');
+    if (pathRest && pathRest.indexOf('/') === -1 && pathRest !== 'index.html' && !/\.[a-z0-9]{2,5}$/i.test(pathRest)) {
+      try { return decodeURIComponent(pathRest); } catch (_) { return pathRest; }
+    }
+    return '';
+  }
+
   function init() {
     var hub = document.getElementById(HUB_ID);
     if (!hub) return;
 
     var params = new URLSearchParams(window.location.search || '');
-    var hasArticleSlug = Boolean((params.get('slug') || '').trim() || (params.get('preview_token') || '').trim());
+    var hasArticleSlug = Boolean(resolveDetailSlugFromLocation());
     var legacyPortal = document.getElementById(PORTAL_ID);
 
     if (hasArticleSlug) {
       hub.hidden = true;
       if (legacyPortal) legacyPortal.hidden = false;
+      if (document.body) document.body.setAttribute('data-cso-job-detail', '1');
       return;
     }
 
     hub.hidden = false;
     if (legacyPortal) legacyPortal.hidden = true;
+    if (document.body) document.body.removeAttribute('data-cso-job-detail');
 
     state.filters.q = (params.get('q') || params.get('search') || '').trim();
     state.filters.org = (params.get('org') || 'all').trim().toLowerCase() || 'all';

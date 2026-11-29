@@ -492,14 +492,58 @@
     return wrap;
   }
 
+  var WORKSPACE_ID = 'cso-jobs-workspace-tabs';
+  var HUB_ID = 'cso-jobs-hub-root';
+
+  function preserveWorkspaceBeforeClear(mount) {
+    var ws = document.getElementById(WORKSPACE_ID);
+    if (ws && mount && typeof mount.contains === 'function' && mount.contains(ws) && mount.parentNode) {
+      mount.parentNode.insertBefore(ws, mount.nextSibling);
+    }
+    return ws;
+  }
+
+  function buildQrFlyerDetail(article, canonicalJobUrl) {
+    var firstFee = (Array.isArray(article.fee_structure) && article.fee_structure[0] && article.fee_structure[0].amount)
+      ? String(article.fee_structure[0].amount)
+      : '';
+    return {
+      board: article.organisation_en || article.sector_badge || 'Odisha Govt',
+      titleEn: article.title_en || 'Odisha Recruitment Notification',
+      titleOr: article.title_or || article.title_en || '',
+      vacancies: Number(article.total_vacancies || 0) > 0 ? (num(article.total_vacancies) + ' Posts') : 'See Notification',
+      qualification: article.qualification_summary || article.qualification_level || 'Post-Specific',
+      lastDate: article.last_date || article.exam_date || 'Check Official Portal',
+      fee: firstFee || (article.odisha_domicile_required ? '₹0 (Odisha State Fee Exempted)' : 'See Official Notice'),
+      url: canonicalJobUrl
+    };
+  }
+
+  function syncActiveJobToQrPoster(article, canonicalJobUrl) {
+    var detail = buildQrFlyerDetail(article, canonicalJobUrl);
+    try {
+      window.__csoPendingQrFlyerDetail = detail;
+      if (typeof window.dispatchEvent === 'function' && typeof window.CustomEvent === 'function') {
+        window.dispatchEvent(new window.CustomEvent('cso:qr-flyer-load', { detail: detail }));
+      }
+    } catch (_) {}
+    return detail;
+  }
+
   // ======================================================================
   // RENDER FULL VISUAL ARTICLE + DRAFT PREVIEW
   // ======================================================================
   function renderArticleView(mount, payload) {
     activatePortalShell();
+    var hubEl = document.getElementById(HUB_ID);
+    if (hubEl) hubEl.hidden = true;
+    mount.hidden = false;
+    if (document.body) document.body.setAttribute('data-cso-job-detail', '1');
+    var wsEl = preserveWorkspaceBeforeClear(mount);
     clear(mount);
     var a = payload.article;
     var wrap = el('div', 'jp-article');
+    wrap.id = 'cso-job-detail-article';
     document.title = (pick(a, 'title') || a.title_en) + ' | CS Odisha Jobs';
 
     // 0. Print-Only Clean-Sheet Masthead (v390)
@@ -610,6 +654,19 @@
     printBtn.setAttribute('aria-label', state.lang === 'or' ? 'ପ୍ରିଣ୍ଟ କିମ୍ବା PDF ସେଭ୍ କରନ୍ତୁ' : 'Print or save clean PDF guide');
     printBtn.addEventListener('click', function () { window.print(); });
     actRow.appendChild(printBtn);
+
+    var qrJumpBtn = el('button', 'jp-btn cso-jp-qr-btn', state.lang === 'or' ? '📲 QR ପୋଷ୍ଟର୍' : '📲 QR Poster');
+    qrJumpBtn.type = 'button';
+    qrJumpBtn.setAttribute('aria-label', state.lang === 'or' ? 'ଏହି ଚାକିରି ପାଇଁ QR ପୋଷ୍ଟର୍ ଖୋଲନ୍ତୁ' : 'Open QR Poster Studio pre-filled for this job');
+    qrJumpBtn.addEventListener('click', function () {
+      syncActiveJobToQrPoster(a, canonicalJobUrl);
+      try {
+        if (typeof window.dispatchEvent === 'function' && typeof window.CustomEvent === 'function') {
+          window.dispatchEvent(new window.CustomEvent('cso:jobs-open-tab', { detail: { tab: 'qr', scroll: true } }));
+        }
+      } catch (_) {}
+    });
+    actRow.appendChild(qrJumpBtn);
     if (window.CSOSavedAlerts && typeof window.CSOSavedAlerts.createBookmarkButton === 'function') {
       var saveDetailBtn = window.CSOSavedAlerts.createBookmarkButton({
         id: 'job:' + (a.slug || a.id),
@@ -830,6 +887,13 @@
     quizMount.setAttribute('data-quiz-slug', String(a.slug || ''));
     wrap.appendChild(quizMount);
 
+    // 11c. v458: Place Candidate Utility Workspace cleanly BELOW the job post content (above Related Notices / Footer)
+    if (wsEl) {
+      wsEl.setAttribute('data-cso-detail-position', 'below-article');
+      if (wsEl.classList && typeof wsEl.classList.add === 'function') wsEl.classList.add('cso-jwt-root--detail');
+      wrap.appendChild(wsEl);
+    }
+
     // 12. Related Active Jobs (up to 3)
     var related = payload.related_jobs || [];
     if (related.length) {
@@ -853,6 +917,14 @@
     if (window.CSOArticleMiniQuiz && typeof window.CSOArticleMiniQuiz.mount === 'function') {
       window.CSOArticleMiniQuiz.mount(quizMount);
     }
+    syncActiveJobToQrPoster(a, canonicalJobUrl);
+    try {
+      if (typeof window.dispatchEvent === 'function' && typeof window.CustomEvent === 'function') {
+        window.dispatchEvent(new window.CustomEvent('cso:job-detail-mounted', {
+          detail: { slug: a.slug || '', targetId: 'cso-job-detail-article' }
+        }));
+      }
+    } catch (_) {}
     injectJobPostingJsonLd(a);
   }
 
@@ -1366,6 +1438,11 @@
     var previewToken = (params.get('preview_token') || '').trim();
 
     if (slug) {
+      var hubEl = document.getElementById(HUB_ID);
+      if (hubEl) hubEl.hidden = true;
+      mount.hidden = false;
+      if (document.body) document.body.setAttribute('data-cso-job-detail', '1');
+      preserveWorkspaceBeforeClear(mount);
       var artUrl = '/api/public/jobs/article?slug=' + encodeURIComponent(slug) + (previewToken ? '&preview_token=' + encodeURIComponent(previewToken) : '');
       clear(mount).appendChild(el('div', 'jp-card', 'Loading job notification…'));
       Promise.all([
@@ -1374,6 +1451,7 @@
       ]).then(function (pair) {
         var res = pair[0];
         if (!res.ok || !res.data || !res.data.article) {
+          preserveWorkspaceBeforeClear(mount);
           clear(mount).appendChild(el('div', 'jp-card', 'Job notification not found or preview link has expired.'));
           return;
         }
@@ -1381,6 +1459,7 @@
         renderArticleView(mount, res.data);
         if (!res.data.is_preview) sendTelemetry('view', res.data.article);
       }).catch(function () {
+        preserveWorkspaceBeforeClear(mount);
         clear(mount).appendChild(el('div', 'jp-card', 'Unable to load job notification right now. Please try again.'));
       });
       return;
@@ -1448,7 +1527,13 @@
     });
   }
 
-  window.CSOJobsPortal = { init: init, renderProse: renderProse, downloadJobIcs: downloadJobIcs };
+  window.CSOJobsPortal = {
+    init: init,
+    renderProse: renderProse,
+    renderArticleView: renderArticleView,
+    buildQrFlyerDetail: buildQrFlyerDetail,
+    downloadJobIcs: downloadJobIcs
+  };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })(window, document);

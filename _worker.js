@@ -1763,6 +1763,15 @@ export default {
                 origin,
                 jsonLdBlocks
               }).replace(
+                /<body\s+class="cso-portal-page"\s+data-cso-portal="jobs">/i,
+                '<body class="cso-portal-page" data-cso-portal="jobs" data-cso-job-detail="1">'
+              ).replace(
+                /<section\s+id="cso-jobs-hub-root"\s+class="cso-jobs-hub-root"\s+aria-label="Live Jobs and Recruitment Hub">/i,
+                '<section id="cso-jobs-hub-root" class="cso-jobs-hub-root" aria-label="Live Jobs and Recruitment Hub" hidden>'
+              ).replace(
+                /<section\s+id="cso-jobs-portal-root"\s+class="cso-jobs-portal-root"\s+aria-label="Live Jobs Publishing Portal"\s+hidden>/i,
+                '<section id="cso-jobs-portal-root" class="cso-jobs-portal-root" aria-label="Live Jobs Publishing Portal">'
+              ).replace(
                 /<\/body>/i,
                 `  <script type="application/json" id="cso-article-quiz-data">${serializeQuizJson(quizPayload)}</script>\n</body>`
               );

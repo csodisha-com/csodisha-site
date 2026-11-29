@@ -28,8 +28,8 @@ const opsJs = read('functions/_lib/ops-sentinel.js');
 
 // 1. Permanently preserve Global 'Ask CSOdisha' search & assistant bar on / and /jobs/
 assert.ok(indexHtml.includes('id="cso-ask-input"') && indexHtml.includes('id="cso-hero-ask-btn"') && indexHtml.includes('Ask CSOdisha'), 'index.html must preserve global Ask CSOdisha search bar');
-assert.ok(indexHtml.includes('/assets/js/semantic-search.js?v=20261128v457'), 'index.html must load semantic-search.js v452');
-assert.ok(jobsHtml.includes('/assets/css/semantic-search.css?v=20261128v457') && jobsHtml.includes('/assets/js/semantic-search.js?v=20261128v457'), 'jobs/index.html must permanently load semantic-search Ask CSOdisha bar');
+assert.ok(indexHtml.includes('/assets/js/semantic-search.js?v=20261129v458'), 'index.html must load semantic-search.js v452');
+assert.ok(jobsHtml.includes('/assets/css/semantic-search.css?v=20261129v458') && jobsHtml.includes('/assets/js/semantic-search.js?v=20261129v458'), 'jobs/index.html must permanently load semantic-search Ask CSOdisha bar');
 assert.ok(semanticJs.includes("bar.id = 'csoAskSearchBar'") && semanticJs.includes("'Ask CSOdisha'"), 'semantic-search.js must mount #csoAskSearchBar with Ask CSOdisha CTA');
 assert.ok(!/\.cso-ask-bar\s*\{[^}]*display\s*:\s*none/i.test(styleCss), 'assets/style.css must never hide .cso-ask-bar');
 
@@ -114,7 +114,7 @@ assert.ok(mpeJs.includes("'danger'"), 'OVER-AGE uses dedicated high-contrast dan
 const headerSlice = jobsHtml.slice(jobsHtml.indexOf('<header'), jobsHtml.indexOf('</header>'));
 assert.ok(!/cso-candidate-cache-v\d+/.test(headerSlice), 'Header must not display technical cache-version pill');
 const footerSlice = jobsHtml.slice(jobsHtml.indexOf('<footer'));
-assert.ok(footerSlice.includes('class="cso-footer-build-pill"') && footerSlice.includes('cso-candidate-cache-v457'), 'Footer displays clean build cache pill');
+assert.ok(footerSlice.includes('class="cso-footer-build-pill"') && footerSlice.includes('cso-candidate-cache-v458'), 'Footer displays clean build cache pill');
 
 // 7. v452 CSS tokens, zero hardcoded hex, auto-fit 310px grid, primary brand CTA, zebra table, dot-grid stage, reduced-motion
 const v452Idx = styleCss.indexOf('v452: Visual Beautification & UI Organization Pass');
@@ -130,8 +130,14 @@ assert.ok(v452Css.includes('prefers-reduced-motion: reduce'), 'v452 CSS guards a
 assert.ok(v452Css.includes('var(--cso-'), 'v452 CSS uses semantic var(--cso-*) tokens');
 assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(v452Css), 'v452 CSS has zero hardcoded hex colors');
 
-// 8. SW & Ops-Sentinel v452 cache sync
-assert.ok(swJs.includes("const CACHE_NAME = 'cso-candidate-cache-v457'"), 'sw.js CACHE_NAME must be cso-candidate-cache-v457');
-assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v457'"), 'ops-sentinel.js must match cso-candidate-cache-v457');
+// 8. v458 Detail View DOM Order: #cso-jobs-portal-root precedes #cso-jobs-workspace-tabs while keeping Ask CSOdisha bar intact
+const idxPortalRoot = jobsHtml.indexOf('id="cso-jobs-portal-root"');
+const idxWsTabs = jobsHtml.indexOf('id="cso-jobs-workspace-tabs"');
+assert.ok(idxPortalRoot > 0 && idxWsTabs > idxPortalRoot, 'jobs/index.html must place #cso-jobs-portal-root BEFORE #cso-jobs-workspace-tabs so detail articles render first');
+assert.ok(hubJs.includes('resolveDetailSlugFromLocation'), 'jobs-hub.js must detect both clean /jobs/<slug> and ?slug= detail routes');
+
+// 9. SW & Ops-Sentinel v458 cache sync
+assert.ok(swJs.includes("const CACHE_NAME = 'cso-candidate-cache-v458'"), 'sw.js CACHE_NAME must be cso-candidate-cache-v458');
+assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v458'"), 'ops-sentinel.js must match cso-candidate-cache-v458');
 
 console.log('PASS: v452 /jobs/ Visual Polish & Permanent Ask CSOdisha Bar verified.');
