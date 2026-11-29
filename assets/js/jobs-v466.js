@@ -103,17 +103,48 @@
     return /(fresher|0\s*-?\s*1\s*year|no experience|entry[\s-]?level)/i.test(hay(j)) ? 'Fresher' : (/(\d+\+?\s*years?|experience)/i.test(hay(j)) ? 'Experience required' : 'Fresher / Any');
   }
 
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function formatHumanDate(raw) {
+    if (!raw) return '';
+    var s = String(raw).trim();
+    var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return s;
+    var mon = MONTHS[parseInt(m[2], 10) - 1];
+    if (!mon) return s;
+    return m[3] + ' ' + mon + ' ' + m[1];
+  }
+
+  function primaryCategoryLabel(j) {
+    var cats = categoriesOf(j);
+    var first = cats[0] || '';
+    for (var i = 0; i < CATEGORIES.length; i += 1) {
+      if (CATEGORIES[i].slug && CATEGORIES[i].slug === first) return t(CATEGORIES[i].en, CATEGORIES[i].or);
+    }
+    return t(isPrivateKind(j) ? 'Private / Apprenticeship' : 'Govt Recruitment', isPrivateKind(j) ? 'ଘରୋଇ / ଅପ୍ରେଣ୍ଟିସ୍' : 'ସରକାରୀ ନିଯୁକ୍ତି');
+  }
+
+  function metricCell(label, value) {
+    var box = el('div', 'jv-metric');
+    box.appendChild(el('span', 'jv-metric-k', label));
+    box.appendChild(el('span', 'jv-metric-v', value || t('See Notice', 'ବିଜ୍ଞପ୍ତି ଦେଖନ୍ତୁ')));
+    return box;
+  }
+
   function buildCard(j, now) {
     var slug = j.slug;
     var card = el('article', 'jv-card');
     var dl = daysLeft(j, now);
     var top = el('div', 'jv-card-top');
-    var stage = el('span', 'jv-chip', String(j.stage_label || j.status_badge || (isPrivateKind(j) ? 'Private / Apprenticeship' : 'Government')));
-    top.appendChild(stage);
+    top.appendChild(el('span', 'jv-chip jv-chip--cat', primaryCategoryLabel(j)));
+    if (j.location_district) {
+      top.appendChild(el('span', 'jv-chip jv-chip--dist', String(j.location_district)));
+    }
     if (dl && !dl.expired && dl.ms <= 72 * 3600 * 1000) {
       top.appendChild(el('span', 'jv-urgency', t('Closing in ' + Math.max(1, dl.days) + (dl.days === 1 ? ' Day' : ' Days'), Math.max(1, dl.days) + ' ଦିନରେ ବନ୍ଦ')));
     } else if (dl && dl.expired) {
       top.appendChild(el('span', 'jv-expired', t('Closed', 'ବନ୍ଦ')));
+    } else {
+      top.appendChild(el('span', 'jv-chip jv-chip--status', String(j.stage_label || j.status_badge || t('Notification Open', 'ବିଜ୍ଞପ୍ତି ଖୋଲା'))));
     }
     card.appendChild(top);
     var h = el('h3', 'jv-card-title');
@@ -123,15 +154,23 @@
     card.appendChild(h);
     card.appendChild(el('p', 'jv-card-org', (isOr() && j.organisation_or) || j.organisation_en || ''));
 
+    var metrics = el('div', 'jv-metrics');
+    var vacText = j.total_vacancies ? String(j.total_vacancies) : t('See Notice', 'ବିଜ୍ଞପ୍ତି ଦେଖନ୍ତୁ');
+    var dateRaw = j.walkin_date || j.last_date;
+    var dateLabel = j.walkin_date ? t('Walk-in Date', 'ୱାକ୍-ଇନ୍ ତାରିଖ') : t('Last Date', 'ଶେଷ ତାରିଖ');
+    metrics.appendChild(metricCell(t('Vacancies', 'ପଦବୀ'), vacText));
+    metrics.appendChild(metricCell(dateLabel, formatHumanDate(dateRaw)));
+    card.appendChild(metrics);
+
     var meta = el('div', 'jv-meta');
     var rows;
     if (isPrivateKind(j)) {
-      rows = [metaRow('CTC / Stipend', j.salary_pay_scale), metaRow('Experience', expLevel(j)), metaRow('Work mode', workMode(j)), metaRow('Last date', j.last_date)];
+      rows = [metaRow(t('CTC / Stipend', 'ବେତନ / ଷ୍ଟାଇପେଣ୍ଡ'), j.salary_pay_scale), metaRow(t('Experience', 'ଅଭିଜ୍ଞତା'), expLevel(j)), metaRow(t('Work Mode', 'କାର୍ଯ୍ୟ ଧାରା'), workMode(j))];
     } else {
-      rows = [metaRow('Advt. No.', j.advt_number), metaRow('Pay Level', j.salary_pay_scale), metaRow('Vacancies', j.total_vacancies ? String(j.total_vacancies) : ''), metaRow(j.walkin_date ? 'Walk-in' : 'Last date', j.walkin_date || j.last_date)];
+      rows = [metaRow(t('Advt. No.', 'ବିଜ୍ଞାପନ ନଂ'), j.advt_number), metaRow(t('Pay Level', 'ବେତନ ସ୍ତର'), j.salary_pay_scale)];
     }
     rows.forEach(function (r) { if (r) meta.appendChild(r); });
-    card.appendChild(meta);
+    if (meta.childNodes.length) card.appendChild(meta);
 
     var foot = el('div', 'jv-card-foot');
     var view = el('a', 'jv-btn jv-btn--primary', t('View Details →', 'ବିବରଣୀ →'));
@@ -182,6 +221,7 @@
     var askSlot = existingSlot || el('div', 'jv-row1-ask');
     askSlot.id = 'csoAskBarSlot';
     askSlot.className = 'jv-row1-ask';
+    askSlot.setAttribute('data-ask-compact', '1');
     if (existingAskBar && existingAskBar.parentNode !== askSlot) {
       askSlot.appendChild(existingAskBar);
     }
@@ -189,12 +229,14 @@
 
     var row2 = el('nav', 'jv-row2');
     row2.setAttribute('aria-label', 'Jobs categories and filters');
+    var catsWrap = el('div', 'jv-row2-cats');
     CATEGORIES.forEach(function (c) {
       var a = el('a', 'jv-cat' + (c.slug === cat.slug ? ' is-active' : ''), t(c.en, c.or));
       a.href = c.path;
       if (c.slug === cat.slug) a.setAttribute('aria-current', 'page');
-      row2.appendChild(a);
+      catsWrap.appendChild(a);
     });
+    var filtersWrap = el('div', 'jv-row2-filters');
     var qual = el('select', 'jv-select'); qual.setAttribute('aria-label', 'Qualification');
     QUALS.forEach(function (q) { var o = el('option', '', t(q.en, q.or)); o.value = q.key; qual.appendChild(o); });
     var dist = el('select', 'jv-select'); dist.setAttribute('aria-label', 'District');
@@ -202,7 +244,9 @@
     DISTRICTS.forEach(function (d) { var o = el('option', '', d); o.value = d; dist.appendChild(o); });
     var toggle = el('button', 'jv-toggle is-on', t('Active Only', 'କେବଳ ସକ୍ରିୟ'));
     toggle.type = 'button'; toggle.setAttribute('aria-pressed', 'true');
-    row2.appendChild(qual); row2.appendChild(dist); row2.appendChild(toggle);
+    filtersWrap.appendChild(qual); filtersWrap.appendChild(dist); filtersWrap.appendChild(toggle);
+    row2.appendChild(catsWrap);
+    row2.appendChild(filtersWrap);
 
     var grid = el('div', 'jv-grid');
     grid.setAttribute('aria-live', 'polite');

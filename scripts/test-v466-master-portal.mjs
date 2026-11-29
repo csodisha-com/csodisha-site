@@ -192,11 +192,11 @@ for (const sec of ['id="aim"', 'id="creator"', 'id="editorial-policy"', 'id="pri
   assert.ok(aboutHtml.includes(sec), `about/index.html missing institutional anchor ${sec}`);
 }
 
-// 7. SW & ops-sentinel v466 parity + zero deleted JS in sw.js + strict CSP on new JS
+// 7. SW & ops-sentinel v468 parity + zero deleted JS in sw.js + strict CSP on new JS + v468 footer/jobs polish
 const swSrc = read('sw.js');
 const sentinelSrc = read('functions/_lib/ops-sentinel.js');
-assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v467'"), 'sw.js must use cso-candidate-cache-v467');
-assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v467'"), 'ops-sentinel.js must use cso-candidate-cache-v467');
+assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v468'"), 'sw.js must use cso-candidate-cache-v468');
+assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v468'"), 'ops-sentinel.js must use cso-candidate-cache-v468');
 for (const bad of DELETED_WIDGET_PATTERNS) {
   assert.equal(swSrc.includes(bad), false, `sw.js must not precache deleted asset ${bad}`);
 }
@@ -205,5 +205,24 @@ for (const jsFile of ['assets/js/cso-nav-v466.js', 'assets/js/jobs-v466.js', 'as
   assert.equal(/\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML\s*\(/.test(code), false, `${jsFile} must not use innerHTML/outerHTML/insertAdjacentHTML`);
   assert.equal(/\.style\.[a-zA-Z]+\s*=/.test(code), false, `${jsFile} must not mutate .style.*`);
 }
+
+// 8. v468 regression checks: zero duplicate footer labels/lang pills + single-row compact jobs header & Row 2 filter separation
+for (const rel of CANON_PAGES) {
+  const html = read(rel);
+  assert.equal((html.match(/<footer\b/gi) || []).length, 1, `${rel} must contain exactly one <footer>`);
+  assert.equal((html.match(/class="cso-footer-zone1"/g) || []).length, 1, `${rel} must have exactly one .cso-footer-zone1`);
+  assert.equal((html.match(/class="cso-footer-zone2"/g) || []).length, 1, `${rel} must have exactly one .cso-footer-zone2`);
+  assert.equal((html.match(/class="cso-footer-zone3"/g) || []).length, 1, `${rel} must have exactly one .cso-footer-zone3`);
+  assert.equal((html.match(/class="cso-footer-lang-pills"/g) || []).length, 1, `${rel} must have exactly one .cso-footer-lang-pills`);
+  assert.equal((html.match(/Contact:/g) || []).length, 1, `${rel} must have zero duplicate Contact: labels`);
+}
+for (const jp of CANON_PAGES.filter((p) => p.startsWith('jobs/'))) {
+  const html = read(jp);
+  assert.ok(html.includes('id="csoAskBarSlot" class="jv-row1-ask" data-ask-compact="1"'), `${jp} must mark #csoAskBarSlot compact`);
+  assert.ok(html.includes('class="jv-row2-cats"'), `${jp} Row 2 must group category links in .jv-row2-cats`);
+}
+const jobsV466Src = read('assets/js/jobs-v466.js');
+assert.ok(jobsV466Src.includes('jv-row2-filters') && jobsV466Src.includes('jv-metrics') && jobsV466Src.includes('formatHumanDate'), 'jobs-v466.js must implement Row 2 filters separation, 2-col metrics, and human-readable dates');
+assert.ok(v466Css.includes('.jv-row2-filters') && v466Css.includes('.cso-ask-bar--compact') && v466Css.includes('.jv-metrics'), 'cso-v466.css must style compact Ask bar, Row 2 filters, and 2-col job metrics');
 
 console.log('✅ test-v466-master-portal.mjs: all assertions passed!');

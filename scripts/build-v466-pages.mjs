@@ -8,9 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const V = '20261129v467';
+const V = '20261129v468';
 const header = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-header.part'), 'utf8');
-const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v467');
+const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v468');
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
@@ -77,10 +77,12 @@ for (const cat of JOB_CATEGORIES) {
   <section id="cso-jobs-v466-root" class="jv-root" aria-label="${esc(cat.h1)}">
     <div class="jv-row1">
       <div class="jv-row1-head"><h1 class="jv-h1">${esc(cat.h1)}</h1><span class="jv-count-pill">…</span></div>
-      <div id="csoAskBarSlot" class="jv-row1-ask"></div>
+      <div id="csoAskBarSlot" class="jv-row1-ask" data-ask-compact="1"></div>
     </div>
     <nav class="jv-row2" aria-label="Jobs categories">
+      <div class="jv-row2-cats">
 ${navLinks}
+      </div>
     </nav>
     <div class="jv-grid" aria-busy="true"></div>
   </section>

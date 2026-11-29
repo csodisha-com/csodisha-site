@@ -2240,7 +2240,7 @@ footer {
 
 .cso-footer-grid {
   display: grid;
-  grid-template-columns: 28% 46% 26%;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.9fr) minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }/* Zone 1: Brand & Info */
@@ -2250,6 +2250,8 @@ footer {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .cso-footer-brand-header {
@@ -2361,6 +2363,12 @@ footer {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
+  min-width: 0;
+}
+
+.cso-footer-col {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .cso-footer-col h4 {
@@ -6295,7 +6303,6 @@ html, body {
   
   footer .footer-brand,
   footer .f-brand,
-  footer > div:first-child,
   footer .cso-footer-zone1 {
     width: 100% !important;
     display: flex !important;
@@ -6310,7 +6317,7 @@ html, body {
   footer .cso-footer-zone1 p {
     font-size: 0.8rem !important;
     margin: 0.25rem 0 !important;
-    max-width: 300px !important;
+    max-width: 340px !important;
   }/* Full-width 2-column grid for the link columns */
 
   
@@ -6320,10 +6327,10 @@ html, body {
   footer > .grid,
   footer .cso-footer-zone2 {
     display: grid !important;
-    grid-template-columns: 1fr 1fr !important;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)) !important;
     width: 100% !important;
-    max-width: 320px !important;
-    gap: 1.5rem !important;
+    max-width: 100% !important;
+    gap: 1.25rem !important;
     text-align: center !important;
     margin: 0 auto !important;
   }

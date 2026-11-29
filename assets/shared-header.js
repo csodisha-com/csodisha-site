@@ -2084,6 +2084,12 @@
         }
       });
     });
+    document.querySelectorAll('.cso-footer-zone3').forEach((z3, zIdx) => {
+      if (zIdx > 0) { z3.remove(); return; }
+      z3.querySelectorAll('.cso-footer-lang-pills').forEach((p, idx) => {
+        if (idx > 0) p.remove();
+      });
+    });
   }
 
   /* v151 Auto-Shell Hydration Fallback: builds the canonical homepage utility bar, fluent pill navbar and
@@ -2151,8 +2157,8 @@
     if (!document.getElementById('cso-main-navbar')) header.after(buildNavShell());
   }
   const FOOTER_COLS = [
-    ['Explore', [['Jobs', '/jobs/'], ['Careers', '/careers/'], ['Schemes & Benefits', '/schemes/'], ['Study Library', '/study-library/'], ['Community', '/community/'], ['About', '/about/']]],
-    ['Quick Candidate Hubs', [['Results & Cut-Offs', '/results/'], ['Admissions & Counselling', '/admissions/'], ['Exam Updates & Admit Cards', '/exams/'], ['Live CBT Mock Tests', '/mock-tests/'], ['Candidate Tools', '/tools/']]],
+    ['Explore', [['Jobs', '/jobs/'], ['Careers', '/careers/'], ['Schemes & Benefits', '/schemes/'], ['Study Library', '/study-library/'], ['Exams & Results', '/study-library/exams-results/'], ['Utilities', '/utilities/'], ['Informative Guides', '/guides/']]],
+    ['Quick Hubs', [['Daily Current Affairs', '/current-affairs/'], ['Odisha Welfare Schemes', '/schemes/'], ['Community', '/community/'], ['About CSO', '/about/']]],
     ['Support & Legal', [['Help & FAQs', '/support/#faqs'], ['Report an Error', '/support/#report-error'], ['Suggest Resource', '/support/#suggest-resource'], ['Privacy Policy', '/privacy-policy/'], ['Terms of Use', '/terms-of-use/'], ['Disclaimer', '/disclaimer/'], ['Copyright Policy', '/copyright-policy/']]]
   ];
   const FOOTER_SOCIAL = [

@@ -215,20 +215,25 @@
     var main = document.getElementById('main-content') || document.querySelector('main');
     if (!main || document.getElementById('csoAskSearchBar')) return;
 
-    var bar = el('section', 'cso-ask-bar');
+    var slot = document.getElementById('csoAskBarSlot');
+    var isCompact = !!(slot && (slot.hasAttribute('data-ask-compact') || slot.classList.contains('jv-row1-ask')));
+
+    var bar = el('section', 'cso-ask-bar' + (isCompact ? ' cso-ask-bar--compact' : ''));
     bar.id = 'csoAskSearchBar';
     bar.setAttribute('aria-label', 'Ask CSOdisha Smart Search');
 
     var form = el('form', 'cso-ask-form');
     form.noValidate = true;
 
-    var lbl = el('label', 'cso-sr-only', 'Ask CSOdisha in English or Odia');
+    var lbl = el('label', 'cso-sr-only', isCompact ? 'Ask CSOdisha' : 'Ask CSOdisha in English or Odia');
     lbl.setAttribute('for', 'csoAskSearchInput');
 
     var input = el('input', 'cso-ask-input');
     input.id = 'csoAskSearchInput';
     input.type = 'search';
-    input.placeholder = '✨ Ask CSOdisha (EN / ଓଡ଼ିଆ): e.g. scholarship for +2 girls, OPSC OAS, ଓଡ଼ିଶା ପୋଲିସ...';
+    input.placeholder = isCompact
+      ? '✨ Ask CSOdisha (EN / ଓଡ଼ିଆ)...'
+      : '✨ Ask CSOdisha (EN / ଓଡ଼ିଆ): e.g. scholarship for +2 girls, OPSC OAS, ଓଡ଼ିଶା ପୋଲିସ...';
     input.autocomplete = 'off';
 
     var sel = el('select', 'cso-ask-select');
@@ -263,7 +268,6 @@
     form.append(lbl, input, sel, btn, clearBtn);
     bar.append(form, resultsBox);
 
-    var slot = document.getElementById('csoAskBarSlot');
     if (slot) slot.appendChild(bar);
     else if (main.firstChild) main.insertBefore(bar, main.firstChild);
     else main.appendChild(bar);
