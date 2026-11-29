@@ -1216,6 +1216,65 @@ function formatAccountLabel(user) {
   return first && first.length <= 18 ? first : 'Account';
 }
 
+function csoCloseHomeAccountPopover() {
+  const pop = $('#cso-account-popover');
+  if (pop) pop.remove();
+  const tr = $('#cso-mob-acct-btn');
+  if (tr) tr.setAttribute('aria-expanded', 'false');
+}
+
+function csoToggleHomeAccountPopover(triggerEl) {
+  if ($('#cso-account-popover')) {
+    csoCloseHomeAccountPopover();
+    return;
+  }
+  const pop = document.createElement('div');
+  pop.id = 'cso-account-popover';
+  pop.className = 'cso-account-popover';
+  pop.setAttribute('role', 'menu');
+  const addLink = (label, href, cls) => {
+    const a = document.createElement('a');
+    a.className = 'cso-account-popover__item' + (cls ? ' ' + cls : '');
+    a.href = href;
+    a.textContent = label;
+    a.setAttribute('role', 'menuitem');
+    pop.appendChild(a);
+  };
+  if (csoAuthUser) {
+    const isAdm = csoAuthUser.role === 'admin' || csoAuthUser.role === 'superadmin';
+    addLink('Candidate Dashboard', '/student-dashboard/', '');
+    if (isAdm) addLink('Admin Studio', '/admin/', 'cso-account-popover__item--admin');
+    const lo = document.createElement('button');
+    lo.type = 'button';
+    lo.className = 'cso-account-popover__item cso-account-popover__item--logout';
+    lo.textContent = 'Logout';
+    lo.setAttribute('role', 'menuitem');
+    lo.addEventListener('click', async () => {
+      csoCloseHomeAccountPopover();
+      try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'include', cache: 'no-store' }); } catch (_) {}
+      try { localStorage.removeItem('cso_candidate_session_v1'); localStorage.removeItem('cso_candidate_profile'); localStorage.removeItem('cso_auth_token'); } catch (_) {}
+      csoAuthUser = null;
+      authUI();
+      window.location.reload();
+    });
+    pop.appendChild(lo);
+  } else {
+    addLink('Login', '/login.html', '');
+    addLink('Sign Up / Create Account', '/signup.html', '');
+    addLink('Candidate Dashboard', '/student-dashboard/', '');
+  }
+  document.body.appendChild(pop);
+  if (triggerEl) triggerEl.setAttribute('aria-expanded', 'true');
+}
+
+document.addEventListener('click', (e) => {
+  const pop = $('#cso-account-popover');
+  if (pop && !pop.contains(e.target) && !e.target.closest('#cso-mob-acct-btn')) csoCloseHomeAccountPopover();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') csoCloseHomeAccountPopover();
+});
+
 function authUI() {
   const root = $('#auth');
   if (!root) return;
@@ -1234,11 +1293,20 @@ function authUI() {
   }
   const mobAcctBtn = $('#cso-mob-acct-btn');
   if (mobAcctBtn) {
-    const isAdminMob = Boolean(csoAuthUser && (csoAuthUser.role === 'admin' || csoAuthUser.role === 'superadmin'));
-    mobAcctBtn.href = csoAuthUser ? (isAdminMob ? '/admin/' : '/student-dashboard/') : '/login.html';
+    mobAcctBtn.href = '#';
+    mobAcctBtn.setAttribute('aria-haspopup', 'menu');
+    mobAcctBtn.setAttribute('aria-expanded', 'false');
     mobAcctBtn.setAttribute('aria-label', csoAuthUser ? 'Candidate Hub & Account' : 'Login or Sign Up');
     mobAcctBtn.title = csoAuthUser ? 'Candidate Hub & Account' : 'Login or Sign Up';
     mobAcctBtn.replaceChildren(csoMobSvgIcon(csoAuthUser ? 'user-check' : 'user'));
+    if (!mobAcctBtn.dataset.csoPopBound) {
+      mobAcctBtn.dataset.csoPopBound = '1';
+      mobAcctBtn.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        csoToggleHomeAccountPopover(mobAcctBtn);
+      });
+    }
   }
 
   const drawerFootExisting = $('#cso-nav-items .cso-drawer-foot');

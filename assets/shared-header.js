@@ -721,7 +721,7 @@
       trigger.addEventListener('click', e => {
         e.preventDefault();
         e.stopPropagation();
-        toggleAuthDropdown();
+        toggleAccountPopover(trigger, activeUser, doLogout);
       });
 
       const menu = el('div', 'cso-auth-dropdown-menu');
@@ -776,7 +776,7 @@
     trigger.addEventListener('click', e => {
       e.preventDefault();
       e.stopPropagation();
-      toggleAuthDropdown();
+      toggleAccountPopover(trigger, null, null);
     });
 
     const menu = el('div', 'cso-auth-dropdown-menu');
@@ -788,7 +788,61 @@
     authEl.append(desk, mobWrap);
   }
 
+  function closeAccountPopover() {
+    const pop = document.getElementById('cso-account-popover');
+    if (pop) pop.remove();
+    const tr = document.getElementById('cso-auth-trigger');
+    if (tr) tr.setAttribute('aria-expanded', 'false');
+  }
+
+  function toggleAccountPopover(triggerEl, userObj, onLogout) {
+    const existing = document.getElementById('cso-account-popover');
+    if (existing) {
+      closeAccountPopover();
+      return;
+    }
+    const pop = el('div', 'cso-account-popover');
+    pop.id = 'cso-account-popover';
+    pop.setAttribute('role', 'menu');
+    const addLink = (label, href, cls) => {
+      const a = el('a', 'cso-account-popover__item' + (cls ? ' ' + cls : ''), label);
+      a.href = href;
+      a.setAttribute('role', 'menuitem');
+      pop.appendChild(a);
+    };
+    if (userObj) {
+      const isAdm = userObj.role === 'admin' || userObj.role === 'superadmin';
+      addLink('Candidate Dashboard', '/student-dashboard/', '');
+      if (isAdm) addLink('Admin Studio', '/admin/', 'cso-account-popover__item--admin');
+      const lo = el('button', 'cso-account-popover__item cso-account-popover__item--logout', 'Logout');
+      lo.type = 'button';
+      lo.setAttribute('role', 'menuitem');
+      lo.addEventListener('click', () => {
+        closeAccountPopover();
+        if (typeof onLogout === 'function') onLogout();
+      });
+      pop.appendChild(lo);
+    } else {
+      addLink('Login', '/login.html', '');
+      addLink('Sign Up / Create Account', '/signup.html', '');
+      addLink('Candidate Dashboard', '/student-dashboard/', '');
+    }
+    document.body.appendChild(pop);
+    if (triggerEl) triggerEl.setAttribute('aria-expanded', 'true');
+  }
+
+  document.addEventListener('click', e => {
+    const pop = document.getElementById('cso-account-popover');
+    if (pop && !pop.contains(e.target) && !e.target.closest('#cso-auth-trigger')) {
+      closeAccountPopover();
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeAccountPopover();
+  });
+
   function closeAuthDropdown() {
+    closeAccountPopover();
     const trigger = document.getElementById('cso-auth-trigger');
     const menu = document.getElementById('cso-auth-menu');
     if (trigger && menu) {

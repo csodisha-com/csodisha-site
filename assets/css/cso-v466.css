@@ -914,3 +914,51 @@ footer .w.cso-footer-grid {
     font-weight: 600 !important;
   }
 }
+
+/* v502: self-contained #cso-account-popover mounted directly on document.body (never clipped by #header-top) */
+#cso-account-popover.cso-account-popover {
+  position: fixed !important;
+  top: calc(var(--cso-header-h, 3.25rem) + 0.375rem) !important;
+  right: 0.5rem !important;
+  left: auto !important;
+  z-index: 1400 !important;
+  min-width: 13.5rem !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  padding: 0.4rem !important;
+  background: var(--cso-surface) !important;
+  color: var(--cso-ink) !important;
+  border: 1px solid var(--cso-border) !important;
+  border-radius: 0.75rem !important;
+  box-shadow: var(--cso-card-hover-shadow) !important;
+  box-sizing: border-box !important;
+}
+#cso-account-popover .cso-account-popover__item {
+  display: flex !important;
+  align-items: center !important;
+  width: 100% !important;
+  padding: 0.6rem 0.75rem !important;
+  border: 0 !important;
+  border-radius: 0.5rem !important;
+  background: transparent !important;
+  color: var(--cso-ink) !important;
+  font-family: inherit !important;
+  font-size: 0.875rem !important;
+  font-weight: 600 !important;
+  text-align: left !important;
+  text-decoration: none !important;
+  cursor: pointer !important;
+  box-sizing: border-box !important;
+}
+#cso-account-popover .cso-account-popover__item:hover,
+#cso-account-popover .cso-account-popover__item:focus-visible {
+  background: var(--cso-surface-subtle) !important;
+  color: var(--cso-primary, var(--cso-brand)) !important;
+}
+#cso-account-popover .cso-account-popover__item--logout {
+  color: var(--cso-danger-fg, var(--cso-ink)) !important;
+  border-top: 1px solid var(--cso-border) !important;
+  margin-top: 2px !important;
+  padding-top: 0.65rem !important;
+}
