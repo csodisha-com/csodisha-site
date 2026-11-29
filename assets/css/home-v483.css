@@ -1195,3 +1195,44 @@ body.cso-home-v483 #main-content.h483-main {
   .h483-kpi-val { font-size: 1.05rem; }
   .h483-kpi-lbl { font-size: 0.72rem; }
 }
+
+/* v489: #sf is the sole visual pill; inner input is borderless/transparent */
+body #sf.h483-search-form,
+body #sf {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.45rem 0.35rem 0.875rem;
+  background: var(--cso-surface);
+  border: 1.5px solid var(--cso-border);
+  border-radius: 0.875rem;
+  overflow: hidden;
+}
+body #sf:focus-within {
+  border-color: var(--cso-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cso-primary) 16%, transparent);
+}
+body #sf input,
+body #sf input[type='search'],
+body #sf input[type='text'],
+body #sf input:focus,
+body #sf input:focus-visible {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  border-radius: 0 !important;
+  padding: 0.5rem 0.625rem !important;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+}
+body #sf .h483-ask-btn,
+body #sf button[type='submit'] {
+  flex-shrink: 0;
+  border-radius: 0.625rem;
+  padding: 0.5rem 1rem;
+  margin: 0;
+}
