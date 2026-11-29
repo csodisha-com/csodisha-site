@@ -713,16 +713,16 @@
       return feed.latest_updates;
     }
     var fallback = [];
-    (feed && feed.mock_tests || []).slice(0, 2).forEach(function (m) {
+    (feed && feed.exam_updates || []).slice(0, 3).forEach(function (u) {
       fallback.push({
-        id: 'mock_test:' + (m.id || m.slug),
-        title_en: m.title_en,
-        title_or: m.title_or,
-        url: m.href || '/mock-tests/',
+        id: 'exam_update:' + (u.id || u.slug),
+        title_en: u.title_en,
+        title_or: u.title_or,
+        url: u.href || ('/exam-updates/' + encodeURIComponent(u.slug || '')),
         badge_type: 'EXAM',
-        filter_tags: ['all', 'exams', 'education', 'odisha'],
-        meta_line: [m.exam_category || 'CBT Mock Test', (m.duration_minutes ? (m.duration_minutes + ' min') : '') + (m.question_count ? (' • ' + m.question_count + ' Qs') : '')].filter(Boolean).join(' • '),
-        cta_label: 'Start Test →',
+        filter_tags: ['all', 'exam-updates', 'exams', 'odisha'],
+        meta_line: [u.conducting_body || 'Exam Update', u.exam_event_date ? ('Date: ' + formatShortDate(u.exam_event_date)) : (u.stage_status_en || 'Official Notice')].filter(Boolean).join(' • '),
+        cta_label: 'View Update →',
         is_external: false,
         is_pinned: false
       });
@@ -884,6 +884,13 @@
     var filtered = items.filter(function (it) {
       if (!activeLuTab || activeLuTab === 'all') return true;
       var tags = Array.isArray(it.filter_tags) ? it.filter_tags : [];
+      var bt = String(it.badge_type || '').toUpperCase();
+      if (activeLuTab === 'exam-updates' || activeLuTab === 'exams') {
+        return tags.indexOf('exam-updates') !== -1 || tags.indexOf('exams') !== -1 || bt === 'EXAM';
+      }
+      if (activeLuTab === 'study') {
+        return tags.indexOf('study') !== -1 || tags.indexOf('education') !== -1 || bt === 'STUDY';
+      }
       return tags.indexOf(activeLuTab) !== -1;
     });
 

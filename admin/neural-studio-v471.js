@@ -633,7 +633,7 @@
       ];
       try {
         var ov = await api('/api/admin/overview-stats');
-        checks.push({ label: 'Active SW Version', ok: true, val: ov.sw_cache_version || 'cso-candidate-cache-v473' });
+        checks.push({ label: 'Active SW Version', ok: true, val: ov.sw_cache_version || 'cso-candidate-cache-v474' });
       } catch (_) {}
       checks.forEach(function (c) {
         var chip = el('div', 'cs-route-chip');
@@ -769,8 +769,384 @@
     });
   }
 
+  // ============================================================================
+  // 8. #4 EXAM UPDATES STUDIO (Exam Dates, Admit Cards, Answer Keys, Results)
+  // ============================================================================
+  var RESERVED_EXAM_SLUGS = ['exam-dates', 'admit-cards', 'answer-keys', 'results'];
+  var EXAM_CATEGORIES = [
+    ['', 'All Updates'],
+    ['exam-dates', 'Exam Dates'],
+    ['admit-cards', 'Admit Cards'],
+    ['answer-keys', 'Answer Keys'],
+    ['results', 'Results']
+  ];
+  var CONDUCTING_BODIES = ['OPSC', 'OSSC', 'OSSSC', 'BSE Odisha', 'CHSE', 'NTA / Central', 'Universities'];
+
+  function sanitizeExamSlug(raw) {
+    var s = String(raw || '').toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
+    if (s && RESERVED_EXAM_SLUGS.indexOf(s) !== -1) return s + '-notice';
+    return s;
+  }
+
+  function openExamPreviewModal(d) {
+    var bd = el('div', 'cs-modal-backdrop');
+    var dlg = el('div', 'cs-modal');
+    dlg.setAttribute('role', 'dialog');
+    dlg.setAttribute('aria-modal', 'true');
+    var tab = 'card';
+
+    function draw() {
+      clear(dlg);
+      var hd = el('div', 'cs-card-head');
+      hd.appendChild(el('h3', '', 'Live Preview — /exam-updates/' + (d.slug || '<slug>')));
+      hd.appendChild(btn('Close', 'cs-btn cs-btn--xs', function () { bd.remove(); }));
+      dlg.appendChild(hd);
+
+      var tbar = el('div', 'cs-tabs');
+      [['card', 'Card View'], ['detail', 'Detail View'], ['pdf', 'Inline PDF Check']].forEach(function (t) {
+        var b = btn(t[1], 'cs-tab' + (tab === t[0] ? ' is-active' : ''), function () { tab = t[0]; draw(); });
+        tbar.appendChild(b);
+      });
+      dlg.appendChild(tbar);
+
+      var body = el('div', 'cs-modal-body');
+      var cor = {};
+      try { cor = typeof d.corrigendum_json === 'string' ? JSON.parse(d.corrigendum_json || '{}') : (d.corrigendum_json || {}); } catch (_) {}
+      if (tab === 'card') {
+        var c = card(d.title_en || 'Untitled Exam Update', (d.conducting_body || 'Odisha') + ' · ' + (d.category || 'exam-dates'));
+        if (cor.updated_date || cor.note_en) {
+          c.appendChild(el('span', 'cs-pill cs-pill--warn', 'Updated • ' + (cor.updated_date || new Date().toISOString().slice(0, 10))));
+        }
+        c.appendChild(el('p', 'cs-muted', 'Exam / Event Date: ' + (d.exam_event_date || 'TBA') + ' | Stage: ' + (d.stage_status_en || 'Active')));
+        c.appendChild(el('p', '', 'Advt / Notice No.: ' + (d.advt_notice_no || '—') + ' | Action: ' + (d.key_action_en || 'View Notice')));
+        body.appendChild(c);
+      } else if (tab === 'detail') {
+        var det = card(d.title_en || 'Untitled Exam Update', d.title_or || '');
+        if (cor.note_en || cor.note_or) {
+          det.appendChild(el('div', 'cs-pill cs-pill--warn', 'Reschedule / Corrigendum • ' + (cor.updated_date || new Date().toISOString().slice(0, 10)) + ': ' + (cor.note_en || cor.note_or)));
+        }
+        det.appendChild(el('p', '', d.summary_en || 'No English summary provided.'));
+        det.appendChild(el('p', 'cs-muted', d.summary_or || 'କୌଣସି ଓଡ଼ିଆ ସାରାଂଶ ଦିଆଯାଇନାହିଁ।'));
+        if (d.official_url) det.appendChild(el('p', 'cs-muted', 'Official Portal: ' + d.official_url));
+        body.appendChild(det);
+      } else {
+        if (!d.pdf_url) {
+          body.appendChild(el('p', 'cs-muted', 'No PDF URL attached yet. Add an Official PDF URL to preview inline.'));
+        } else {
+          var pdfLink = el('a', 'cs-btn is-primary', 'Open Official PDF ↗');
+          pdfLink.href = d.pdf_url;
+          pdfLink.target = '_blank';
+          pdfLink.rel = 'noopener noreferrer';
+          body.appendChild(pdfLink);
+          var frame = el('iframe', 'cs-pdf-frame');
+          frame.src = d.pdf_url;
+          frame.title = 'Exam Update PDF Preview';
+          body.appendChild(frame);
+        }
+      }
+      dlg.appendChild(body);
+    }
+
+    draw();
+    bd.appendChild(dlg);
+    document.body.appendChild(bd);
+  }
+
+  function renderExamUpdatesStudio(root, headerActions, initialOpt) {
+    var st = {
+      cat: '',
+      q: '',
+      bodyFilter: '',
+      trashMode: false,
+      items: [],
+      editing: null,
+      dirty: false
+    };
+
+    attachUnsavedGuard(function () { return Boolean(st.editing && st.dirty); });
+
+    async function loadList() {
+      var qs = new URLSearchParams();
+      if (st.cat) qs.set('category', st.cat);
+      if (st.bodyFilter) qs.set('conducting_body', st.bodyFilter);
+      if (st.trashMode) qs.set('trash', '1');
+      var res = await api('/api/admin/exam-updates' + (qs.toString() ? '?' + qs.toString() : '')).catch(function () { return { items: [] }; });
+      st.items = res.items || [];
+    }
+
+    function openPdfToPost() {
+      var bd = el('div', 'cs-modal-backdrop');
+      var dlg = el('div', 'cs-modal');
+      dlg.setAttribute('role', 'dialog');
+      dlg.setAttribute('aria-modal', 'true');
+      var hd = el('div', 'cs-card-head');
+      hd.appendChild(el('h3', '', '📄 Exam Update PDF-to-Post'));
+      hd.appendChild(btn('Close', 'cs-btn cs-btn--xs', function () { bd.remove(); }));
+      dlg.appendChild(hd);
+      var body = el('div', 'cs-modal-body');
+      var inUrl = el('input', 'cs-input'); inUrl.placeholder = 'Official PDF URL (https://...)';
+      var inTitle = el('input', 'cs-input'); inTitle.placeholder = 'Optional title hint...';
+      body.append(inUrl, inTitle, btn('Extract Bilingual Draft →', 'cs-btn is-primary', async function () {
+        var r = await api('/api/admin/exam-updates/pdf-to-post', { method: 'POST', body: { pdf_url: inUrl.value.trim(), title_en: inTitle.value.trim() } });
+        bd.remove();
+        st.editing = r.draft || r.item || { category: 'exam-dates', title_en: inTitle.value.trim(), pdf_url: inUrl.value.trim(), status: 'draft' };
+        st.dirty = true;
+        draw();
+      }));
+      dlg.appendChild(body);
+      bd.appendChild(dlg);
+      document.body.appendChild(bd);
+    }
+
+    function drawComposer(host) {
+      var d = st.editing;
+      var draftKey = 'exam_update_' + (d.id || 'new');
+      var savedLocal = loadLocalDraft(draftKey);
+      if (savedLocal && savedLocal.data && !st.dirty) {
+        var bar = el('div', 'cs-filters');
+        bar.appendChild(el('span', 'cs-pill cs-pill--warn', 'Local auto-save found (' + String(savedLocal.saved_at || '').slice(0, 16) + ')'));
+        bar.appendChild(btn('Restore Draft', 'cs-btn cs-btn--xs is-primary', function () {
+          Object.assign(d, savedLocal.data);
+          st.dirty = true;
+          draw();
+        }));
+        bar.appendChild(btn('Discard', 'cs-btn cs-btn--xs', function () { clearLocalDraft(draftKey); draw(); }));
+        host.appendChild(bar);
+      }
+
+      var c = card(d.id ? 'Edit Exam Update' : 'New Exam Update', '/exam-updates/' + (d.slug || '<slug>'));
+      var parityPill = bilingualCompletenessPill(d.title_en, d.title_or);
+      var slugWarn = el('span', 'cs-pill cs-pill--warn', 'Reserved category slug auto-suffixed to -notice');
+      slugWarn.hidden = RESERVED_EXAM_SLUGS.indexOf(String(d.slug || '').trim().toLowerCase()) === -1;
+
+      function markDirty() {
+        st.dirty = true;
+        saveLocalDraft(draftKey, d);
+        var p = bilingualCompletenessPill(d.title_en, d.title_or);
+        parityPill.className = p.className;
+        parityPill.textContent = p.textContent;
+      }
+
+      var grid = el('div', 'cs-filters');
+      var selCat = el('select', 'cs-select');
+      EXAM_CATEGORIES.slice(1).forEach(function (pair) { selCat.appendChild(new Option(pair[1], pair[0])); });
+      selCat.value = d.category || 'exam-dates';
+      selCat.addEventListener('change', function () { d.category = selCat.value; markDirty(); });
+
+      var selBody = el('select', 'cs-select');
+      selBody.appendChild(new Option('Conducting Body…', ''));
+      CONDUCTING_BODIES.forEach(function (b) { selBody.appendChild(new Option(b, b)); });
+      selBody.value = d.conducting_body || '';
+      selBody.addEventListener('change', function () { d.conducting_body = selBody.value; markDirty(); });
+
+      var inTitleEn = el('input', 'cs-input'); inTitleEn.placeholder = 'Title (English) *'; inTitleEn.value = d.title_en || '';
+      inTitleEn.addEventListener('input', function () {
+        d.title_en = inTitleEn.value;
+        if (!d.id && !d._slugManual) d.slug = sanitizeExamSlug(inTitleEn.value);
+        markDirty();
+      });
+
+      var inTitleOr = el('input', 'cs-input'); inTitleOr.placeholder = 'Title (ଓଡ଼ିଆ)'; inTitleOr.value = d.title_or || '';
+      inTitleOr.addEventListener('input', function () { d.title_or = inTitleOr.value; markDirty(); });
+
+      var inSlug = el('input', 'cs-input'); inSlug.placeholder = 'Slug (e.g. opsc-oas-prelims-date-2026)'; inSlug.value = d.slug || '';
+      inSlug.addEventListener('input', function () {
+        d._slugManual = true;
+        var raw = inSlug.value.trim().toLowerCase();
+        slugWarn.hidden = RESERVED_EXAM_SLUGS.indexOf(raw) === -1;
+        d.slug = sanitizeExamSlug(raw);
+        markDirty();
+      });
+
+      var inAdvt = el('input', 'cs-input'); inAdvt.placeholder = 'Advt. / Notice No.'; inAdvt.value = d.advt_notice_no || '';
+      inAdvt.addEventListener('input', function () { d.advt_notice_no = inAdvt.value; markDirty(); });
+
+      var inDate = el('input', 'cs-input'); inDate.type = 'date'; inDate.value = String(d.exam_event_date || '').slice(0, 10);
+      inDate.addEventListener('input', function () { d.exam_event_date = inDate.value; markDirty(); });
+
+      var inStageEn = el('input', 'cs-input'); inStageEn.placeholder = 'Stage / Status (EN)'; inStageEn.value = d.stage_status_en || '';
+      inStageEn.addEventListener('input', function () { d.stage_status_en = inStageEn.value; markDirty(); });
+
+      var inActionEn = el('input', 'cs-input'); inActionEn.placeholder = 'Key Action (EN)'; inActionEn.value = d.key_action_en || '';
+      inActionEn.addEventListener('input', function () { d.key_action_en = inActionEn.value; markDirty(); });
+
+      var inOffUrl = el('input', 'cs-input'); inOffUrl.placeholder = 'Official .gov.in URL'; inOffUrl.value = d.official_url || '';
+      inOffUrl.addEventListener('input', function () { d.official_url = inOffUrl.value; markDirty(); });
+
+      var inPdfUrl = el('input', 'cs-input'); inPdfUrl.placeholder = 'Official PDF URL'; inPdfUrl.value = d.pdf_url || '';
+      inPdfUrl.addEventListener('input', function () { d.pdf_url = inPdfUrl.value; markDirty(); });
+
+      var taSumEn = el('textarea', 'cs-input'); taSumEn.placeholder = 'Summary (English)'; taSumEn.value = d.summary_en || '';
+      taSumEn.addEventListener('input', function () { d.summary_en = taSumEn.value; markDirty(); });
+
+      var taSumOr = el('textarea', 'cs-input'); taSumOr.placeholder = 'ସାରାଂଶ (ଓଡ଼ିଆ)'; taSumOr.value = d.summary_or || '';
+      taSumOr.addEventListener('input', function () { d.summary_or = taSumOr.value; markDirty(); });
+
+      // Reschedule / Corrigendum Block
+      var corObj = {};
+      try { corObj = typeof d.corrigendum_json === 'string' ? JSON.parse(d.corrigendum_json || '{}') : (d.corrigendum_json || {}); } catch (_) {}
+      var inCorNote = el('input', 'cs-input'); inCorNote.placeholder = 'Reschedule / Corrigendum Note (preserves /exam-updates/<slug>)'; inCorNote.value = corObj.note_en || '';
+      var inCorDate = el('input', 'cs-input'); inCorDate.type = 'date'; inCorDate.value = corObj.updated_date || '';
+      function syncCor() {
+        d.corrigendum_json = JSON.stringify({ note_en: inCorNote.value.trim(), updated_date: inCorDate.value || new Date().toISOString().slice(0, 10) });
+        markDirty();
+      }
+      inCorNote.addEventListener('input', syncCor);
+      inCorDate.addEventListener('input', syncCor);
+
+      grid.append(parityPill, slugWarn, selCat, selBody, inTitleEn, inTitleOr, inSlug, inAdvt, inDate, inStageEn, inActionEn, inOffUrl, inPdfUrl, taSumEn, taSumOr, inCorNote, inCorDate);
+      c.appendChild(grid);
+
+      var actions = el('div', 'cs-filters');
+      actions.appendChild(btn('← Back', 'cs-btn', function () { st.editing = null; st.dirty = false; draw(); }));
+      actions.appendChild(btn('👁 Live Preview (3 Tabs)', 'cs-btn', function () { openExamPreviewModal(d); }));
+      if (d.id) {
+        actions.appendChild(btn('↺ Revisions (Last 5)', 'cs-btn', function () {
+          openRevisionRollbackDrawer('exam_update', d.id, async function () {
+            await loadList();
+            st.editing = null;
+            draw();
+          });
+        }));
+      }
+      async function saveWithStatus(statusVal) {
+        var payload = Object.assign({}, d, { slug: sanitizeExamSlug(d.slug || d.title_en), status: statusVal });
+        var method = d.id ? 'PATCH' : 'POST';
+        await api('/api/admin/exam-updates', { method: method, body: payload });
+        clearLocalDraft(draftKey);
+        st.dirty = false;
+        st.editing = null;
+        toast('Exam update saved (' + statusVal + ') & caches purged.', 'emerald');
+        await loadList();
+        draw();
+      }
+      actions.appendChild(btn('Save Draft', 'cs-btn', function () { saveWithStatus('draft'); }));
+      actions.appendChild(btn('Publish Live ✓', 'cs-btn is-primary', function () { saveWithStatus('published'); }));
+      c.appendChild(actions);
+      host.appendChild(c);
+    }
+
+    function draw() {
+      clear(root);
+      if (headerActions) {
+        clear(headerActions);
+        headerActions.appendChild(btn('+ Add New', 'cs-btn is-primary', function () {
+          st.editing = { category: st.cat || 'exam-dates', status: 'draft' };
+          st.dirty = false;
+          draw();
+        }));
+        headerActions.appendChild(btn('📄 Upload PDF-to-Post', 'cs-btn', openPdfToPost));
+        headerActions.appendChild(btn('↻ Sync D1', 'cs-btn', async function () { await loadList(); draw(); }));
+      }
+
+      if (st.editing) {
+        drawComposer(root);
+        return;
+      }
+
+      var tabBar = el('div', 'cs-tabs');
+      EXAM_CATEGORIES.forEach(function (pair) {
+        var active = !st.trashMode && st.cat === pair[0];
+        tabBar.appendChild(btn(pair[1], 'cs-tab' + (active ? ' is-active' : ''), async function () {
+          st.trashMode = false;
+          st.cat = pair[0];
+          await loadList();
+          draw();
+        }));
+      });
+      tabBar.appendChild(btn('🗑 Trash', 'cs-tab' + (st.trashMode ? ' is-active' : ''), async function () {
+        st.trashMode = true;
+        await loadList();
+        draw();
+      }));
+      root.appendChild(tabBar);
+
+      var fBar = el('div', 'cs-filters');
+      var selB = el('select', 'cs-select');
+      selB.appendChild(new Option('All Conducting Bodies', ''));
+      CONDUCTING_BODIES.forEach(function (b) { selB.appendChild(new Option(b, b)); });
+      selB.value = st.bodyFilter;
+      selB.addEventListener('change', async function () { st.bodyFilter = selB.value; await loadList(); draw(); });
+
+      var qIn = el('input', 'cs-input'); qIn.type = 'search'; qIn.placeholder = 'Search exam dates, admit cards, results…'; qIn.value = st.q;
+      qIn.addEventListener('input', function () { st.q = qIn.value.toLowerCase(); drawRows(); });
+      fBar.append(selB, qIn);
+      root.appendChild(fBar);
+
+      var listCard = card(st.trashMode ? 'Soft-Deleted Exam Updates (Trash)' : 'Exam Updates Directory', '4 Categories: Exam Dates · Admit Cards · Answer Keys · Results');
+      var listHost = el('div', '');
+      listCard.appendChild(listHost);
+      root.appendChild(listCard);
+
+      function drawRows() {
+        clear(listHost);
+        var filtered = st.items.filter(function (it) {
+          if (!st.q) return true;
+          return (String(it.title_en || '') + ' ' + String(it.conducting_body || '') + ' ' + String(it.advt_notice_no || '')).toLowerCase().indexOf(st.q) !== -1;
+        });
+        if (!filtered.length) {
+          listHost.appendChild(el('p', 'cs-muted', 'No exam updates match this view yet. Click "+ Add New" or "Upload PDF-to-Post".'));
+          return;
+        }
+        filtered.forEach(function (it) {
+          var row = el('div', 'cs-radar-row');
+          var left = el('div');
+          left.appendChild(el('strong', '', it.title_en || it.slug));
+          left.appendChild(el('div', 'cs-muted', (it.category || '') + ' · ' + (it.conducting_body || 'Odisha') + ' · Date: ' + (it.exam_event_date || 'TBA')));
+          var acts = el('div', 'cs-radar-actions');
+          acts.appendChild(bilingualCompletenessPill(it.title_en, it.title_or));
+          acts.appendChild(el('span', 'cs-pill ' + (it.status === 'published' ? 'cs-pill--ok' : 'cs-pill--warn'), it.status || 'draft'));
+          if (!st.trashMode) {
+            acts.appendChild(btn('Edit', 'cs-btn cs-btn--xs', function () { st.editing = Object.assign({}, it); st.dirty = false; draw(); }));
+            acts.appendChild(btn('Preview', 'cs-btn cs-btn--xs', function () { openExamPreviewModal(it); }));
+            acts.appendChild(btn('Trash', 'cs-btn cs-btn--xs is-danger', async function () {
+              await api('/api/admin/exam-updates?id=' + encodeURIComponent(it.id), { method: 'DELETE' });
+              toast('Moved to Trash.', 'emerald');
+              await loadList();
+              draw();
+            }));
+          } else {
+            acts.appendChild(btn('Restore', 'cs-btn cs-btn--xs is-primary', async function () {
+              await api('/api/admin/exam-updates', { method: 'PATCH', body: { id: it.id, restore: true } });
+              toast('Restored.', 'emerald');
+              await loadList();
+              draw();
+            }));
+            acts.appendChild(btn('Purge', 'cs-btn cs-btn--xs is-danger', async function () {
+              if (!window.confirm('Permanently delete "' + (it.title_en || it.id) + '"?')) return;
+              await api('/api/admin/exam-updates?id=' + encodeURIComponent(it.id) + '&purge=1', { method: 'DELETE' });
+              toast('Permanently deleted.', 'emerald');
+              await loadList();
+              draw();
+            }));
+          }
+          row.append(left, acts);
+          listHost.appendChild(row);
+        });
+      }
+      drawRows();
+    }
+
+    if (initialOpt === 'new') {
+      st.editing = { category: 'exam-dates', status: 'draft' };
+    }
+    loadList().then(draw);
+  }
+
+  function renderSection(sectionKey, root, headerActions, extraId) {
+    if (sectionKey === 'exam-updates') return renderExamUpdatesStudio(root, headerActions, extraId);
+    if (sectionKey === 'analytics') return renderAnalyticsInsights(root, headerActions);
+    if (sectionKey === 'seo-redirects') return renderSeoRedirectsPanel(root, headerActions);
+    if (sectionKey === 'security-backups') return renderSecurityBackupsPanel(root, headerActions);
+    if (sectionKey === 'custom-wizard') return openNewModuleWizard();
+    if (sectionKey === 'custom-module') return renderCustomModuleWorkspace(extraId, root, headerActions);
+    return renderAnalyticsInsights(root, headerActions);
+  }
+
   window.CSONeuralStudio = {
     MODULE_TEMPLATES: MODULE_TEMPLATES,
+    renderSection: renderSection,
+    renderExamUpdatesStudio: renderExamUpdatesStudio,
     renderAnalyticsInsights: renderAnalyticsInsights,
     renderUrgentNoticeEditor: renderUrgentNoticeEditor,
     renderInboxPanel: renderInboxPanel,

@@ -10,6 +10,7 @@
   var ICONS = {
     home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
     jobs: 'M3 7h18v13H3zM9 7V4h6v3M3 13h18',
+    exams: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2zM9 15l2 2 4-4',
     careers: 'M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z',
     schemes: 'M3 21h18M5 21V10M10 21V10M14 21V10M19 21V10M2 10l10-7 10 7',
     library: 'M4 4h6a3 3 0 013 3v13a2 2 0 00-2-2H4zM20 4h-6a3 3 0 00-3 3v13a2 2 0 012-2h7z',
@@ -38,13 +39,17 @@
       ['💼 All Jobs', '/jobs/'], ['🎓 Teaching Jobs', '/jobs/teaching/'], ['🏛️ Odisha Govt Jobs', '/jobs/odisha-govt/'],
       ['🇮🇳 Central Govt Jobs', '/jobs/central-govt/'], ['📍 District Walk-ins', '/jobs/district-walkin/'],
       ['🏢 Private Jobs', '/jobs/private/'], ['🛠️ Apprenticeships', '/jobs/apprenticeships/']] },
+    { key: 'exam-updates', full: 'Exam Updates', short: 'Exams', or: 'ପରୀକ୍ଷା ସୂଚନା', href: '/exam-updates/', icon: 'exams', menu: [
+      ['📝 All Exam Updates', '/exam-updates/'], ['📅 Exam Dates', '/exam-updates/exam-dates/'],
+      ['🪪 Admit Cards', '/exam-updates/admit-cards/'], ['🔑 Answer Keys', '/exam-updates/answer-keys/'],
+      ['🏆 Results', '/exam-updates/results/']] },
     { key: 'careers', full: 'Careers', short: 'Careers', or: 'କ୍ୟାରିୟର', href: '/careers/', icon: 'careers', menu: [
       ['🧭 Editorial Career Guides & Blog', '/careers/']] },
     { key: 'schemes', full: 'Schemes & Benefits', short: 'Schemes', or: 'ଯୋଜନା ଓ ସୁବିଧା', href: '/schemes/', icon: 'schemes', menu: [
       ['🏛️ Schemes & Scholarships Guides & Blog', '/schemes/'], ['🧮 Schemes Eligibility Finder (Utilities)', '/utilities/#schemes-finder']] },
     { key: 'study-library', full: 'Study Library', short: 'Library', or: 'ଅଧ୍ୟୟନ ପାଠାଗାର', href: '/study-library/', icon: 'library', menu: [
       ['📚 Study Library Home', '/study-library/'], ['📋 Syllabus', '/study-library/syllabus/'], ['🗂️ Previous Year Questions', '/study-library/pyq/'],
-      ['📝 Notes', '/study-library/notes/'], ['🏆 Exams & Results', '/study-library/exams-results/']] },
+      ['📝 Subject Notes', '/study-library/notes/']] },
     { key: 'utilities', full: 'Utilities', short: 'Tools', or: 'ଉପକରଣ', href: '/utilities/', icon: 'tools', menu: [
       ['🎂 Age-on-Cutoff Calculator', '/utilities/#age-calculator'], ['🖼️ Photo & Signature Resizer', '/utilities/#photo-resizer'],
       ['🏛️ Schemes Eligibility Finder', '/utilities/#schemes-finder'], ['🗺️ Odisha 30-District & 314-Block Atlas', '/utilities/#odisha-atlas']] },
@@ -61,6 +66,7 @@
     var p = location.pathname;
     if (p === '/' || p === '/index.html') return 'home';
     if (/^\/(jobs|jobs-careers)(\/|$)/.test(p)) return 'jobs';
+    if (/^\/exam-updates(\/|$)/.test(p)) return 'exam-updates';
     if (/^\/careers(\/|$)/.test(p)) return 'careers';
     if (/^\/schemes(\/|$)/.test(p)) return 'schemes';
     if (/^\/study-library(\/|$)/.test(p)) return 'study-library';

@@ -8,9 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const V = '20261129v473';
+const V = '20261129v474';
 const header = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-header.part'), 'utf8');
-const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v473');
+const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v474');
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
@@ -126,6 +126,54 @@ ${navLinks}
   }));
 }
 
+// ---------------- 5 Dedicated Exam Updates Routes (/exam-updates/ + 4 categories) ----------------
+const EXAM_UPDATE_CATEGORIES = [
+  { slug: '', rel: 'exam-updates/index.html', path: '/exam-updates/', label: 'All Updates', h1: 'Exam Updates, Admit Cards & Results', title: 'Exam Updates, Admit Cards, Answer Keys & Results | Common Sense Odisha', desc: 'Verified Odisha and Central exam dates, admit cards, official answer keys and results across OPSC, OSSC, OSSSC, BSE Odisha, CHSE and NTA.' },
+  { slug: 'exam-dates', rel: 'exam-updates/exam-dates/index.html', path: '/exam-updates/exam-dates/', label: 'Exam Dates', h1: 'Odisha & Central Exam Dates', title: 'Odisha & Central Exam Dates & Schedules | Common Sense Odisha', desc: 'Verified exam calendars, prelims/mains timetables and revised exam dates for OPSC, OSSC, OSSSC, OTET, OSSTET and Central exams.' },
+  { slug: 'admit-cards', rel: 'exam-updates/admit-cards/index.html', path: '/exam-updates/admit-cards/', label: 'Admit Cards', h1: 'Admit Cards & Hall Tickets', title: 'Admit Cards & Hall Tickets | Common Sense Odisha', desc: 'Official admit card download links, exam city slips and shift instructions for Odisha State and Central competitive exams.' },
+  { slug: 'answer-keys', rel: 'exam-updates/answer-keys/index.html', path: '/exam-updates/answer-keys/', label: 'Answer Keys', h1: 'Official Answer Keys & Objections', title: 'Official Answer Keys & Objection Windows | Common Sense Odisha', desc: 'Provisional and final answer keys, response sheets and objection filing portals for Odisha and Central exams.' },
+  { slug: 'results', rel: 'exam-updates/results/index.html', path: '/exam-updates/results/', label: 'Results', h1: 'Exam Results, Cut-offs & Merit Lists', title: 'Exam Results, Cut-offs & Merit Lists | Common Sense Odisha', desc: 'Verified Odisha and Central exam results, shortlist PDFs, cut-off marks and document verification schedules.' }
+];
+
+for (const ecat of EXAM_UPDATE_CATEGORIES) {
+  const eNavLinks = EXAM_UPDATE_CATEGORIES.map((c) => {
+    const active = c.slug === ecat.slug;
+    return `      <a class="jv-cat${active ? ' is-active' : ''}" href="${c.path}"${active ? ' aria-current="page"' : ''}>${esc(c.label)}</a>`;
+  }).join('\n');
+
+  const examMain = `<div id="exam-updates-shell" class="cso-jobs-shell">
+<main id="main-content" class="cso-v466-main">
+  <section id="cso-exam-updates-root" class="jv-root" aria-label="${esc(ecat.h1)}">
+    <div class="jv-row1">
+      <div class="jv-row1-head"><h1 class="jv-h1">${esc(ecat.h1)}</h1><span class="jv-count-pill">…</span></div>
+      <div id="csoAskBarSlot" class="jv-row1-ask" data-ask-compact="1"></div>
+    </div>
+    <nav class="jv-row2" aria-label="Exam Updates categories">
+      <div class="jv-row2-cats">
+${eNavLinks}
+      </div>
+    </nav>
+    <div class="jv-grid" aria-busy="true"></div>
+  </section>
+</main>
+</div>`;
+
+  const eBodyAttrs = ecat.slug
+    ? `class="cso-portal-page" data-cso-portal="exam-updates" data-cso-exam-cat="${ecat.slug}"`
+    : 'class="cso-portal-page" data-cso-portal="exam-updates"';
+
+  write(ecat.rel, page({
+    title: ecat.title,
+    desc: ecat.desc,
+    canonical: `https://csodisha.com${ecat.path}`,
+    bodyAttrs: eBodyAttrs,
+    css: [],
+    scripts: ['/assets/js/exam-updates-v474.js'],
+    main: examMain,
+    jsonLd: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: `${ecat.h1} — Common Sense Odisha`, url: `https://csodisha.com${ecat.path}`, isPartOf: { '@type': 'WebSite', name: 'Common Sense Odisha', url: 'https://csodisha.com/' } }
+  }));
+}
+
 // ---------------- Utilities hub ----------------
 const odishaHubBlock = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-atlas-block.part'), 'utf8');
 const utilMain = `<main id="main-content" class="cso-util-main">
@@ -162,12 +210,11 @@ write('utilities/index.html', page({
   main: utilMain
 }));
 
-// ---------------- Study Library sub-pages ----------------
+// ---------------- Study Library evergreen sub-pages ----------------
 const SECTIONS = [
   { slug: 'syllabus', title: 'Exam Syllabus', or: 'ପରୀକ୍ଷା ସିଲାବସ୍', desc: 'Official exam patterns and syllabus for OPSC, OSSC, OSSSC, OTET/OSSTET, UGC NET and more.' },
   { slug: 'pyq', title: 'Previous Year Questions (PYQ)', or: 'ପୂର୍ବ ବର୍ଷ ପ୍ରଶ୍ନ', desc: 'Previous year question papers, answer keys and PYQ trend analysis for Odisha and national exams.' },
-  { slug: 'notes', title: 'Study Notes', or: 'ଅଧ୍ୟୟନ ନୋଟ୍', desc: 'Concise bilingual study notes and PDFs prepared for Odisha competitive exams.' },
-  { slug: 'exams-results', title: 'Exams, Admit Cards & Results', or: 'ପରୀକ୍ଷା, ଆଡମିଟ୍ କାର୍ଡ ଓ ଫଳାଫଳ', desc: 'Exam dates, admit cards, answer keys and results — CTET, UGC NET, OSSTET and Odisha recruitment exams.' }
+  { slug: 'notes', title: 'Subject Notes', or: 'ଅଧ୍ୟୟନ ନୋଟ୍', desc: 'Concise bilingual study notes and PDFs prepared for Odisha competitive exams.' }
 ];
 for (const s of SECTIONS) {
   const subnav = SECTIONS.map((x) => `<a href="/study-library/${x.slug}/"${x.slug === s.slug ? ' class="is-active" aria-current="page"' : ''}>${esc(x.title)}</a>`).join('');

@@ -115,11 +115,12 @@
 
     if (window.CSOVisualAnalytics) {
       var VA = window.CSOVisualAnalytics;
-      box.appendChild(VA.kpiSparklineTile({ label: 'Published Content', value: num(d.totals.published), sub: '8 hubs + Homepage Studio', tone: 'emerald', series: actSeries, deltaText: '14d: ' + num(sum(actSeries)) + ' actions' }));
+      box.appendChild(VA.kpiSparklineTile({ label: 'Published Content', value: num(d.totals.published), sub: '9 hubs + Homepage Studio', tone: 'emerald', series: actSeries, deltaText: '14d: ' + num(sum(actSeries)) + ' actions' }));
       box.appendChild(VA.kpiSparklineTile({ label: 'Pending Drafts', value: num(d.totals.draft), sub: 'Awaiting review or publish', tone: 'amber', deltaText: d.totals.draft ? 'Review queue' : 'All clear' }));
       box.appendChild(VA.kpiSparklineTile({ label: 'Registered Candidates', value: num(d.candidates), sub: num(d.staff) + ' staff accounts', tone: 'cobalt', series: regSeries, deltaText: '+14d: ' + num(sum(regSeries)) }));
       var jobCatCount = (d.job_categories && d.job_categories.length) ? d.job_categories.length : 6;
-      box.appendChild(VA.kpiSparklineTile({ label: 'Portal Hubs & Job Cats', value: '8 / ' + num(jobCatCount), sub: '8 Hubs · ' + num(jobCatCount) + ' Job Cats', tone: 'violet', series: pushSeries, deltaText: '14d pushes: ' + num(sum(pushSeries)) }));
+      var examCatCount = (d.exam_categories && d.exam_categories.length) ? d.exam_categories.length : 4;
+      box.appendChild(VA.kpiSparklineTile({ label: 'Portal Hubs & Categories', value: '9 / ' + num(jobCatCount) + ' / ' + num(examCatCount), sub: '9 Hubs · ' + num(jobCatCount) + ' Job Cats · ' + num(examCatCount) + ' Exam Cats', tone: 'violet', series: pushSeries, deltaText: '14d pushes: ' + num(sum(pushSeries)) }));
       box.appendChild(VA.kpiSparklineTile({ label: 'Homepage Feature Clicks', value: num(d.homepage.clicks), sub: num(d.homepage.published) + ' of ' + num(d.homepage.total) + ' blocks live', tone: 'violet', series: ackSeries, deltaText: '14d acks: ' + num(sum(ackSeries)) }));
       box.appendChild(VA.kpiSparklineTile({ label: 'R2 Media & PDFs', value: num(r2Files), sub: r2Mb, tone: 'emerald', deltaText: d.sw_cache_version || 'Live R2' }));
       return;
@@ -129,7 +130,8 @@
     box.appendChild(kpiCard('Pending Drafts', num(d.totals.draft), 'Awaiting review or publish', d.totals.draft ? 'warn' : ''));
     box.appendChild(kpiCard('Registered Candidates', num(d.candidates), num(d.staff) + ' staff accounts'));
     var jobCatCountFallback = (d.job_categories && d.job_categories.length) ? d.job_categories.length : 6;
-    box.appendChild(kpiCard('Portal Hubs & Job Cats', '8 / ' + num(jobCatCountFallback), '8 Hubs · ' + num(jobCatCountFallback) + ' Job Cats'));
+    var examCatCountFallback = (d.exam_categories && d.exam_categories.length) ? d.exam_categories.length : 4;
+    box.appendChild(kpiCard('Portal Hubs & Categories', '9 / ' + num(jobCatCountFallback) + ' / ' + num(examCatCountFallback), '9 Hubs · ' + num(jobCatCountFallback) + ' Job Cats · ' + num(examCatCountFallback) + ' Exam Cats'));
     box.appendChild(kpiCard('Homepage Feature Clicks', num(d.homepage.clicks), num(d.homepage.published) + ' of ' + num(d.homepage.total) + ' blocks live'));
     box.appendChild(kpiCard('R2 Media & PDFs', num(r2Files), r2Mb, 'ok'));
   }
@@ -139,7 +141,10 @@
     var box = clear(ov.refs.pipeline);
     var wsTotal = (d.web_studio ? (Number(d.web_studio.homepage_blocks || 0) + Number(d.web_studio.institutional_pages || 0) + Number(d.web_studio.site_snippets || 0)) : d.homepage.total);
     var wsLive = d.homepage.published + (d.web_studio ? (Number(d.web_studio.institutional_pages || 0) + Number(d.web_studio.site_snippets || 0)) : 0);
+    var examPub = (d.exam_updates && d.exam_updates.published !== undefined) ? Number(d.exam_updates.published) : 0;
+    var examDraft = (d.exam_updates && d.exam_updates.draft !== undefined) ? Number(d.exam_updates.draft) : 0;
     var rawRows = d.pillars.concat([
+      { key: 'exam_updates', label: 'Exam Updates', available: true, total: examPub + examDraft, published: examPub, draft: examDraft },
       { key: 'web_studio', label: 'Web & Page Studio', available: d.homepage.available, total: wsTotal, published: wsLive, draft: d.homepage.draft },
       { key: 'files', label: 'File & Media Manager (R2)', available: true, total: d.files ? Number(d.files.total || 0) : 0, published: d.files ? Number(d.files.total || 0) : 0, draft: 0 },
       { key: 'system_ops', label: 'Active Redirects & Sessions', available: true, total: d.system_ops ? (Number(d.system_ops.redirects_total || 0) + Number(d.system_ops.active_admin_sessions || 0)) : 0, published: d.system_ops ? (Number(d.system_ops.redirects_active || 0) + Number(d.system_ops.active_admin_sessions || 0)) : 0, draft: 0 }
@@ -331,11 +336,12 @@
 
   function runHubRoutesHealthCheck(triggerBtn, outGrid, scanBar) {
     var routes = [
-      '/', '/jobs/', '/careers/', '/schemes/', '/study-library/', '/utilities/', '/community/', '/about/',
+      '/', '/jobs/', '/exam-updates/', '/careers/', '/schemes/', '/study-library/', '/utilities/', '/community/', '/about/',
       '/jobs/teaching/', '/jobs/odisha-govt/', '/jobs/central-govt/', '/jobs/district-walkin/', '/jobs/private/', '/jobs/apprenticeships/',
+      '/exam-updates/exam-dates/', '/exam-updates/admit-cards/', '/exam-updates/answer-keys/', '/exam-updates/results/',
       '/sitemap.xml'
     ];
-    if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = 'Scanning 15 routes…'; }
+    if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = 'Scanning 20 routes…'; }
     if (scanBar) scanBar.hidden = false;
     clear(outGrid);
     Promise.all(routes.map(function (r) {
@@ -351,7 +357,7 @@
         outGrid.appendChild(chip);
       });
       if (scanBar) scanBar.hidden = true;
-      if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = '🩺 Run 15-Route Health Check'; }
+      if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = '🩺 Run 20-Route Health Check'; }
     });
   }
 
@@ -439,13 +445,13 @@
     hubCard.appendChild(modRow);
     box.appendChild(hubCard);
 
-    // Card 3: Ops-Sentinel SW Version, 1-Click Purge Edge Cache & Animated 15-Route Health Check
-    var opsCard = section('Ops-Sentinel & 15-Route Health', 'SW: ' + (d.sw_cache_version || 'cso-candidate-cache-v473'));
+    // Card 3: Ops-Sentinel SW Version, 1-Click Purge Edge Cache & Animated 20-Route Health Check
+    var opsCard = section('Ops-Sentinel & 20-Route Health', 'SW: ' + (d.sw_cache_version || 'cso-candidate-cache-v474'));
     var opsBar = el('div', 'cs-filters');
     var scanBar = el('div', 'cs-scan-bar');
     scanBar.hidden = true;
     var routeGrid = el('div', 'cs-route-grid');
-    var chkBtn = btn('🩺 Run 15-Route Health Check', 'cs-btn is-primary', function () { runHubRoutesHealthCheck(chkBtn, routeGrid, scanBar); });
+    var chkBtn = btn('🩺 Run 20-Route Health Check', 'cs-btn is-primary', function () { runHubRoutesHealthCheck(chkBtn, routeGrid, scanBar); });
     opsBar.appendChild(chkBtn);
     opsBar.appendChild(btn('⚡ Purge Edge Cache', 'cs-btn is-danger', purgeAll));
     opsCard.appendChild(opsBar);
@@ -1079,6 +1085,8 @@
     items.push({ group: 'Jobs Publishing House', label: 'Jobs Publishing House › + Publish New Job Article', keywords: 'jobs new recruitment article opsc ossc osssc', run: function () { if (studio().openJobsPublishingTab) studio().openJobsPublishingTab('new'); else goFolder('folder-jobs-careers'); } });
     items.push({ group: 'Jobs Publishing House', label: 'Jobs Publishing House › 3-Layer Category Hierarchy', keywords: 'taxonomy main subcategory department tenure', run: function () { if (studio().openJobsPublishingTab) studio().openJobsPublishingTab('taxonomy'); else goFolder('folder-jobs-careers'); } });
     items.push({ group: 'Jobs Publishing House', label: 'Jobs Publishing House › Reusable Bilingual Snippets', keywords: 'snippets age relaxation odia rules', run: function () { if (studio().openJobsPublishingTab) studio().openJobsPublishingTab('snippets'); else goFolder('folder-jobs-careers'); } });
+    items.push({ group: 'Exam Updates Studio', label: 'Exam Updates › All Updates (Dates, Admit Cards, Keys, Results)', keywords: 'exam updates dates admit cards answer keys results opsc ossc osssc', run: function () { var b = document.getElementById('navTabExamUpdates'); if (b) b.click(); } });
+    items.push({ group: 'Exam Updates Studio', label: 'Exam Updates › + Publish New Exam Update', keywords: 'new exam date admit card answer key result', run: function () { var cr = document.querySelector('.cso-create-item[data-create-target="exam-updates/new"]'); if (cr) cr.click(); } });
     items.push({ group: 'Careers Publishing House', label: 'Careers Publishing House › Published & Draft Guides', keywords: 'careers guides roadmaps directory list', run: function () { if (studio().openCareersPublishingTab) studio().openCareersPublishingTab('list'); else goFolder('folder-careers-studio'); } });
     items.push({ group: 'Careers Publishing House', label: 'Careers Publishing House › 3-Layer Career Hierarchy', keywords: 'careers taxonomy l1 l2 l3 tracks subtracks roles', run: function () { if (studio().openCareersPublishingTab) studio().openCareersPublishingTab('taxonomy'); else goFolder('folder-careers-studio'); } });
     items.push({ group: 'Careers Publishing House', label: 'Careers Publishing House › Reusable Bilingual Snippets', keywords: 'careers snippets eligibility salary odia blocks', run: function () { if (studio().openCareersPublishingTab) studio().openCareersPublishingTab('snippets'); else goFolder('folder-careers-studio'); } });

@@ -1,12 +1,10 @@
 /**
- * v466 Study Library sections: /study-library/{syllabus,pyq,notes,exams-results}/.
+ * v474 Study Library evergreen sections: /study-library/{syllabus,pyq,notes}/.
  * Renders live D1 content only; honest bilingual empty states. CSP-safe DOM APIs.
  */
 (function () {
   'use strict';
   if (typeof document === 'undefined') return;
-  var EXAM_STAGES = ['result', 'admit_card', 'answer_key', 'exam_date', 'exam_update'];
-  var STAGE_LABEL = { result: 'Result', admit_card: 'Admit Card', answer_key: 'Answer Key', exam_date: 'Exam Date', exam_update: 'Exam Update' };
 
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = String(text); return n; }
   function isOr() { return document.documentElement.getAttribute('lang') === 'or'; }
@@ -63,28 +61,11 @@
     });
   }
 
-  function examsResults(host) {
-    Promise.all([get('/api/public/jobs/list'), get('/api/public/exams-hub')]).then(function (res) {
-      var jobs = (res[0] && Array.isArray(res[0].items)) ? res[0].items : [];
-      var tracks = (res[1] && Array.isArray(res[1].exam_tracks)) ? res[1].exam_tracks : [];
-      var out = [];
-      jobs.filter(function (j) { return EXAM_STAGES.indexOf(String(j.lifecycle_stage || '').toLowerCase()) !== -1; }).forEach(function (j) {
-        out.push(card(isOr() && j.title_or ? j.title_or : j.title_en, j.organisation_en, '/jobs/' + encodeURIComponent(j.slug), [STAGE_LABEL[j.lifecycle_stage] || 'Update', j.last_date ? j.last_date : '']));
-      });
-      tracks.forEach(function (tr) {
-        var href = tr.syllabus_url || tr.primary_guide_url || '/study-library/syllabus/';
-        out.push(card((isOr() && tr.name_or) || tr.name_en, tr.pattern_summary, href, [tr.stage, tr.exam_date ? tr.exam_date : '', tr.days_to_exam >= 0 && tr.days_to_exam != null ? tr.days_to_exam + ' days' : '']));
-      });
-      if (!out.length) { empty(host, 'No exam or result notices right now.', 'ବର୍ତ୍ତମାନ କୌଣସି ପରୀକ୍ଷା ବା ଫଳାଫଳ ବିଜ୍ଞପ୍ତି ନାହିଁ।'); return; }
-      host.replaceChildren.apply(host, out);
-    });
-  }
-
   function boot() {
     var host = document.getElementById('cso-study-section-grid');
     if (!host) return;
     var kind = host.getAttribute('data-section');
-    if (kind === 'exams-results') examsResults(host); else studyItems(kind, host);
+    studyItems(kind, host);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

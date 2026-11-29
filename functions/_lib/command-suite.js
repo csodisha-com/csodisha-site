@@ -168,10 +168,11 @@ export async function handleOverviewStats(request, env) {
   const menus = await safeFirst(db, "SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN status='published' THEN 1 ELSE 0 END),0) AS published FROM nav_menu_items");
 
   // v470 + v471: 6-category job breakdown, 4 Study subpages, Community/Reports pending, & 7D/30D analytics velocity
-  const [jobRows, jobTaxRows, studyRows, commModRow, reportsRow, zeroRow, customModRow, vel7Row, vel30Row] = await Promise.all([
+  const [jobRows, jobTaxRows, studyRows, examUpdateRows, commModRow, reportsRow, zeroRow, customModRow, vel7Row, vel30Row] = await Promise.all([
     safeAll(db, 'SELECT id, category_l1_id, category_l2_id, category_l3_id, sector_badge, title_en, title_or, organisation_en, selection_mode, location_district, last_date, is_published, lifecycle_stage FROM job_articles'),
     safeAll(db, 'SELECT id, slug FROM job_taxonomy_nodes'),
     safeAll(db, 'SELECT id, resource_type_badge, pyq_year, pyq_pdf_url, pyq_analysis_json, syllabus_pdf_url, syllabus_topics_json, notes_pdf_url, is_published FROM study_articles'),
+    safeAll(db, 'SELECT category, status FROM exam_updates WHERE deleted_at IS NULL'),
     safeFirst(db, "SELECT COUNT(*) AS pending FROM community_posts WHERE moderation_status IN ('pending_review', 'pending', 'flagged')"),
     safeFirst(db, "SELECT COUNT(*) AS pending FROM user_reports_suggestions WHERE status = 'pending'"),
     safeFirst(db, "SELECT COUNT(*) AS open_cnt FROM search_zero_results WHERE status = 'open'"),
@@ -285,6 +286,20 @@ export async function handleOverviewStats(request, env) {
     }
   });
 
+  const examUpdatesMap = {
+    'exam-dates': { slug: 'exam-dates', label: 'Exam Dates', path: '/exam-updates/exam-dates/', published: 0, draft: 0, total: 0 },
+    'admit-cards': { slug: 'admit-cards', label: 'Admit Cards', path: '/exam-updates/admit-cards/', published: 0, draft: 0, total: 0 },
+    'answer-keys': { slug: 'answer-keys', label: 'Answer Keys', path: '/exam-updates/answer-keys/', published: 0, draft: 0, total: 0 },
+    results: { slug: 'results', label: 'Results', path: '/exam-updates/results/', published: 0, draft: 0, total: 0 }
+  };
+  (examUpdateRows || []).forEach((eu) => {
+    const bucket = examUpdatesMap[String(eu.category || 'exam-dates').toLowerCase()];
+    if (!bucket) return;
+    bucket.total += 1;
+    if (String(eu.status || '').toLowerCase() === 'published') bucket.published += 1;
+    else bucket.draft += 1;
+  });
+
   const published = pillars.reduce((n, p) => n + p.published, 0) + homepage.published;
   const draft = pillars.reduce((n, p) => n + p.draft, 0) + homepage.draft;
   return json({
@@ -293,6 +308,7 @@ export async function handleOverviewStats(request, env) {
     totals: { published, draft },
     pillars,
     job_categories: Array.from(jobCatMap.values()),
+    exam_updates: Object.values(examUpdatesMap),
     study_subpages: Object.values(studySubMap),
     community_moderation: { pending: Number((commModRow && commModRow.pending) || 0) },
     inbox_reports: { pending: Number((reportsRow && reportsRow.pending) || 0) },

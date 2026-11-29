@@ -37,13 +37,14 @@ const opsJs = read('functions/_lib/ops-sentinel.js');
 test('1. Strictly 13 core sidebar items in exact order + Add New Module + 0 legacy duplicate groups', () => {
   assert.equal(adminHtml.includes('csoUnifiedContentFoldersNav'), false, 'admin/index.html must not contain legacy #csoUnifiedContentFoldersNav');
   assert.equal(adminHtml.includes('csoAdvancedStudiosGroup'), false, 'admin/index.html must not contain legacy #csoAdvancedStudiosGroup');
-  assert.ok(adminHtml.includes('neural-studio-v471.js?v=20261129v473'), 'admin/index.html must load neural-studio-v471.js?v=20261129v473');
+  assert.ok(adminHtml.includes('neural-studio-v471.js?v=20261129v474'), 'admin/index.html must load neural-studio-v471.js?v=20261129v474');
 
-  const expected13 = [
+  const expected14 = [
     'Overview & Live Monitor',
     'Analytics & Search Insights',
     'Homepage',
     'Jobs',
+    'Exam Updates',
     'Careers',
     'Schemes & Benefits',
     'Study Library',
@@ -56,7 +57,7 @@ test('1. Strictly 13 core sidebar items in exact order + Add New Module + 0 lega
   ];
   let lastIdx = adminJs.indexOf('function renderNavigationTree');
   assert.ok(lastIdx > 0, 'admin/admin.js must define renderNavigationTree');
-  for (const label of expected13) {
+  for (const label of expected14) {
     const idx = adminJs.indexOf(`title: "${label}"`, lastIdx);
     assert.ok(idx > lastIdx, `renderNavigationTree must include '${label}' in exact order`);
     lastIdx = idx;
@@ -101,8 +102,8 @@ test('4. D1 schema 0156 & SW v471 parity', () => {
     assert.ok(migSql.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), `0156_neural_studio_v471.sql missing ${tbl}`);
   }
   assert.ok(migSql.includes('deleted_at') && migSql.includes('corrigendum_json'), '0156_neural_studio_v471.sql must alter job_articles with deleted_at & corrigendum_json');
-  assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v473'"), 'sw.js must use cso-candidate-cache-v473');
-  assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v473'"), 'ops-sentinel.js must use cso-candidate-cache-v473');
+  assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v474'"), 'sw.js must use cso-candidate-cache-v474');
+  assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v474'"), 'ops-sentinel.js must use cso-candidate-cache-v474');
   assert.ok(swJs.includes("url.pathname.startsWith('/admin')") && swJs.includes("url.pathname.startsWith('/api/')"), 'sw.js must keep /admin* and /api/* network-only');
 });
 
@@ -127,8 +128,36 @@ test('6. v473 Single Spotlight trigger, 3x2 launch grid, 8 Hubs · 6 Job Cats & 
   assert.equal((adminHtml.match(/<kbd\b[^>]*>\s*Ctrl\s*\+?\s*K\s*<\/kbd>/g) || []).length, 1, 'admin/index.html must contain strictly ONE Ctrl+K <kbd> badge');
   assert.equal(cmdJs.includes('Search or jump to') || cmdJs.includes("trigger.id = 'csPaletteTrigger'"), false, 'admin/command-suite.js must NOT inject duplicate #csPaletteTrigger');
   assert.match(cmdCss, /\.cs-launch-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/s, 'admin/command-suite.css .cs-launch-grid must use 3x2 grid on desktop');
-  assert.ok(cmdJs.includes('Portal Hubs & Job Cats') && cmdJs.includes('8 Hubs') && cmdJs.includes('Job Cats'), 'admin/command-suite.js must render Portal Hubs & Job Cats (8 Hubs · N Job Cats)');
+  assert.ok(cmdJs.includes('Portal Hubs & Categories') && cmdJs.includes('9 Hubs') && cmdJs.includes('Job Cats') && cmdJs.includes('Exam Cats'), 'admin/command-suite.js must render Portal Hubs & Categories (9 Hubs · N Job Cats · M Exam Cats)');
   assert.ok(cmdJs.includes('Monitor') && !cmdJs.includes('Command Center / Overview'), 'admin/command-suite.js Overview breadcrumb must use Studio / Monitor / Overview');
 });
 
-console.log(`\nALL ${passed} v471-v473 NEURAL STUDIO & SITE-WIDE OPS CHECKS PASSED.`);
+test('7. v474 Dedicated Exam Updates Engine (5 routes, 301 redirects, reserved slugs, strict CSP & admin studio)', () => {
+  const examRoutes = [
+    'exam-updates/index.html',
+    'exam-updates/exam-dates/index.html',
+    'exam-updates/admit-cards/index.html',
+    'exam-updates/answer-keys/index.html',
+    'exam-updates/results/index.html',
+  ];
+  for (const rel of examRoutes) {
+    const html = read(rel);
+    assert.ok(html.includes('exam-updates-v474.js') && html.includes('semantic-search.js'), `${rel} must load exam-updates-v474.js and semantic-search.js`);
+  }
+  const examPubJs = read('assets/js/exam-updates-v474.js');
+  const examFnJs = read('functions/_lib/exam-updates-v474.js');
+  const examSql = read('migrations/0157_exam_updates_v474.sql');
+  for (const jsCode of [examPubJs, neuralJs]) {
+    assert.equal(/\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML\s*\(/.test(jsCode), false, 'Exam Updates JS must not use innerHTML/outerHTML/insertAdjacentHTML');
+    assert.equal(/\.style\.[a-zA-Z]+\s*=/.test(jsCode), false, 'Exam Updates JS must not mutate .style.*');
+  }
+  for (const cat of ['exam-dates', 'admit-cards', 'answer-keys', 'results']) {
+    assert.ok(examFnJs.includes(`'${cat}'`) && neuralJs.includes(`'${cat}'`), `Exam Updates backend & admin must guard reserved category '${cat}'`);
+  }
+  assert.ok(/[\u0B00-\u0B7F]/.test(examPubJs), 'assets/js/exam-updates-v474.js must include bilingual Odia empty-state copy');
+  assert.ok(examSql.includes('CREATE TABLE IF NOT EXISTS exam_updates'), 'migrations/0157_exam_updates_v474.sql must create exam_updates');
+  assert.ok(workerJs.includes('exams-results') && workerJs.includes('/exam-updates/') && workerJs.includes('/exam-updates/admit-cards/'), '_worker.js must 301-redirect legacy exam/result paths');
+  assert.ok(adminJs.includes('openNeuralSection("exam-updates"') && adminHtml.includes('exam-updates/new'), '/admin/ must wire Exam Updates Studio');
+});
+
+console.log(`\nALL ${passed} v471-v474 NEURAL STUDIO & EXAM UPDATES CHECKS PASSED.`);

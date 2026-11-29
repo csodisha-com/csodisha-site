@@ -1032,6 +1032,13 @@
       { slug: 'private', icon: '🏢', title_en: 'Private Jobs', title_or: 'ଘରୋଇ ଚାକିରି', href: '/jobs/private/' },
       { slug: 'apprenticeships', icon: '🛠️', title_en: 'Apprenticeships', title_or: 'ଅପ୍ରେଣ୍ଟିସ୍', href: '/jobs/apprenticeships/' }
     ],
+    examUpdates: [
+      { slug: 'all-exam-updates', icon: '📢', title_en: 'All Exam Updates', title_or: 'ସମସ୍ତ ପରୀକ୍ଷା ସୂଚନା', href: '/exam-updates/' },
+      { slug: 'exam-dates', icon: '🗓️', title_en: 'Exam Dates & Schedules', title_or: 'ପରୀକ୍ଷା ତାରିଖ ଓ ସୂଚୀ', href: '/exam-updates/exam-dates/' },
+      { slug: 'admit-cards', icon: '🪪', title_en: 'Admit Cards & City Slips', title_or: 'ଆଡମିଟ୍ କାର୍ଡ ଓ ସିଟି ସ୍ଲିପ୍', href: '/exam-updates/admit-cards/' },
+      { slug: 'answer-keys', icon: '🗝️', title_en: 'Answer Keys & Objections', title_or: 'ଉତ୍ତର ସଙ୍କେତ', href: '/exam-updates/answer-keys/' },
+      { slug: 'results', icon: '🏆', title_en: 'Results & Merit Lists', title_or: 'ଫଳାଫଳ ଓ ମେରିଟ୍ ତାଲିକା', href: '/exam-updates/results/' }
+    ],
     careers: [
       { slug: 'career-guides', icon: '🧭', title_en: 'Editorial Career Guides & Blog', title_or: 'କ୍ୟାରିଅର ଗାଇଡ୍ ଓ ବ୍ଲଗ୍', href: '/careers/' }
     ],
@@ -1043,8 +1050,7 @@
       { slug: 'study-home', icon: '📚', title_en: 'Study Library Home', title_or: 'ପାଠାଗାର ମୂଳପୃଷ୍ଠା', href: '/study-library/' },
       { slug: 'syllabus', icon: '📋', title_en: 'Syllabus', title_or: 'ସିଲାବସ୍', href: '/study-library/syllabus/' },
       { slug: 'pyq', icon: '🗂️', title_en: 'Previous Year Questions', title_or: 'ପୂର୍ବ ବର୍ଷ ପ୍ରଶ୍ନ (PYQ)', href: '/study-library/pyq/' },
-      { slug: 'notes', icon: '📝', title_en: 'Notes', title_or: 'ଅଧ୍ୟୟନ ନୋଟ୍ସ', href: '/study-library/notes/' },
-      { slug: 'exams-results', icon: '🏆', title_en: 'Exams & Results', title_or: 'ପରୀକ୍ଷା ଓ ଫଳାଫଳ', href: '/study-library/exams-results/' }
+      { slug: 'notes', icon: '📝', title_en: 'Notes', title_or: 'ଅଧ୍ୟୟନ ନୋଟ୍ସ', href: '/study-library/notes/' }
     ],
     utilities: [
       { slug: 'age-calculator', icon: '🎂', title_en: 'Age-on-Cutoff Calculator', title_or: 'କଟ୍-ଅଫ୍ ବୟସ ଗଣକ', href: '/utilities/#age-calculator' },

@@ -26,7 +26,11 @@ export const CORE_SITEMAP_HUBS = [
   { path: '/study-library/syllabus/', changefreq: 'weekly', priority: '0.85' },
   { path: '/study-library/pyq/', changefreq: 'weekly', priority: '0.85' },
   { path: '/study-library/notes/', changefreq: 'weekly', priority: '0.85' },
-  { path: '/study-library/exams-results/', changefreq: 'daily', priority: '0.95' },
+  { path: '/exam-updates/', changefreq: 'daily', priority: '0.95' },
+  { path: '/exam-updates/exam-dates/', changefreq: 'daily', priority: '0.90' },
+  { path: '/exam-updates/admit-cards/', changefreq: 'daily', priority: '0.90' },
+  { path: '/exam-updates/answer-keys/', changefreq: 'daily', priority: '0.90' },
+  { path: '/exam-updates/results/', changefreq: 'daily', priority: '0.90' },
   { path: '/utilities/', changefreq: 'monthly', priority: '0.85' },
   { path: '/guides/', changefreq: 'daily', priority: '0.90' },
   { path: '/updates/', changefreq: 'hourly', priority: '0.90' },
@@ -56,7 +60,7 @@ export function toIsoLastMod(raw, fallbackIso = '') {
   return fallbackIso || new Date().toISOString();
 }
 
-export function buildSitemapXmlString({ origin = SITE_ORIGIN, jobRows = [], guideRows = [], customModuleRows = [], nowIso = new Date().toISOString() }) {
+export function buildSitemapXmlString({ origin = SITE_ORIGIN, jobRows = [], guideRows = [], examUpdateRows = [], customModuleRows = [], nowIso = new Date().toISOString() }) {
   const cleanOrigin = String(origin || SITE_ORIGIN).replace(/\/+$/, '');
   const seen = new Set();
   const entries = [];
@@ -105,6 +109,14 @@ export function buildSitemapXmlString({ origin = SITE_ORIGIN, jobRows = [], guid
     pushUrl(`${cleanOrigin}/${encodeURIComponent(slug)}/`, lm, 'weekly', '0.75');
   }
 
+  for (const eu of (Array.isArray(examUpdateRows) ? examUpdateRows : [])) {
+    if (!eu || !eu.slug) continue;
+    const slug = String(eu.slug).trim();
+    if (!slug) continue;
+    const lm = eu.updated_at || eu.created_at || nowIso;
+    pushUrl(`${cleanOrigin}/exam-updates/${encodeURIComponent(slug)}`, lm, 'daily', '0.85');
+  }
+
   return (
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
     `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
@@ -118,10 +130,11 @@ export async function collectLiveSitemapData(env, origin = SITE_ORIGIN) {
   const nowIso = new Date().toISOString();
   let jobRows = [];
   let guideRows = [];
+  let examUpdateRows = [];
   let customModuleRows = [];
 
   if (env && env.DB) {
-    const [jobsRes, guidesRes, modRes] = await Promise.all([
+    const [jobsRes, guidesRes, examRes, modRes] = await Promise.all([
       env.DB.prepare(
         `SELECT slug, updated_at, published_at FROM job_articles WHERE is_published = 1 ORDER BY updated_at DESC LIMIT 2000`
       ).all().catch(() => ({ results: [] })),
@@ -129,11 +142,15 @@ export async function collectLiveSitemapData(env, origin = SITE_ORIGIN) {
         `SELECT slug, updated_at, created_at FROM informative_guides WHERE status = 'published' ORDER BY updated_at DESC LIMIT 2000`
       ).all().catch(() => ({ results: [] })),
       env.DB.prepare(
+        `SELECT slug, updated_at, created_at FROM exam_updates WHERE status = 'published' AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 1000`
+      ).all().catch(() => ({ results: [] })),
+      env.DB.prepare(
         `SELECT slug, updated_at, created_at FROM custom_modules WHERE status = 'published' AND mount_mode = 'standalone' AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 500`
       ).all().catch(() => ({ results: [] }))
     ]);
     jobRows = (jobsRes && jobsRes.results) || [];
     guideRows = (guidesRes && guidesRes.results) || [];
+    examUpdateRows = (examRes && examRes.results) || [];
     customModuleRows = (modRes && modRes.results) || [];
   }
 
@@ -178,6 +195,12 @@ export async function collectLiveSitemapData(env, origin = SITE_ORIGIN) {
     if (!slug) continue;
     track(`${cleanOrigin}/${encodeURIComponent(slug)}/`, m.updated_at || m.created_at, 'hub');
   }
+  for (const eu of examUpdateRows) {
+    if (!eu || !eu.slug) continue;
+    const slug = String(eu.slug).trim();
+    if (!slug) continue;
+    track(`${cleanOrigin}/exam-updates/${encodeURIComponent(slug)}`, eu.updated_at || eu.created_at, 'hub');
+  }
 
   return {
     origin: cleanOrigin,
@@ -190,6 +213,7 @@ export async function collectLiveSitemapData(env, origin = SITE_ORIGIN) {
     urls,
     jobRows,
     guideRows,
+    examUpdateRows,
     customModuleRows
   };
 }
@@ -200,6 +224,7 @@ export async function handleDynamicSitemapXml(request, env) {
     origin: data.origin,
     jobRows: data.jobRows,
     guideRows: data.guideRows,
+    examUpdateRows: data.examUpdateRows,
     customModuleRows: data.customModuleRows,
     nowIso: data.nowIso
   });
@@ -222,7 +247,7 @@ export function buildRobotsTxtString() {
     'Allow: /careers/',
     'Allow: /schemes/',
     'Allow: /study-library/',
-    'Allow: /study-library/exams-results/',
+    'Allow: /exam-updates/',
     'Allow: /utilities/',
     'Allow: /guides/',
     'Allow: /updates/',

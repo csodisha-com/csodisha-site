@@ -25,7 +25,7 @@ const canonicalNavNorm = indexNavMatch ? normalizeNavMarkup(indexNavMatch[0]) : 
 if (!canonicalNavNorm) {
   errors.push('index.html: missing canonical #cso-main-navbar');
 } else {
-  for (const key of ['home', 'jobs', 'careers', 'schemes', 'study-library', 'utilities', 'community', 'about']) {
+  for (const key of ['home', 'jobs', 'exam-updates', 'careers', 'schemes', 'study-library', 'utilities', 'community', 'about']) {
     if (!canonicalNavNorm.includes(`data-nav-key="${key}"`)) {
       errors.push(`index.html: canonical #cso-main-navbar missing data-nav-key="${key}"`);
     }
@@ -112,7 +112,7 @@ if (appDropdowns && sharedDropdowns) {
     errors.push('assets/app.js vs assets/shared-header.js: CSO_CANONICAL_NAV_DROPDOWNS mismatch');
   } else {
     const htmlHrefs = Array.from(canonicalNavNorm.matchAll(/role="menuitem"\s+href="([^"]+)"/g)).map((x) => x[1]);
-    const jsHrefs = ['jobs', 'careers', 'schemes', 'study', 'utilities', 'community', 'about'].flatMap((k) => (appDropdowns[k] || []).map((it) => it.href));
+    const jsHrefs = ['jobs', 'examUpdates', 'careers', 'schemes', 'study', 'utilities', 'community', 'about'].flatMap((k) => (appDropdowns[k] || []).map((it) => it.href));
     if (JSON.stringify(htmlHrefs) !== JSON.stringify(jsHrefs)) {
       errors.push(`Canonical navbar dropdown href mismatch between index.html (${htmlHrefs.join(', ')}) and JS (${jsHrefs.join(', ')})`);
     }

@@ -457,10 +457,10 @@
     })) g1Count++;
     if (g1Count > 0) dom.accordionNav.appendChild(g1);
 
-    // Group 2 — Website Hubs (8) + Add New Module + Custom Modules
+    // Group 2 — Website Hubs (9) + Add New Module + Custom Modules
     var g2 = el("section", "cso-nav-group");
     g2.setAttribute("aria-label", "Website Hubs");
-    g2.appendChild(addGroupHeading("Website Hubs", "8"));
+    g2.appendChild(addGroupHeading("Website Hubs", "9"));
     var g2Count = 0;
     if (addNavItem(g2, {
       btnId: "navTabHomepage",
@@ -479,6 +479,15 @@
       badge: CSOState.jobsCount === null ? "\u2026" : CSOState.jobsCount,
       isActive: CSOState.activeFolderId === "folder-jobs-careers" && !CSOState.activeNeuralSection,
       onClick: function () { CSOState.activeNeuralSection = ""; openJobsPublishingStudio("articles", ""); }
+    })) g2Count++;
+    if (addNavItem(g2, {
+      btnId: "navTabExamUpdates",
+      icon: "\uD83D\uDCDD",
+      title: "Exam Updates",
+      keywords: "exam updates dates admit cards answer keys results opsc ossc osssc",
+      badge: CSOState.examUpdatesCount === undefined || CSOState.examUpdatesCount === null ? "\u2026" : CSOState.examUpdatesCount,
+      isActive: CSOState.activeNeuralSection === "exam-updates",
+      onClick: function () { openNeuralSection("exam-updates", "Website Hubs", "Exam Updates"); }
     })) g2Count++;
     if (addNavItem(g2, {
       btnId: "navTabCareers",
@@ -1413,6 +1422,12 @@
     if (targetRoute === 'jobs/new' && window.CSOJobsPublishingStudio) {
       closeCreateDropdown();
       openJobsPublishingStudio('new');
+      if (window.innerWidth <= 900) closeMobileDrawer();
+      return;
+    }
+    if (targetRoute === 'exam-updates/new') {
+      closeCreateDropdown();
+      openNeuralSection('exam-updates', 'Website Hubs', 'Exam Updates', 'new');
       if (window.innerWidth <= 900) closeMobileDrawer();
       return;
     }

@@ -88,6 +88,12 @@ import {
   matchDynamicRedirect,
   renderCustomModuleStandalonePage
 } from './functions/_lib/neural-studio-v471.js';
+import {
+  handlePublicExamUpdatesApi,
+  handleAdminExamUpdatesApi,
+  renderExamUpdateDetailPage,
+  RESERVED_EXAM_CATEGORIES
+} from './functions/_lib/exam-updates-v474.js';
 import { handlePublicCurrentAffairsApi } from './functions/api/public/current-affairs.js';
 import { handlePublicJobsHubApi } from './functions/api/public/jobs-hub.js';
 import { handlePublicExamsHubApi } from './functions/api/public/exams-hub.js';
@@ -683,9 +689,15 @@ export default {
 
     // 0c. CMS: admin JSON API (requireRole + CSRF + rate limits live in the router)
     if (pathname === '/api/admin' || pathname.startsWith('/api/admin/')) {
-      const adminRes = (pathname === '/api/admin/neural' || pathname.startsWith('/api/admin/neural/'))
-        ? await handleNeuralStudioAdminApi(request, env, ctx)
-        : await handleAdminApi(request, env, ctx);
+      let adminRes;
+      if (pathname === '/api/admin/neural' || pathname.startsWith('/api/admin/neural/')) {
+        adminRes = await handleNeuralStudioAdminApi(request, env, ctx);
+      } else if (pathname === '/api/admin/exam-updates' || pathname.startsWith('/api/admin/exam-updates/')) {
+        const sub = pathname.replace(/^\/api\/admin\/exam-updates\/?/, '');
+        adminRes = await handleAdminExamUpdatesApi(request, env, ctx, sub);
+      } else {
+        adminRes = await handleAdminApi(request, env, ctx);
+      }
       if (request.method !== 'GET' && request.method !== 'HEAD' && adminRes.status >= 200 && adminRes.status < 400) {
         const edgeCache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
         await Promise.all([
@@ -1413,6 +1425,10 @@ export default {
     if (pathname === '/api/public/search-zero' && request.method === 'POST') {
       return handlePublicSearchZeroApi(request, env);
     }
+    if (pathname.startsWith('/api/public/exam-updates/')) {
+      const sub = pathname.replace(/^\/api\/public\/exam-updates\/?/, '');
+      return handlePublicExamUpdatesApi(request, env, sub);
+    }
     if ((request.method === 'GET' || request.method === 'HEAD') && isIndexNowKeyPath(pathname, env)) {
       return handleIndexNowKeyTxt(env);
     }
@@ -1729,7 +1745,10 @@ export default {
     // v466: retired hubs & widgets -> canonical destinations (301)
     if (request.method === 'GET' || request.method === 'HEAD') {
       const v466Retired = [
-        [/^\/(exams|results|admissions)(\.html)?(\/.*)?$/i, '/study-library/exams-results/'],
+        [/^\/study-library\/exams-results(\.html)?(\/.*)?$/i, '/exam-updates/'],
+        [/^\/results(\.html)?(\/.*)?$/i, '/exam-updates/results/'],
+        [/^\/admit-cards(\.html)?(\/.*)?$/i, '/exam-updates/admit-cards/'],
+        [/^\/(exams|admissions)(\.html)?(\/.*)?$/i, '/exam-updates/'],
         [/^\/scholarships(\.html)?(\/.*)?$/i, '/schemes/'],
         [/^\/mock-tests(\.html)?(\/.*)?$/i, '/study-library/'],
         [/^\/odisha-special(\.html)?(\/.*)?$/i, '/utilities/#odisha-atlas'],
@@ -1738,6 +1757,19 @@ export default {
       ];
       for (const [re, dest] of v466Retired) {
         if (re.test(pathname)) return Response.redirect(new URL(dest, url.origin).toString(), 301);
+      }
+      // v474: /exam-updates/<category> canonical slash + /exam-updates/<notice-slug> SSR detail page
+      const examMatch = pathname.match(/^\/exam-updates\/([^/]+)\/?$/);
+      if (examMatch) {
+        const seg = decodeURIComponent(examMatch[1]).toLowerCase();
+        if (RESERVED_EXAM_CATEGORIES.includes(seg)) {
+          if (!pathname.endsWith('/')) {
+            return Response.redirect(new URL(`/exam-updates/${seg}/`, url.origin).toString(), 301);
+          }
+        } else if (seg !== 'index.html' && !/\.[a-z0-9]{2,5}$/i.test(seg)) {
+          const examDetailRes = await renderExamUpdateDetailPage(request, env, decodeURIComponent(examMatch[1]));
+          if (examDetailRes) return examDetailRes;
+        }
       }
       if ((pathname === '/jobs/' || pathname === '/jobs/index.html' || pathname === '/jobs') && url.searchParams.has('cat')) {
         const catQ = (url.searchParams.get('cat') || '').toLowerCase();

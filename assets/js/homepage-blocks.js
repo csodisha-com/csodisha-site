@@ -265,10 +265,15 @@
       if (!hasAll) {
         tabNodes.unshift(createNode('latest_updates_tabs', { id: 'hb_latest_updates_tabs_01', title_en: 'All', title_or: 'ସମସ୍ତ' }, lang));
       }
-      var hasExams = tabNodes.some(function (n) { return n.getAttribute('data-tab') === 'exams'; });
+      var hasExams = tabNodes.some(function (n) {
+        var t = n.getAttribute('data-tab');
+        return t === 'exam-updates' || t === 'exams';
+      });
       if (!hasExams) {
         var jobsIdx = tabNodes.findIndex(function (n) { return n.getAttribute('data-tab') === 'jobs'; });
-        var examsBtn = createNode('latest_updates_tabs', { id: 'hb_latest_updates_tabs_exams', title_en: 'Exams', title_or: 'ପରୀକ୍ଷା' }, lang);
+        var examsBtn = createNode('latest_updates_tabs', { id: 'hb_latest_updates_tabs_exams', title_en: 'Exam Updates', title_or: 'ପରୀକ୍ଷା ସୂଚନା' }, lang);
+        examsBtn.setAttribute('data-tab', 'exam-updates');
+        examsBtn.setAttribute('data-filter', 'exam-updates');
         tabNodes.splice(jobsIdx >= 0 ? jobsIdx + 1 : 1, 0, examsBtn);
       }
       if (tabNodes.length) {

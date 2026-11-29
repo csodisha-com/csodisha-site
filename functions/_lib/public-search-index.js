@@ -127,13 +127,13 @@ export const CORE_SEARCH_HUBS = [
     keywords: 'notes study material pdf'
   },
   {
-    id: 'hub:study-exams-results',
-    url: '/study-library/exams-results/',
-    title_en: 'Exams, Admit Cards & Results',
-    title_or: 'ପରୀକ୍ଷା, ଆଡମିଟ୍ କାର୍ଡ ଓ ଫଳାଫଳ',
-    org: 'BSE Odisha · CBSE · NTA · OPSC',
+    id: 'hub:exam-updates',
+    url: '/exam-updates/',
+    title_en: 'Exam Updates, Admit Cards, Answer Keys & Results',
+    title_or: 'ପରୀକ୍ଷା ସୂଚନା, ଆଡମିଟ୍ କାର୍ଡ, ଉତ୍ତର କୁଞ୍ଜି ଓ ଫଳାଫଳ',
+    org: 'BSE Odisha · CBSE · NTA · OPSC · OSSC · OSSSC',
     district: 'All Odisha & National',
-    keywords: 'exams admit card city slip result scorecard answer key ctet osstet otet ugc net'
+    keywords: 'exam updates exam dates admit card city slip result scorecard answer key ctet osstet otet ugc net'
   },
   {
     id: 'hub:utilities',
@@ -223,7 +223,7 @@ function classifyJobType(stageRaw) {
   return { type: 'job_alert', label_en: 'Job Alert', label_or: 'ଚାକିରି ବିଜ୍ଞପ୍ତି' };
 }
 
-export function buildSearchIndexRecords({ jobRows = [], guideRows = [], careerRows = [], schemeRows = [], studyRows = [], caRows = [] }) {
+export function buildSearchIndexRecords({ jobRows = [], guideRows = [], careerRows = [], schemeRows = [], studyRows = [], caRows = [], examUpdateRows = [] }) {
   const items = [];
   const seen = new Set();
 
@@ -386,6 +386,29 @@ export function buildSearchIndexRecords({ jobRows = [], guideRows = [], careerRo
     });
   }
 
+  for (const eu of (Array.isArray(examUpdateRows) ? examUpdateRows : [])) {
+    if (!eu || !eu.slug) continue;
+    const slug = String(eu.slug).trim();
+    const url = `/exam-updates/${encodeURIComponent(slug)}`;
+    if (seen.has(url)) continue;
+    seen.add(url);
+    items.push({
+      id: `exam-update:${slug}`,
+      type: 'exam_update',
+      url,
+      title_en: cleanStr(eu.title_en, 180),
+      title_or: cleanStr(eu.title_or, 180),
+      org: cleanStr(eu.conducting_body || 'Exam Authority', 120),
+      district: 'Odisha & National',
+      category_label_en: 'Exam Update',
+      category_label_or: 'ପରୀକ୍ଷା ସୂଚନା',
+      deadline_iso: cleanStr(eu.exam_event_date || '', 24),
+      deadline_label: eu.exam_event_date ? `Event: ${eu.exam_event_date}` : '',
+      keywords: cleanStr([eu.category, eu.advt_notice_no, eu.conducting_body, eu.summary_en].filter(Boolean).join(' '), 240),
+      updated_at: String(eu.updated_at || '')
+    });
+  }
+
   for (const h of CORE_SEARCH_HUBS) {
     if (seen.has(h.url)) continue;
     seen.add(h.url);
@@ -416,9 +439,10 @@ export async function handlePublicSearchIndexApi(request, env) {
   let schemeRows = [];
   let studyRows = [];
   let caRows = [];
+  let examUpdateRows = [];
 
   if (env && env.DB) {
-    const [jobsRes, guidesRes, careersRes, schemesRes, studyRes, caRes] = await Promise.all([
+    const [jobsRes, guidesRes, careersRes, schemesRes, studyRes, caRes, examRes] = await Promise.all([
       env.DB.prepare(
         `SELECT slug, title_en, title_or, summary_en, organisation_en, organisation_or,
                 advt_number, sector_badge, location_district, qualification_level,
@@ -463,6 +487,13 @@ export async function handlePublicSearchIndexApi(request, env) {
          WHERE is_published = 1
          ORDER BY capsule_date DESC
          LIMIT 60`
+      ).all().catch(() => ({ results: [] })),
+      env.DB.prepare(
+        `SELECT slug, category, title_en, title_or, conducting_body, advt_notice_no, exam_event_date, summary_en, updated_at
+         FROM exam_updates
+         WHERE status = 'published' AND deleted_at IS NULL
+         ORDER BY updated_at DESC
+         LIMIT 120`
       ).all().catch(() => ({ results: [] }))
     ]);
     jobRows = (jobsRes && jobsRes.results) || [];
@@ -471,9 +502,10 @@ export async function handlePublicSearchIndexApi(request, env) {
     schemeRows = (schemesRes && schemesRes.results) || [];
     studyRows = (studyRes && studyRes.results) || [];
     caRows = (caRes && caRes.results) || [];
+    examUpdateRows = (examRes && examRes.results) || [];
   }
 
-  const items = buildSearchIndexRecords({ jobRows, guideRows, careerRows, schemeRows, studyRows, caRows });
+  const items = buildSearchIndexRecords({ jobRows, guideRows, careerRows, schemeRows, studyRows, caRows, examUpdateRows });
   const payload = {
     ok: true,
     version: 'v396',

@@ -237,7 +237,7 @@
     var tabs = el('div', 'stps-tabs');
     tabs.setAttribute('role', 'tablist');
     var defs = [
-      { id: 'articles', label: '📚 Study Materials (4 Subpages)', count: S.kpis.total_modules || 0 },
+      { id: 'articles', label: '📚 Study Materials (3 Subpages)', count: S.kpis.total_modules || 0 },
       { id: 'taxonomy', label: '🗂 3-Layer Curriculum Hierarchy', count: S.taxonomyNodes.length },
       { id: 'snippets', label: '🧩 Reusable Bilingual Snippets', count: S.snippets.length },
       { id: 'doubts', label: '💬 Reader Doubts & PYQ Corrections', count: S.doubtsOpenCount, alert: S.doubtsOpenCount > 0 }
@@ -283,8 +283,7 @@
     [
       { label: '📄 Syllabus Subpage', sub: '/study-library/syllabus/', href: '/study-library/syllabus/', typeFilter: 'Syllabus' },
       { label: '📝 PYQs Subpage', sub: '/study-library/pyq/', href: '/study-library/pyq/', typeFilter: 'PYQ' },
-      { label: '📖 Subject Notes Subpage', sub: '/study-library/notes/', href: '/study-library/notes/', typeFilter: 'Study Notes' },
-      { label: '🎯 Exams & Results Subpage', sub: '/study-library/exams-results/', href: '/study-library/exams-results/', typeFilter: '' }
+      { label: '📖 Subject Notes Subpage', sub: '/study-library/notes/', href: '/study-library/notes/', typeFilter: 'Study Notes' }
     ].forEach(function (sp) {
       var tile = el('div', 'stps-kpi is-cobalt');
       tile.appendChild(el('span', 'stps-kpi-label', sp.label));

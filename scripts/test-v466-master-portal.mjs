@@ -29,8 +29,8 @@ assert.ok(v466Css.includes('*:not(#cso-main-navbar):not(.cso-v466-bottombar)'), 
 assert.ok(v466Css.includes('body.cso-pdf-open .cso-v466-bottombar'), 'Mobile bottom bar must hide when PDF fullscreen viewer is open');
 assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(v466Css), false, 'assets/css/cso-v466.css must use var(--cso-*) tokens with zero hex colors');
 
-// 2. Exact 8-item canonical navbar + Ask CSOdisha across all 18 canonical pages
-const CANON_NAV_KEYS = ['home', 'jobs', 'careers', 'schemes', 'study-library', 'utilities', 'community', 'about'];
+// 2. Exact 9-item canonical navbar + Ask CSOdisha across all 22 canonical pages
+const CANON_NAV_KEYS = ['home', 'jobs', 'exam-updates', 'careers', 'schemes', 'study-library', 'utilities', 'community', 'about'];
 const CANON_PAGES = [
   'index.html',
   'jobs/index.html',
@@ -40,13 +40,17 @@ const CANON_PAGES = [
   'jobs/district-walkin/index.html',
   'jobs/private/index.html',
   'jobs/apprenticeships/index.html',
+  'exam-updates/index.html',
+  'exam-updates/exam-dates/index.html',
+  'exam-updates/admit-cards/index.html',
+  'exam-updates/answer-keys/index.html',
+  'exam-updates/results/index.html',
   'careers/index.html',
   'schemes/index.html',
   'study-library/index.html',
   'study-library/syllabus/index.html',
   'study-library/pyq/index.html',
   'study-library/notes/index.html',
-  'study-library/exams-results/index.html',
   'utilities/index.html',
   'community/index.html',
   'about/index.html',
@@ -73,7 +77,7 @@ const DELETED_WIDGET_PATTERNS = [
   'tools-quick-jump-directory.js',
 ];
 
-const EXPECTED_NAV_LABELS = ['Home', 'Jobs', 'Careers', 'Schemes & Benefits', 'Study Library', 'Utilities', 'Community', 'About'];
+const EXPECTED_NAV_LABELS = ['Home', 'Jobs', 'Exam Updates', 'Careers', 'Schemes & Benefits', 'Study Library', 'Utilities', 'Community', 'About'];
 for (const rel of CANON_PAGES) {
   assert.ok(exists(rel), `Missing canonical page: ${rel}`);
   const html = read(rel);
@@ -81,9 +85,9 @@ for (const rel of CANON_PAGES) {
   assert.ok(navMatch, `${rel} missing #cso-main-navbar`);
   const navHtml = navMatch[0];
   const topKeys = Array.from(navHtml.matchAll(/class="cso-v466-item"[^>]*data-nav-key="([^"]+)"/g)).map((m) => m[1]);
-  assert.deepEqual(topKeys, CANON_NAV_KEYS, `${rel} must have exact 8 top-level navbar keys in order`);
+  assert.deepEqual(topKeys, CANON_NAV_KEYS, `${rel} must have exact 9 top-level navbar keys in order`);
   const topLabels = Array.from(navHtml.matchAll(/<span class="cso-n-full">([^<]+)<\/span>/g)).map((m) => m[1].replace(/&amp;/g, '&'));
-  assert.deepEqual(topLabels, EXPECTED_NAV_LABELS, `${rel} must have exact 8 top-level navbar labels in order`);
+  assert.deepEqual(topLabels, EXPECTED_NAV_LABELS, `${rel} must have exact 9 top-level navbar labels in order`);
   assert.equal(topKeys.filter((k) => k === 'jobs').length, 1, `${rel} must have zero duplicate Jobs items`);
   assert.ok(navHtml.includes('href="/utilities/"'), `${rel} Utilities item must link to /utilities/`);
   assert.ok(html.includes('semantic-search.js'), `${rel} must preserve Ask CSOdisha (semantic-search.js)`);
@@ -146,7 +150,7 @@ assert.equal(remoteJp.jobLocationType, 'TELECOMMUTE', '100% remote role must emi
 const workerSrc = read('_worker.js');
 assert.ok(workerSrc.includes("JOBS_V466_CATEGORIES = ['teaching', 'odisha-govt', 'central-govt', 'district-walkin', 'private', 'apprenticeships']"), '_worker.js must define reserved job categories');
 assert.ok(workerSrc.includes("url.searchParams.has('cat')") && workerSrc.includes('301'), '_worker.js must 301-redirect /jobs/?cat=<slug>');
-for (const dest of ['/study-library/exams-results/', '/schemes/', '/study-library/', '/utilities/#odisha-atlas', '/utilities/']) {
+for (const dest of ['/exam-updates/', '/exam-updates/results/', '/exam-updates/admit-cards/', '/schemes/', '/study-library/', '/utilities/#odisha-atlas', '/utilities/']) {
   assert.ok(workerSrc.includes(dest), `_worker.js must include 301 redirect destination ${dest}`);
 }
 const pdfMod = await import(path.join(ROOT, 'functions/_lib/admin-pdf-to-post.js'));
@@ -159,7 +163,7 @@ assert.equal(draft.location_district, 'Sundargarh', 'PDF-to-post must auto-detec
 
 const sitemapMod = await import(path.join(ROOT, 'functions/_lib/dynamic-sitemap.js'));
 const hubPaths = sitemapMod.CORE_SITEMAP_HUBS.map((h) => h.path);
-for (const reqPath of ['/jobs/', '/jobs/teaching/', '/jobs/odisha-govt/', '/jobs/central-govt/', '/jobs/district-walkin/', '/jobs/private/', '/jobs/apprenticeships/', '/study-library/', '/study-library/syllabus/', '/study-library/pyq/', '/study-library/notes/', '/study-library/exams-results/', '/utilities/']) {
+for (const reqPath of ['/jobs/', '/jobs/teaching/', '/jobs/odisha-govt/', '/jobs/central-govt/', '/jobs/district-walkin/', '/jobs/private/', '/jobs/apprenticeships/', '/exam-updates/', '/exam-updates/exam-dates/', '/exam-updates/admit-cards/', '/exam-updates/answer-keys/', '/exam-updates/results/', '/study-library/', '/study-library/syllabus/', '/study-library/pyq/', '/study-library/notes/', '/utilities/']) {
   assert.ok(hubPaths.includes(reqPath), `Sitemap missing canonical path ${reqPath}`);
 }
 
@@ -195,8 +199,8 @@ for (const sec of ['id="aim"', 'id="creator"', 'id="editorial-policy"', 'id="pri
 // 7. SW & ops-sentinel v468 parity + zero deleted JS in sw.js + strict CSP on new JS + v468 footer/jobs polish
 const swSrc = read('sw.js');
 const sentinelSrc = read('functions/_lib/ops-sentinel.js');
-assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v473'"), 'sw.js must use cso-candidate-cache-v473');
-assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v473'"), 'ops-sentinel.js must use cso-candidate-cache-v473');
+assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v474'"), 'sw.js must use cso-candidate-cache-v474');
+assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v474'"), 'ops-sentinel.js must use cso-candidate-cache-v474');
 for (const bad of DELETED_WIDGET_PATTERNS) {
   assert.equal(swSrc.includes(bad), false, `sw.js must not precache deleted asset ${bad}`);
 }
