@@ -37,7 +37,7 @@ const opsJs = read('functions/_lib/ops-sentinel.js');
 test('1. Strictly 13 core sidebar items in exact order + Add New Module + 0 legacy duplicate groups', () => {
   assert.equal(adminHtml.includes('csoUnifiedContentFoldersNav'), false, 'admin/index.html must not contain legacy #csoUnifiedContentFoldersNav');
   assert.equal(adminHtml.includes('csoAdvancedStudiosGroup'), false, 'admin/index.html must not contain legacy #csoAdvancedStudiosGroup');
-  assert.ok(adminHtml.includes('neural-studio-v471.js?v=20261129v472'), 'admin/index.html must load neural-studio-v471.js?v=20261129v472');
+  assert.ok(adminHtml.includes('neural-studio-v471.js?v=20261129v473'), 'admin/index.html must load neural-studio-v471.js?v=20261129v473');
 
   const expected13 = [
     'Overview & Live Monitor',
@@ -101,8 +101,8 @@ test('4. D1 schema 0156 & SW v471 parity', () => {
     assert.ok(migSql.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), `0156_neural_studio_v471.sql missing ${tbl}`);
   }
   assert.ok(migSql.includes('deleted_at') && migSql.includes('corrigendum_json'), '0156_neural_studio_v471.sql must alter job_articles with deleted_at & corrigendum_json');
-  assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v472'"), 'sw.js must use cso-candidate-cache-v472');
-  assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v472'"), 'ops-sentinel.js must use cso-candidate-cache-v472');
+  assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v473'"), 'sw.js must use cso-candidate-cache-v473');
+  assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v473'"), 'ops-sentinel.js must use cso-candidate-cache-v473');
   assert.ok(swJs.includes("url.pathname.startsWith('/admin')") && swJs.includes("url.pathname.startsWith('/api/')"), 'sw.js must keep /admin* and /api/* network-only');
 });
 
@@ -122,4 +122,13 @@ test('5. v472 Topbar declutter, Obsidian default, SVG sparkline, pipeline dedup 
   assert.ok(fnNeural.includes('clear-noise') && neuralJs.includes('clear-noise'), 'neural-studio-v471 backend & UI must implement zero-results/clear-noise');
 });
 
-console.log(`\nALL ${passed} v471/v472 NEURAL STUDIO & SITE-WIDE OPS CHECKS PASSED.`);
+test('6. v473 Single Spotlight trigger, 3x2 launch grid, 8 Hubs · 6 Job Cats & Studio / Monitor / Overview', () => {
+  assert.equal((adminHtml.match(/class="cs-topbar-search"/g) || []).length, 1, 'admin/index.html must contain strictly ONE .cs-topbar-search trigger');
+  assert.equal((adminHtml.match(/<kbd\b[^>]*>\s*Ctrl\s*\+?\s*K\s*<\/kbd>/g) || []).length, 1, 'admin/index.html must contain strictly ONE Ctrl+K <kbd> badge');
+  assert.equal(cmdJs.includes('Search or jump to') || cmdJs.includes("trigger.id = 'csPaletteTrigger'"), false, 'admin/command-suite.js must NOT inject duplicate #csPaletteTrigger');
+  assert.match(cmdCss, /\.cs-launch-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/s, 'admin/command-suite.css .cs-launch-grid must use 3x2 grid on desktop');
+  assert.ok(cmdJs.includes('Portal Hubs & Job Cats') && cmdJs.includes('8 Hubs') && cmdJs.includes('Job Cats'), 'admin/command-suite.js must render Portal Hubs & Job Cats (8 Hubs · N Job Cats)');
+  assert.ok(cmdJs.includes('Monitor') && !cmdJs.includes('Command Center / Overview'), 'admin/command-suite.js Overview breadcrumb must use Studio / Monitor / Overview');
+});
+
+console.log(`\nALL ${passed} v471-v473 NEURAL STUDIO & SITE-WIDE OPS CHECKS PASSED.`);

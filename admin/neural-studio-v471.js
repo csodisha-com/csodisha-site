@@ -633,7 +633,7 @@
       ];
       try {
         var ov = await api('/api/admin/overview-stats');
-        checks.push({ label: 'Active SW Version', ok: true, val: ov.sw_cache_version || 'cso-candidate-cache-v472' });
+        checks.push({ label: 'Active SW Version', ok: true, val: ov.sw_cache_version || 'cso-candidate-cache-v473' });
       } catch (_) {}
       checks.forEach(function (c) {
         var chip = el('div', 'cs-route-chip');

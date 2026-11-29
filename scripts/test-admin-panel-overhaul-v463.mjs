@@ -14,7 +14,7 @@
  *  5. Streamlined topbar controls & proper .adm-card styling with >=44px targets and tabular-nums.
  *  6. Strict CSP (zero inline style, on* handlers, .innerHTML, or .style.*) and 100% var(--cso-*) 4-theme tokens
  *     (zero hardcoded hex colors in v463 stylesheets).
- *  7. SW & ops-sentinel synced to cso-candidate-cache-v472 + Ask CSOdisha bar preserved.
+ *  7. SW & ops-sentinel synced to cso-candidate-cache-v473 + Ask CSOdisha bar preserved.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -49,7 +49,7 @@ const opsJs = read('functions/_lib/ops-sentinel.js');
 
 // 1. Fluid CSS Grid Shell & Zero Right-Column Clipping
 test('1. Full-width fluid Admin shell grid (248px minmax(0, 1fr)), collapsible sidebar & max-width: 1600px', () => {
-  assert.match(adminHtml, /\/admin\/admin-shell-v463\.css\?v=20261129v472/, 'admin/index.html must load admin-shell-v463.css?v=20261129v472');
+  assert.match(adminHtml, /\/admin\/admin-shell-v463\.css\?v=20261129v473/, 'admin/index.html must load admin-shell-v463.css?v=20261129v473');
   assert.match(shellCss, /\.cso-shell\s*\{[^}]*display:\s*grid\s*!important;[^}]*grid-template-columns:\s*(?:248|260)px\s+minmax\(0,\s*1fr\);/s);
   assert.match(shellCss, /\.cso-shell\.cso-sidebar-collapsed\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/s);
   assert.match(shellCss, /#main-content\.cso-main\s*\{[^}]*min-width:\s*0;[^}]*overflow-x:\s*clip;/s);
@@ -243,9 +243,9 @@ test('6. Strict CSP (zero inline style/on*/.innerHTML/.style.*) & 100% var(--cso
 });
 
 // 7. Service Worker v463 Cache Parity & Permanent Ask CSOdisha Bar Preservation
-test('7. Service Worker & ops-sentinel synced to cso-candidate-cache-v472 + Ask CSOdisha bar preserved', () => {
-  assert.match(swJs, /const CACHE_NAME = 'cso-candidate-cache-v472';/);
-  assert.match(opsJs, /export const ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v472';/);
+test('7. Service Worker & ops-sentinel synced to cso-candidate-cache-v473 + Ask CSOdisha bar preserved', () => {
+  assert.match(swJs, /const CACHE_NAME = 'cso-candidate-cache-v473';/);
+  assert.match(opsJs, /export const ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v473';/);
 
   for (const rel of ['index.html', 'jobs/index.html', 'schemes/index.html', 'study-library/exams-results/index.html', 'utilities/index.html', 'study-library/index.html']) {
     const html = read(rel);

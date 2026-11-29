@@ -1809,6 +1809,11 @@
     if (drawerCloseBtn) drawerCloseBtn.addEventListener('click', closeMobileDrawer);
     if (dom.btnModalClose) dom.btnModalClose.addEventListener('click', closeModal);
 
+    var legacyPaletteTrigger = document.getElementById('csPaletteTrigger');
+    if (legacyPaletteTrigger && legacyPaletteTrigger.parentNode) {
+      legacyPaletteTrigger.parentNode.removeChild(legacyPaletteTrigger);
+    }
+
     var spotlightBtn = document.getElementById('btnAdminSpotlight');
     if (spotlightBtn) {
       spotlightBtn.addEventListener('click', function () {

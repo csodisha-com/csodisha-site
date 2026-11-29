@@ -173,11 +173,33 @@ html.cso-studio-html #main-content.cso-main {
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
   background: var(--studio-surface);
   border-right: 1px solid var(--studio-border);
   display: flex;
   flex-direction: column;
-  padding-bottom: 14px;
+  padding-bottom: 12px;
+}
+
+#sidebarConsole.cso-sidebar::-webkit-scrollbar {
+  width: 4px;
+}
+
+#sidebarConsole.cso-sidebar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#sidebarConsole.cso-sidebar::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 999px;
+}
+
+#sidebarConsole.cso-sidebar::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.42);
+}
+
+#csPaletteTrigger {
+  display: none !important;
 }
 
 #main-content.cso-main {
@@ -1081,15 +1103,15 @@ html.cso-studio-html #main-content.cso-main {
 .cso-nav-group {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 4px 6px;
+  gap: 1px;
+  padding: 3px 6px;
 }
 
 .cso-nav-group-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 8px 2px;
+  padding: 3px 8px 2px;
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -1098,8 +1120,8 @@ html.cso-studio-html #main-content.cso-main {
 }
 
 html.cso-studio-html .cso-nav-folder-btn {
-  min-height: 36px;
-  padding: 6px 8px;
+  min-height: 32px;
+  padding: 4px 8px;
   gap: 6px;
   align-items: center;
 }

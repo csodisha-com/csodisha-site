@@ -118,7 +118,8 @@
       box.appendChild(VA.kpiSparklineTile({ label: 'Published Content', value: num(d.totals.published), sub: '8 hubs + Homepage Studio', tone: 'emerald', series: actSeries, deltaText: '14d: ' + num(sum(actSeries)) + ' actions' }));
       box.appendChild(VA.kpiSparklineTile({ label: 'Pending Drafts', value: num(d.totals.draft), sub: 'Awaiting review or publish', tone: 'amber', deltaText: d.totals.draft ? 'Review queue' : 'All clear' }));
       box.appendChild(VA.kpiSparklineTile({ label: 'Registered Candidates', value: num(d.candidates), sub: num(d.staff) + ' staff accounts', tone: 'cobalt', series: regSeries, deltaText: '+14d: ' + num(sum(regSeries)) }));
-      box.appendChild(VA.kpiSparklineTile({ label: 'Categories & Menus', value: num(d.categories.published) + ' / ' + num(d.menus.published), sub: num(d.categories.total) + ' cats · ' + num(d.menus.total) + ' menus', tone: 'violet', series: pushSeries, deltaText: '14d pushes: ' + num(sum(pushSeries)) }));
+      var jobCatCount = (d.job_categories && d.job_categories.length) ? d.job_categories.length : 6;
+      box.appendChild(VA.kpiSparklineTile({ label: 'Portal Hubs & Job Cats', value: '8 / ' + num(jobCatCount), sub: '8 Hubs · ' + num(jobCatCount) + ' Job Cats', tone: 'violet', series: pushSeries, deltaText: '14d pushes: ' + num(sum(pushSeries)) }));
       box.appendChild(VA.kpiSparklineTile({ label: 'Homepage Feature Clicks', value: num(d.homepage.clicks), sub: num(d.homepage.published) + ' of ' + num(d.homepage.total) + ' blocks live', tone: 'violet', series: ackSeries, deltaText: '14d acks: ' + num(sum(ackSeries)) }));
       box.appendChild(VA.kpiSparklineTile({ label: 'R2 Media & PDFs', value: num(r2Files), sub: r2Mb, tone: 'emerald', deltaText: d.sw_cache_version || 'Live R2' }));
       return;
@@ -127,7 +128,8 @@
     box.appendChild(kpiCard('Published Content', num(d.totals.published), 'Live on the public site', 'ok'));
     box.appendChild(kpiCard('Pending Drafts', num(d.totals.draft), 'Awaiting review or publish', d.totals.draft ? 'warn' : ''));
     box.appendChild(kpiCard('Registered Candidates', num(d.candidates), num(d.staff) + ' staff accounts'));
-    box.appendChild(kpiCard('Categories / Menus', num(d.categories.published) + ' / ' + num(d.menus.published), num(d.categories.total) + ' categories · ' + num(d.menus.total) + ' menus'));
+    var jobCatCountFallback = (d.job_categories && d.job_categories.length) ? d.job_categories.length : 6;
+    box.appendChild(kpiCard('Portal Hubs & Job Cats', '8 / ' + num(jobCatCountFallback), '8 Hubs · ' + num(jobCatCountFallback) + ' Job Cats'));
     box.appendChild(kpiCard('Homepage Feature Clicks', num(d.homepage.clicks), num(d.homepage.published) + ' of ' + num(d.homepage.total) + ' blocks live'));
     box.appendChild(kpiCard('R2 Media & PDFs', num(r2Files), r2Mb, 'ok'));
   }
@@ -438,7 +440,7 @@
     box.appendChild(hubCard);
 
     // Card 3: Ops-Sentinel SW Version, 1-Click Purge Edge Cache & Animated 15-Route Health Check
-    var opsCard = section('Ops-Sentinel & 15-Route Health', 'SW: ' + (d.sw_cache_version || 'cso-candidate-cache-v472'));
+    var opsCard = section('Ops-Sentinel & 15-Route Health', 'SW: ' + (d.sw_cache_version || 'cso-candidate-cache-v473'));
     var opsBar = el('div', 'cs-filters');
     var scanBar = el('div', 'cs-scan-bar');
     scanBar.hidden = true;
@@ -960,11 +962,11 @@
 
   function syncOverviewHeaderForTab(tabKey) {
     var meta = {
-      overview: ['Command Center', 'Overview', 'Live D1 / R2'],
-      analytics: ['Command Center', 'Analytics & Traffic', '14-Day Telemetry'],
-      system: ['Command Center', 'System Health & Audit', 'Ops Sentinel · D1 · R2'],
-      bulk: ['Command Center', 'Bulk Content Operations', 'Batch Publish / Export']
-    }[tabKey] || ['Command Center', 'Overview', 'Live D1 / R2'];
+      overview: ['Monitor', 'Overview', 'Live D1 / R2'],
+      analytics: ['Monitor', 'Analytics & Traffic', '14-Day Telemetry'],
+      system: ['Monitor', 'System Health & Audit', 'Ops Sentinel · D1 · R2'],
+      bulk: ['Monitor', 'Bulk Content Operations', 'Batch Publish / Export']
+    }[tabKey] || ['Monitor', 'Overview', 'Live D1 / R2'];
     var bf = document.getElementById('breadcrumbFolder');
     var bm = document.getElementById('breadcrumbModule');
     var ht = document.getElementById('activeModuleTitleText');
@@ -1649,15 +1651,6 @@
   // boot
   // ======================================================================
   function injectTopbar() {
-    var center = document.querySelector('.cso-topbar-center');
-    if (!center || document.getElementById('csPaletteTrigger')) return;
-    var trigger = el('button', 'cs-topbar-search');
-    trigger.id = 'csPaletteTrigger'; trigger.type = 'button';
-    trigger.setAttribute('aria-label', 'Open command palette (Ctrl+K)');
-    trigger.appendChild(el('span', '', 'Search or jump to…'));
-    trigger.appendChild(el('kbd', 'cs-kbd', 'Ctrl K'));
-    trigger.addEventListener('click', openPalette);
-    center.insertBefore(trigger, center.firstChild);
     var healthPill = document.getElementById('csoTopbarHealthPill');
     if (healthPill && !healthPill.getAttribute('data-health-bound')) {
       healthPill.setAttribute('data-health-bound', '1');
