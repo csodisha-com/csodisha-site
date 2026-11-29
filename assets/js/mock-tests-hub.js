@@ -33,68 +33,7 @@
     { value: 0.5, label: 'OPSC / OAVS / Banking (−0.50)' }
   ];
 
-  var EXAM_COUNTDOWNS = [
-    {
-      id: 'cbse-ctet-22',
-      title: 'CBSE CTET 22nd Edition',
-      date_iso: '2026-12-12',
-      end_date_iso: '2026-12-13',
-      date_label: '12–13 Dec 2026',
-      drill_key: 'teaching-pedagogy',
-      tag: 'CBSE · National TET',
-      url: '/mock-tests/'
-    },
-    {
-      id: 'ugc-net-dec-2026',
-      title: 'NTA UGC NET December 2026',
-      date_iso: '2026-12-14',
-      end_date_iso: '2026-12-21',
-      date_label: '14–21 Dec 2026',
-      drill_key: 'teaching-pedagogy',
-      tag: 'NTA · Assistant Professor / JRF',
-      url: '/guides/ugc-net-december-2026-schedule-nta-guidelines'
-    },
-    {
-      id: 'oavs-2026',
-      title: 'OAVS Teaching CBT 2026–27',
-      date_iso: '2027-01-18',
-      end_date_iso: '2027-01-18',
-      date_label: '18 Jan 2027',
-      drill_key: 'teaching-pedagogy',
-      tag: 'OAVS · Odisha',
-      url: '/jobs/'
-    },
-    {
-      id: 'otet-osstet',
-      title: 'BSE Odisha OTET / OSSTET Cycle',
-      date_iso: '2027-01-28',
-      end_date_iso: '2027-01-28',
-      date_label: '28 Jan 2027',
-      drill_key: 'teaching-pedagogy',
-      tag: 'BSE Odisha · TET',
-      url: '/exams/'
-    },
-    {
-      id: 'ossc-cgl',
-      title: 'OSSC Combined Graduate Level (CGL)',
-      date_iso: '2027-02-08',
-      end_date_iso: '2027-02-08',
-      date_label: '08 Feb 2027',
-      drill_key: 'reasoning-quant',
-      tag: 'OSSC · Odisha',
-      url: '/exams/'
-    },
-    {
-      id: 'opsc-oas',
-      title: 'OPSC OAS Civil Services Prelims',
-      date_iso: '2027-03-14',
-      end_date_iso: '2027-03-14',
-      date_label: '14 Mar 2027',
-      drill_key: 'odisha-gk',
-      tag: 'OPSC · Group-A',
-      url: '/exams/'
-    }
-  ];
+  // Live exam countdowns are hydrated strictly from Cloudflare D1 (zero synthetic 2027 countdowns).
 
   var SUBTOPIC_OR = {
     'Odisha History & Culture': 'ଓଡ଼ିଶା ଇତିହାସ ଓ ସଂସ୍କୃତି',
@@ -478,7 +417,8 @@
       confirmSubmit: false,
       reviewFilter: 'all', // 'all' | 'incorrect' | 'flagged'
       copiedToast: false,
-      countdowns: EXAM_COUNTDOWNS.slice()
+      countdowns: [],
+      countdownsLoaded: false
     };
 
     function getActiveDrill() {
@@ -542,38 +482,41 @@
       render();
     }
 
-    // Hydrate additional live exam/recruitment deadlines from /api/public/search-index
+    // Hydrate live exam/recruitment deadlines strictly from /api/public/search-index
     if (typeof fetch === 'function') {
       fetch('/api/public/search-index', { credentials: 'same-origin' })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (payload) {
           var items = payload && Array.isArray(payload.items) ? payload.items : [];
           var seen = {};
-          state.countdowns.forEach(function (c) { seen[c.title.toLowerCase()] = true; });
-          var added = 0;
-          for (var i = 0; i < items.length && added < 3; i += 1) {
+          var liveList = [];
+          for (var i = 0; i < items.length && liveList.length < 6; i += 1) {
             var it = items[i];
             if (!it || !it.deadline_iso) continue;
             var dDelta = computeCountdownDays(it.deadline_iso);
             if (dDelta === null || dDelta < 0) continue;
-            var ttl = String(it.title || '').trim();
+            var ttl = String(it.title || it.title_en || '').trim();
             if (!ttl || seen[ttl.toLowerCase()]) continue;
             seen[ttl.toLowerCase()] = true;
-            state.countdowns.push({
+            liveList.push({
               id: 'live-' + String(it.slug || i),
-              title: ttl.length > 52 ? (ttl.slice(0, 49) + '…') : ttl,
+              title: ttl.length > 56 ? (ttl.slice(0, 53) + '…') : ttl,
               date_iso: it.deadline_iso,
               end_date_iso: it.deadline_iso,
               date_label: it.deadline_iso,
               drill_key: inferTrackFromTitle(ttl),
-              tag: 'Live D1 Notice',
+              tag: it.org || 'Live D1 Notice',
               url: it.url || '/jobs/'
             });
-            added += 1;
           }
-          if (added > 0 && state.mode === 'lobby') render();
+          state.countdowns = liveList;
+          state.countdownsLoaded = true;
+          if (state.mode === 'lobby') render();
         })
-        .catch(function () {});
+        .catch(function () {
+          state.countdownsLoaded = true;
+          if (state.mode === 'lobby') render();
+        });
     }
 
     function render() {
@@ -581,13 +524,16 @@
       var hist = loadHistory();
       var bestMap = hist.best || {};
       var wrap = el('div', 'cso-mtd-wrap');
-      wrap.setAttribute('data-cso-mock-hub', 'v407');
+      wrap.setAttribute('data-cso-mock-hub', 'v464');
 
       // Section A — Live Exam-Day Countdown Strip (IST)
       var cdSec = el('section', 'cso-mtd-card');
       cdSec.setAttribute('aria-label', 'Live Exam-Day Countdowns');
       cdSec.appendChild(el('h2', 'cso-mtd-title', '⏳ Live Exam-Day Countdown Strip (IST · Asia/Kolkata)'));
       var cdGrid = el('div', 'cso-mtd-cd-grid');
+      if (!state.countdowns.length) {
+        cdGrid.appendChild(el('p', 'cso-mtd-empty', 'No active exam countdowns published in D1 yet — ବର୍ତ୍ତମାନ କୌଣସି ସକ୍ରିୟ ପରୀକ୍ଷା କାଉଣ୍ଟଡାଉନ୍ ନାହିଁ। Start any bilingual CBT practice drill below.'));
+      }
       state.countdowns.forEach(function (ex) {
         var dt = computeCountdownDetails(ex.date_iso);
         var card = el('div', 'cso-mtd-cd-card');
@@ -926,10 +872,9 @@
   }
 
   return {
-    version: 'v407',
+    version: 'v464',
     HISTORY_KEY: HISTORY_KEY,
     NEGATIVE_OPTIONS: NEGATIVE_OPTIONS,
-    EXAM_COUNTDOWNS: EXAM_COUNTDOWNS,
     SECTIONAL_DRILLS: SECTIONAL_DRILLS,
     computeCountdownDays: computeCountdownDays,
     computeCountdownDetails: computeCountdownDetails,

@@ -23,7 +23,14 @@ assert.ok(api, 'window.CSOMultiPostEligibilityMatrix must be exposed');
 assert.equal(api.VERSION, 'v434');
 assert.equal(api.ROOT_ID, 'cso-multi-post-eligibility-root');
 assert.equal(api.PREFS_KEY, 'cso_multi_post_profile_v1');
-assert.equal(api.DEFAULT_NOTICES.length, 8, 'Must include 8 curated active Odisha & Central recruitment drives');
+assert.equal(api.DEFAULT_NOTICES, undefined, 'v464: zero hardcoded synthetic DEFAULT_NOTICES');
+
+// Explicit test fixtures matching D1 recruitment drive shapes
+const FIXTURE_NOTICES = [
+  { id: 'opsc-oas-2026', board: 'OPSC', isState: true, titleEn: 'OPSC OAS', titleOr: 'OPSC OAS', cutoffDate: '2026-01-01', minAge: 21, maxAge: 38, minQualRank: 4, minQualLabel: 'Graduate', feeGeneral: 0, url: '/jobs/' },
+  { id: 'oprb-police-si-2026', board: 'OPRB', isState: true, titleEn: 'OPRB SI', titleOr: 'OPRB SI', cutoffDate: '2026-01-01', minAge: 21, maxAge: 25, minQualRank: 4, minQualLabel: 'Graduate', feeGeneral: 0, url: '/jobs/' },
+  { id: 'ssc-cgl-2026', board: 'SSC (Central)', isState: false, titleEn: 'SSC CGL', titleOr: 'SSC CGL', cutoffDate: '2026-08-01', minAge: 18, maxAge: 30, minQualRank: 4, minQualLabel: 'Graduate', feeGeneral: 100, url: '/jobs/' }
+];
 
 // 2. Verify exact Age-on-Cutoff arithmetic
 const exactAge = api.computeExactAge('1999-03-04', '2026-01-01');
@@ -40,7 +47,7 @@ const urMale = api.evaluateMultiPostEligibility({
   pwbd: false,
   exServiceman: false,
   inService: false
-});
+}, FIXTURE_NOTICES);
 const rowsUr = Array.from(urMale.rows);
 const opscUr = rowsUr.find((r) => r.notice.id === 'opsc-oas-2026');
 const siUr = rowsUr.find((r) => r.notice.id === 'oprb-police-si-2026');
@@ -60,7 +67,7 @@ const scFemalePwbd = api.evaluateMultiPostEligibility({
   pwbd: true,
   exServiceman: false,
   inService: false
-});
+}, FIXTURE_NOTICES);
 const rowsSc = Array.from(scFemalePwbd.rows);
 const opscSc = rowsSc.find((r) => r.notice.id === 'opsc-oas-2026');
 const sscSc = rowsSc.find((r) => r.notice.id === 'ssc-cgl-2026');
@@ -68,7 +75,7 @@ assert.equal(opscSc.relaxYears, 15, 'SC + PwBD must receive +15 yrs relaxation i
 assert.equal(opscSc.effectiveMaxAge, 53, 'OPSC OAS 38 + 15 = 53 yrs');
 assert.equal(opscSc.status, 'eligible', '46y SC PwBD must be eligible for OPSC OAS');
 assert.equal(sscSc.fee.feeAmount, 0, 'SC Female PwBD must receive ₹0 fee waiver in Central SSC CGL');
-assert.equal(scFemalePwbd.summary.feeExemptCount, 8, 'All 8 State & Central drives must be ₹0 fee exempt for SC Female PwBD');
+assert.equal(scFemalePwbd.summary.feeExemptCount, 3, 'All fixture State & Central drives must be ₹0 fee exempt for SC Female PwBD');
 
 // 5. Verify Ex-Serviceman relaxation
 const exServ = api.evaluateMultiPostEligibility({
@@ -77,7 +84,7 @@ const exServ = api.evaluateMultiPostEligibility({
   category: 'ur',
   qualification: 'graduate',
   exServiceman: true
-});
+}, FIXTURE_NOTICES);
 const opscEx = Array.from(exServ.rows).find((r) => r.notice.id === 'opsc-oas-2026');
 assert.ok(opscEx.relaxYears >= 5, 'Ex-Serviceman must receive >= +5 yrs state relaxation');
 assert.equal(opscEx.status, 'eligible', '41y Ex-Serviceman must be eligible for OPSC OAS');
@@ -90,7 +97,7 @@ for (const htmlPath of ['jobs/index.html', 'tools/index.html']) {
   const html = read(htmlPath);
   const mounts = html.match(/id=["']cso-multi-post-eligibility-root["']/g) || [];
   assert.equal(mounts.length, 1, `${htmlPath} must have exactly one #cso-multi-post-eligibility-root`);
-  assert.ok(html.includes('/assets/js/multi-post-eligibility-matrix.js?v=20261129v463'), `${htmlPath} must load multi-post-eligibility-matrix.js?v=20261129v463`);
+  assert.ok(html.includes('/assets/js/multi-post-eligibility-matrix.js?v=20261129v464'), `${htmlPath} must load multi-post-eligibility-matrix.js?v=20261129v464`);
   assert.ok(!/\son[a-z]+\s*=/i.test(html), `${htmlPath} must have zero inline on* attributes`);
   assert.ok(!/\sstyle\s*=/i.test(html), `${htmlPath} must have zero inline style attributes`);
 }
@@ -107,10 +114,10 @@ assert.ok(mpeBlock.includes('var(--cso-'), 'CSS must use semantic var(--cso-*) t
 assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(mpeBlock), 'v434 CSS block must have zero hardcoded hex colors');
 
 const sw = read('sw.js');
-assert.ok(sw.includes("CACHE_NAME = 'cso-candidate-cache-v463'"), 'sw.js CACHE_NAME must be cso-candidate-cache-v463');
-assert.ok(sw.includes('/assets/js/multi-post-eligibility-matrix.js?v=20261129v463'), 'sw.js must pre-cache multi-post-eligibility-matrix.js?v=20261129v463');
+assert.ok(sw.includes("CACHE_NAME = 'cso-candidate-cache-v464'"), 'sw.js CACHE_NAME must be cso-candidate-cache-v464');
+assert.ok(sw.includes('/assets/js/multi-post-eligibility-matrix.js?v=20261129v464'), 'sw.js must pre-cache multi-post-eligibility-matrix.js?v=20261129v464');
 
 const ops = read('functions/_lib/ops-sentinel.js');
-assert.ok(ops.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v463'"), 'ops-sentinel.js must match cso-candidate-cache-v463');
+assert.ok(ops.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v464'"), 'ops-sentinel.js must match cso-candidate-cache-v464');
 
 console.log('✅ v434 Odisha Govt Multi-Post Age Relaxation & Fee Exemption Matrix tests passed!');

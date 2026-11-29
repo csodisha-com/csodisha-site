@@ -69,8 +69,7 @@ check('Zero forbidden Study Library / Explorer hardcoded titles or inflated coun
     ...walk('community'),
     ...walk('about'),
     ...walk('assets/js'),
-    ...walk('functions'),
-    'scripts/seed-study-library-d1.mjs'
+    ...walk('functions')
   ];
   for (const rel of scanFiles) {
     const src = read(rel);

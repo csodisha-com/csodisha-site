@@ -296,7 +296,7 @@
         url: scheme.official_portal_url || 'https://odisha.gov.in/'
       },
       areaServed: { '@type': 'AdministrativeArea', name: scheme.odisha_domicile_required ? 'Odisha, India' : 'India' },
-      audience: { '@type': 'Audience', audienceType: scheme.target_beneficiaries || 'Eligible Citizens' },
+      audience: scheme.target_beneficiaries ? { '@type': 'Audience', audienceType: scheme.target_beneficiaries } : undefined,
       url: 'https://csodisha.com/schemes/?slug=' + encodeURIComponent(scheme.slug || '')
     };
     var sc = document.createElement('script');
@@ -778,7 +778,9 @@
 
   function renderWelfareDomainsDirectory(wrap, mount) {
     var l2Nodes = state.nodes.filter(function (n) {
-      return Number(n.level) === 2 && (!state.filters.l1 || n.parent_id === state.filters.l1);
+      return Number(n.level) === 2
+        && Number(n.published_schemes_count || 0) > 0
+        && (!state.filters.l1 || n.parent_id === state.filters.l1);
     });
     if (!l2Nodes.length) return;
 
@@ -844,7 +846,10 @@
     var filterCard = el('section', 'sp-card');
     filterCard.setAttribute('aria-label', 'Schemes Filter Explorer');
 
-    var l1Nodes = state.nodes.filter(function (n) { return Number(n.level) === 1; });
+    var l1Nodes = state.nodes.filter(function (n) {
+      return Number(n.level) === 1
+        && (Number(n.published_schemes_count || 0) > 0 || state.filters.l1 === n.id || state.filters.l1 === n.slug);
+    });
     if (l1Nodes.length) {
       var catStrip = el('div', 'sch-cat-strip');
       catStrip.setAttribute('role', 'group');
@@ -898,7 +903,9 @@
     // 2. Sub-Category <select>
     var activeL1Node = state.nodes.find(function (n) { return Number(n.level) === 1 && (n.id === state.filters.l1 || n.slug === state.filters.l1); });
     var l2Nodes = state.nodes.filter(function (n) {
-      return Number(n.level) === 2 && (!activeL1Node || n.parent_id === activeL1Node.id);
+      return Number(n.level) === 2
+        && (Number(n.published_schemes_count || 0) > 0 || state.filters.l2 === n.id || state.filters.l2 === n.slug)
+        && (!activeL1Node || n.parent_id === activeL1Node.id);
     });
     var subSel = el('select', 'sp-select');
     subSel.id = 'sp-sel-sub';

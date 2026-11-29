@@ -263,52 +263,7 @@
     };
   }
 
-  var FALLBACK_NOTICES = [
-    {
-      id: 'opsc-oas',
-      board: 'OPSC',
-      titleEn: 'OPSC Odisha Civil Services (OAS / OFS / OPS) Recruitment 2026',
-      titleOr: 'OPSC ଓଡ଼ିଶା ସିଭିଲ୍ ସର୍ଭିସେସ୍ (OAS / OFS) ନିଯୁକ୍ତି 2026',
-      vacancies: '399 Posts',
-      qualification: 'Any Graduate (+3)',
-      lastDate: '2026-12-20',
-      fee: '₹0 (Odisha State Fee Exempted)',
-      url: 'https://csodisha.com/jobs/?utm_source=flyer&utm_medium=qr&utm_campaign=opsc-oas'
-    },
-    {
-      id: 'ossc-cglre',
-      board: 'OSSC',
-      titleEn: 'OSSC Combined Graduate Level (CGLRE) 2026 Notification',
-      titleOr: 'OSSC ସମ୍ମିଳିତ ସ୍ନାତକ ସ୍ତରୀୟ (CGLRE) 2026 ବିଜ୍ଞପ୍ତି',
-      vacancies: '586 Posts',
-      qualification: 'Graduate + Computer',
-      lastDate: '2026-12-24',
-      fee: '₹0 (All Categories)',
-      url: 'https://csodisha.com/jobs/?utm_source=flyer&utm_medium=qr&utm_campaign=ossc-cglre'
-    },
-    {
-      id: 'osssc-ri-amin',
-      board: 'OSSSC',
-      titleEn: 'OSSSC Combined District Cadre (RI / ARI / Amin / SFS)',
-      titleOr: 'OSSSC ଜିଲ୍ଲା କ୍ୟାଡର୍ (RI / ARI / ଅମିନ / SFS)',
-      vacancies: '2,895 Posts',
-      qualification: '+2 / Graduate',
-      lastDate: '2026-12-28',
-      fee: '₹0 (All Categories)',
-      url: 'https://csodisha.com/jobs/?utm_source=flyer&utm_medium=qr&utm_campaign=osssc-ri'
-    },
-    {
-      id: 'oprb-si',
-      board: 'OPRB',
-      titleEn: 'Odisha Police Sub-Inspector (CPSE) Recruitment Drive',
-      titleOr: 'ଓଡ଼ିଶା ପୋଲିସ୍ ସବ୍-ଇନ୍ସପେକ୍ଟର (SI) ନିଯୁକ୍ତି',
-      vacancies: '933 Posts',
-      qualification: 'Any Graduate',
-      lastDate: '2026-12-30',
-      fee: '₹0 (All Categories)',
-      url: 'https://csodisha.com/jobs/?utm_source=flyer&utm_medium=qr&utm_campaign=oprb-si'
-    }
-  ];
+  // Live recruitment notices are hydrated strictly from Cloudflare D1 (zero synthetic mock notices).
 
   var LAYOUT_DIMS = {
     a5: { w: 740, h: 1048, label: 'A5 Notice-Board Poster (740×1048)' },
@@ -458,22 +413,23 @@
   function mount(container) {
     if (!doc || !container) return null;
     var saved = loadPrefs() || {};
-    var def = FALLBACK_NOTICES[0];
+    var LEGACY_IDS = { 'opsc-oas': 1, 'ossc-cglre': 1, 'osssc-ri-amin': 1, 'oprb-si': 1 };
+    if (saved.noticeId && LEGACY_IDS[saved.noticeId]) saved = {};
     var state = {
-      noticeId: saved.noticeId || def.id,
+      noticeId: saved.noticeId || 'custom',
       layout: saved.layout || 'a5',
-      board: saved.board || def.board,
-      titleEn: saved.titleEn || def.titleEn,
-      titleOr: saved.titleOr || def.titleOr,
-      vacancies: saved.vacancies || def.vacancies,
-      qualification: saved.qualification || def.qualification,
-      lastDate: saved.lastDate || def.lastDate,
-      fee: saved.fee || def.fee,
-      url: saved.url || def.url,
+      board: saved.board || 'CS Odisha',
+      titleEn: saved.titleEn || '',
+      titleOr: saved.titleOr || '',
+      vacancies: saved.vacancies || '',
+      qualification: saved.qualification || '',
+      lastDate: saved.lastDate || '',
+      fee: saved.fee || '',
+      url: saved.url || 'https://csodisha.com/jobs/',
       footerNote: saved.footerNote || 'Mo Seva Kendra / Coaching Library Notice Board · csodisha.com'
     };
 
-    var notices = FALLBACK_NOTICES.slice();
+    var notices = [];
     if (typeof win.fetch === 'function') {
       win.fetch('/api/public/search-index').then(function (r) {
         return r.ok ? r.json() : null;
@@ -481,21 +437,35 @@
         var items = data && Array.isArray(data.items) ? data.items : [];
         var added = 0;
         items.forEach(function (it) {
-          if (added >= 4 || !it || it.type !== 'job' || !it.slug) return;
+          if (added >= 20 || !it || it.type !== 'job' || !it.slug) return;
           notices.push({
             id: 'd1-' + it.slug,
             board: it.org || 'Odisha Govt',
-            titleEn: it.title || it.slug,
-            titleOr: it.title_or || it.title || it.slug,
+            titleEn: it.title || it.title_en || it.slug,
+            titleOr: it.title_or || it.title || it.title_en || it.slug,
             vacancies: 'See Notification',
             qualification: 'Post-Specific',
-            lastDate: it.deadline || 'Check Portal',
-            fee: '₹0 (Odisha State)',
+            lastDate: it.deadline || it.deadline_iso || 'See Official Notice',
+            fee: 'See Official Notice',
             url: 'https://csodisha.com' + (it.url || ('/jobs/?slug=' + it.slug))
           });
           added += 1;
         });
-        if (added > 0) render();
+        if (added > 0) {
+          if (!state.titleEn && notices[0]) {
+            var first = notices[0];
+            state.noticeId = first.id;
+            state.board = first.board;
+            state.titleEn = first.titleEn;
+            state.titleOr = first.titleOr;
+            state.vacancies = first.vacancies;
+            state.qualification = first.qualification;
+            state.lastDate = first.lastDate;
+            state.fee = first.fee;
+            state.url = first.url;
+          }
+          render();
+        }
       }).catch(function () {});
     }
 
@@ -526,6 +496,12 @@
 
       var noticeSel = el('select', 'cso-qfg-input');
       noticeSel.id = 'cso-qfg-notice';
+      var customOpt = el('option', '', notices.length
+        ? '— Select a Live D1 Notice or Enter Custom Details —'
+        : 'No live D1 notices loaded yet — Enter custom notice details below (କୌଣସି ସକ୍ରିୟ ବିଜ୍ଞପ୍ତି ନାହିଁ)');
+      customOpt.value = 'custom';
+      if (state.noticeId === 'custom' || !notices.length) customOpt.selected = true;
+      noticeSel.appendChild(customOpt);
       notices.forEach(function (n) {
         var opt = el('option', '', '[' + n.board + '] ' + n.titleEn);
         opt.value = n.id;
@@ -685,7 +661,6 @@
     VERSION: VERSION,
     ROOT_ID: ROOT_ID,
     PREFS_KEY: PREFS_KEY,
-    FALLBACK_NOTICES: FALLBACK_NOTICES,
     LAYOUT_DIMS: LAYOUT_DIMS,
     encodeQrMatrix: encodeQrMatrix,
     buildWhatsAppAlertText: buildWhatsAppAlertText,

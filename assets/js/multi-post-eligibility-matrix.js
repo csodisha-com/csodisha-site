@@ -29,120 +29,7 @@
     { id: 'pg', rank: 6, en: 'Post-Graduate (PG / M.Sc / M.A)', or: 'ସ୍ନାତକୋତ୍ତର (PG)' }
   ];
 
-  var DEFAULT_NOTICES = [
-    {
-      id: 'opsc-oas-2026',
-      board: 'OPSC',
-      isState: true,
-      titleEn: 'OPSC Odisha Civil Services (OAS / OFS / OPS)',
-      titleOr: 'OPSC ଓଡ଼ିଶା ସିଭିଲ୍ ସର୍ଭିସେସ୍ (OAS / OFS / OPS)',
-      cutoffDate: '2026-01-01',
-      minAge: 21,
-      maxAge: 38,
-      minQualRank: 4,
-      minQualLabel: 'Graduate',
-      feeGeneral: 0,
-      url: '/jobs/'
-    },
-    {
-      id: 'ossc-cglre-2026',
-      board: 'OSSC',
-      isState: true,
-      titleEn: 'OSSC Combined Graduate Level (CGLRE)',
-      titleOr: 'OSSC ସମ୍ମିଳିତ ସ୍ନାତକ ସ୍ତରୀୟ (CGLRE)',
-      cutoffDate: '2026-01-01',
-      minAge: 21,
-      maxAge: 38,
-      minQualRank: 4,
-      minQualLabel: 'Graduate',
-      feeGeneral: 0,
-      url: '/jobs/'
-    },
-    {
-      id: 'osssc-district-2026',
-      board: 'OSSSC',
-      isState: true,
-      titleEn: 'OSSSC Combined District Cadre (RI / ARI / Amin / SFS)',
-      titleOr: 'OSSSC ଜିଲ୍ଲା କ୍ୟାଡର୍ (RI / ARI / ଅମିନ / SFS)',
-      cutoffDate: '2026-01-01',
-      minAge: 20,
-      maxAge: 38,
-      minQualRank: 2,
-      minQualLabel: '12th / +2 or Graduate',
-      feeGeneral: 0,
-      url: '/jobs/'
-    },
-    {
-      id: 'oprb-police-si-2026',
-      board: 'OPRB',
-      isState: true,
-      titleEn: 'Odisha Police Sub-Inspector (OPRB SI — CPSE)',
-      titleOr: 'ଓଡ଼ିଶା ପୋଲିସ୍ ସବ୍-ଇନ୍ସପେକ୍ଟର (OPRB SI)',
-      cutoffDate: '2026-01-01',
-      minAge: 21,
-      maxAge: 25,
-      minQualRank: 4,
-      minQualLabel: 'Graduate',
-      feeGeneral: 0,
-      url: '/jobs/'
-    },
-    {
-      id: 'osssc-forest-2026',
-      board: 'OSSSC',
-      isState: true,
-      titleEn: 'OSSSC Forest Guard / Forester / Livestock Inspector',
-      titleOr: 'OSSSC ଫରେଷ୍ଟ ଗାର୍ଡ / ଫରେଷ୍ଟର / ପ୍ରାଣୀଧନ ନିରୀକ୍ଷକ',
-      cutoffDate: '2026-01-01',
-      minAge: 18,
-      maxAge: 38,
-      minQualRank: 1,
-      minQualLabel: '10th / +2 Pass',
-      feeGeneral: 0,
-      url: '/jobs/'
-    },
-    {
-      id: 'oavs-ltr-teacher-2026',
-      board: 'OSSC / OAVS',
-      isState: true,
-      titleEn: 'Odisha Secondary Teacher (LTR / SSD / OAV TGT-PGT)',
-      titleOr: 'ଓଡ଼ିଶା ମାଧ୍ୟମିକ ଶିକ୍ଷକ (LTR / SSD / OAV TGT-PGT)',
-      cutoffDate: '2026-01-01',
-      minAge: 21,
-      maxAge: 38,
-      minQualRank: 5,
-      minQualLabel: 'Graduate + B.Ed.',
-      feeGeneral: 0,
-      url: '/exams/#cso-teacher-eligibility-root'
-    },
-    {
-      id: 'ssc-cgl-2026',
-      board: 'SSC (Central)',
-      isState: false,
-      titleEn: 'Central SSC Combined Graduate Level (CGL)',
-      titleOr: 'କେନ୍ଦ୍ରୀୟ SSC ସମ୍ମିଳିତ ସ୍ନାତକ ସ୍ତରୀୟ (CGL)',
-      cutoffDate: '2026-08-01',
-      minAge: 18,
-      maxAge: 30,
-      minQualRank: 4,
-      minQualLabel: 'Graduate',
-      feeGeneral: 100,
-      url: '/jobs/'
-    },
-    {
-      id: 'rrb-ntpc-2026',
-      board: 'RRB (Central)',
-      isState: false,
-      titleEn: 'Railway RRB NTPC (Graduate & 12th Level)',
-      titleOr: 'ରେଳବାଇ RRB NTPC (ସ୍ନାତକ ଓ +୨ ସ୍ତର)',
-      cutoffDate: '2026-07-01',
-      minAge: 18,
-      maxAge: 33,
-      minQualRank: 2,
-      minQualLabel: '12th / +2 or Graduate',
-      feeGeneral: 500,
-      url: '/jobs/'
-    }
-  ];
+  // Live recruitment notices are hydrated strictly from Cloudflare D1 (zero synthetic default notices).
 
   function getQualRank(qualId) {
     var q = String(qualId || 'graduate').toLowerCase();
@@ -241,7 +128,7 @@
       inService: false
     }, profile || {});
 
-    var list = (Array.isArray(notices) && notices.length > 0) ? notices : DEFAULT_NOTICES;
+    var list = Array.isArray(notices) ? notices : [];
     var candQualRank = getQualRank(p.qualification);
 
     var eligibleCount = 0;
@@ -359,7 +246,7 @@
       showLocalOverride: false
     };
 
-    var activeNotices = DEFAULT_NOTICES.slice();
+    var activeNotices = [];
 
     // Live cross-tool sync from Unified Candidate Profile Sync Bar (cso:profile-synced) & global language switch
     if (typeof win.addEventListener === 'function') {
@@ -383,25 +270,24 @@
       });
     }
 
-    // Hydrate any live D1 job notices from /api/public/search-index without blocking initial render
+    // Hydrate live D1 job notices strictly from /api/public/search-index
     if (typeof win.fetch === 'function') {
       win.fetch('/api/public/search-index').then(function (r) {
         return r.ok ? r.json() : null;
       }).then(function (data) {
         var items = data && Array.isArray(data.items) ? data.items : [];
         var existingIds = {};
-        activeNotices.forEach(function (n) { existingIds[n.id] = true; });
         var added = 0;
         items.forEach(function (it) {
-          if (added >= 4) return;
+          if (added >= 20) return;
           if (it && it.type === 'job' && it.slug && !existingIds['d1-' + it.slug]) {
             existingIds['d1-' + it.slug] = true;
             activeNotices.push({
               id: 'd1-' + it.slug,
               board: it.org || 'Odisha Govt',
-              isState: true,
-              titleEn: it.title || it.slug,
-              titleOr: it.title_or || it.title || it.slug,
+              isState: String(it.region || '').toLowerCase() !== 'central',
+              titleEn: it.title || it.title_en || it.slug,
+              titleOr: it.title_or || it.title || it.title_en || it.slug,
               cutoffDate: '2026-01-01',
               minAge: 21,
               maxAge: 38,
@@ -413,7 +299,7 @@
             added += 1;
           }
         });
-        if (added > 0) render();
+        render();
       }).catch(function () {});
     }
 
@@ -648,6 +534,15 @@
       tbl.appendChild(thead);
 
       var tbody = el('tbody');
+      if (!visibleRows.length) {
+        var emptyTr = el('tr');
+        var emptyTd = el('td', 'cso-mpe-empty', orMode
+          ? 'ବର୍ତ୍ତମାନ କୌଣସି ସକ୍ରିୟ ନିଯୁକ୍ତି ବିଜ୍ଞପ୍ତି ଏହି ଫିଲ୍ଟର୍ ସହିତ ମେଳ ଖାଉନାହିଁ।'
+          : 'No active live recruitment notices matched this filter yet.');
+        emptyTd.colSpan = 6;
+        emptyTr.appendChild(emptyTd);
+        tbody.appendChild(emptyTr);
+      }
       visibleRows.forEach(function (r) {
         var tr = el('tr');
         var tdTitle = el('td');
@@ -749,7 +644,6 @@
     ROOT_ID: ROOT_ID,
     PREFS_KEY: PREFS_KEY,
     QUAL_LEVELS: QUAL_LEVELS,
-    DEFAULT_NOTICES: DEFAULT_NOTICES,
     computeExactAge: computeExactAge,
     computeRelaxationYears: computeRelaxationYears,
     computeFeeRule: computeFeeRule,

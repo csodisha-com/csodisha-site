@@ -468,7 +468,7 @@ async function bridgeLegacySchemesTables(db, now) {
               ? sponsorRaw
               : (/central|pm-|national|nsp/i.test(r.title + ' ' + r.slug) ? 'Central Govt' : 'Odisha State');
             const deptName = cleanStr(meta.department || meta.department_name || (sponsorLevel === 'Central Govt' ? 'Govt of India' : 'Govt of Odisha'), 120);
-            const benGroup = cleanStr(meta.beneficiary || meta.beneficiary_group || 'Eligible Citizens', 120);
+            const benGroup = cleanStr(meta.beneficiary || meta.beneficiary_group || '', 120);
             const benefitAmt = cleanStr(meta.benefit || meta.benefit_amount || '', 200);
             const elig = cleanStr(meta.eligibility || descEn, 1500);
             const docs = cleanStr(Array.isArray(meta.documents) ? meta.documents.join('\n') : (meta.documents || ''), 1500);

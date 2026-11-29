@@ -35,7 +35,7 @@ assert.ok(!/\son[a-z]+\s*=\s*["']/i.test(jobsHtml), 'jobs/index.html: zero inlin
 assert.ok(!/\.innerHTML\b|\.outerHTML\b|insertAdjacentHTML\b/.test(jobsPortalJs), 'jobs-portal.js: zero unsafe HTML sinks');
 assert.ok(!/\.style\.[a-zA-Z]/.test(jobsPortalJs), 'jobs-portal.js: zero .style.* mutations');
 assert.ok(!/\bon(click|change|input|submit|keydown)\s*=/.test(jobsPortalJs), 'jobs-portal.js: zero inline on* handlers');
-assert.ok(jobsHtml.includes('/assets/js/semantic-search.js?v=20261129v463'), 'jobs/index.html preserves Ask CSOdisha bar');
+assert.ok(jobsHtml.includes('/assets/js/semantic-search.js?v=20261129v464'), 'jobs/index.html preserves Ask CSOdisha bar');
 assert.ok(indexHtml.includes('Ask CSOdisha') && indexHtml.includes('id="cso-ask-input"'), 'index.html preserves Ask CSOdisha bar');
 
 // 2. CSS v460 rules & zero hardcoded hex
@@ -207,8 +207,8 @@ viewInlineBtn.click();
 assert.equal(mountWrap.children.length, 1, 'Clicking View Inline reopens .jp-inline-pdf-viewer');
 
 // 4. SW & Ops-Sentinel v460 sync
-assert.ok(swJs.includes("const CACHE_NAME = 'cso-candidate-cache-v463'"), 'sw.js CACHE_NAME must be cso-candidate-cache-v463');
-assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v463'"), 'ops-sentinel.js must match cso-candidate-cache-v463');
-assert.ok(jobsHtml.includes('cso-candidate-cache-v463') && jobsHtml.includes('?v=20261129v463'), 'jobs/index.html must reference v460');
+assert.ok(swJs.includes("const CACHE_NAME = 'cso-candidate-cache-v464'"), 'sw.js CACHE_NAME must be cso-candidate-cache-v464');
+assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v464'"), 'ops-sentinel.js must match cso-candidate-cache-v464');
+assert.ok(jobsHtml.includes('cso-candidate-cache-v464') && jobsHtml.includes('?v=20261129v464'), 'jobs/index.html must reference v460');
 
 console.log('PASS: v460 Inline PDF Viewer Toolbar, Full-Screen Mode, Clean Portal Links & CSP verified.');

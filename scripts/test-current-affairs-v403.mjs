@@ -15,7 +15,7 @@ import vm from 'node:vm';
 // 1. HTML Shell & Strict CSP validation
 const html = fs.readFileSync('current-affairs/index.html', 'utf8');
 assert.ok(html.includes('<link rel="canonical" href="https://csodisha.com/current-affairs/">'), 'Canonical URL present');
-assert.ok(html.includes('/assets/js/current-affairs-hub.js?v=20261129v463'), 'Loads current-affairs-hub.js?v=20261129v463');
+assert.ok(html.includes('/assets/js/current-affairs-hub.js?v=20261129v464'), 'Loads current-affairs-hub.js?v=20261129v464');
 assert.ok(html.includes('id="cso-ca-topic-pills"'), 'Topic filter toolbar mounted');
 assert.ok(html.includes('id="cso-ca-date-pills"'), 'Date window filter toolbar mounted');
 assert.ok(html.includes('id="cso-ca-quiz-root"'), '10-MCQ practice drill mounted');
@@ -47,21 +47,30 @@ sandbox.globalThis = sandbox;
 sandbox.window = sandbox;
 vm.runInNewContext(jsSrc, sandbox);
 const ca = sandbox.CSOCurrentAffairsHub;
-assert.ok(ca && ca.version === 'v403', 'CSOCurrentAffairsHub v403 loaded');
+assert.ok(ca && ['v403', 'v464'].includes(ca.version), 'CSOCurrentAffairsHub loaded');
+assert.equal(ca.CURATED_BULLETINS, undefined, 'v464: zero hardcoded synthetic CURATED_BULLETINS');
 
-// Verify all 4 topic filters work cleanly
-const allRes = ca.filterBulletins(ca.CURATED_BULLETINS, { topic: 'all', now: new Date('2026-11-27T12:00:00Z') });
+// Verify all 4 topic filters work cleanly against D1-shaped test fixtures
+const FIXTURE_BULLETINS = [
+  { id: 'ca:1', url: '/updates/', topic: 'odisha-governance', date_iso: '2026-11-27', org: 'Odisha', title_en: 'Governance Brief 1', summary_en: 'Summary 1' },
+  { id: 'ca:2', url: '/updates/', topic: 'odisha-governance', date_iso: '2026-11-26', org: 'Odisha', title_en: 'Governance Brief 2', summary_en: 'Summary 2' },
+  { id: 'ca:3', url: '/updates/', topic: 'economy', date_iso: '2026-11-25', org: 'Odisha', title_en: 'Economy Brief 1', summary_en: 'Summary 3' },
+  { id: 'ca:4', url: '/updates/', topic: 'economy', date_iso: '2026-11-24', org: 'Odisha', title_en: 'Economy Brief 2', summary_en: 'Summary 4' },
+  { id: 'ca:5', url: '/updates/', topic: 'awards-sports', date_iso: '2026-11-22', org: 'Odisha', title_en: 'Sports Brief', summary_en: 'Summary 5' },
+  { id: 'ca:6', url: '/updates/', topic: 'national-international', date_iso: '2026-11-18', org: 'India', title_en: 'National Brief', summary_en: 'Summary 6' }
+];
+const allRes = ca.filterBulletins(FIXTURE_BULLETINS, { topic: 'all', now: new Date('2026-11-27T12:00:00Z') });
 assert.ok(allRes.counts.all >= 6);
 assert.ok(allRes.counts['odisha-governance'] >= 2, 'Odisha Governance count >= 2');
 assert.ok(allRes.counts.economy >= 2, 'Economy count >= 2');
 assert.ok(allRes.counts['awards-sports'] >= 1, 'Awards & Sports count >= 1');
 assert.ok(allRes.counts['national-international'] >= 1, 'National & International count >= 1');
 
-const econOnly = ca.filterBulletins(ca.CURATED_BULLETINS, { topic: 'economy' });
+const econOnly = ca.filterBulletins(FIXTURE_BULLETINS, { topic: 'economy' });
 assert.ok(econOnly.results.length >= 2 && econOnly.results.every((b) => b.topic === 'economy'));
 
-const novOnly = ca.filterBulletins(ca.CURATED_BULLETINS, { dateWindow: 'nov-2026' });
-assert.equal(novOnly.results.length, ca.CURATED_BULLETINS.length);
+const novOnly = ca.filterBulletins(FIXTURE_BULLETINS, { dateWindow: 'nov-2026' });
+assert.equal(novOnly.results.length, FIXTURE_BULLETINS.length);
 
 // Verify 10-MCQ drill selection, scoring & localStorage best score
 const ten = ca.selectTenMcqs(ca.MCQ_BANK, 0);

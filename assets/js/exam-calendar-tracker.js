@@ -42,141 +42,7 @@
     { key: 'result_dv', en: 'Result / Verification', or: 'ଫଳାଫଳ / ଯାଞ୍ଚ' }
   ];
 
-  var CURATED_SCHEDULE = [
-    {
-      id: 'cbse-ctet-dec-2026',
-      slug: 'cbse-ctet-december-2026-22nd-edition',
-      title_en: 'CBSE CTET December 2026 (22nd Edition)',
-      title_or: 'CBSE CTET ଡିସେମ୍ବର ୨୦୨୬ (୨୨ତମ ସଂସ୍କରଣ)',
-      board: 'central',
-      board_label: 'Central (CBSE)',
-      month_bucket: '2026-12',
-      stage: 'admit_card_live',
-      notification_date: 'Sep 2026',
-      last_date_apply: 'Closed',
-      admit_card_window: 'City Slip: 27 Nov 2026 · Admit Card: 10 Dec 2026',
-      admit_card_iso: '2026-12-10',
-      exam_date_label: '12–13 Dec 2026',
-      exam_date_iso: '2026-12-12',
-      exam_end_iso: '2026-12-13',
-      portal_url: 'https://ctet.nic.in',
-      guide_url: '/mock-tests/'
-    },
-    {
-      id: 'nta-ugc-net-dec-2026',
-      slug: 'nta-ugc-net-december-2026',
-      title_en: 'NTA UGC NET December 2026',
-      title_or: 'NTA UGC NET ଡିସେମ୍ବର ୨୦୨୬',
-      board: 'central',
-      board_label: 'Central (NTA)',
-      month_bucket: '2026-12',
-      stage: 'admit_card_live',
-      notification_date: 'Oct 2026',
-      last_date_apply: 'City Correction: 29 Nov 2026',
-      admit_card_window: 'City Slip: 25 Nov 2026 · Admit Card: 10 Dec 2026',
-      admit_card_iso: '2026-12-10',
-      exam_date_label: '14–21 Dec 2026',
-      exam_date_iso: '2026-12-14',
-      exam_end_iso: '2026-12-21',
-      portal_url: 'https://ugcnet.nta.nic.in',
-      guide_url: '/guides/ugc-net-december-2026-schedule-nta-guidelines'
-    },
-    {
-      id: 'odisha-police-si-oprb-2026',
-      slug: 'odisha-police-si-cpse-oprb-2026',
-      title_en: 'Odisha Police SI (CPSE / OPRB Written Exam 2026)',
-      title_or: 'ଓଡ଼ିଶା ପୋଲିସ୍ SI (CPSE / OPRB ଲିଖିତ ପରୀକ୍ଷା ୨୦୨୬)',
-      board: 'oprb',
-      board_label: 'OPRB / Police',
-      month_bucket: '2026-12',
-      stage: 'upcoming_exam',
-      notification_date: '2026 Cycle',
-      last_date_apply: 'Closed',
-      admit_card_window: 'Mid-December 2026',
-      admit_card_iso: '2026-12-15',
-      exam_date_label: '26–27 Dec 2026 (OMR Paper I, II & III)',
-      exam_date_iso: '2026-12-26',
-      exam_end_iso: '2026-12-27',
-      portal_url: 'https://oussc.odisha.gov.in',
-      guide_url: '/study-library/odisha-police-oprb/'
-    },
-    {
-      id: 'ossc-chsl-specialist-2026',
-      slug: 'ossc-chsl-10-plus-2-specialist-4273-2026',
-      title_en: 'OSSC Combined Higher Secondary (10+2) Specialist Posts 2026 (Advt. 4273/OSSC)',
-      title_or: 'OSSC ମିଳିତ ଉଚ୍ଚ ମାଧ୍ୟମିକ (୧୦+୨) ସ୍ପେଶାଲିଷ୍ଟ ପଦବୀ ୨୦୨୬ (ବିଜ୍ଞପ୍ତି 4273)',
-      board: 'ossc',
-      board_label: 'OSSC',
-      month_bucket: '2026-11',
-      stage: 'application_open',
-      notification_date: '19 Nov 2026',
-      last_date_apply: 'Dec 2026 Window',
-      admit_card_window: 'Jan 2027 (Expected)',
-      admit_card_iso: '2027-01-10',
-      exam_date_label: 'Dec 2026 – Jan 2027 Window',
-      exam_date_iso: '2027-01-20',
-      exam_end_iso: '2027-01-20',
-      portal_url: 'https://www.ossc.gov.in',
-      guide_url: '/jobs/'
-    },
-    {
-      id: 'ossc-cglre-specialist-2025',
-      slug: 'ossc-cglre-specialist-2025-prelims-dv',
-      title_en: 'OSSC CGLRE Specialist 2025 Prelims & Document Verification',
-      title_or: 'OSSC CGLRE ସ୍ପେଶାଲିଷ୍ଟ ୨୦୨୫ ପ୍ରିଲିମ୍ସ ଓ ଡକ୍ୟୁମେଣ୍ଟ ଯାଞ୍ଚ',
-      board: 'ossc',
-      board_label: 'OSSC',
-      month_bucket: '2026-11',
-      stage: 'admit_card_live',
-      notification_date: '2025 Cycle',
-      last_date_apply: 'Completed',
-      admit_card_window: 'Admission Letter Live: 20 Nov 2026',
-      admit_card_iso: '2026-11-20',
-      exam_date_label: 'Nov – Dec 2026 DV & Prelims',
-      exam_date_iso: '2026-12-05',
-      exam_end_iso: '2026-12-05',
-      portal_url: 'https://www.ossc.gov.in',
-      guide_url: '/jobs/'
-    },
-    {
-      id: 'opsc-ocs-group-a-2026-27',
-      slug: 'opsc-odisha-civil-services-ocs-cycle',
-      title_en: 'OPSC Odisha Civil Services (OCS) & Group-A Recruitment Cycle',
-      title_or: 'OPSC ଓଡ଼ିଶା ସିଭିଲ୍ ସର୍ଭିସେସ୍ (OCS) ଓ ଗ୍ରୁପ୍-A ନିଯୁକ୍ତି',
-      board: 'opsc',
-      board_label: 'OPSC',
-      month_bucket: '2027-01',
-      stage: 'result_dv',
-      notification_date: 'Mains Done: 07 Nov 2026',
-      last_date_apply: 'Next Cycle Expected Q1 2027',
-      admit_card_window: 'Interview Call Letters: Jan 2027',
-      admit_card_iso: '2027-01-15',
-      exam_date_label: 'Jan – Feb 2027 (Interview / Next Cycle)',
-      exam_date_iso: '2027-01-25',
-      exam_end_iso: '2027-02-15',
-      portal_url: 'https://www.opsc.gov.in',
-      guide_url: '/study-library/opsc-oas/'
-    },
-    {
-      id: 'osssc-combined-ri-ari-amin-2027',
-      slug: 'osssc-combined-ri-ari-amin-sfs-icds-2027',
-      title_en: 'OSSSC Combined District Cadre (RI / ARI / Amin / SFS / ICDS Supervisor)',
-      title_or: 'OSSSC ମିଳିତ ଜିଲ୍ଲା କ୍ୟାଡର୍ (RI / ARI / ଅମିନ / SFS / ICDS)',
-      board: 'osssc',
-      board_label: 'OSSSC',
-      month_bucket: '2027-02-03',
-      stage: 'upcoming_exam',
-      notification_date: 'Active Cycle',
-      last_date_apply: 'Portal Schedule',
-      admit_card_window: '10 Days Prior to Exam',
-      admit_card_iso: '2027-02-05',
-      exam_date_label: 'Jan – Feb 2027 (Exam / Skill Test)',
-      exam_date_iso: '2027-02-15',
-      exam_end_iso: '2027-02-25',
-      portal_url: 'https://www.osssc.gov.in',
-      guide_url: '/study-library/osssc-ri-ari-amin/'
-    }
-  ];
+  // Live schedule items are hydrated strictly from Cloudflare D1 (zero hardcoded synthetic dates).
 
   function resolveMonthBucket(dateIso) {
     var s = String(dateIso || '').trim();
@@ -205,7 +71,7 @@
   }
 
   function mergeD1Items(curated, d1Items) {
-    var base = Array.isArray(curated) ? curated.slice() : CURATED_SCHEDULE.slice();
+    var base = Array.isArray(curated) ? curated.slice() : [];
     var seen = {};
     base.forEach(function (x) {
       seen[String(x.slug || x.id).toLowerCase()] = true;
@@ -215,16 +81,17 @@
     var list = Array.isArray(d1Items) ? d1Items : [];
     for (var i = 0; i < list.length; i += 1) {
       var it = list[i];
-      if (!it || !it.title) continue;
+      var ttl = String((it && (it.title || it.title_en)) || '').trim();
+      if (!it || !ttl) continue;
+      if (it.type && ['job', 'guide', 'current_affairs'].indexOf(it.type) === -1) continue;
       var sl = String(it.slug || it.id || '').toLowerCase();
-      var ttl = String(it.title || '').trim();
       if (!sl || seen[sl] || seen[ttl.toLowerCase()]) continue;
-      var isExamRelevant = /exam|admit|ctet|ugc|net|opsc|ossc|osssc|oprb|otet|osstet|recruitment|walk-in|result/i.test(ttl + ' ' + (it.category || ''));
+      var isExamRelevant = /exam|admit|ctet|ugc|net|opsc|ossc|osssc|oprb|otet|osstet|oavs|itep|teacher|recruitment|walk-in|result/i.test(ttl + ' ' + (it.category || ''));
       if (!isExamRelevant) continue;
       seen[sl] = true;
       seen[ttl.toLowerCase()] = true;
       var bInfo = inferBoardFromText(ttl + ' ' + (it.org || ''));
-      var refDate = String(it.deadline_iso || it.published_at || '2026-12-15').slice(0, 10);
+      var refDate = String(it.deadline_iso || it.updated_at || it.published_at || '').slice(0, 10);
       base.push({
         id: 'd1-' + sl,
         slug: sl,
@@ -234,11 +101,11 @@
         board_label: bInfo.label,
         month_bucket: resolveMonthBucket(refDate),
         stage: inferStageFromText(ttl),
-        notification_date: String(it.published_at || 'Live D1').slice(0, 10),
+        notification_date: String(it.published_at || it.updated_at || 'Live D1').slice(0, 10),
         last_date_apply: it.deadline_iso || 'See Notice',
-        admit_card_window: 'As per Portal Schedule',
+        admit_card_window: 'See Official Notice',
         admit_card_iso: '',
-        exam_date_label: it.deadline_iso ? ('Key Date: ' + it.deadline_iso) : 'Date Awaited',
+        exam_date_label: it.deadline_iso ? ('Key Date: ' + it.deadline_iso) : 'See Official Notice',
         exam_date_iso: it.deadline_iso || '',
         exam_end_iso: it.deadline_iso || '',
         portal_url: String(it.url || '/exams/'),
@@ -249,7 +116,7 @@
   }
 
   function filterSchedule(items, filters) {
-    var list = Array.isArray(items) ? items : CURATED_SCHEDULE;
+    var list = Array.isArray(items) ? items : [];
     var f = filters || {};
     var month = f.month || 'all';
     var board = f.board || 'all';
@@ -368,7 +235,8 @@
     if (!doc || !container) return null;
     var state = Object.assign({
       lang: detectLang(),
-      schedule: CURATED_SCHEDULE.slice()
+      schedule: [],
+      loaded: false
     }, loadPrefs());
 
     function persistAndRender() {
@@ -381,11 +249,14 @@
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (payload) {
           var items = payload && Array.isArray(payload.items) ? payload.items : [];
-          if (!items.length) return;
-          state.schedule = mergeD1Items(CURATED_SCHEDULE, items);
+          state.loaded = true;
+          state.schedule = mergeD1Items([], items);
           render();
         })
-        .catch(function () {});
+        .catch(function () {
+          state.loaded = true;
+          render();
+        });
     }
 
     function isAlertSaved(slug) {
@@ -512,8 +383,8 @@
       var grid = el('div', 'cso-ect-grid');
       if (!filtered.length) {
         grid.appendChild(el('div', 'cso-ect-empty', isOr
-          ? 'ଏହି ଫିଲ୍ଟର୍ ପାଇଁ କୌଣସି ପରୀକ୍ଷା ସୂଚୀ ମିଳିଲା ନାହିଁ।'
-          : 'No scheduled exams match this filter combination — click Reset Filters to view all upcoming milestones.'));
+          ? (state.schedule.length ? 'ଏହି ଫିଲ୍ଟର୍ ପାଇଁ କୌଣସି ପରୀକ୍ଷା ସୂଚୀ ମିଳିଲା ନାହିଁ।' : 'ବର୍ତ୍ତମାନ କୌଣସି ସକ୍ରିୟ ପରୀକ୍ଷା ସୂଚୀ ପ୍ରକାଶିତ ହୋଇନାହିଁ। ନୂତନ ବିଜ୍ଞପ୍ତି ପ୍ରକାଶିତ ହେଲେ ଏଠାରେ ଦେଖାଯିବ।')
+          : (state.schedule.length ? 'No scheduled exams match this filter combination — click Reset Filters to view live milestones.' : 'No active exam schedules published yet. Verified exam & admit card notices will appear here automatically once published.')));
       } else {
         filtered.forEach(function (ex) {
           var card = el('article', 'cso-ect-item');
@@ -607,12 +478,11 @@
   }
 
   return {
-    version: 'v413',
+    version: 'v464',
     PREFS_KEY: PREFS_KEY,
     MONTH_FILTERS: MONTH_FILTERS,
     BOARDS: BOARDS,
     STAGES: STAGES,
-    CURATED_SCHEDULE: CURATED_SCHEDULE,
     resolveMonthBucket: resolveMonthBucket,
     mergeD1Items: mergeD1Items,
     filterSchedule: filterSchedule,

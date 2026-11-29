@@ -113,8 +113,8 @@ const FLAGSHIP_ODISHA_WELFARE_SCHEMES = [
   {
     id: 'sch-odisha-subhadra-yojana',
     slug: 'subhadra-yojana-odisha-women-dbt',
-    category_l1_id: 'stax_l1_odisha',
-    category_l2_id: 'stax_l2_odisha_women',
+    category_l1_id: 'stax_l1_women_child_social',
+    category_l2_id: 'stax_l2_women_empowerment_shgs',
     gov_badge: 'Govt. of Odisha Flagship',
     title_en: 'SUBHADRA Yojana — ₹50,000 Direct Benefit Transfer for Odisha Women',
     title_or: 'ସୁଭଦ୍ରା ଯୋଜନା — ଓଡ଼ିଶା ମହିଳାଙ୍କ ପାଇଁ ₹୫୦,୦୦୦ ସହାୟତା',
@@ -140,8 +140,8 @@ const FLAGSHIP_ODISHA_WELFARE_SCHEMES = [
   {
     id: 'sch-odisha-cm-kisan',
     slug: 'cm-kisan-odisha-farmer-assistance',
-    category_l1_id: 'stax_l1_odisha',
-    category_l2_id: 'stax_l2_odisha_agri',
+    category_l1_id: 'stax_l1_agriculture_farmers',
+    category_l2_id: 'stax_l2_income_support_crop_insurance',
     gov_badge: 'Govt. of Odisha Agriculture',
     title_en: 'CM-KISAN Odisha — Kharif & Rabi Cultivation Assistance + Krushi Vidya Nidhi',
     title_or: 'ସିଏମ୍-କିଷାନ୍ ଯୋଜନା — ଚାଷୀ ଓ ଭୂମିହୀନ କୃଷି ପରିବାର ସହାୟତା',
@@ -164,8 +164,8 @@ const FLAGSHIP_ODISHA_WELFARE_SCHEMES = [
   {
     id: 'sch-odisha-gjay-ayushman',
     slug: 'gopabandhu-jana-arogya-yojana-odisha-health',
-    category_l1_id: 'stax_l1_odisha',
-    category_l2_id: 'stax_l2_odisha_edu',
+    category_l1_id: 'stax_l1_health_msme_livelihoods',
+    category_l2_id: 'stax_l2_cashless_health_insurance',
     gov_badge: 'Universal Health Assurance',
     title_en: 'Gopabandhu Jana Arogya Yojana (GJAY) & Ayushman Bharat Cashless Health Cover',
     title_or: 'ଗୋପବନ୍ଧୁ ଜନ ଆରୋଗ୍ୟ ଯୋଜନା — କ୍ୟାସଲେସ୍ ଚିକିତ୍ସା ବୀମା',
@@ -188,8 +188,8 @@ const FLAGSHIP_ODISHA_WELFARE_SCHEMES = [
   {
     id: 'sch-odisha-mbpy-pension',
     slug: 'madhu-babu-pension-yojana-ssepd-odisha',
-    category_l1_id: 'stax_l1_odisha',
-    category_l2_id: 'stax_l2_odisha_edu',
+    category_l1_id: 'stax_l1_odisha_welfare',
+    category_l2_id: 'stax_l2_financial_assistance_pensions',
     gov_badge: 'Social Security Pension',
     title_en: 'Madhu Babu Pension Yojana (MBPY) — Enhanced Monthly Social Security Pension',
     title_or: 'ମଧୁବାବୁ ପେନସନ୍ ଯୋଜନା (MBPY) — ମାସିକ ସାମାଜିକ ସୁରକ୍ଷା ଭତ୍ତା',
@@ -635,8 +635,16 @@ function buildSchemeArticlesToSync() {
   const fromScholarships = FLAGSHIP_SCHOLARSHIPS.map((s) => ({
     id: `sch_portal_${s.id.replace(/[^a-z0-9]+/gi, '_')}`,
     slug: `scholarship-${s.id}`,
-    category_l1_id: s.portal_source === 'odisha' ? 'stax_l1_odisha' : 'stax_l1_central',
-    category_l2_id: s.portal_source === 'odisha' ? 'stax_l2_odisha_edu' : '',
+    category_l1_id: s.portal_source === 'odisha'
+      ? (s.id === 'nirman-shramik-education' ? 'stax_l1_health_msme_livelihoods' : 'stax_l1_education_scholarships')
+      : 'stax_l1_central_welfare',
+    category_l2_id: s.portal_source === 'odisha'
+      ? (s.id === 'nirman-shramik-education'
+        ? 'stax_l2_labour_construction_workers'
+        : (s.id === 'sudakshya-girls-stipend'
+          ? 'stax_l2_skill_training_laptops'
+          : (/pre-matric|post-matric/.test(s.id) ? 'stax_l2_pre_matric_post_matric' : 'stax_l2_higher_education_merit_aid')))
+      : 'stax_l2_direct_benefit_transfer_dbt',
     gov_badge: s.portal_source === 'odisha' ? 'Odisha State Scholarship Portal' : 'National Scholarship Portal (NSP)',
     title_en: s.title_en,
     title_or: s.title_or || '',
@@ -700,15 +708,16 @@ export async function syncWebsiteContentToD1(db, options = {}) {
 
   const nowIso = new Date().toISOString();
 
-  // 1. Seed starter taxonomy nodes idempotently so Admin Studio dropdowns have full L1/L2 context
+  // 1. Ensure active 0019 scheme taxonomy nodes exist idempotently (never re-insert retired 0139 nodes)
   await db.prepare(`
     INSERT OR IGNORE INTO scheme_taxonomy_nodes (id, level, parent_id, slug, title_en, title_or, icon, sort_order, is_published)
     VALUES
-      ('stax_l1_odisha', 1, NULL, 'odisha-state-government', 'Odisha State Government', 'ଓଡ଼ିଶା ରାଜ୍ୟ ସରକାର', '🏛️', 10, 1),
-      ('stax_l1_central', 1, NULL, 'central-government-goi', 'Central Government (GoI)', 'କେନ୍ଦ୍ର ସରକାର (ଭାରତ)', '🇮🇳', 20, 1),
-      ('stax_l2_odisha_edu', 2, 'stax_l1_odisha', 'education-scholarships', 'Education & Scholarships', 'ଶିକ୍ଷା ଓ ଛାତ୍ରବୃତ୍ତି', '🎓', 10, 1),
-      ('stax_l2_odisha_agri', 2, 'stax_l1_odisha', 'agriculture-farmers', 'Agriculture & Farmers', 'କୃଷି ଓ କୃଷକ କଲ୍ୟାଣ', '🌾', 20, 1),
-      ('stax_l2_odisha_women', 2, 'stax_l1_odisha', 'women-child-empowerment', 'Women & Child Empowerment', 'ମହିଳା ଓ ଶିଶୁ ସଶକ୍ତିକରଣ', '👩', 30, 1)
+      ('stax_l1_odisha_welfare', 1, NULL, 'odisha-state-welfare', 'Odisha State Welfare', 'ଓଡ଼ିଶା ରାଜ୍ୟ କଲ୍ୟାଣ', '🏛️', 10, 1),
+      ('stax_l1_central_welfare', 1, NULL, 'central-welfare', 'Central Welfare Schemes', 'କେନ୍ଦ୍ରୀୟ କଲ୍ୟାଣ ଯୋଜନା', '🇮🇳', 20, 1),
+      ('stax_l1_agriculture_farmers', 1, NULL, 'agriculture-farmers', 'Agriculture & Farmers', 'କୃଷି ଓ କୃଷକ', '🌾', 30, 1),
+      ('stax_l1_education_scholarships', 1, NULL, 'education-scholarships', 'Education & Scholarships', 'ଶିକ୍ଷା ଓ ଛାତ୍ରବୃତ୍ତି', '🎓', 40, 1),
+      ('stax_l1_women_child_social', 1, NULL, 'women-child-social', 'Women, Child & Social Security', 'ମହିଳା, ଶିଶୁ ଓ ସାମାଜିକ ସୁରକ୍ଷା', '👩', 50, 1),
+      ('stax_l1_health_msme_livelihoods', 1, NULL, 'health-msme-livelihoods', 'Health, MSME & Livelihoods', 'ସ୍ୱାସ୍ଥ୍ୟ, MSME ଓ ଜୀବିକା', '🏥', 60, 1)
   `).run().catch(() => {});
 
   await db.prepare(`
@@ -931,7 +940,7 @@ export async function syncWebsiteContentToD1(db, options = {}) {
       `).bind(
         sc.id,
         sc.slug,
-        sc.category_l1_id || 'stax_l1_odisha',
+        sc.category_l1_id || 'stax_l1_odisha_welfare',
         sc.category_l2_id || '',
         sc.gov_badge || 'Official Scheme',
         sc.title_en,

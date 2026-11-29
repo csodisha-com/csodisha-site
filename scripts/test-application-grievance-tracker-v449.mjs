@@ -40,9 +40,8 @@ assert.equal(api.LEDGER_KEY, 'cso_personal_applications_ledger_v1');
 assert.deepEqual(Array.from(api.BOARDS), ['OPSC', 'OSSC', 'OSSSC', 'OPRB', 'OAVS', 'SSB Odisha', 'RRB / SSC']);
 assert.deepEqual(Array.from(api.STAGES), ['Applied & Fee Paid', 'Admit Card Downloaded', 'Written / CBT Appeared', 'Answer Key Challenged', 'Document Verification (DV)', 'Final Selected']);
 
-// Ledger state transitions
-assert.equal(api.loadLedger().length, 2, 'Preloaded sample entries when ledger empty');
-assert.ok(api.loadLedger().every((e) => e.sample));
+// Ledger state transitions (v464: starts cleanly at 0 applications — zero sample pre-fill)
+assert.equal(api.loadLedger().length, 0, 'Empty ledger starts cleanly at 0 (zero sample pre-fill)');
 let ledger = [];
 ledger = api.upsertApplicationEntry(ledger, { title: 'OPSC OAS 2027', board: 'OPSC', appNo: 'A-1', rollNo: 'R-1', examDate: '2027-02-10', stage: 'Applied & Fee Paid', notes: 'n' });
 assert.equal(ledger.length, 1); assert.ok(ledger[0].id, 'id assigned');
@@ -109,6 +108,9 @@ const ics = win2.CSOCalendarExport.buildIcsString([{ uid: 'cso-app-x', date: '20
 assert.ok(ics.includes('BEGIN:VEVENT') && ics.includes('20270210'), 'ISO exam date produces valid ICS event');
 vm.runInNewContext(src, sb2, { filename: jsPath });
 const root = dom.doc.createElement('section');
+store.cso_personal_applications_ledger_v1 = JSON.stringify([
+  { id: 'app-1', title: 'MMU Bhawanipatna ITEP', board: 'Odisha Govt', appNo: 'A-1', rollNo: '', examDate: '2026-12-10', stage: 'Applied & Fee Paid', notes: '' }
+]);
 win2.CSOApplicationGrievanceTracker.mount(root);
 let labels = dom.all(root).map((n) => n.textContent);
 for (const l of ['➕ Add Application Record', '📥 Export Ledger JSON', '📋 Copy Application Summary', '🖨️ Print Personal Application Log', '📅 Export Exam Date (.ics)', '✍️ Generate Letter']) assert.ok(labels.includes(l), 'Button: ' + l);
@@ -116,8 +118,6 @@ assert.ok(labels.includes('Total Applied') && labels.includes('Upcoming Exams') 
 const icsBtn = dom.all(root).find((n) => n.textContent === '📅 Export Exam Date (.ics)' && !n.disabled);
 icsBtn.click();
 assert.ok(downloads.length >= 1, 'ICS download triggered through CSOCalendarExport');
-dom.all(root).find((n) => n.textContent === '🧹 Clear Sample Entries').click();
-assert.equal(JSON.parse(store.cso_personal_applications_ledger_v1).length, 0, 'Sample entries cleared and ledger persisted');
 dom.all(root).find((n) => n.textContent === '✍️ Generate Letter').click();
 assert.ok(dom.all(root).some((n) => n.className === 'cso-agt-letter' && n.textContent.includes('Subject:')), 'Letter rendered');
 
@@ -125,9 +125,9 @@ assert.ok(dom.all(root).some((n) => n.className === 'cso-agt-letter' && n.textCo
 for (const p of ['jobs/index.html', 'functions/_lib/informative-guides.js']) {
   const txt = fs.readFileSync(p, 'utf8');
   assert.ok(txt.includes('id="cso-application-grievance-root"'), p + ' mounts root');
-  assert.ok(txt.includes('/assets/js/application-status-grievance-tracker.js?v=20261129v463'), p + ' loads script v449');
+  assert.ok(txt.includes('/assets/js/application-status-grievance-tracker.js?v=20261129v464'), p + ' loads script v449');
 }
-assert.ok(fs.readFileSync('sw.js', 'utf8').includes("'/assets/js/application-status-grievance-tracker.js?v=20261129v463'"));
+assert.ok(fs.readFileSync('sw.js', 'utf8').includes("'/assets/js/application-status-grievance-tracker.js?v=20261129v464'"));
 const css = fs.readFileSync('assets/style.css', 'utf8');
 for (const sel of ['.cso-agt-card', '.cso-agt-row', '.cso-agt-letter', '.cso-agt-table']) assert.ok(css.includes(sel), 'CSS defines ' + sel);
 const agtRules = (css.slice(css.indexOf('.cso-smt-root')).match(/[^{}]*\.cso-agt-[^{]*\{[^}]*\}/g)) || [];

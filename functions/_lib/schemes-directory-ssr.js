@@ -324,8 +324,8 @@ function renderItemReaderPage(resolved) {
       <div class="cso-ssr-facts">
         <div class="cso-ssr-fact"><div class="cso-ssr-fact-k">Sponsor Level</div><div class="cso-ssr-fact-v">${escHtml(item.sponsor_level || 'Odisha State')}</div></div>
         <div class="cso-ssr-fact"><div class="cso-ssr-fact-k">Nodal Department</div><div class="cso-ssr-fact-v">${escHtml(item.department_name || 'Govt of Odisha')}</div></div>
-        <div class="cso-ssr-fact"><div class="cso-ssr-fact-k">Beneficiary Group</div><div class="cso-ssr-fact-v">${escHtml(item.beneficiary_group || 'Eligible Citizens')}</div></div>
-        <div class="cso-ssr-fact"><div class="cso-ssr-fact-k">Benefit / Assistance</div><div class="cso-ssr-fact-v">${escHtml(item.benefit_amount || 'As per scheme norms')}</div></div>
+        ${item.beneficiary_group ? `<div class="cso-ssr-fact"><div class="cso-ssr-fact-k">Beneficiary Group</div><div class="cso-ssr-fact-v">${escHtml(item.beneficiary_group)}</div></div>` : ''}
+        ${item.benefit_amount ? `<div class="cso-ssr-fact"><div class="cso-ssr-fact-k">Benefit / Assistance</div><div class="cso-ssr-fact-v">${escHtml(item.benefit_amount)}</div></div>` : ''}
         <div class="cso-ssr-fact"><div class="cso-ssr-fact-k">Income / Eligibility Limit</div><div class="cso-ssr-fact-v">${escHtml(item.income_limit || 'See official guidelines')}</div></div>
         <div class="cso-ssr-fact"><div class="cso-ssr-fact-k">Application Mode &amp; Deadline</div><div class="cso-ssr-fact-v">${escHtml(item.application_mode || 'Online Portal')}${item.application_deadline ? ` · ${escHtml(item.application_deadline)}` : ''}</div></div>
       </div>

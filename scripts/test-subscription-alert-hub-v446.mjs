@@ -29,14 +29,19 @@ assert.equal(cfg.rssUrl, 'https://csodisha.com/feed.xml?category=jobs&district=K
 assert.equal(cfg.jsonFeedUrl, 'https://csodisha.com/feed.json?category=jobs&district=Khordha&lang=or&limit=10');
 assert.equal(cfg.hubUrl, 'https://csodisha.com/jobs/?district=Khordha');
 
-const rssXml = api.formatRssPreview(api.FALLBACK_ITEMS, cfg);
+assert.equal(api.FALLBACK_ITEMS, undefined, 'v464: zero hardcoded synthetic FALLBACK_ITEMS');
+const FIXTURE_ITEMS = [
+  { id: 'j1', category: 'jobs', district: 'Khordha', titleEn: 'MMU Bhawanipatna ITEP', titleOr: 'MMU ITEP', url: 'https://csodisha.com/jobs/', deadline: '2026-12-10', summary: '31 teaching posts' },
+  { id: 'j2', category: 'jobs', district: 'Cuttack', titleEn: 'Shailabala College ITEP', titleOr: 'ଶୈଳବାଳା ITEP', url: 'https://csodisha.com/jobs/', deadline: '2026-12-01', summary: '10 guest faculty posts' }
+];
+const rssXml = api.formatRssPreview(FIXTURE_ITEMS, cfg);
 assert.ok(rssXml.includes('<rss version="2.0">') && rssXml.includes('<item>'), 'Valid RSS 2.0 XML preview');
 
-const jsonFeed = JSON.parse(api.formatJsonFeedPreview(api.FALLBACK_ITEMS, cfg));
+const jsonFeed = JSON.parse(api.formatJsonFeedPreview(FIXTURE_ITEMS, cfg));
 assert.equal(jsonFeed.version, 'https://jsonfeed.org/version/1.1');
-assert.ok(Array.isArray(jsonFeed.items) && jsonFeed.items.length >= 5);
+assert.ok(Array.isArray(jsonFeed.items) && jsonFeed.items.length === 2);
 
-const ics = api.buildBatchIcsCalendar(api.FALLBACK_ITEMS);
+const ics = api.buildBatchIcsCalendar(FIXTURE_ITEMS);
 assert.ok(ics.startsWith('BEGIN:VCALENDAR'), 'ICS starts with BEGIN:VCALENDAR');
 assert.ok(ics.includes('BEGIN:VEVENT') && ics.includes('BEGIN:VALARM') && ics.includes('TRIGGER:-PT24H'), 'ICS contains VEVENT & 24h VALARM');
 assert.ok(ics.trim().endsWith('END:VCALENDAR'), 'ICS ends with END:VCALENDAR');
@@ -45,7 +50,7 @@ assert.ok(ics.trim().endsWith('END:VCALENDAR'), 'ICS ends with END:VCALENDAR');
 for (const htmlPath of ['updates/index.html', 'tools/index.html']) {
   const html = fs.readFileSync(htmlPath, 'utf8');
   assert.ok(html.includes('id="cso-subscription-alert-hub-root"'), `${htmlPath} mounts #cso-subscription-alert-hub-root`);
-  assert.ok(html.includes('/assets/js/subscription-alert-hub.js?v=20261129v463'), `${htmlPath} loads subscription-alert-hub.js v446`);
+  assert.ok(html.includes('/assets/js/subscription-alert-hub.js?v=20261129v464'), `${htmlPath} loads subscription-alert-hub.js v446`);
 }
 
 const qj = fs.readFileSync('assets/js/tools-quick-jump-directory.js', 'utf8');
@@ -55,9 +60,9 @@ assert.ok(qj.includes("id: 'subscription-alert-hub'") && qj.includes("targetId: 
 const css = fs.readFileSync('assets/style.css', 'utf8');
 assert.ok(css.includes('.cso-sah-root') && css.includes('.cso-sah-preview'), 'CSS defines .cso-sah-* styles');
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert.ok(sw.includes("const CACHE_NAME = 'cso-candidate-cache-v463';"), 'sw.js CACHE_NAME is cso-candidate-cache-v463');
-assert.ok(sw.includes("'/assets/js/subscription-alert-hub.js?v=20261129v463'"), 'sw.js precaches subscription-alert-hub.js');
+assert.ok(sw.includes("const CACHE_NAME = 'cso-candidate-cache-v464';"), 'sw.js CACHE_NAME is cso-candidate-cache-v464');
+assert.ok(sw.includes("'/assets/js/subscription-alert-hub.js?v=20261129v464'"), 'sw.js precaches subscription-alert-hub.js');
 const ops = fs.readFileSync('functions/_lib/ops-sentinel.js', 'utf8');
-assert.ok(ops.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v463'"), 'ops-sentinel.js synced to v446');
+assert.ok(ops.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v464'"), 'ops-sentinel.js synced to v446');
 
 console.log('PASS: v446 Multi-Channel RSS/JSON/ICS Subscription & Alert Hub suite verified.');

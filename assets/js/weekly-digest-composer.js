@@ -21,80 +21,7 @@
   var ROOT_ID = 'cso-weekly-digest-composer-root';
   var PREFS_KEY = 'cso_weekly_digest_prefs_v1';
 
-  var FALLBACK_ITEMS = [
-    {
-      id: 'opsc-oas-closing',
-      bucket: 'urgent',
-      org: 'OPSC',
-      titleEn: 'OPSC Odisha Civil Services (OAS / OFS) Online Application Closing Soon',
-      titleOr: 'OPSC ଓଡ଼ିଶା ସିଭିଲ୍ ସର୍ଭିସେସ୍ (OAS / OFS) ଆବେଦନ ଶେଷ ତାରିଖ ନିକଟ',
-      deadline: '2026-12-03',
-      url: 'https://csodisha.com/jobs/'
-    },
-    {
-      id: 'ossp-scholarship-closing',
-      bucket: 'urgent',
-      org: 'OSSP',
-      titleEn: 'Odisha State Scholarship Portal (Post-Matric / GSSY / e-Medhabruti) Window',
-      titleOr: 'ଓଡ଼ିଶା ରାଜ୍ୟ ଛାତ୍ରବୃତ୍ତି ପୋର୍ଟାଲ୍ (ପୋଷ୍ଟ-ମ୍ୟାଟ୍ରିକ୍ / GSSY) ଶେଷ ତାରିଖ',
-      deadline: '2026-12-04',
-      url: 'https://csodisha.com/schemes/#cso-scholarship-aid-finder-root'
-    },
-    {
-      id: 'ossc-cglre-new',
-      bucket: 'new-jobs',
-      org: 'OSSC',
-      titleEn: 'OSSC Combined Graduate Level (CGLRE) Recruitment Notification (₹0 Fee)',
-      titleOr: 'OSSC ସମ୍ମିଳିତ ସ୍ନାତକ ସ୍ତରୀୟ (CGLRE) ନିଯୁକ୍ତି ବିଜ୍ଞପ୍ତି (₹0 ଫି)',
-      deadline: '2026-12-24',
-      url: 'https://csodisha.com/jobs/'
-    },
-    {
-      id: 'osssc-district-new',
-      bucket: 'new-jobs',
-      org: 'OSSSC',
-      titleEn: 'OSSSC Combined District Cadre (RI / ARI / Amin / SFS) Recruitment',
-      titleOr: 'OSSSC ଜିଲ୍ଲା କ୍ୟାଡର୍ (RI / ARI / ଅମିନ / SFS) ନିଯୁକ୍ତି',
-      deadline: '2026-12-28',
-      url: 'https://csodisha.com/jobs/'
-    },
-    {
-      id: 'oavs-admit-card',
-      bucket: 'exams-admit',
-      org: 'OAVS',
-      titleEn: 'OAVS TGT / PGT / Principal CBT Exam City & Admit Card Schedule',
-      titleOr: 'OAVS TGT / PGT / ପ୍ରିନ୍ସିପାଲ୍ CBT ପରୀକ୍ଷା ଓ ଆଡମିଟ୍ କାର୍ଡ ସୂଚୀ',
-      deadline: '2026-12-12',
-      url: 'https://csodisha.com/exams/'
-    },
-    {
-      id: 'oprb-si-exam',
-      bucket: 'exams-admit',
-      org: 'OPRB',
-      titleEn: 'Odisha Police SI (CPSE) Written Exam & PET/PST Logistics Notice',
-      titleOr: 'ଓଡ଼ିଶା ପୋଲିସ୍ SI (CPSE) ଲିଖିତ ପରୀକ୍ଷା ଓ PET/PST ସୂଚନା',
-      deadline: '2026-12-16',
-      url: 'https://csodisha.com/exams/'
-    },
-    {
-      id: 'ossc-key-result',
-      bucket: 'results-keys',
-      org: 'OSSC',
-      titleEn: 'OSSC Prelims Provisional Answer Key & Cut-Off Estimator Live',
-      titleOr: 'OSSC ପ୍ରିଲିମ୍ସ ପ୍ରୋଭିଜନାଲ୍ ଆନ୍ସର୍ କି ଓ କଟ୍-ଅଫ୍ ପ୍ରକାଶିତ',
-      deadline: '2026-12-10',
-      url: 'https://csodisha.com/results/'
-    },
-    {
-      id: 'otet-result',
-      bucket: 'results-keys',
-      org: 'BSE Odisha',
-      titleEn: 'OTET / OSSTET Qualifying Scorecard & Certificate Download Guide',
-      titleOr: 'OTET / OSSTET ସ୍କୋରକାର୍ଡ ଓ ପ୍ରମାଣପତ୍ର ଡାଉନଲୋଡ୍ ଗାଇଡ୍',
-      deadline: '2026-12-14',
-      url: 'https://csodisha.com/results/'
-    }
-  ];
+  // Live digest items are hydrated strictly from Cloudflare D1 (zero synthetic fallback items).
 
   var SECTION_META = [
     { id: 'urgent', en: '🔥 Closing Within 7 Days (Urgent Deadlines)', or: '🔥 ୭ ଦିନ ମଧ୍ୟରେ ଶେଷ ହେଉଥିବା ଜରୁରୀ ତାରିଖ' },
@@ -132,7 +59,7 @@
 
   function composeWeeklyDigestBulletin(opts) {
     var o = opts || {};
-    var items = (Array.isArray(o.items) && o.items.length > 0) ? o.items : FALLBACK_ITEMS;
+    var items = Array.isArray(o.items) ? o.items : [];
     var language = (['en', 'or', 'bilingual'].indexOf(String(o.language || 'bilingual').toLowerCase()) !== -1)
       ? String(o.language).toLowerCase()
       : 'bilingual';
@@ -175,6 +102,15 @@
       });
       lines.push('');
     });
+
+    if (sections.length === 0) {
+      lines.push(language === 'or'
+        ? 'ବର୍ତ୍ତମାନ କୌଣସି ସକ୍ରିୟ D1 ବିଜ୍ଞପ୍ତି ପ୍ରକାଶିତ ହୋଇନାହିଁ। ନୂତନ ବିଜ୍ଞପ୍ତି ପ୍ରକାଶିତ ହେଲେ ଏଠାରେ ସ୍ୱୟଂଚାଳିତ ଭାବେ ଯୋଗ ହେବ।'
+        : (language === 'bilingual'
+          ? 'No active D1 notices published in this window yet. | ବର୍ତ୍ତମାନ କୌଣସି ସକ୍ରିୟ D1 ବିଜ୍ଞପ୍ତି ପ୍ରକାଶିତ ହୋଇନାହିଁ।'
+          : 'No active D1 notices published in this window yet.'));
+      lines.push('');
+    }
 
     lines.push('🌐 Full Live Directory: https://csodisha.com/updates/ | Tools: https://csodisha.com/tools/');
 
@@ -255,30 +191,31 @@
       excludedIds: (saved.excludedIds && typeof saved.excludedIds === 'object') ? saved.excludedIds : {}
     };
 
-    var pool = FALLBACK_ITEMS.slice();
+    var pool = [];
     if (typeof win.fetch === 'function') {
       win.fetch('/api/public/search-index').then(function (r) {
         return r.ok ? r.json() : null;
       }).then(function (data) {
         var live = data && Array.isArray(data.items) ? data.items : [];
         var seen = {};
-        pool.forEach(function (x) { seen[x.id] = true; });
         var added = 0;
         live.forEach(function (it) {
-          if (added >= 4 || !it || !it.slug || seen['d1-' + it.slug]) return;
+          if (added >= 16 || !it || !it.slug) return;
+          if (it.type && ['job', 'guide', 'current_affairs'].indexOf(it.type) === -1) return;
+          if (seen['d1-' + it.slug]) return;
           seen['d1-' + it.slug] = true;
           pool.push({
             id: 'd1-' + it.slug,
             bucket: classifyItemBucket(it),
             org: it.org || 'CS Odisha',
-            titleEn: it.title || it.slug,
-            titleOr: it.title_or || it.title || it.slug,
-            deadline: it.deadline || '',
+            titleEn: it.title || it.title_en || it.slug,
+            titleOr: it.title_or || it.title || it.title_en || it.slug,
+            deadline: it.deadline || it.deadline_iso || '',
             url: it.url ? ('https://csodisha.com' + it.url) : 'https://csodisha.com/updates/'
           });
           added += 1;
         });
-        if (added > 0) render();
+        render();
       }).catch(function () {});
     }
 
@@ -458,7 +395,6 @@
     VERSION: VERSION,
     ROOT_ID: ROOT_ID,
     PREFS_KEY: PREFS_KEY,
-    FALLBACK_ITEMS: FALLBACK_ITEMS,
     SECTION_META: SECTION_META,
     classifyItemBucket: classifyItemBucket,
     composeWeeklyDigestBulletin: composeWeeklyDigestBulletin,

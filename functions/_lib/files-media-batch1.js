@@ -101,48 +101,8 @@ const STARTER_FOLDERS = [
   { id: 'mf-branding-images', parent_folder_id: null, slug: 'portal-images-banners', name_en: 'Portal Images & Banners', name_or: 'ପୋର୍ଟାଲ୍ ଛବି ଏବଂ ବ୍ୟାନର୍', folder_scope: 'branding_assets', icon_key: '🖼️', sort_order: 5, status: 'published' }
 ];
 
-const STARTER_FILES = [
-  {
-    id: 'mfile-odisha-gk-compendium',
-    slug: 'odisha-gk-history-compendium-pdf',
-    folder_id: 'mf-study-notes',
-    file_category: 'pdf',
-    storage_provider: 'r2_primary',
-    r2_key: '',
-    public_url: '/study-library/',
-    original_filename: 'odisha-gk-compendium-2026.pdf',
-    title_en: 'Odisha GK & History Complete Compendium (PDF)',
-    title_or: 'ଓଡ଼ିଶା ସାଧାରଣ ଜ୍ଞାନ ଏବଂ ଇତିହାସ PDF',
-    mime_type: 'application/pdf',
-    file_size_bytes: 2450000,
-    page_count: 64,
-    pdf_version: '1.7',
-    watermark_enabled: 1,
-    offline_ready: 1,
-    access_tier: 'public',
-    tags_json: JSON.stringify(['odisha-gk', 'notes', 'opsc']),
-    status: 'published'
-  },
-  {
-    id: 'mfile-portal-hero-banner',
-    slug: 'csodisha-portal-hero-banner-webp',
-    folder_id: 'mf-branding-images',
-    file_category: 'image',
-    storage_provider: 'r2_primary',
-    r2_key: '',
-    public_url: '/assets/og-banner.png',
-    original_filename: 'csodisha-hero-banner.webp',
-    title_en: 'Common Sense Odisha Portal Social Banner',
-    title_or: 'କମନ୍ ସେନ୍ସ ଓଡ଼ିଶା ପୋର୍ଟାଲ୍ ବ୍ୟାନର୍',
-    alt_or_caption_en: 'Common Sense Odisha Free Education & Jobs Portal',
-    alt_or_caption_or: 'କମନ୍ ସେନ୍ସ ଓଡ଼ିଶା ମାଗଣା ଶିକ୍ଷା ଓ ଚାକିରି ପୋର୍ଟାଲ୍',
-    mime_type: 'image/webp',
-    file_size_bytes: 142000,
-    access_tier: 'public',
-    tags_json: JSON.stringify(['branding', 'banner']),
-    status: 'published'
-  }
-];
+// Clean-slate v464: zero synthetic starter files auto-seeded into media_files.
+const STARTER_FILES = [];
 
 async function bridgeExistingEduMedia(db) {
   try {

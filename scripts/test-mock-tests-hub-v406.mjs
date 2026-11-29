@@ -21,7 +21,7 @@ sandbox.globalThis = sandbox;
 sandbox.window = sandbox;
 vm.runInNewContext(jsSrc, sandbox);
 const hub = sandbox.CSOMockTestsHub;
-assert.ok(hub && ['v406', 'v407'].includes(hub.version), 'CSOMockTestsHub v406+ loaded');
+assert.ok(hub && ['v406', 'v407', 'v464'].includes(hub.version), 'CSOMockTestsHub v406+ loaded');
 
 // 1. Verify all 3 sectional drills have exactly 25 valid MCQs each (75 total)
 assert.ok(hub.SECTIONAL_DRILLS.length >= 3, 'Must provide the 3 sectional drills (v407 adds a mixed grand mock)');
@@ -63,14 +63,14 @@ const scoreZero = hub.evaluateDrillAttempt(ogDrill.questions, mockAns, 0);
 assert.equal(scoreZero.penalty, 0);
 assert.equal(scoreZero.net_score, 16);
 
-// 3. Verify IST countdowns, mock-tests/index.html wiring & CSS tokens
-assert.ok(hub.EXAM_COUNTDOWNS.length >= 6);
+// 3. Verify IST countdowns (v464: live-D1 only, zero hardcoded EXAM_COUNTDOWNS), mock-tests/index.html wiring & CSS tokens
+assert.equal(hub.EXAM_COUNTDOWNS, undefined, 'v464: zero hardcoded synthetic EXAM_COUNTDOWNS');
 const daysToDec31 = hub.computeCountdownDays('2026-12-31', new Date('2026-11-27T06:30:00Z'));
 assert.equal(daysToDec31, 34);
 
 const html = fs.readFileSync('mock-tests/index.html', 'utf8');
 assert.ok(html.includes('id="cso-mock-tests-hub-root"'), 'mock-tests/index.html mounts #cso-mock-tests-hub-root');
-assert.ok(html.includes('/assets/js/mock-tests-hub.js?v=20261129v463'), 'mock-tests/index.html loads mock-tests-hub.js');
+assert.ok(html.includes('/assets/js/mock-tests-hub.js?v=20261129v464'), 'mock-tests/index.html loads mock-tests-hub.js');
 assert.ok(!/\sstyle\s*=\s*["']/i.test(html) && !/\son[a-z]+\s*=\s*["']/i.test(html), 'mock-tests/index.html has zero inline styles/handlers');
 
 const styleCss = fs.readFileSync('assets/style.css', 'utf8');

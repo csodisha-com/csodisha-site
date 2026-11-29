@@ -1,5 +1,6 @@
 .aider*
 .wrangler/
+backups/
 scripts/crawl4ai/drafts-queue.json
 scripts/crawl4ai/seen_urls.json
 scripts/crawl4ai/watcher.log

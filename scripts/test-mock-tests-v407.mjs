@@ -20,7 +20,7 @@ const sandbox = { window: {}, globalThis: {}, console };
 vm.runInNewContext(hubSrc, sandbox);
 const Hub = sandbox.window.CSOMockTestsHub;
 assert.ok(Hub, 'window.CSOMockTestsHub must be exported');
-assert.equal(Hub.version, 'v407', 'CSOMockTestsHub.version must be v407');
+assert.ok(['v407', 'v464'].includes(Hub.version), 'CSOMockTestsHub.version must be v407+');
 assert.equal(Hub.HISTORY_KEY, 'cso_mock_test_history_v1', 'HISTORY_KEY must be cso_mock_test_history_v1');
 
 // 1. Verify 3 sectional tracks + 4th Mixed Grand Mock (each 25 valid bilingual MCQs)
@@ -75,18 +75,16 @@ assert.equal(r25.by_subtopic.length, 4, 'Odisha GK must aggregate 4 distinct sub
 assert.ok(r25.weakest_topic, 'evaluateDrillAttempt must identify weakest_topic');
 assert.equal(r25.weakest_topic.subtopic, 'Odisha Current Affairs', 'Weakest topic must be Odisha Current Affairs where the 4 wrong answers occurred');
 
-// Live IST Exam Countdown Strip checks (CBSE CTET 22nd Edition & NTA UGC NET Dec 2026)
-const cdTitles = Array.from(Hub.EXAM_COUNTDOWNS, e => e.title).join(' | ');
-assert.ok(cdTitles.includes('CBSE CTET 22nd Edition'), 'Countdown strip must include CBSE CTET 22nd Edition');
-assert.ok(cdTitles.includes('NTA UGC NET December 2026'), 'Countdown strip must include NTA UGC NET December 2026');
+// Live IST Exam Countdown arithmetic (v464: hydrated strictly from D1, zero hardcoded EXAM_COUNTDOWNS)
+assert.equal(Hub.EXAM_COUNTDOWNS, undefined, 'v464: zero hardcoded synthetic EXAM_COUNTDOWNS');
 const det = Hub.computeCountdownDetails('2026-12-12', new Date('2026-11-27T08:00:00Z'));
 assert.equal(det.days, 15, 'IST countdown days from 2026-11-27 to 2026-12-12 must be 15');
 assert.equal(det.is_past, false);
 
 // 3. Markup, Strict CSP, 4-Theme CSS & v407 Cache Sync
 assert.match(mockHtml, /id="cso-mock-tests-hub-root"/, 'mock-tests/index.html must mount #cso-mock-tests-hub-root');
-assert.match(mockHtml, /\/assets\/js\/ics-calendar-export\.js\?v=20261129v463/, 'mock-tests/index.html must load ics-calendar-export.js v407');
-assert.match(mockHtml, /\/assets\/js\/mock-tests-hub\.js\?v=20261129v463/, 'mock-tests/index.html must load mock-tests-hub.js v407');
+assert.match(mockHtml, /\/assets\/js\/ics-calendar-export\.js\?v=20261129v464/, 'mock-tests/index.html must load ics-calendar-export.js v407');
+assert.match(mockHtml, /\/assets\/js\/mock-tests-hub\.js\?v=20261129v464/, 'mock-tests/index.html must load mock-tests-hub.js v407');
 assert.ok(!/\sstyle="/i.test(mockHtml), 'mock-tests/index.html must have zero inline style attributes');
 assert.ok(!/\son[a-z]+="/i.test(mockHtml), 'mock-tests/index.html must have zero inline on* handlers');
 assert.ok(!hubSrc.includes('.innerHTML') && !hubSrc.includes('.outerHTML') && !hubSrc.includes('insertAdjacentHTML') && !hubSrc.includes('.style.'), 'mock-tests-hub.js must obey strict CSP');
@@ -97,7 +95,7 @@ const v407Css = styleCss.slice(v407CssIdx);
 assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(v407Css), 'v407 CSS block must have zero hardcoded hex colors');
 assert.ok(v407Css.includes('@media print'), 'v407 CSS block must include clean @media print support');
 
-assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v463'"), 'sw.js CACHE_NAME must be v407');
-assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v463'"), 'ops-sentinel.js ACTIVE_SW_CACHE_VERSION must be v407');
+assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v464'"), 'sw.js CACHE_NAME must be v407');
+assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v464'"), 'ops-sentinel.js ACTIVE_SW_CACHE_VERSION must be v407');
 
 console.log('✅ v407 Interactive Mock Test Series & Exam-Day Countdown Hub Audit PASSED');

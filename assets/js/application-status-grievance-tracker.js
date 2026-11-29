@@ -164,22 +164,23 @@
     };
   }
 
-  function sampleLedger() {
-    return [
-      { id: 'sample-ossc-cgl', title: 'Sample: OSSC CGLRE Combined Graduate Level Exam', board: 'OSSC', appNo: 'SAMPLE-0001', rollNo: '', examDate: '2027-03-14', stage: 'Applied & Fee Paid', notes: 'Sample placeholder — edit or clear.', sample: true },
-      { id: 'sample-osssc-ri', title: 'Sample: OSSSC RI / ARI / Amin Combined Cadre', board: 'OSSSC', appNo: 'SAMPLE-0002', rollNo: 'SAMPLE-ROLL-77', examDate: '2027-01-24', stage: 'Admit Card Downloaded', notes: 'Sample placeholder — edit or clear.', sample: true }
-    ].map(normalizeEntry);
-  }
-
   function loadLedger() {
     try {
       var raw = win.localStorage && win.localStorage.getItem(LEDGER_KEY);
-      if (raw === null || raw === undefined) return sampleLedger();
+      if (raw === null || raw === undefined) return [];
       var parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return sampleLedger();
-      return parsed.map(normalizeEntry).map(function (x, i) { return x.id ? x : Object.assign(x, { id: 'legacy-' + i }); });
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter(function (x) {
+          if (!x || typeof x !== 'object') return false;
+          if (x.sample === true) return false;
+          if (x.id === 'sample-ossc-cgl' || x.id === 'sample-osssc-ri') return false;
+          return true;
+        })
+        .map(normalizeEntry)
+        .map(function (x, i) { return x.id ? x : Object.assign(x, { id: 'legacy-' + i }); });
     } catch (_) {
-      return sampleLedger();
+      return [];
     }
   }
 
@@ -389,7 +390,9 @@
       var visible = state.ledger.filter(function (e) { return state.filter === 'all' || e.stage === state.filter; });
       var listBox = el('div', 'cso-agt-list');
       if (!visible.length) {
-        listBox.appendChild(el('p', 'cso-agt-empty', isOr ? 'କୌଣସି ଆବେଦନ ରେକର୍ଡ ନାହିଁ। ତଳେ ଯୋଗ କରନ୍ତୁ।' : 'No application records here yet. Add one below.'));
+        listBox.appendChild(el('p', 'cso-agt-empty', isOr
+          ? 'ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ଆବେଦନ ଯୋଗ ହୋଇନାହିଁ। ଆପଣଙ୍କର ପ୍ରଥମ ସରକାରୀ ପରୀକ୍ଷା ଆବେଦନ ତଳେ ଯୋଗ କରନ୍ତୁ।'
+          : 'No applications tracked yet (0). Add your first exam application below to track stages, roll numbers & .ics reminders.'));
       }
       visible.forEach(function (e) {
         var row = el('div', 'cso-agt-row' + (e.sample ? ' cso-agt-row--sample' : ''));
@@ -738,7 +741,6 @@
     summarizeApplicationLedger: summarizeApplicationLedger,
     generateCommissionRepresentation: generateCommissionRepresentation,
     buildSummaryText: buildSummaryText,
-    sampleLedger: sampleLedger,
     loadLedger: loadLedger,
     mount: mount
   };

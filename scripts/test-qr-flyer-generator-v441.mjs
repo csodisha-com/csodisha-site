@@ -27,7 +27,7 @@ vm.runInNewContext(src, sandbox, { filename: jsPath });
 
 const api = sandbox.window.CSOQrFlyerGenerator;
 assert.ok(api, 'window.CSOQrFlyerGenerator must be exposed');
-assert.ok(Array.isArray(api.FALLBACK_NOTICES) && api.FALLBACK_NOTICES.length >= 3, 'Fallback notices present');
+assert.equal(api.FALLBACK_NOTICES, undefined, 'v464: zero hardcoded synthetic FALLBACK_NOTICES');
 assert.equal(api.LAYOUT_DIMS.a5.w, 740);
 assert.equal(api.LAYOUT_DIMS.a4.w, 840);
 assert.equal(api.LAYOUT_DIMS.square.w, 900);
@@ -50,8 +50,17 @@ assert.equal(qr.modules[3][3], 1, 'Top-left finder center dark');
 const qrLong = api.encodeQrMatrix('https://csodisha.com/jobs/opsc-oas-combined-civil-services-2026-notification-apply-online');
 assert.ok(qrLong.size >= 29, `Long URL upgrades QR version (got ${qrLong.size})`);
 
-// Bilingual WhatsApp/SMS Alert text
-const sample = api.FALLBACK_NOTICES[0];
+// Bilingual WhatsApp/SMS Alert text (explicit live-shaped fixture)
+const sample = {
+  board: 'MMU',
+  titleEn: 'MMU Bhawanipatna Walk-in: 31 ITEP Teaching Posts',
+  titleOr: 'ମାଆ ମାଣିକେଶ୍ୱରୀ ବିଶ୍ୱବିଦ୍ୟାଳୟ ଭବାନୀପାଟଣା ITEP ନିଯୁକ୍ତି',
+  vacancies: '31 Posts',
+  qualification: 'PG + B.Ed / NET',
+  lastDate: '2026-12-10',
+  fee: 'See Official Notice',
+  url: 'https://csodisha.com/jobs/?slug=mmu-bhawanipatna-itep-teaching-recruitment-2026'
+};
 const waText = api.buildWhatsAppAlertText(sample);
 assert.ok(waText.includes(sample.url), 'WhatsApp alert includes notice URL');
 assert.ok(waText.includes(sample.titleOr), 'WhatsApp alert includes Odia title');
@@ -60,7 +69,7 @@ assert.ok(waText.includes(sample.titleOr), 'WhatsApp alert includes Odia title')
 for (const htmlPath of ['jobs/index.html', 'admin/index.html']) {
   const html = fs.readFileSync(htmlPath, 'utf8');
   assert.ok(html.includes('id="cso-qr-flyer-generator-root"'), `${htmlPath} mounts #cso-qr-flyer-generator-root`);
-  assert.ok(html.includes('/assets/js/qr-flyer-generator.js?v=20261129v463'), `${htmlPath} loads qr-flyer-generator.js v443`);
+  assert.ok(html.includes('/assets/js/qr-flyer-generator.js?v=20261129v464'), `${htmlPath} loads qr-flyer-generator.js v443`);
 }
 
 // 4. Verify CSS & Service Worker precache
@@ -68,6 +77,6 @@ const css = fs.readFileSync('assets/style.css', 'utf8');
 assert.ok(css.includes('.cso-qfg-root') && css.includes('.cso-qfg-canvas'), 'CSS defines .cso-qfg-* styles');
 
 const sw = fs.readFileSync('sw.js', 'utf8');
-assert.ok(sw.includes("'/assets/js/qr-flyer-generator.js?v=20261129v463'"), 'sw.js precaches qr-flyer-generator.js');
+assert.ok(sw.includes("'/assets/js/qr-flyer-generator.js?v=20261129v464'"), 'sw.js precaches qr-flyer-generator.js');
 
 console.log('PASS: v441 QR Flyer & SMS/WhatsApp Quick-Alert Generator suite verified.');

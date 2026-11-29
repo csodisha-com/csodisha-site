@@ -12,16 +12,7 @@ import { HttpError, json, readJson, validationError } from './http.js';
 import { ensureLiveOdishaDirectoryContentSeeded } from './odisha-directory-seed.js';
 import { audit } from './rbac.js';
 import { cleanStr, slugify, SLUG_RE, likeEscape } from './validate.js';
-import { enrichJobsRecruitmentCategory01 } from './jobs-recruitment-cat01-enrichment.js';
-import { enrichCareerExplorerCategory02 } from './jobs-career-cat02-enrichment.js';
-import { enrichEligibilityExplorerCategory03 } from './jobs-eligibility-cat03-enrichment.js';
-import { enrichCoursesExamsCategory04 } from './jobs-courses-cat04-enrichment.js';
-import { enrichScholarshipsCategory05 } from './jobs-scholarships-cat05-enrichment.js';
-import { enrichInternationalCategory06 } from './jobs-international-cat06-enrichment.js';
-import { enrichCareerDevelopmentCategory07 } from './jobs-employability-cat07-enrichment.js';
-import { enrichInstitutionsPortalsCategory08 } from './jobs-institutions-cat08-enrichment.js';
-
-export { enrichJobsRecruitmentCategory01, enrichCareerExplorerCategory02, enrichEligibilityExplorerCategory03, enrichCoursesExamsCategory04, enrichScholarshipsCategory05, enrichInternationalCategory06, enrichCareerDevelopmentCategory07, enrichInstitutionsPortalsCategory08 };
+// Clean-slate v464: retired dead legacy cat01-cat08 static handbook enrichment modules.
 
 export const JOBS_DOMAINS = [
   'jobs-recruitment',

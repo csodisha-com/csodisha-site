@@ -131,13 +131,13 @@
     var titleEn = art.title_en || 'Government Welfare Scheme';
     var titleOr = art.title_or || titleEn;
     var ben = art.benefit_amount_summary || 'See Official Guidelines';
-    var inc = art.max_annual_income ? ('Income <= ₹' + num(art.max_annual_income)) : 'As per norms';
+    var inc = art.max_annual_income ? (' · Income <= ₹' + num(art.max_annual_income)) : '';
     var dl = art.is_ongoing ? 'Open Year-Round' : (art.last_date || 'Check Portal');
     var url = 'https://csodisha.com/schemes/?slug=' + encodeURIComponent(art.slug || '');
     return [
       '🏛️ SCHEME ALERT | ' + titleEn,
       '💰 Benefit: ' + ben + (art.benefit_frequency ? (' (' + art.benefit_frequency + ')') : ''),
-      '✅ Eligibility: ' + (art.target_beneficiaries || 'Eligible Citizens') + ' · ' + inc,
+      art.target_beneficiaries ? ('✅ Eligibility: ' + art.target_beneficiaries + inc) : ('✅ Official Guidelines' + inc),
       '📅 Window: ' + dl + (art.helpline_number ? (' · Helpline: ' + art.helpline_number) : ''),
       '',
       '📢 ଓଡ଼ିଆ ସୂଚନା: ' + titleOr,

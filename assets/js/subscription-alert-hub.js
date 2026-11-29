@@ -37,58 +37,7 @@
     { id: 'schemes', en: 'Odisha Schemes & Admissions', or: 'ଯୋଜନା ଓ ଆଡମିଶନ' }
   ];
 
-  var FALLBACK_ITEMS = [
-    {
-      id: 'opsc-oas-2026',
-      category: 'jobs',
-      district: 'All Districts',
-      titleEn: 'OPSC Odisha Civil Services (OAS / OFS) 2026 Online Application',
-      titleOr: 'OPSC ଓଡ଼ିଶା ସିଭିଲ୍ ସର୍ଭିସେସ୍ (OAS / OFS) 2026 ଅନଲାଇନ୍ ଆବେଦନ',
-      url: 'https://csodisha.com/jobs/',
-      deadline: '2026-12-20',
-      summary: '399 Group-A & B posts; ₹0 state exam fee; graduate eligibility.'
-    },
-    {
-      id: 'ossc-cglre-2026',
-      category: 'jobs',
-      district: 'Khordha',
-      titleEn: 'OSSC Combined Graduate Level (CGLRE) 2026 Recruitment Notice',
-      titleOr: 'OSSC CGLRE 2026 ନିଯୁକ୍ତି ବିଜ୍ଞପ୍ତି',
-      url: 'https://csodisha.com/jobs/',
-      deadline: '2026-12-24',
-      summary: '586 vacancies across Odisha state directorates & collectorates.'
-    },
-    {
-      id: 'osssc-ri-admit-2026',
-      category: 'admit-cards',
-      district: 'Cuttack',
-      titleEn: 'OSSSC RI / ARI / Amin / SFS CBT Admit Card Download Window',
-      titleOr: 'OSSSC RI / ARI / ଅମିନ CBT ଆଡମିଟ୍ କାର୍ଡ ଡାଉନଲୋଡ୍',
-      url: 'https://csodisha.com/exams/',
-      deadline: '2026-12-18',
-      summary: 'Download district-wise CBT hall tickets via osssc.gov.in.'
-    },
-    {
-      id: 'oprb-si-result-2026',
-      category: 'results',
-      district: 'Sambalpur',
-      titleEn: 'Odisha Police SI (CPSE) Merit List & PET/PST Shortlist',
-      titleOr: 'ଓଡ଼ିଶା ପୋଲିସ୍ SI ମେରିଟ୍ ଲିଷ୍ଟ ଓ PET/PST ତାଲିକା',
-      url: 'https://csodisha.com/results/',
-      deadline: '2026-12-22',
-      summary: 'Check normalized score, district cut-off, and PET verification dates.'
-    },
-    {
-      id: 'odisha-scholarship-2026',
-      category: 'schemes',
-      district: 'All Districts',
-      titleEn: 'Odisha State Scholarship Portal (Post-Matric & e-Medhabruti) Renewal',
-      titleOr: 'ଓଡ଼ିଶା ରାଜ୍ୟ ଛାତ୍ରବୃତ୍ତି ପୋର୍ଟାଲ୍ ନବୀକରଣ',
-      url: 'https://csodisha.com/schemes/',
-      deadline: '2026-12-31',
-      summary: 'Aadhaar-seeded DBT renewal deadline on scholarship.odisha.gov.in.'
-    }
-  ];
+  // Live subscription feed items are hydrated strictly from Cloudflare D1 (zero hardcoded fallback items).
 
   function buildFilteredFeedConfig(opts) {
     var o = opts || {};
@@ -135,6 +84,7 @@
   }
 
   function formatRssPreview(items, cfg) {
+    var list = Array.isArray(items) ? items : [];
     var lines = [
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<rss version="2.0">',
@@ -143,7 +93,7 @@
       '    <link>' + escXml(cfg.hubUrl) + '</link>',
       '    <language>' + (cfg.language === 'or' ? 'or-IN' : 'en-IN') + '</language>'
     ];
-    items.slice(0, cfg.limit).forEach(function (it) {
+    list.slice(0, cfg.limit).forEach(function (it) {
       var title = cfg.language === 'or' ? (it.titleOr || it.titleEn) : (cfg.language === 'en' ? it.titleEn : (it.titleEn + (it.titleOr ? ' | ' + it.titleOr : '')));
       lines.push('    <item>');
       lines.push('      <title>' + escXml(title) + '</title>');
@@ -158,12 +108,13 @@
   }
 
   function formatJsonFeedPreview(items, cfg) {
+    var list = Array.isArray(items) ? items : [];
     var payload = {
       version: 'https://jsonfeed.org/version/1.1',
       title: 'CS Odisha — ' + cfg.category.toUpperCase() + ' (' + cfg.district + ')',
       home_page_url: cfg.hubUrl,
       feed_url: cfg.jsonFeedUrl,
-      items: items.slice(0, cfg.limit).map(function (it) {
+      items: list.slice(0, cfg.limit).map(function (it) {
         var title = cfg.language === 'or' ? (it.titleOr || it.titleEn) : (cfg.language === 'en' ? it.titleEn : (it.titleEn + (it.titleOr ? ' | ' + it.titleOr : '')));
         return {
           id: it.id,
@@ -182,7 +133,7 @@
   }
 
   function buildBatchIcsCalendar(items) {
-    var list = Array.isArray(items) && items.length ? items : FALLBACK_ITEMS;
+    var list = Array.isArray(items) ? items : [];
     var lines = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
@@ -277,7 +228,7 @@
       language: saved.language || 'bilingual',
       limit: Number(saved.limit) || 25,
       previewTab: saved.previewTab === 'json' ? 'json' : 'rss',
-      items: FALLBACK_ITEMS.slice()
+      items: []
     };
 
     function persist() {
@@ -332,7 +283,6 @@
       var isOr = state.lang === 'or';
       var cfg = buildFilteredFeedConfig(state);
       var matched = filterItems(state.items, cfg);
-      if (!matched.length) matched = FALLBACK_ITEMS.slice();
 
       var card = el('div', 'cso-sah-card');
 
@@ -447,6 +397,12 @@
       tabs.appendChild(tJson);
       card.appendChild(tabs);
 
+      if (!matched.length) {
+        card.appendChild(el('p', 'cso-sah-empty', isOr
+          ? 'ଏହି ଫିଲ୍ଟର୍ ପାଇଁ ବର୍ତ୍ତମାନ କୌଣସି ସକ୍ରିୟ D1 ବିଜ୍ଞପ୍ତି ନାହିଁ। ନୂତନ ବିଜ୍ଞପ୍ତି ପ୍ରକାଶିତ ହେଲେ ଏଠାରେ ଦେଖାଯିବ।'
+          : 'No active D1 notices matched this filter yet. Live published updates will appear here automatically.'));
+      }
+
       var pre = el('pre', 'cso-sah-preview', state.previewTab === 'json' ? formatJsonFeedPreview(matched, cfg) : formatRssPreview(matched, cfg));
       card.appendChild(pre);
 
@@ -474,7 +430,6 @@
     PREFS_KEY: PREFS_KEY,
     ODISHA_DISTRICTS: ODISHA_DISTRICTS,
     CATEGORIES: CATEGORIES,
-    FALLBACK_ITEMS: FALLBACK_ITEMS,
     buildFilteredFeedConfig: buildFilteredFeedConfig,
     formatRssPreview: formatRssPreview,
     formatJsonFeedPreview: formatJsonFeedPreview,

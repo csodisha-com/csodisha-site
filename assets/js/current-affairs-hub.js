@@ -33,81 +33,7 @@
     { key: 'nov-2026', en: 'November 2026 Archive', or: 'ନଭେମ୍ବର ୨୦୨୬' }
   ];
 
-  var CURATED_BULLETINS = [
-    {
-      id: 'ca:paradip-green-hydrogen-2026',
-      url: '/updates/?category=guides',
-      topic: 'economy',
-      date_iso: '2026-11-27',
-      org: 'Paradip Port Authority · Govt. of Odisha',
-      title_en: 'Paradip Port Green Hydrogen & Maritime Logistics Corridor Expansion',
-      title_or: 'ପାରାଦୀପ ବନ୍ଦର ଗ୍ରୀନ୍ ହାଇଡ୍ରୋଜେନ୍ ଓ ସାମୁଦ୍ରିକ ଲଜିଷ୍ଟିକ୍ସ କରିଡର୍ ବିସ୍ତାର',
-      summary_en: 'Paradip Port advances India\'s Eastern Maritime Green Hydrogen Export Hub under the National Green Hydrogen Mission with dedicated ammonia bunkering and coastal cargo berths.',
-      summary_or: 'ଜାତୀୟ ଗ୍ରୀନ୍ ହାଇଡ୍ରୋଜେନ୍ ମିଶନ୍ ଅଧୀନରେ ପାରାଦୀପ ବନ୍ଦରରେ ଗ୍ରୀନ୍ ଆମୋନିଆ ବଙ୍କରିଂ ଓ ରପ୍ତାନି ହବ୍ ପ୍ରକଳ୍ପ ତ୍ୱରାନ୍ୱିତ ହୋଇଛି।',
-      key_facts_en: 'Paradip Port (Jagatsinghpur) is Odisha\'s only Major Port and a leading cargo-handling port on India\'s east coast.'
-    },
-    {
-      id: 'ca:bbsr-semiconductor-design-2026',
-      url: '/odisha-special/',
-      topic: 'odisha-governance',
-      date_iso: '2026-11-26',
-      org: 'E&IT Department, Govt. of Odisha',
-      title_en: 'Bhubaneswar Semiconductor Design & O-Chip Centre Milestones',
-      title_or: 'ଭୁବନେଶ୍ୱର ସେମିକଣ୍ଡକ୍ଟର ଡିଜାଇନ୍ ଓ O-Chip କେନ୍ଦ୍ର ଅଗ୍ରଗତି',
-      summary_en: 'Under the Odisha Semiconductor Manufacturing & Fabless Policy, Bhubaneswar\'s Info Valley & O-Chip design ecosystem expands VLSI training and OSAT investment incentives.',
-      summary_or: 'ଓଡ଼ିଶା ସେମିକଣ୍ଡକ୍ଟର ଓ ଫ୍ୟାବଲେସ୍ ନୀତି ଅଧୀନରେ ଭୁବନେଶ୍ୱରରେ VLSI ତାଲିମ ଓ OSAT ନିବେଶ ପ୍ରୋତ୍ସାହନ ବୃଦ୍ଧି ପାଇଛି।',
-      key_facts_en: 'Info Valley (Khordha/Bhubaneswar) anchors Odisha\'s Electronics Manufacturing Cluster (EMC 2.0).'
-    },
-    {
-      id: 'ca:opsc-osssc-digital-governance-2026',
-      url: '/jobs/',
-      topic: 'odisha-governance',
-      date_iso: '2026-11-25',
-      org: 'OPSC · OSSC · OSSSC',
-      title_en: 'Odisha Public Recruitment Transparency & Unified Exam Calendar Push',
-      title_or: 'ଓଡ଼ିଶା ସରକାରୀ ନିଯୁକ୍ତି ସ୍ୱଚ୍ଛତା ଓ ଏକୀକୃତ ପରୀକ୍ଷା କ୍ୟାଲେଣ୍ଡର୍',
-      summary_en: 'State recruitment commissions streamline OTR verification, OMR answer-key transparency, and district-wise CBT centre mapping across all 30 Odisha districts.',
-      summary_or: 'ରାଜ୍ୟ ନିଯୁକ୍ତି ଆୟୋଗଗୁଡ଼ିକ ୩୦ଟି ଜିଲ୍ଲାରେ OTR ଯାଞ୍ଚ, OMR ଉତ୍ତର କୀ ଓ CBT କେନ୍ଦ୍ର ବ୍ୟବସ୍ଥାକୁ ସୁଦୃଢ଼ କରିଛନ୍ତି।',
-      key_facts_en: 'Candidates can track live OPSC, OSSC, OSSSC & OAVS cycles directly via the CS Odisha Jobs & Updates hubs.'
-    },
-    {
-      id: 'ca:odisha-hockey-kalinga-sports-2026',
-      url: '/odisha-special/',
-      topic: 'awards-sports',
-      date_iso: '2026-11-24',
-      org: 'Sports & Youth Services Dept, Odisha',
-      title_en: 'Odisha Hockey High-Performance Centres & Birsa Munda Stadium Legacy',
-      title_or: 'ଓଡ଼ିଶା ହକି ହାଇ-ପରଫର୍ମାନ୍ସ କେନ୍ଦ୍ର ଓ ବିର୍ସା ମୁଣ୍ଡା ଷ୍ଟାଡିୟମ୍',
-      summary_en: 'Rourkela\'s Birsa Munda International Hockey Stadium and Bhubaneswar\'s Kalinga Stadium host junior national camps and grassroots turf academies across Sundargarh.',
-      summary_or: 'ରାଉରକେଲାର ବିର୍ସା ମୁଣ୍ଡା ହକି ଷ୍ଟାଡିୟମ୍ ଓ ଭୁବନେଶ୍ୱରର କଳିଙ୍ଗ ଷ୍ଟାଡିୟମ୍ ଜାତୀୟ କ୍ରୀଡ଼ା ପ୍ରଶିକ୍ଷଣର ପ୍ରମୁଖ କେନ୍ଦ୍ର ଭାବେ ଉଭା ହୋଇଛି।',
-      key_facts_en: 'Birsa Munda International Hockey Stadium (Rourkela, Sundargarh) is recognized as the world\'s largest seated hockey stadium.'
-    },
-    {
-      id: 'ca:india-dpi-upi-global-2026',
-      url: '/guides/',
-      topic: 'national-international',
-      date_iso: '2026-11-22',
-      org: 'NPCI · Ministry of External Affairs',
-      title_en: 'India\'s Digital Public Infrastructure (UPI & DigiLocker) Global Expansion',
-      title_or: 'ଭାରତର ଡିଜିଟାଲ୍ ପବ୍ଲିକ୍ ଇନଫ୍ରାଷ୍ଟ୍ରକଚର୍ (UPI ଓ DigiLocker) ବିଶ୍ୱସ୍ତରୀୟ ପ୍ରସାର',
-      summary_en: 'Cross-border UPI merchant linkages expand across Asia, Europe, and the Gulf, reinforcing India\'s Digital Public Infrastructure (DPI) framework in G20/Global South forums.',
-      summary_or: 'ଏସିଆ, ୟୁରୋପ୍ ଓ ଗଲ୍ଫ ଦେଶଗୁଡ଼ିକରେ UPI ଲିଙ୍କେଜ୍ ପ୍ରସାରିତ ହୋଇ ଭାରତର DPI ମଡେଲକୁ ବିଶ୍ୱସ୍ତରରେ ସ୍ୱୀକୃତି ମିଳିଛି।',
-      key_facts_en: 'NPCI (National Payments Corporation of India) operates UPI, RuPay, and IMPS under RBI oversight.'
-    },
-    {
-      id: 'ca:subhadra-dbt-financial-inclusion-2026',
-      url: '/schemes/',
-      topic: 'economy',
-      date_iso: '2026-11-18',
-      org: 'W&CD Dept, Govt. of Odisha',
-      title_en: 'Subhadra Yojana Direct Benefit Transfer (DBT) & Women Financial Inclusion',
-      title_or: 'ସୁଭଦ୍ରା ଯୋଜନା DBT ଓ ମହିଳା ଆର୍ଥିକ ସଶକ୍ତିକରଣ',
-      summary_en: 'Aadhaar-seeded NPCI Direct Benefit Transfer under Subhadra Yojana boosts rural household liquidity and digital banking literacy across all 30 Odisha districts.',
-      summary_or: 'ଆଧାର-ଲିଙ୍କ୍ NPCI DBT ମାଧ୍ୟମରେ ସୁଭଦ୍ରା ଯୋଜନା ଓଡ଼ିଶାର ୩୦ ଜିଲ୍ଲାରେ ମହିଳାଙ୍କ ଆର୍ଥିକ ସଶକ୍ତିକରଣକୁ ଗତି ଦେଇଛି।',
-      key_facts_en: 'Eligible women aged 21–60 receive ₹10,000 per year in two installments of ₹5,000 via Aadhaar-enabled DBT.'
-    }
-  ];
-
+  // Live bulletins are hydrated strictly from Cloudflare D1 (zero synthetic mock bulletins).
   var MCQ_BANK = [
     {
       id: 'caq1',
@@ -248,7 +174,8 @@
     topic: 'all',
     dateWindow: 'all',
     q: '',
-    bulletins: CURATED_BULLETINS.slice(),
+    bulletins: [],
+    loaded: false,
     quizSet: [],
     answers: {},
     shuffleSeed: 0
@@ -729,12 +656,14 @@
               key_facts_en: ''
             };
           });
-          if (liveCa.length) {
-            state.bulletins = liveCa.concat(CURATED_BULLETINS);
-            renderAll();
-          }
+          state.loaded = true;
+          state.bulletins = liveCa;
+          renderAll();
         })
-        .catch(function () {});
+        .catch(function () {
+          state.loaded = true;
+          renderAll();
+        });
     }
   }
 
@@ -744,10 +673,9 @@
   }
 
   return {
-    version: 'v403',
+    version: 'v464',
     TOPICS: TOPICS,
     DATE_WINDOWS: DATE_WINDOWS,
-    CURATED_BULLETINS: CURATED_BULLETINS,
     MCQ_BANK: MCQ_BANK,
     classifyTopic: classifyTopic,
     filterBulletins: filterBulletins,
