@@ -1316,3 +1316,50 @@ body.cso-home-v483 main.h483-main {
   body.cso-home-v483 #main-content.h483-main,
   body.cso-home-v483 main.h483-main { padding-inline: 0.5rem !important; }
 }
+
+/* v494: 100% edge-to-edge mobile content fit (<900px), zero wasted side margins */
+@media (max-width: 899px) {
+  body.cso-home-v483,
+  body.cso-home-v483 #main-content.h483-main,
+  body.cso-home-v483 main.h483-main,
+  body.cso-home-v483 .h483-shell,
+  body.cso-home-v483 .cso-page {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-inline: 0 !important;
+    padding-inline: 0 !important;
+    box-sizing: border-box !important;
+  }
+  body.cso-home-v483 #main-content.h483-main,
+  body.cso-home-v483 main.h483-main {
+    gap: 0.5rem !important;
+  }
+  body.cso-home-v483 .h483-hero-grid,
+  body.cso-home-v483 .h483-split-2,
+  body.cso-home-v483 .h483-row {
+    grid-template-columns: minmax(0, 1fr) !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-inline: 0 !important;
+    padding-inline: 0 !important;
+    gap: 0.5rem !important;
+    box-sizing: border-box !important;
+  }
+  body.cso-home-v483 .h483-hero-left,
+  body.cso-home-v483 .h483-updates-card,
+  body.cso-home-v483 .h483-zone-card,
+  body.cso-home-v483 .h483-trust-strip,
+  body.cso-home-v483 .h483-hero,
+  body.cso-home-v483 .h483-card,
+  body.cso-home-v483 .h483-panel,
+  body.cso-home-v483 .h483-trust-card {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-inline: 0 !important;
+    border-radius: 0 !important;
+    border-left: 0 !important;
+    border-right: 0 !important;
+    padding-inline: 0.75rem !important;
+    box-sizing: border-box !important;
+  }
+}
