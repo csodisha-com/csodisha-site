@@ -112,6 +112,10 @@
     } else if (kind === 'user') {
       add('path', { d: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2' });
       add('circle', { cx: '12', cy: '7', r: '4' });
+    } else if (kind === 'user-check') {
+      add('path', { d: 'M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2' });
+      add('circle', { cx: '8.5', cy: '7', r: '4' });
+      add('polyline', { points: '17 11 19 13 23 9' });
     } else {
       add('path', { d: 'M4 6h16M4 12h16M4 18h16' });
     }
@@ -711,9 +715,9 @@
       trigger.setAttribute('aria-haspopup', 'true');
       trigger.setAttribute('aria-expanded', 'false');
       trigger.setAttribute('aria-controls', 'cso-auth-menu');
-      trigger.setAttribute('aria-label', 'Account');
-      trigger.title = 'Account';
-      trigger.appendChild(headerSvgIcon('user'));
+      trigger.setAttribute('aria-label', 'Candidate Hub & Account');
+      trigger.title = 'Candidate Hub & Account';
+      trigger.appendChild(headerSvgIcon('user-check'));
 
       const menu = el('div', 'cso-auth-dropdown-menu');
       menu.id = 'cso-auth-menu';
@@ -761,8 +765,8 @@
     trigger.setAttribute('aria-haspopup', 'true');
     trigger.setAttribute('aria-expanded', 'false');
     trigger.setAttribute('aria-controls', 'cso-auth-menu');
-    trigger.setAttribute('aria-label', 'Account');
-    trigger.title = 'Account';
+    trigger.setAttribute('aria-label', 'Login or Sign Up');
+    trigger.title = 'Login or Sign Up';
     trigger.appendChild(headerSvgIcon('user'));
 
     const menu = el('div', 'cso-auth-dropdown-menu');

@@ -182,6 +182,13 @@ function csoMobSvgIcon(kind){
     add('path',{d:'M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41'});
   }else if(kind==='moon'){
     add('path',{d:'M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'});
+  }else if(kind==='user'){
+    add('path',{d:'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'});
+    add('circle',{cx:'12',cy:'7',r:'4'});
+  }else if(kind==='user-check'){
+    add('path',{d:'M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2'});
+    add('circle',{cx:'8.5',cy:'7',r:'4'});
+    add('polyline',{points:'17 11 19 13 23 9'});
   }else if(kind==='close'){
     add('path',{d:'M18 6 6 18M6 6l12 12'});
   }else{
@@ -259,10 +266,13 @@ function ensureMobileTopActions(){
   const mobTheme=mk('button','pill cso-mob-quick-btn cso-mob-icon-btn');mobTheme.type='button';mobTheme.id='cso-mob-theme-btn';
   mobTheme.setAttribute('aria-haspopup','menu');mobTheme.setAttribute('aria-expanded','false');
   tWrap.appendChild(mobTheme);
+  const acctBtn=mk('a','pill cso-mob-quick-btn cso-mob-icon-btn');acctBtn.id='cso-mob-acct-btn';
+  acctBtn.href='/student-dashboard/';acctBtn.setAttribute('aria-label','Login or Sign Up');acctBtn.title='Login or Sign Up';
+  acctBtn.appendChild(csoMobSvgIcon('user'));
   const menuBtn=mk('button','cso-nav-mobile cso-header-menu-btn cso-mob-icon-btn');menuBtn.type='button';menuBtn.id='cso-header-menu-toggle';
   menuBtn.setAttribute('aria-expanded','false');menuBtn.setAttribute('aria-controls','cso-nav-items');
   menuBtn.setAttribute('aria-label','Open Navigation Menu');
-  box.append(mobLang,tWrap,menuBtn);
+  box.append(mobLang,tWrap,acctBtn,menuBtn);
   const acct=$('.acct',top);
   if(acct)top.insertBefore(box,acct);
   else top.appendChild(box);
@@ -1221,6 +1231,14 @@ function authUI() {
   if (staticHubBtn) {
     staticHubBtn.hidden = Boolean(csoAuthUser);
     syncHeaderHubText();
+  }
+  const mobAcctBtn = $('#cso-mob-acct-btn');
+  if (mobAcctBtn) {
+    const isAdminMob = Boolean(csoAuthUser && (csoAuthUser.role === 'admin' || csoAuthUser.role === 'superadmin'));
+    mobAcctBtn.href = csoAuthUser ? (isAdminMob ? '/admin/' : '/student-dashboard/') : '/login.html';
+    mobAcctBtn.setAttribute('aria-label', csoAuthUser ? 'Candidate Hub & Account' : 'Login or Sign Up');
+    mobAcctBtn.title = csoAuthUser ? 'Candidate Hub & Account' : 'Login or Sign Up';
+    mobAcctBtn.replaceChildren(csoMobSvgIcon(csoAuthUser ? 'user-check' : 'user'));
   }
 
   const drawerFootExisting = $('#cso-nav-items .cso-drawer-foot');

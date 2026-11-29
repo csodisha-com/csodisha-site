@@ -840,3 +840,32 @@ footer .w.cso-footer-grid {
     flex-shrink: 0 !important;
   }
 }
+
+/* v500: hide redundant upper mobile Menu button (<900px) — bottom dock Menu is the single trigger; 3rd topbar slot is icon-only Account/User */
+@media (max-width: 899.98px) {
+  #cso-header-menu-toggle,
+  #cso-menu-toggle,
+  .cso-header-menu-btn,
+  #navw .cso-nav-mobile {
+    display: none !important;
+  }
+  #cso-mob-acct-btn {
+    width: 2.25rem !important;
+    height: 2.25rem !important;
+    min-width: 2.25rem !important;
+    min-height: 2.25rem !important;
+    padding: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    border-radius: 0.625rem !important;
+    flex-shrink: 0 !important;
+    text-decoration: none !important;
+  }
+  #cso-mob-acct-btn svg {
+    width: 18px;
+    height: 18px;
+    display: block;
+    flex-shrink: 0;
+  }
+}
