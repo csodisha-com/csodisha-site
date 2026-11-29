@@ -117,6 +117,15 @@ import {
   handleAdminSchemesHubCatalogApi,
   renderSchemeDetailPage
 } from './functions/_lib/schemes-hub-v476.js';
+import {
+  RESERVED_STUDY_SLUGS,
+  handlePublicStudyLibraryListApi,
+  handlePublicStudyRequestsApi,
+  handlePublicStudyRequestUpvoteApi,
+  handlePublicStudySubmitApi,
+  handleAdminStudyLibraryApi,
+  renderStudyDetailPage
+} from './functions/_lib/study-library-v477.js';
 import { handlePublicOdishaHubApi } from './functions/api/public/odisha-hub.js';
 import { handlePublicHomepageBlocksApi, handlePublicHomepageBlockClick } from './functions/_lib/homepage-studio.js';
 import {
@@ -624,7 +633,7 @@ async function invalidatePublicEdgeCache(edgeCache, origin) {
     '/api/public/jobs', '/api/public/jobs/list', '/api/public/jobs/tree', '/api/public/jobs/bootstrap', '/api/public/jobs/article', '/api/public/jobs-hub', '/api/public/exams-hub', '/api/public/scholarships-hub', '/api/public/study-hub', '/api/public/careers-hub', '/api/public/odisha-hub', '/api/public/search-index',
     '/api/public/careers/bootstrap', '/api/public/careers/list', '/api/public/careers/qualification-paths', '/careers/', '/jobs/', '/exams/', '/results/', '/scholarships/', '/study-materials/', '/career-paths/', '/odisha-special/', '/updates/',
     '/api/public/schemes', '/api/public/schemes/list', '/api/public/schemes/tree', '/api/public/schemes/bootstrap', '/api/public/schemes/article', '/api/public/schemes-hub/list', '/api/public/schemes-hub/finder-rules', '/schemes/', '/schemes/eligibility-checker/', '/schemes/scholarship-finder/',
-    '/api/public/study', '/api/public/study/tree', '/api/public/study/bootstrap', '/api/public/study/article', '/api/public/study-library/bootstrap', '/api/public/study-library/list', '/study-library/',
+    '/api/public/study', '/api/public/study/tree', '/api/public/study/bootstrap', '/api/public/study/article', '/api/public/study-library/bootstrap', '/api/public/study-library/list', '/api/public/study-library/requests', '/study-library/', '/study-library/school/', '/study-library/notes/', '/study-library/gk/', '/study-library/current-affairs/', '/study-library/syllabus/', '/study-library/pyqs/', '/study-library/share/',
     '/api/public/community/tree', '/api/public/community/posts', '/api/public/community/list', '/api/public/community/bootstrap', '/api/public/community/post', '/community/', '/student-dashboard/',
     '/api/public/guides', '/guides/',
     '/api/public/about/tree', '/api/public/about/pages', '/api/public/about/bootstrap', '/api/public/about/article', '/api/public/about/sources', '/about/',
@@ -727,6 +736,13 @@ export default {
         } catch (err) {
           adminRes = careersHubErrorResponse(err);
         }
+      } else if (pathname === '/api/admin/study-library' || pathname.startsWith('/api/admin/study-library/')) {
+        try {
+          const slSub = pathname.replace(/^\/api\/admin\/study-library\/?/, '');
+          adminRes = await handleAdminStudyLibraryApi(request, env, ctx, slSub);
+        } catch (err) {
+          adminRes = careersHubErrorResponse(err);
+        }
       } else if (pathname === '/api/admin/exam-updates' || pathname.startsWith('/api/admin/exam-updates/')) {
         const sub = pathname.replace(/^\/api\/admin\/exam-updates\/?/, '');
         adminRes = await handleAdminExamUpdatesApi(request, env, ctx, sub);
@@ -739,7 +755,7 @@ export default {
           invalidateAllPublicCaches(request),
           invalidatePublicEdgeCache(edgeCache, url.origin)
         ]);
-        if (/^\/api\/admin\/(jobs|schemes|schemes-hub|study|careers|careers-hub)(?:\/|$)/.test(pathname) && ctx && typeof ctx.waitUntil === 'function') {
+        if (/^\/api\/admin\/(jobs|schemes|schemes-hub|study|study-library|careers|careers-hub)(?:\/|$)/.test(pathname) && ctx && typeof ctx.waitUntil === 'function') {
           ctx.waitUntil(reindexPublishedContent(env, { limit: 4, actorId: 'auto_publish_hook' }).catch(() => {}));
         }
       }
@@ -1361,7 +1377,22 @@ export default {
     if (pathname === '/api/public/study/tree' && (request.method === 'GET' || request.method === 'HEAD')) {
       return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicStudyTreeApi(request, env));
     }
-    if ((pathname === '/api/public/study' || pathname === '/api/public/study-library/list') && (request.method === 'GET' || request.method === 'HEAD')) {
+    if (pathname === '/api/public/study-library/list' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicStudyLibraryListApi(request, env), PUBLIC_LIST_EDGE_CACHE_CONTROL);
+    }
+    if (pathname === '/api/public/study-library/requests' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return handlePublicStudyRequestsApi(request, env);
+    }
+    const upvoteMatch = pathname.match(/^\/api\/public\/study-library\/requests\/(\d+)\/upvote$/);
+    if (upvoteMatch && request.method === 'POST') {
+      try { return await handlePublicStudyRequestUpvoteApi(request, env, upvoteMatch[1]); }
+      catch (err) { return careersHubErrorResponse(err); }
+    }
+    if (pathname === '/api/public/study-library/submit' && request.method === 'POST') {
+      try { return await handlePublicStudySubmitApi(request, env); }
+      catch (err) { return careersHubErrorResponse(err); }
+    }
+    if (pathname === '/api/public/study' && (request.method === 'GET' || request.method === 'HEAD')) {
       return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicStudyListApi(request, env, ctx));
     }
     if (pathname === '/api/public/study/article' && (request.method === 'GET' || request.method === 'HEAD')) {
@@ -1790,6 +1821,8 @@ export default {
     if (request.method === 'GET' || request.method === 'HEAD') {
       const v466Retired = [
         [/^\/study-library\/exams-results(\.html)?(\/.*)?$/i, '/exam-updates/'],
+        [/^\/study-library\/pyq(\.html)?\/?$/i, '/study-library/pyqs/'],
+        [/^\/current-affairs(\.html)?(\/.*)?$/i, '/study-library/current-affairs/'],
         [/^\/results(\.html)?(\/.*)?$/i, '/exam-updates/results/'],
         [/^\/admit-cards(\.html)?(\/.*)?$/i, '/exam-updates/admit-cards/'],
         [/^\/(exams|admissions)(\.html)?(\/.*)?$/i, '/exam-updates/'],
@@ -1894,9 +1927,22 @@ export default {
       return Response.redirect(new URL('/jobs/', url.origin).toString(), 301);
     }
 
-    if (pathname.startsWith('/study-library/')) {
-      const studyRes = await handlePublicStudyLibraryRoute(request, env, url);
-      if (studyRes) return studyRes;
+    if (pathname.startsWith('/study-library/') && !pathname.startsWith('/study-library/assets/')) {
+      const slRest = pathname.replace(/^\/study-library\//, '').replace(/\/+$/, '');
+      const slLower = (() => { try { return decodeURIComponent(slRest).toLowerCase(); } catch { return slRest.toLowerCase(); } })();
+      if (slRest && !slRest.includes('/') && RESERVED_STUDY_SLUGS.includes(slLower)) {
+        if (!pathname.endsWith('/')) {
+          return Response.redirect(new URL(`/study-library/${slLower}/`, url.origin).toString(), 301);
+        }
+        // Let env.ASSETS serve /study-library/<reserved>/index.html directly
+      } else if (slRest && !slRest.includes('/') && !/\.[a-z0-9]{2,5}$/i.test(slRest) && slRest !== 'index.html' && (request.method === 'GET' || request.method === 'HEAD')) {
+        try {
+          const studyDetailRes = await renderStudyDetailPage(request, env, decodeURIComponent(slRest));
+          if (studyDetailRes) return studyDetailRes;
+        } catch { /* fall through */ }
+        const studyRes = await handlePublicStudyLibraryRoute(request, env, url);
+        if (studyRes) return studyRes;
+      }
     }
     if (pathname.startsWith('/jobs/')) {
       const jRest = pathname.replace(/^\/jobs\//, '').replace(/\/+$/, '');

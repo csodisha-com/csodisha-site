@@ -37,7 +37,7 @@ const opsJs = read('functions/_lib/ops-sentinel.js');
 test('1. Strictly 13 core sidebar items in exact order + Add New Module + 0 legacy duplicate groups', () => {
   assert.equal(adminHtml.includes('csoUnifiedContentFoldersNav'), false, 'admin/index.html must not contain legacy #csoUnifiedContentFoldersNav');
   assert.equal(adminHtml.includes('csoAdvancedStudiosGroup'), false, 'admin/index.html must not contain legacy #csoAdvancedStudiosGroup');
-  assert.ok(adminHtml.includes('neural-studio-v471.js?v=20261129v476'), 'admin/index.html must load neural-studio-v471.js?v=20261129v476');
+  assert.ok(adminHtml.includes('neural-studio-v471.js?v=20261129v477'), 'admin/index.html must load neural-studio-v471.js?v=20261129v477');
 
   const expected14 = [
     'Overview & Live Monitor',
@@ -102,8 +102,8 @@ test('4. D1 schema 0156 & SW v471 parity', () => {
     assert.ok(migSql.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), `0156_neural_studio_v471.sql missing ${tbl}`);
   }
   assert.ok(migSql.includes('deleted_at') && migSql.includes('corrigendum_json'), '0156_neural_studio_v471.sql must alter job_articles with deleted_at & corrigendum_json');
-  assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v476'"), 'sw.js must use cso-candidate-cache-v476');
-  assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v476'"), 'ops-sentinel.js must use cso-candidate-cache-v476');
+  assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v477'"), 'sw.js must use cso-candidate-cache-v477');
+  assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v477'"), 'ops-sentinel.js must use cso-candidate-cache-v477');
   assert.ok(swJs.includes("url.pathname.startsWith('/admin')") && swJs.includes("url.pathname.startsWith('/api/')"), 'sw.js must keep /admin* and /api/* network-only');
 });
 
@@ -181,9 +181,9 @@ test('v475 #5 Careers: 2-tab Admin Studio (Blogs & Updates + Qualification Pathw
   assert.ok(!/DROP TABLE|DELETE FROM (job_articles|informative_guides|cso_current_affairs|scheme_articles|media_files|media_assets)/i.test(sql), '0158 must be additive');
   assert.ok(workerJs.includes('/api/admin/careers-hub') && workerJs.includes('/api/public/careers/qualification-paths') && workerJs.includes('RESERVED_CAREER_SLUGS') && workerJs.includes('renderCareerDetailPage'), '_worker.js must wire careers hub APIs, SSR reader and reserved slugs');
   assert.ok(fnSitemap.includes('/careers/by-qualification/') && read('functions/_lib/public-search-index.js').includes('/careers/by-qualification/'), 'sitemap + Ask CSOdisha index must include /careers/by-qualification/');
-  assert.ok(cmdJs.includes('/careers/by-qualification/') && cmdJs.includes('23-Route Health Check'), 'Health check must probe 23 routes');
-  const routeBlock = cmdJs.slice(cmdJs.indexOf('function runHubRoutesHealthCheck'), cmdJs.indexOf('function runHubRoutesHealthCheck') + 1500);
-  assert.equal((routeBlock.match(/'\/[a-z0-9.\-\/]*'/g) || []).length >= 23, true, 'Health check route list must hold 23 routes');
+  assert.ok(cmdJs.includes('/careers/by-qualification/') && cmdJs.includes('30-Route Health Check'), 'Health check must probe 30 routes');
+  const routeBlock = cmdJs.slice(cmdJs.indexOf('function runHubRoutesHealthCheck'), cmdJs.indexOf('function runHubRoutesHealthCheck') + 1800);
+  assert.equal((routeBlock.match(/'\/[a-z0-9.\-\/]*'/g) || []).length >= 30, true, 'Health check route list must hold 30 routes');
   for (const code of [neuralJs, careersFn, qualJs, hubJs]) {
     assert.equal(/\.innerHTML|\.outerHTML|insertAdjacentHTML/.test(code.replace(/escHtml|innerHTML-free/g, '')), false, 'careers v475 code must not use innerHTML');
   }
@@ -214,7 +214,7 @@ test('v476 #6 Schemes & Benefits: 2-tab Admin Studio (Verified Scheme Guides + D
   assert.ok(fnSitemap.includes('/schemes/eligibility-checker/') && fnSitemap.includes('/schemes/scholarship-finder/'), 'sitemap must include both dedicated finder routes');
   const searchIdxJs = read('functions/_lib/public-search-index.js');
   assert.ok(searchIdxJs.includes('/schemes/eligibility-checker/') && searchIdxJs.includes('/schemes/scholarship-finder/'), 'Ask CSOdisha search index must include both dedicated finder routes');
-  assert.ok(cmdJs.includes('/schemes/eligibility-checker/') && cmdJs.includes('/schemes/scholarship-finder/') && cmdJs.includes('23-Route Health Check'), 'Overview health check must probe 23 routes');
+  assert.ok(cmdJs.includes('/schemes/eligibility-checker/') && cmdJs.includes('/schemes/scholarship-finder/') && cmdJs.includes('30-Route Health Check'), 'Overview health check must probe 30 routes');
   for (const code of [neuralJs, schemesFn, hubJs, eligJs, schFinderJs, readerJs]) {
     assert.equal(/\.innerHTML|\.outerHTML|insertAdjacentHTML/.test(code.replace(/escHtml|innerHTML-free/g, '')), false, 'v476 code must not use innerHTML');
   }
@@ -223,4 +223,33 @@ test('v476 #6 Schemes & Benefits: 2-tab Admin Studio (Verified Scheme Guides + D
   }
 });
 
-console.log(`\nALL ${passed} v471-v476 NEURAL STUDIO, CAREERS & SCHEMES CHECKS PASSED.`);
+test('v477 #7 Study Library: 3-tab Admin Studio (Resources + Starter Kits Presets + CSO Vidya Daan Queue), 30-route health, strict CSP & additive migration 0160', () => {
+  const studyFn = read('functions/_lib/study-library-v477.js');
+  const sql477 = read('migrations/0160_study_library_v477.sql');
+  const pubJs = read('assets/js/study-library-v477.js');
+  const vdJs = read('assets/js/study-vidya-daan-v477.js');
+  const rdrJs = read('assets/js/study-reader-v477.js');
+  assert.ok(neuralJs.includes('Tab 1: Study Resources') && neuralJs.includes('Tab 2: Quick Exam & School Presets') && neuralJs.includes('Tab 3: CSO Vidya Daan Queue'), '#7 Study Library must expose 3 tabs');
+  assert.ok(neuralJs.includes("'/api/admin/study-library'") && adminJs.includes('openNeuralSection("study-library"'), 'Study Library studio must wire /api/admin/study-library via admin.js');
+  for (const needle of ['Bulk R2 PDF Importer', 'Full Study Reader', 'Inline PDF Check', 'Approve & Publish', 'Reject & Purge', 'RESERVED_STUDY_SLUGS', 'CSO School Desk']) {
+    assert.ok(neuralJs.includes(needle), `Study Library studio must include ${needle}`);
+  }
+  for (const col of ['study_section', 'school_stage', 'school_class_label', 'school_stream', 'school_board', 'school_resource_kind', 'edition_tag', 'exam_board', 'subject_tag', 'district_tag', 'paper_year', 'issue_month', 'ca_edition_type', 'page_count', 'file_size_label', 'marking_scheme_en', 'pdf_url', 'topics_json', 'flashcards_json', 'corrigendum_json', 'contributor_name']) {
+    assert.ok(sql477.includes(col) && studyFn.includes(col), `schema must add informative_guides.${col}`);
+  }
+  assert.ok(sql477.includes('CREATE TABLE IF NOT EXISTS study_submissions') && sql477.includes('CREATE TABLE IF NOT EXISTS study_presets'), '0160 must create study_submissions and study_presets');
+  assert.ok(!/DROP TABLE|DELETE FROM (job_articles|informative_guides|cso_current_affairs|scheme_articles|media_files|media_assets)/i.test(sql477), '0160 must be strictly additive with zero Bucket A data loss');
+  assert.ok(workerJs.includes('/api/admin/study-library') && workerJs.includes('/api/public/study-library/submit') && workerJs.includes('/api/public/study-library/requests') && workerJs.includes('RESERVED_STUDY_SLUGS') && workerJs.includes('renderStudyDetailPage'), '_worker.js must wire Study Library v477 APIs, SSR reader and reserved slugs');
+  const searchIdxJs = read('functions/_lib/public-search-index.js');
+  for (const rt of ['/study-library/school/', '/study-library/notes/', '/study-library/gk/', '/study-library/current-affairs/', '/study-library/syllabus/', '/study-library/pyqs/', '/study-library/share/']) {
+    assert.ok(fnSitemap.includes(rt) && searchIdxJs.includes(rt) && cmdJs.includes(rt), `sitemap, search index & 30-route health check must include ${rt}`);
+  }
+  for (const code of [neuralJs, studyFn, pubJs, vdJs, rdrJs]) {
+    assert.equal(/\.innerHTML|\.outerHTML|insertAdjacentHTML/.test(code.replace(/escHtml|innerHTML-free/g, '')), false, 'v477 code must not use innerHTML');
+  }
+  for (const code of [neuralJs, pubJs, vdJs, rdrJs]) {
+    assert.equal(/\.style\.[a-zA-Z]+\s*=|\sstyle="|\son[a-z]+="/.test(code), false, 'v477 JS must have zero inline style / on* handlers');
+  }
+});
+
+console.log(`\nALL ${passed} v471-v477 NEURAL STUDIO, CAREERS, SCHEMES & STUDY LIBRARY CHECKS PASSED.`);

@@ -2233,10 +2233,553 @@
     loadGuides().then(draw);
   }
 
+  // =========================================================================
+  // v477: #7 STUDY LIBRARY STUDIO (3 Tabs: Study Resources + Starter Kits Presets + CSO Vidya Daan Queue)
+  // =========================================================================
+  var STUDY_API = '/api/admin/study-library';
+  var RESERVED_STUDY_SLUGS = ['school', 'notes', 'gk', 'current-affairs', 'syllabus', 'pyqs', 'share', 'exams-results'];
+  var STUDY_SECTION_OPTS = [
+    ['school', '🏫 CSO School Desk (Nursery–12)'],
+    ['notes', '📝 Subject-Wise Notes'],
+    ['gk', '🌍 General Knowledge (GK)'],
+    ['current-affairs', '🗞️ Current Affairs (PDFs)'],
+    ['syllabus', '📋 Exam Syllabus & Pattern'],
+    ['pyqs', '🗂️ Previous Year Papers (PYQs)']
+  ];
+  var SCHOOL_STAGE_OPTS = [
+    ['', '— Select NEP 5+3+3+4 Stage —'],
+    ['foundational-n-2', 'Nursery–Class 2 (Foundational)'],
+    ['preparatory-3-5', 'Classes 3–5 (Preparatory)'],
+    ['middle-6-8', 'Classes 6–8 (Middle)'],
+    ['secondary-9-12', 'Classes 9–12 (Secondary & +2)']
+  ];
+  var SCHOOL_BOARD_OPTS = [
+    ['', '— Board —'],
+    ['scert-bse', 'SCERT / BSE Odisha'],
+    ['chse', 'CHSE (+2)'],
+    ['ncert-cbse', 'NCERT / CBSE']
+  ];
+  var SCHOOL_KIND_OPTS = [
+    ['', '— Resource Kind —'],
+    ['textbook', 'Official Textbook PDF'],
+    ['notes', 'Chapter Notes'],
+    ['worksheet', 'Worksheet / Bagless Activity'],
+    ['sample-paper', 'Board Sample Paper']
+  ];
+
+  function renderStudyLibraryStudio(root, headerActions, initialOpt) {
+    if (!root) return;
+    var st = {
+      mainTab: 'resources',
+      secFilter: '',
+      trashMode: false,
+      subTypeFilter: '',
+      searchQ: '',
+      resources: [],
+      presets: [],
+      submissions: [],
+      editingRes: null,
+      editingPreset: null,
+      dirty: false
+    };
+    attachUnsavedGuard(function () { return st.dirty; });
+
+    function newResourceDraft() {
+      return {
+        id: null, slug: '', title_en: '', title_or: '', summary_en: '', summary_or: '',
+        body_en: '', body_or: '', study_section: st.secFilter || 'school',
+        school_stage: '', school_class_label: '', school_stream: '', school_board: '', school_resource_kind: '',
+        edition_tag: '2026-27 Revised Edition', exam_board: '', subject_tag: '', district_tag: '',
+        paper_year: '', issue_month: '', ca_edition_type: '', page_count: 0, file_size_label: '',
+        marking_scheme_en: '', marking_scheme_or: '', pdf_url: '',
+        topics: [], flashcards: [], faqs: [], corrigendum: { updated_date: '', note_en: '' },
+        contributor_name: '', contributor_district: '', contributor_role: '', status: 'published'
+      };
+    }
+
+    function newPresetDraft() {
+      return {
+        id: null, preset_key: '', title_en: '', title_or: '', subtitle_en: '', subtitle_or: '',
+        badge_label: 'Starter Kit', target_url: '/study-library/', filter_section: 'notes', filter_query: '', sort_order: 10, status: 'published'
+      };
+    }
+
+    function field(lbl, ctrl) {
+      var w = el('label', 'cs-field');
+      w.appendChild(el('span', 'cs-muted', lbl));
+      w.appendChild(ctrl);
+      return w;
+    }
+
+    function openStudyPreviewModal(d) {
+      var tab = 'card';
+      var bd = el('div', 'cs-modal-backdrop');
+      var dlg = el('div', 'cs-modal');
+      dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true');
+      var hd = el('div', 'cs-card-head');
+      hd.appendChild(el('h3', '', 'Live Preview — /study-library/' + (d.slug || '<slug>')));
+      hd.appendChild(btn('Close', 'cs-btn cs-btn--xs', function () { bd.remove(); }));
+      var tabsBar = el('div', 'cs-tabs');
+      var body = el('div', 'cs-modal-body');
+
+      function paint() {
+        clear(tabsBar); clear(body);
+        [['card', 'Card View'], ['reader', 'Full Study Reader'], ['pdf', 'Inline PDF Check']].forEach(function (t) {
+          tabsBar.appendChild(btn(t[1], 'cs-tab' + (tab === t[0] ? ' is-active' : ''), function () { tab = t[0]; paint(); }));
+        });
+        if (tab === 'card') {
+          var pv = card(d.title_en || 'Untitled Resource', (d.study_section || 'notes') + ' · ' + (d.edition_tag || '2026-27'));
+          if (d.title_or) pv.appendChild(el('p', 'cs-muted', d.title_or));
+          pv.appendChild(el('p', '', d.summary_en || 'Summary preview…'));
+          pv.appendChild(el('p', 'cs-muted', (d.school_class_label || d.exam_board || 'Odisha & Central') + ' · ' + (d.file_size_label || 'Web / PDF')));
+          body.appendChild(pv);
+        } else if (tab === 'reader') {
+          var rc = card(d.title_en || 'Untitled Resource', '780px Distraction-Free Study Reader Preview');
+          rc.appendChild(el('p', 'cs-muted', '4-Cell Key Facts: Board/Exam = ' + (d.school_board || d.exam_board || '—') + ' | Subject = ' + (d.subject_tag || '—') + ' | Edition = ' + (d.edition_tag || '—')));
+          rc.appendChild(el('p', '', d.body_en || d.summary_en || 'Study notes body preview…'));
+          body.appendChild(rc);
+        } else {
+          var pc = card('Inline PDF Check', d.pdf_url || 'No PDF URL linked yet');
+          if (d.pdf_url) {
+            var ifr = el('iframe', 'slr-pdf-iframe');
+            ifr.src = d.pdf_url;
+            ifr.title = 'PDF Check Preview';
+            pc.appendChild(ifr);
+          } else {
+            pc.appendChild(el('p', 'cs-muted', 'Attach an R2 PDF URL (/files/...) to verify inline rendering.'));
+          }
+          body.appendChild(pc);
+        }
+      }
+      paint();
+      dlg.append(hd, tabsBar, body);
+      bd.appendChild(dlg);
+      document.body.appendChild(bd);
+    }
+
+    function openBulkPdfModal() {
+      var bd = el('div', 'cs-modal-backdrop');
+      var dlg = el('div', 'cs-modal');
+      dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true');
+      var hd = el('div', 'cs-card-head');
+      hd.appendChild(el('h3', '', 'Bulk R2 PDF-to-Library Importer'));
+      hd.appendChild(btn('Close', 'cs-btn cs-btn--xs', function () { bd.remove(); }));
+      var mb = el('div', 'cs-modal-body');
+      mb.appendChild(el('p', 'cs-muted', 'Paste 1 PDF per line: Title | Section (school/notes/gk/current-affairs/syllabus/pyqs) | R2 PDF URL (/files/...) | Board or Class | Edition Tag'));
+      var ta = el('textarea', 'cs-textarea');
+      ta.placeholder = 'Class 10 Sahitya Sindhu SCERT Textbook | school | /files/scert-class10-odia.pdf | Class 10 | 2026-27 Revised Edition';
+      var runBtn = btn('Import PDFs to Study Library ✓', 'cs-btn is-primary', async function () {
+        var rows = ta.value.split('\n').map(function (line) {
+          var p = line.split('|').map(function (x) { return x.trim(); });
+          if (!p[0]) return null;
+          return { title_en: p[0], study_section: p[1] || 'notes', pdf_url: p[2] || '', exam_board: p[3] || '', school_class_label: p[3] || '', edition_tag: p[4] || '2026-27 Revised Edition' };
+        }).filter(Boolean);
+        if (!rows.length) { toast('Paste at least 1 valid line.', 'rose'); return; }
+        var r = await api(STUDY_API + '/resources/bulk-import', { method: 'POST', body: { items: rows } });
+        toast('Imported ' + ((r && r.imported) || rows.length) + ' PDF resources & purged caches.', 'emerald');
+        bd.remove();
+        await loadResources(); draw();
+      });
+      mb.append(ta, runBtn);
+      dlg.append(hd, mb); bd.appendChild(dlg); document.body.appendChild(bd);
+    }
+
+    async function loadResources() {
+      var qs = new URLSearchParams();
+      if (st.trashMode) qs.set('trash', '1');
+      if (st.secFilter) qs.set('section', st.secFilter);
+      if (st.searchQ) qs.set('q', st.searchQ);
+      var r = await api(STUDY_API + '/resources' + (qs.toString() ? '?' + qs.toString() : '')).catch(function () { return { items: [] }; });
+      st.resources = (r && Array.isArray(r.items)) ? r.items : [];
+    }
+
+    async function loadPresets() {
+      var r = await api(STUDY_API + '/presets').catch(function () { return { items: [] }; });
+      st.presets = (r && Array.isArray(r.items)) ? r.items : [];
+    }
+
+    async function loadSubmissions() {
+      var qs = new URLSearchParams();
+      if (st.subTypeFilter) qs.set('type', st.subTypeFilter);
+      var r = await api(STUDY_API + '/submissions' + (qs.toString() ? '?' + qs.toString() : '')).catch(function () { return { items: [] }; });
+      st.submissions = (r && Array.isArray(r.items)) ? r.items : [];
+    }
+
+    function drawResourceComposer(host) {
+      var d = st.editingRes;
+      var draftKey = 'study_res_' + (d.id || 'new');
+      var recovered = !d.id ? loadLocalDraft(draftKey) : null;
+      var c = card(d.id ? 'Edit Study Resource' : 'New Study Resource', '/study-library/' + (d.slug || '<slug>'));
+      if (recovered && !d._rec && !d.title_en) {
+        var rBar = el('div', 'cs-radar-row');
+        rBar.appendChild(el('span', '', 'Unsaved auto-saved draft found.'));
+        var rActs = el('div', 'cs-radar-actions');
+        rActs.appendChild(btn('Restore', 'cs-btn cs-btn--xs is-primary', function () { Object.assign(d, recovered, { _rec: true }); draw(); }));
+        rActs.appendChild(btn('Discard', 'cs-btn cs-btn--xs', function () { clearLocalDraft(draftKey); d._rec = true; draw(); }));
+        rBar.appendChild(rActs);
+        c.appendChild(rBar);
+      }
+
+      var grid = el('div', 'cs-filters');
+      function txt(ph, key, isTa) {
+        var inp = el(isTa ? 'textarea' : 'input', isTa ? 'cs-textarea' : 'cs-input');
+        inp.placeholder = ph;
+        inp.value = d[key] == null ? '' : String(d[key]);
+        inp.addEventListener('input', function () { d[key] = inp.value; st.dirty = true; saveLocalDraft(draftKey, d); });
+        return inp;
+      }
+
+      var selSec = el('select', 'cs-select');
+      STUDY_SECTION_OPTS.forEach(function (o) { selSec.appendChild(new Option(o[1], o[0])); });
+      selSec.value = d.study_section || 'school';
+      selSec.addEventListener('change', function () { d.study_section = selSec.value; st.dirty = true; draw(); });
+
+      var selStatus = el('select', 'cs-select');
+      selStatus.appendChild(new Option('Published (Live)', 'published'));
+      selStatus.appendChild(new Option('Draft (Hidden)', 'draft'));
+      selStatus.value = d.status || 'published';
+      selStatus.addEventListener('change', function () { d.status = selStatus.value; st.dirty = true; });
+
+      grid.append(
+        bilingualCompletenessPill(d.title_en, d.title_or),
+        field('Study Section *', selSec),
+        field('Status', selStatus),
+        field('URL Slug (Reserved-slug guarded)', txt('class-10-odia-sahitya-notes', 'slug')),
+        field('Title EN *', txt('Resource Title (English) *', 'title_en')),
+        field('Title ଓଡ଼ିଆ', txt('ଶୀର୍ଷକ (ଓଡ଼ିଆ)', 'title_or')),
+        field('PDF URL (R2 /files/... or Official)', txt('/files/study-library/sample.pdf', 'pdf_url')),
+        field('Edition Tag', txt('2026-27 Revised Edition', 'edition_tag'))
+      );
+
+      if (d.study_section === 'school') {
+        var selStage = el('select', 'cs-select');
+        SCHOOL_STAGE_OPTS.forEach(function (o) { selStage.appendChild(new Option(o[1], o[0])); });
+        selStage.value = d.school_stage || '';
+        selStage.addEventListener('change', function () { d.school_stage = selStage.value; st.dirty = true; });
+        var selBoard = el('select', 'cs-select');
+        SCHOOL_BOARD_OPTS.forEach(function (o) { selBoard.appendChild(new Option(o[1], o[0])); });
+        selBoard.value = d.school_board || '';
+        selBoard.addEventListener('change', function () { d.school_board = selBoard.value; st.dirty = true; });
+        var selKind = el('select', 'cs-select');
+        SCHOOL_KIND_OPTS.forEach(function (o) { selKind.appendChild(new Option(o[1], o[0])); });
+        selKind.value = d.school_resource_kind || '';
+        selKind.addEventListener('change', function () { d.school_resource_kind = selKind.value; st.dirty = true; });
+        var selStream = el('select', 'cs-select');
+        [['', '— +2 Stream (Optional) —'], ['science', 'Science'], ['commerce', 'Commerce'], ['arts', 'Arts']].forEach(function (o) { selStream.appendChild(new Option(o[1], o[0])); });
+        selStream.value = d.school_stream || '';
+        selStream.addEventListener('change', function () { d.school_stream = selStream.value; st.dirty = true; });
+        grid.append(
+          field('NEP 5+3+3+4 Stage', selStage),
+          field('Grade / Class Label', txt('e.g. Class 10, Class 12, Balvatika', 'school_class_label')),
+          field('+2 Stream', selStream),
+          field('School Board', selBoard),
+          field('Resource Kind', selKind)
+        );
+      } else if (d.study_section === 'current-affairs') {
+        var selCa = el('select', 'cs-select');
+        [['monthly', 'Monthly Compilation'], ['weekly', 'Weekly Capsule'], ['odisha-special', 'Odisha Budget & Survey']].forEach(function (o) { selCa.appendChild(new Option(o[1], o[0])); });
+        selCa.value = d.ca_edition_type || 'monthly';
+        selCa.addEventListener('change', function () { d.ca_edition_type = selCa.value; st.dirty = true; });
+        grid.append(
+          field('Issue Month / Year', txt('2026-11', 'issue_month')),
+          field('CA Edition Type', selCa),
+          field('Page Count', txt('48', 'page_count')),
+          field('File Size Label', txt('4.2 MB PDF', 'file_size_label'))
+        );
+      } else {
+        grid.append(
+          field('Exam Board', txt('OPSC / OSSC / OSSSC / BSE Odisha / CTET', 'exam_board')),
+          field('Subject Tag', txt('Odisha GK / Odia Grammar / Arithmetic / Pedagogy', 'subject_tag')),
+          field('Paper Year', txt('2025 / 2026', 'paper_year')),
+          field('District Tag (for GK)', txt('e.g. Puri, Koraput, All 30 Districts', 'district_tag')),
+          field('Marking Scheme EN', txt('150 Marks · 2 Hours · -0.25 Negative', 'marking_scheme_en')),
+          field('Marking Scheme ଓଡ଼ିଆ', txt('୧୫୦ ମାର୍କ · ୨ ଘଣ୍ଟା', 'marking_scheme_or'))
+        );
+      }
+
+      var topicsArea = el('textarea', 'cs-textarea');
+      topicsArea.placeholder = 'Revision checklist topics (1 per line)';
+      topicsArea.value = (Array.isArray(d.topics) ? d.topics : []).join('\n');
+      topicsArea.addEventListener('input', function () { d.topics = topicsArea.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); st.dirty = true; });
+
+      var fcArea = el('textarea', 'cs-textarea');
+      fcArea.placeholder = 'Formula / Key Term Flip Cards (Front | Back per line)';
+      fcArea.value = (Array.isArray(d.flashcards) ? d.flashcards : []).map(function (f) { return (f.front || f.term || '') + ' | ' + (f.back || f.answer || ''); }).filter(function (s) { return s.trim() !== '|'; }).join('\n');
+      fcArea.addEventListener('input', function () {
+        d.flashcards = fcArea.value.split('\n').map(function (l) { var i = l.indexOf('|'); return i === -1 ? null : { front: l.slice(0, i).trim(), back: l.slice(i + 1).trim() }; }).filter(Boolean);
+        st.dirty = true;
+      });
+
+      var faqArea = el('textarea', 'cs-textarea');
+      faqArea.placeholder = 'FAQ pairs (Question | Answer per line)';
+      faqArea.value = (Array.isArray(d.faqs) ? d.faqs : []).map(function (f) { return (f.q || '') + ' | ' + (f.a || ''); }).filter(function (s) { return s.trim() !== '|'; }).join('\n');
+      faqArea.addEventListener('input', function () {
+        d.faqs = faqArea.value.split('\n').map(function (l) { var i = l.indexOf('|'); return i === -1 ? null : { q: l.slice(0, i).trim(), a: l.slice(i + 1).trim() }; }).filter(Boolean);
+        st.dirty = true;
+      });
+
+      grid.append(
+        field('Summary EN', txt('Concise 2-line summary (EN)', 'summary_en', true)),
+        field('Summary ଓଡ଼ିଆ', txt('ସାରାଂଶ (ଓଡ଼ିଆ)', 'summary_or', true)),
+        field('Study Notes Body EN', txt('Full bilingual study guide content (EN)', 'body_en', true)),
+        field('Study Notes Body ଓଡ଼ିଆ', txt('ସମ୍ପୂର୍ଣ୍ଣ ନୋଟ୍ସ (ଓଡ଼ିଆ)', 'body_or', true)),
+        field('Topic / Chapter Revision Checklist (1 per line)', topicsArea),
+        field('Key Terms / Formula Flip Cards (Front | Back)', fcArea),
+        field('FAQs (Question | Answer)', faqArea)
+      );
+      c.appendChild(grid);
+
+      var acts = el('div', 'cs-filters');
+      acts.appendChild(btn('← Back', 'cs-btn', function () { st.editingRes = null; st.dirty = false; draw(); }));
+      acts.appendChild(btn('👁 3-Tab Live Preview', 'cs-btn', function () { openStudyPreviewModal(d); }));
+      if (d.id) {
+        acts.appendChild(btn('🕒 Revisions (Last 5)', 'cs-btn', async function () {
+          var rRes = await api(STUDY_API + '/resources/' + encodeURIComponent(d.id) + '/revisions').catch(function () { return { revisions: [] }; });
+          var bd = el('div', 'cs-modal-backdrop'); var dlg = el('div', 'cs-modal');
+          dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true');
+          var hd = el('div', 'cs-card-head'); hd.appendChild(el('h3', '', 'Last-5 Revision Rollback'));
+          hd.appendChild(btn('Close', 'cs-btn cs-btn--xs', function () { bd.remove(); }));
+          var mb = el('div', 'cs-modal-body');
+          var revs = (rRes && rRes.revisions) || [];
+          if (!revs.length) mb.appendChild(el('p', 'cs-muted', 'No previous revisions saved yet.'));
+          revs.forEach(function (rv) {
+            var row = el('div', 'cs-radar-row');
+            row.append(el('span', '', 'v' + rv.version_no + ' — ' + (rv.title || 'Snapshot') + ' (' + (rv.created_at || '') + ')'),
+              btn('Rollback ↺', 'cs-btn cs-btn--xs is-primary', async function () {
+                await api(STUDY_API + '/resources/' + encodeURIComponent(d.id) + '/rollback', { method: 'POST', body: { revision_id: rv.id } });
+                toast('Rolled back to v' + rv.version_no, 'emerald');
+                bd.remove(); st.editingRes = null; st.dirty = false; await loadResources(); draw();
+              }));
+            mb.appendChild(row);
+          });
+          dlg.append(hd, mb); bd.appendChild(dlg); document.body.appendChild(bd);
+        }));
+      }
+      acts.appendChild(btn('Save Study Resource ✓', 'cs-btn is-primary', async function () {
+        if (!String(d.title_en || '').trim()) { toast('English title is required.', 'rose'); return; }
+        var cleanSlug = String(d.slug || '').trim().toLowerCase();
+        if (cleanSlug && RESERVED_STUDY_SLUGS.indexOf(cleanSlug) !== -1) {
+          toast('Slug "' + cleanSlug + '" is reserved for a Study Library route.', 'rose');
+          return;
+        }
+        await api(STUDY_API + '/resources' + (d.id ? '/' + encodeURIComponent(d.id) : ''), { method: d.id ? 'PUT' : 'POST', body: d });
+        clearLocalDraft(draftKey);
+        st.dirty = false; st.editingRes = null;
+        toast('Study resource saved & caches purged.', 'emerald');
+        await loadResources(); draw();
+      }));
+      c.appendChild(acts);
+      host.appendChild(c);
+    }
+
+    function drawPresetComposer(host) {
+      var p = st.editingPreset;
+      var c = card(p.id ? 'Edit Starter Kit Preset' : 'New Starter Kit Preset', 'Displayed on /study-library/ Starter Kits shelf');
+      var grid = el('div', 'cs-filters');
+      function txt(ph, key) {
+        var inp = el('input', 'cs-input'); inp.placeholder = ph; inp.value = p[key] == null ? '' : String(p[key]);
+        inp.addEventListener('input', function () { p[key] = inp.value; st.dirty = true; });
+        return inp;
+      }
+      grid.append(
+        bilingualCompletenessPill(p.title_en, p.title_or),
+        field('Title EN *', txt('OSSSC Combined Starter Kit', 'title_en')),
+        field('Title ଓଡ଼ିଆ', txt('OSSSC କମ୍ବାଇଣ୍ଡ୍ ଷ୍ଟାର୍ଟର୍ କିଟ୍', 'title_or')),
+        field('Subtitle EN', txt('Syllabus, Odia Grammar, Odisha GK & PYQs', 'subtitle_en')),
+        field('Badge Label', txt('Competitive / School Board / NEP 5+3+3+4', 'badge_label')),
+        field('Target URL', txt('/study-library/school/?board=scert-bse', 'target_url')),
+        field('Sort Order', txt('1', 'sort_order'))
+      );
+      c.appendChild(grid);
+      var acts = el('div', 'cs-filters');
+      acts.appendChild(btn('← Back', 'cs-btn', function () { st.editingPreset = null; st.dirty = false; draw(); }));
+      acts.appendChild(btn('Save Starter Kit ✓', 'cs-btn is-primary', async function () {
+        if (!String(p.title_en || '').trim()) { toast('Starter Kit title is required.', 'rose'); return; }
+        await api(STUDY_API + '/presets' + (p.id ? '/' + encodeURIComponent(p.id) : ''), { method: p.id ? 'PUT' : 'POST', body: p });
+        st.dirty = false; st.editingPreset = null;
+        toast('Starter Kit saved.', 'emerald');
+        await loadPresets(); draw();
+      }));
+      c.appendChild(acts);
+      host.appendChild(c);
+    }
+
+    function draw() {
+      clear(root);
+      if (headerActions) {
+        clear(headerActions);
+        if (st.mainTab === 'presets') {
+          headerActions.appendChild(btn('+ Add Starter Kit', 'cs-btn is-primary', function () { st.editingPreset = newPresetDraft(); st.dirty = false; draw(); }));
+        } else {
+          headerActions.appendChild(btn('+ Add New Resource', 'cs-btn is-primary', function () { st.editingRes = newResourceDraft(); st.dirty = false; draw(); }));
+          headerActions.appendChild(btn('📥 Bulk R2 PDF Importer', 'cs-btn', openBulkPdfModal));
+        }
+        headerActions.appendChild(btn('↻ Sync D1', 'cs-btn', async function () {
+          if (st.mainTab === 'presets') await loadPresets();
+          else if (st.mainTab === 'vidya-daan') await loadSubmissions();
+          else await loadResources();
+          draw();
+        }));
+      }
+
+      if (st.editingRes) { drawResourceComposer(root); return; }
+      if (st.editingPreset) { drawPresetComposer(root); return; }
+
+      var topTabs = el('div', 'cs-tabs');
+      topTabs.appendChild(btn('📚 Tab 1: Study Resources', 'cs-tab' + (st.mainTab === 'resources' ? ' is-active' : ''), async function () {
+        st.mainTab = 'resources'; st.trashMode = false; await loadResources(); draw();
+      }));
+      topTabs.appendChild(btn('🚀 Tab 2: Quick Exam & School Presets', 'cs-tab' + (st.mainTab === 'presets' ? ' is-active' : ''), async function () {
+        st.mainTab = 'presets'; await loadPresets(); draw();
+      }));
+      topTabs.appendChild(btn('🤝 Tab 3: CSO Vidya Daan Queue', 'cs-tab' + (st.mainTab === 'vidya-daan' ? ' is-active' : ''), async function () {
+        st.mainTab = 'vidya-daan'; await loadSubmissions(); draw();
+      }));
+      root.appendChild(topTabs);
+
+      if (st.mainTab === 'presets') {
+        var pCard = card('Quick Exam & School Starter Kits (study_presets)', st.presets.length + ' Starter Kits powering /study-library/');
+        st.presets.forEach(function (pr) {
+          var row = el('div', 'cs-radar-row');
+          var left = el('div');
+          left.appendChild(el('strong', '', pr.title_en + (pr.badge_label ? ' [' + pr.badge_label + ']' : '')));
+          left.appendChild(el('div', 'cs-muted', (pr.subtitle_en || '') + ' · ' + (pr.target_url || '')));
+          var acts = el('div', 'cs-radar-actions');
+          acts.appendChild(bilingualCompletenessPill(pr.title_en, pr.title_or));
+          acts.appendChild(btn('Edit', 'cs-btn cs-btn--xs', function () { st.editingPreset = Object.assign({}, pr); draw(); }));
+          acts.appendChild(btn('Delete', 'cs-btn cs-btn--xs is-danger', async function () {
+            await api(STUDY_API + '/presets/' + encodeURIComponent(pr.id), { method: 'DELETE' });
+            toast('Preset deleted.', 'emerald');
+            await loadPresets(); draw();
+          }));
+          row.append(left, acts);
+          pCard.appendChild(row);
+        });
+        root.appendChild(pCard);
+        return;
+      }
+
+      if (st.mainTab === 'vidya-daan') {
+        var vdBar = el('div', 'cs-filters');
+        [['', 'All Queue (Submissions + Requests)'], ['share', 'Pending PDF / Note Shares'], ['request', 'Student Wishlist Requests']].forEach(function (opt) {
+          vdBar.appendChild(btn(opt[1], 'cs-tab' + (st.subTypeFilter === opt[0] ? ' is-active' : ''), async function () {
+            st.subTypeFilter = opt[0]; await loadSubmissions(); draw();
+          }));
+        });
+        root.appendChild(vdBar);
+
+        var qCard = card('CSO Vidya Daan Queue (Submissions + Student Requests)', st.submissions.length + ' community items');
+        if (!st.submissions.length) {
+          qCard.appendChild(el('p', 'cs-muted', 'No community submissions or student requests in this queue yet.'));
+        } else {
+          st.submissions.forEach(function (sub) {
+            var row = el('div', 'cs-radar-row');
+            var left = el('div');
+            left.appendChild(el('strong', '', (sub.submission_type === 'share' ? '📤 ' : '🙋 ') + sub.title_en));
+            left.appendChild(el('div', 'cs-muted', sub.study_section + ' · ' + (sub.contributor_name || 'Learner') + ', ' + (sub.contributor_district || 'Odisha') + (sub.pdf_filename ? ' · PDF: ' + sub.pdf_filename : '') + (sub.submission_type === 'request' ? ' · ' + (sub.upvote_count || 0) + ' upvotes' : '')));
+            var acts = el('div', 'cs-radar-actions');
+            acts.appendChild(el('span', 'cs-pill ' + (sub.status === 'approved' || sub.status === 'fulfilled' ? 'cs-pill--ok' : 'cs-pill--warn'), sub.status));
+            if (sub.pdf_r2_key) {
+              acts.appendChild(btn('📖 Inline PDF', 'cs-btn cs-btn--xs', function () {
+                var bd = el('div', 'cs-modal-backdrop'); var dlg = el('div', 'cs-modal');
+                var hd = el('div', 'cs-card-head'); hd.appendChild(el('h3', '', 'Pending PDF Review — ' + sub.pdf_filename));
+                hd.appendChild(btn('Close', 'cs-btn cs-btn--xs', function () { bd.remove(); }));
+                var mb = el('div', 'cs-modal-body');
+                var ifr = el('iframe', 'slr-pdf-iframe');
+                ifr.src = STUDY_API + '/submissions/' + encodeURIComponent(sub.id) + '/pdf';
+                ifr.title = 'Pending Submission PDF';
+                mb.appendChild(ifr); dlg.append(hd, mb); bd.appendChild(dlg); document.body.appendChild(bd);
+              }));
+            }
+            if (sub.submission_type === 'share' && sub.status === 'pending') {
+              acts.appendChild(btn('Approve & Publish ✓', 'cs-btn cs-btn--xs is-primary', async function () {
+                await api(STUDY_API + '/submissions/' + encodeURIComponent(sub.id) + '/approve', { method: 'POST', body: {} });
+                toast('Approved & published with contributor credit!', 'emerald');
+                await loadSubmissions(); draw();
+              }));
+            }
+            acts.appendChild(btn('Reject & Purge', 'cs-btn cs-btn--xs is-danger', async function () {
+              if (!window.confirm('Reject & permanently purge "' + sub.title_en + '" (including R2 pending PDF)?')) return;
+              await api(STUDY_API + '/submissions/' + encodeURIComponent(sub.id) + '/reject', { method: 'POST', body: {} });
+              toast('Rejected & purged from D1 + R2.', 'emerald');
+              await loadSubmissions(); draw();
+            }));
+            row.append(left, acts);
+            qCard.appendChild(row);
+          });
+        }
+        root.appendChild(qCard);
+        return;
+      }
+
+      // Tab 1 filter tabs: All, CSO School Desk, Subject Notes, GK, Current Affairs PDFs, Syllabus, PYQs, Trash
+      var secTabs = el('div', 'cs-filters');
+      [
+        ['', 'All', false],
+        ['school', 'CSO School Desk', false],
+        ['notes', 'Subject Notes', false],
+        ['gk', 'GK', false],
+        ['current-affairs', 'Current Affairs PDFs', false],
+        ['syllabus', 'Syllabus', false],
+        ['pyqs', 'PYQs', false],
+        ['', '🗑 Trash', true]
+      ].forEach(function (t) {
+        var active = (st.trashMode === t[2]) && (t[2] || st.secFilter === t[0]);
+        secTabs.appendChild(btn(t[1], 'cs-tab' + (active ? ' is-active' : ''), async function () {
+          st.secFilter = t[0]; st.trashMode = t[2]; await loadResources(); draw();
+        }));
+      });
+      root.appendChild(secTabs);
+
+      var rCard = card(st.trashMode ? 'Soft-Deleted Study Resources (Trash)' : 'Study Resources (School Desk, Notes, GK, CA PDFs, Syllabus & PYQs)', st.resources.length + ' resources');
+      if (!st.resources.length) {
+        rCard.appendChild(el('p', 'cs-muted', st.trashMode ? 'Trash is empty.' : 'No study resources in this section yet. Click "+ Add New Resource" or "Bulk R2 PDF Importer".'));
+      } else {
+        st.resources.forEach(function (it) {
+          var row = el('div', 'cs-radar-row');
+          var left = el('div');
+          left.appendChild(el('strong', '', it.title_en || it.slug));
+          left.appendChild(el('div', 'cs-muted', (it.study_section || '') + ' · ' + (it.school_class_label || it.exam_board || '') + (it.edition_tag ? ' · ' + it.edition_tag : '') + (it.contributor_name ? ' · Shared by ' + it.contributor_name : '')));
+          var acts = el('div', 'cs-radar-actions');
+          acts.appendChild(bilingualCompletenessPill(it.title_en, it.title_or));
+          acts.appendChild(el('span', 'cs-pill ' + (it.status === 'published' ? 'cs-pill--ok' : 'cs-pill--warn'), it.status || 'draft'));
+          if (!st.trashMode) {
+            acts.appendChild(btn('Edit', 'cs-btn cs-btn--xs', function () { st.editingRes = Object.assign({}, it); st.dirty = false; draw(); }));
+            acts.appendChild(btn('Preview', 'cs-btn cs-btn--xs', function () { openStudyPreviewModal(it); }));
+            acts.appendChild(btn('Trash', 'cs-btn cs-btn--xs is-danger', async function () {
+              await api(STUDY_API + '/resources/' + encodeURIComponent(it.id), { method: 'DELETE' });
+              toast('Moved to Trash.', 'emerald');
+              await loadResources(); draw();
+            }));
+          } else {
+            acts.appendChild(btn('Restore', 'cs-btn cs-btn--xs is-primary', async function () {
+              await api(STUDY_API + '/resources/' + encodeURIComponent(it.id) + '/restore', { method: 'POST', body: {} });
+              toast('Restored as draft.', 'emerald');
+              await loadResources(); draw();
+            }));
+            acts.appendChild(btn('Purge', 'cs-btn cs-btn--xs is-danger', async function () {
+              if (!window.confirm('Permanently delete "' + (it.title_en || it.id) + '"?')) return;
+              await api(STUDY_API + '/resources/' + encodeURIComponent(it.id) + '?purge=1', { method: 'DELETE' });
+              toast('Permanently deleted.', 'emerald');
+              await loadResources(); draw();
+            }));
+          }
+          row.append(left, acts);
+          rCard.appendChild(row);
+        });
+      }
+      root.appendChild(rCard);
+    }
+
+    if (initialOpt === 'new') st.editingRes = newResourceDraft();
+    loadResources().then(draw);
+  }
+
   function renderSection(sectionKey, root, headerActions, extraId) {
     if (sectionKey === 'exam-updates') return renderExamUpdatesStudio(root, headerActions, extraId);
     if (sectionKey === 'careers') return renderCareersStudio(root, headerActions, extraId);
     if (sectionKey === 'schemes') return renderSchemesStudio(root, headerActions, extraId);
+    if (sectionKey === 'study-library') return renderStudyLibraryStudio(root, headerActions, extraId);
     if (sectionKey === 'analytics') return renderAnalyticsInsights(root, headerActions);
     if (sectionKey === 'seo-redirects') return renderSeoRedirectsPanel(root, headerActions);
     if (sectionKey === 'security-backups') return renderSecurityBackupsPanel(root, headerActions);
@@ -2251,6 +2794,7 @@
     renderExamUpdatesStudio: renderExamUpdatesStudio,
     renderCareersStudio: renderCareersStudio,
     renderSchemesStudio: renderSchemesStudio,
+    renderStudyLibraryStudio: renderStudyLibraryStudio,
     renderAnalyticsInsights: renderAnalyticsInsights,
     renderUrgentNoticeEditor: renderUrgentNoticeEditor,
     renderInboxPanel: renderInboxPanel,

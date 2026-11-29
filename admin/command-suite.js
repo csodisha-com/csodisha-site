@@ -336,12 +336,14 @@
 
   function runHubRoutesHealthCheck(triggerBtn, outGrid, scanBar) {
     var routes = [
-      '/', '/jobs/', '/exam-updates/', '/careers/', '/careers/by-qualification/', '/schemes/', '/schemes/eligibility-checker/', '/schemes/scholarship-finder/', '/study-library/', '/utilities/', '/community/', '/about/',
+      '/', '/jobs/', '/exam-updates/', '/careers/', '/careers/by-qualification/', '/schemes/', '/schemes/eligibility-checker/', '/schemes/scholarship-finder/', '/study-library/',
+      '/study-library/school/', '/study-library/notes/', '/study-library/gk/', '/study-library/current-affairs/', '/study-library/syllabus/', '/study-library/pyqs/', '/study-library/share/',
+      '/utilities/', '/community/', '/about/',
       '/jobs/teaching/', '/jobs/odisha-govt/', '/jobs/central-govt/', '/jobs/district-walkin/', '/jobs/private/', '/jobs/apprenticeships/',
       '/exam-updates/exam-dates/', '/exam-updates/admit-cards/', '/exam-updates/answer-keys/', '/exam-updates/results/',
       '/sitemap.xml'
     ];
-    if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = 'Scanning 23 routes…'; }
+    if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = 'Scanning 30 routes…'; }
     if (scanBar) scanBar.hidden = false;
     clear(outGrid);
     Promise.all(routes.map(function (r) {
@@ -357,7 +359,7 @@
         outGrid.appendChild(chip);
       });
       if (scanBar) scanBar.hidden = true;
-      if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = '🩺 Run 23-Route Health Check'; }
+      if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = '🩺 Run 30-Route Health Check'; }
     });
   }
 
@@ -445,13 +447,13 @@
     hubCard.appendChild(modRow);
     box.appendChild(hubCard);
 
-    // Card 3: Ops-Sentinel SW Version, 1-Click Purge Edge Cache & Animated 23-Route Health Check
-    var opsCard = section('Ops-Sentinel & 23-Route Health', 'SW: ' + (d.sw_cache_version || 'cso-candidate-cache-v476'));
+    // Card 3: Ops-Sentinel SW Version, 1-Click Purge Edge Cache & Animated 30-Route Health Check
+    var opsCard = section('Ops-Sentinel & 30-Route Health', 'SW: ' + (d.sw_cache_version || 'cso-candidate-cache-v477'));
     var opsBar = el('div', 'cs-filters');
     var scanBar = el('div', 'cs-scan-bar');
     scanBar.hidden = true;
     var routeGrid = el('div', 'cs-route-grid');
-    var chkBtn = btn('🩺 Run 23-Route Health Check', 'cs-btn is-primary', function () { runHubRoutesHealthCheck(chkBtn, routeGrid, scanBar); });
+    var chkBtn = btn('🩺 Run 30-Route Health Check', 'cs-btn is-primary', function () { runHubRoutesHealthCheck(chkBtn, routeGrid, scanBar); });
     opsBar.appendChild(chkBtn);
     opsBar.appendChild(btn('⚡ Purge Edge Cache', 'cs-btn is-danger', purgeAll));
     opsCard.appendChild(opsBar);

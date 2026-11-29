@@ -199,8 +199,8 @@ for (const sec of ['id="aim"', 'id="creator"', 'id="editorial-policy"', 'id="pri
 // 7. SW & ops-sentinel v468 parity + zero deleted JS in sw.js + strict CSP on new JS + v468 footer/jobs polish
 const swSrc = read('sw.js');
 const sentinelSrc = read('functions/_lib/ops-sentinel.js');
-assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v476'"), 'sw.js must use cso-candidate-cache-v476');
-assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v476'"), 'ops-sentinel.js must use cso-candidate-cache-v476');
+assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v477'"), 'sw.js must use cso-candidate-cache-v477');
+assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v477'"), 'ops-sentinel.js must use cso-candidate-cache-v477');
 for (const bad of DELETED_WIDGET_PATTERNS) {
   assert.equal(swSrc.includes(bad), false, `sw.js must not precache deleted asset ${bad}`);
 }
@@ -316,9 +316,9 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const rel of ['careers/index.html', 'careers/by-qualification/index.html']) {
     const h = read(rel);
     assert.equal(/\sstyle="|\son[a-z]+="/i.test(h), false, `${rel} must have zero inline style / on* attributes`);
-    assert.ok(h.includes('?v=20261129v476'), `${rel} must use ?v=20261129v476`);
+    assert.ok(h.includes('?v=20261129v477'), `${rel} must use ?v=20261129v477`);
   }
-  assert.ok(read('sw.js').includes('cso-candidate-cache-v476') && read('functions/_lib/ops-sentinel.js').includes('cso-candidate-cache-v476'), 'SW + ops-sentinel must be v476');
+  assert.ok(read('sw.js').includes('cso-candidate-cache-v477') && read('functions/_lib/ops-sentinel.js').includes('cso-candidate-cache-v477'), 'SW + ops-sentinel must be v476');
 }
 
 // v476: Two-section Schemes & Benefits dropdown + Unstacked /schemes/ + Dedicated Finders (/schemes/eligibility-checker/ & /schemes/scholarship-finder/) + SSR Reader
@@ -368,7 +368,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const rel of ['schemes/index.html', 'schemes/eligibility-checker/index.html', 'schemes/scholarship-finder/index.html']) {
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must have zero inline style / on* attributes`);
-    assert.ok(h.includes('?v=20261129v476'), `${rel} must use ?v=20261129v476`);
+    assert.ok(h.includes('?v=20261129v477'), `${rel} must use ?v=20261129v477`);
   }
 
   const schCss = read('assets/css/schemes-v476.css');
@@ -387,5 +387,76 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     assert.ok(schLib.includes(`'${slug}'`), `schemes-hub-v476.js must guard reserved slug '${slug}'`);
   }
   assert.ok(schLib.includes('Article') && schLib.includes('FAQPage') && schLib.includes('Interactive Documents Checklist') && schLib.includes('WhatsApp Share') && schLib.includes('Updated •'), 'SSR reader must emit 4-cell key facts, Documents Checklist, Article+FAQPage JSON-LD, WhatsApp Share & Updated badge');
+}
+
+// v477: Two-section Study Library dropdown + CSO School Desk (Nursery-12) + 6 Curated Pillars + CSO Vidya Daan (/study-library/share/) + SSR Reader
+{
+  const studyTopLinks = [
+    '/study-library/',
+    '/study-library/school/',
+    '/study-library/notes/',
+    '/study-library/gk/',
+    '/study-library/current-affairs/',
+    '/study-library/syllabus/',
+    '/study-library/pyqs/'
+  ];
+  let checkedStudyNav = 0;
+  for (const rel of publicHtmlFiles) {
+    const html = read(rel);
+    if (!html.includes('data-nav-key="study-library"')) continue;
+    const seg = html.slice(html.indexOf('data-nav-key="study-library"'), html.indexOf('data-nav-key="utilities"'));
+    assert.ok(seg.includes('CSO School Desk (Nursery–12)') && seg.includes('CSO Vidya Daan') && seg.includes('cso-v466-menu-divider'), `${rel} Study Library dropdown must render both sections separated by divider`);
+    const topPos = seg.indexOf('Study Pillars');
+    const divPos = seg.indexOf('cso-v466-menu-divider');
+    const botPos = seg.indexOf('Community Contribution');
+    assert.ok(topPos < divPos && divPos < botPos, `${rel} Study Library dropdown must place 7 pillars on top and Vidya Daan below divider`);
+    const topSec = seg.slice(topPos, divPos);
+    const botSec = seg.slice(botPos);
+    for (const l of studyTopLinks) assert.ok(topSec.includes(`href="${l}"`), `${rel} Study Library top section must link ${l}`);
+    assert.ok(botSec.includes('href="/study-library/share/"'), `${rel} Study Library bottom section must link /study-library/share/`);
+    checkedStudyNav += 1;
+  }
+  assert.ok(checkedStudyNav >= 35, `Two-section Study Library dropdown must appear on all public pages (got ${checkedStudyNav})`);
+
+  for (const f of ['assets/js/cso-nav-v466.js', 'functions/_lib/ssr-shell.js', 'assets/app.js', 'assets/shared-header.js', 'scripts/templates/v466-chrome-header.part']) {
+    const s = read(f);
+    assert.ok(s.includes('/study-library/school/') && s.includes('/study-library/share/') && s.includes('/study-library/pyqs/'), `${f} must include school, pyqs, and share routes`);
+  }
+
+  const studyRoutes = [
+    'study-library/index.html',
+    'study-library/school/index.html',
+    'study-library/notes/index.html',
+    'study-library/gk/index.html',
+    'study-library/current-affairs/index.html',
+    'study-library/syllabus/index.html',
+    'study-library/pyqs/index.html',
+    'study-library/share/index.html'
+  ];
+  for (const rel of studyRoutes) {
+    const h = read(rel);
+    assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must comply with strict CSP (zero inline style / on*)`);
+    assert.ok(h.includes('?v=20261129v477') && h.includes('csoAskBarSlot'), `${rel} must use v477 assets and host Ask CSOdisha slot`);
+  }
+  assert.ok(read('study-library/share/index.html').includes('study-vidya-daan-v477.js'), '/study-library/share/ must load study-vidya-daan-v477.js');
+  assert.ok(read('study-library/school/index.html').includes('CSO School Desk (Nursery–12)'), '/study-library/school/ must render CSO School Desk');
+
+  const slCss = read('assets/css/study-library-v477.css');
+  assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(slCss), false, 'assets/css/study-library-v477.css must use var(--cso-*) tokens with zero hex colors');
+  assert.ok(slCss.includes('max-width: 780px') && slCss.includes('@media print'), 'study-library-v477.css must style 780px reader and @media print');
+
+  for (const jsRel of ['assets/js/study-library-v477.js', 'assets/js/study-vidya-daan-v477.js', 'assets/js/study-reader-v477.js']) {
+    const code = read(jsRel);
+    assert.equal(/\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML\s*\(/.test(code), false, `${jsRel} must not use innerHTML/outerHTML/insertAdjacentHTML`);
+    assert.equal(/\.style\.[a-zA-Z]+\s*=/.test(code), false, `${jsRel} must not mutate .style.*`);
+  }
+  const vdJs = read('assets/js/study-vidya-daan-v477.js');
+  assert.ok(vdJs.includes('Already Uploaded?') && vdJs.includes('/api/public/study-library/list') && vdJs.includes('/api/public/study-library/submit') && vdJs.includes('Solved Answer Key') && vdJs.includes('Fulfill This Request'), 'CSO Vidya Daan must wire live duplicate checker, variation tags, submit & wishlist fulfill');
+  const slLib = read('functions/_lib/study-library-v477.js');
+  for (const slug of ['school', 'notes', 'gk', 'current-affairs', 'syllabus', 'pyqs', 'share', 'exams-results']) {
+    assert.ok(slLib.includes(`'${slug}'`), `study-library-v477.js must guard reserved slug '${slug}'`);
+  }
+  assert.ok(slLib.includes('0x25') && slLib.includes('community-pending/') && slLib.includes('FAQPage') && slLib.includes('Community Verified'), 'Backend must enforce %PDF- magic bytes, community-pending/ R2 key, FAQPage JSON-LD & contributor credit');
+  assert.ok(read('_worker.js').includes('/study-library/current-affairs/') && read('_worker.js').includes('/api/public/study-library/submit'), '_worker.js must 301-redirect /current-affairs/ and dispatch Vidya Daan APIs');
 }
 console.log('✅ test-v466-master-portal.mjs: all assertions passed!');

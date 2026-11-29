@@ -25,7 +25,7 @@ export const CUSTOM_MODULE_TEMPLATES = [
 export const RESERVED_MODULE_SLUGS = new Set([
   'teaching', 'odisha-govt', 'central-govt', 'district-walkin', 'private', 'apprenticeships',
   'exam-updates', 'exam-dates', 'admit-cards', 'answer-keys', 'results', 'by-qualification',
-  'eligibility-checker', 'scholarship-finder',
+  'eligibility-checker', 'scholarship-finder', 'school', 'gk', 'pyqs', 'share',
   'admin', 'api', 'assets', 'files', 'jobs', 'jobs-careers', 'careers', 'schemes',
   'schemes-benefits', 'study-library', 'study', 'utilities', 'community', 'about',
   'guides', 'updates', 'current-affairs', 'support', 'privacy-policy', 'terms-of-use',

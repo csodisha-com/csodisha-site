@@ -71,8 +71,17 @@
       ['✅ Check Scheme Eligibility', '/schemes/eligibility-checker/'],
       ['🎓 Odisha Scholarship Finder (AY 2026–27)', '/schemes/scholarship-finder/']] },
     { key: 'study-library', full: 'Study Library', short: 'Library', or: 'ଅଧ୍ୟୟନ ପାଠାଗାର', href: '/study-library/', icon: 'library', menu: [
-      ['📚 Study Library Home', '/study-library/'], ['📋 Syllabus', '/study-library/syllabus/'], ['🗂️ Previous Year Questions', '/study-library/pyq/'],
-      ['📝 Subject Notes', '/study-library/notes/']] },
+      ['__HEAD__', 'Study Pillars & School Desk'],
+      ['📚 All Study Resources', '/study-library/'],
+      ['🏫 CSO School Desk (Nursery–12)', '/study-library/school/'],
+      ['📝 Subject-Wise Notes', '/study-library/notes/'],
+      ['🌍 General Knowledge (GK)', '/study-library/gk/'],
+      ['🗞️ Current Affairs (PDFs)', '/study-library/current-affairs/'],
+      ['📋 Exam Syllabus & Pattern', '/study-library/syllabus/'],
+      ['🗂️ Previous Year Papers (PYQs)', '/study-library/pyqs/'],
+      ['__DIV__', ''],
+      ['__HEAD__', 'Community Contribution'],
+      ['🤝 CSO Vidya Daan — Share & Request Notes', '/study-library/share/']] },
     { key: 'utilities', full: 'Utilities', short: 'Tools', or: 'ଉପକରଣ', href: '/utilities/', icon: 'tools', menu: [
       ['🎂 Age-on-Cutoff Calculator', '/utilities/#age-calculator'], ['🖼️ Photo & Signature Resizer', '/utilities/#photo-resizer'],
       ['🏛️ Schemes Eligibility Finder', '/utilities/#schemes-finder'], ['🗺️ Odisha 30-District & 314-Block Atlas', '/utilities/#odisha-atlas']] },
@@ -141,7 +150,7 @@
       }
       li.appendChild(a);
       if (it.menu) {
-        var menu = el('div', 'cso-v466-menu' + ((it.key === 'careers' || it.key === 'schemes') ? ' cso-v466-menu--grouped' : ''));
+        var menu = el('div', 'cso-v466-menu' + ((it.key === 'careers' || it.key === 'schemes' || it.key === 'study-library') ? ' cso-v466-menu--grouped' : ''));
         menu.setAttribute('role', 'menu');
         it.menu.forEach(function (m) {
           if (m[0] === '__DIV__') { var d = el('div', 'cso-v466-menu-divider'); d.setAttribute('role', 'separator'); menu.appendChild(d); return; }

@@ -511,10 +511,10 @@
       btnId: "navTabStudyLibrary",
       icon: "\uD83D\uDCDA",
       title: "Study Library",
-      keywords: "study library syllabus pyq subject notes exams results",
+      keywords: "study library school desk nursery 12 syllabus pyq subject notes gk current affairs vidya daan",
       badge: CSOState.studyCount === null ? "\u2026" : CSOState.studyCount,
-      isActive: CSOState.activeFolderId === "folder-study-library" && !CSOState.activeNeuralSection,
-      onClick: function () { CSOState.activeNeuralSection = ""; openStudyPublishingStudio("articles", ""); }
+      isActive: CSOState.activeNeuralSection === "study-library" || (CSOState.activeFolderId === "folder-study-library" && !CSOState.activeNeuralSection),
+      onClick: function () { openNeuralSection("study-library", "Website Hubs", "Study Library"); }
     })) g2Count++;
     if (addNavItem(g2, {
       btnId: "navTabUtilities",

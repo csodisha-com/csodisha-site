@@ -120,38 +120,74 @@ export const CORE_SEARCH_HUBS = [
   {
     id: 'hub:study-library',
     url: '/study-library/',
-    title_en: 'Study Library',
-    title_or: 'ଅଧ୍ୟୟନ ପାଠାଗାର',
+    title_en: 'Study Library — School Desk, Notes, GK, CA PDFs, Syllabus & PYQs',
+    title_or: 'ଅଧ୍ୟୟନ ପାଠାଗାର — ସ୍କୁଲ୍ ଡେସ୍କ୍ ଓ ପରୀକ୍ଷା ପ୍ରସ୍ତୁତି',
     org: 'Common Sense Odisha',
     district: 'All Odisha',
-    keywords: 'study library syllabus pyq notes exams results'
+    keywords: 'study library school desk nursery class 10 12 syllabus pyq pyqs notes gk current affairs vidya daan'
   },
   {
-    id: 'hub:study-syllabus',
-    url: '/study-library/syllabus/',
-    title_en: 'Exam Syllabus',
-    title_or: 'ସିଲାବସ୍',
-    org: 'Common Sense Odisha',
-    district: 'All Odisha',
-    keywords: 'syllabus exam pattern opsc ossc osssc otet'
-  },
-  {
-    id: 'hub:study-pyq',
-    url: '/study-library/pyq/',
-    title_en: 'Previous Year Questions (PYQ)',
-    title_or: 'ପୂର୍ବ ବର୍ଷ ପ୍ରଶ୍ନ',
-    org: 'Common Sense Odisha',
-    district: 'All Odisha',
-    keywords: 'pyq previous year question papers answer key'
+    id: 'hub:study-school',
+    url: '/study-library/school/',
+    title_en: 'CSO School Desk (Nursery–12) — SCERT, BSE Odisha, CHSE +2 & NCERT',
+    title_or: 'CSO ସ୍କୁଲ୍ ଡେସ୍କ୍ (ନର୍ସରୀ–୧୨)',
+    org: 'SCERT · BSE Odisha · CHSE · NCERT',
+    district: 'All 30 Odisha Districts',
+    keywords: 'school desk nursery balvatika class 1 5 8 10 12 scert bse chse ncert textbook worksheet sample paper nmms nrts'
   },
   {
     id: 'hub:study-notes',
     url: '/study-library/notes/',
-    title_en: 'Study Notes',
-    title_or: 'ଅଧ୍ୟୟନ ନୋଟ୍',
+    title_en: 'Subject-Wise Study Notes',
+    title_or: 'ବିଷୟ-ଭିତ୍ତିକ ଅଧ୍ୟୟନ ନୋଟ୍ସ',
     org: 'Common Sense Odisha',
     district: 'All Odisha',
-    keywords: 'notes study material pdf'
+    keywords: 'notes subject odia grammar translation general studies arithmetic reasoning computer practical pedagogy pdf'
+  },
+  {
+    id: 'hub:study-gk',
+    url: '/study-library/gk/',
+    title_en: 'General Knowledge (GK) — Odisha 30 Districts, Rivers, Heritage & India GK',
+    title_or: 'ସାଧାରଣ ଜ୍ଞାନ (ଓଡ଼ିଶା ଓ ଭାରତ GK)',
+    org: 'Common Sense Odisha',
+    district: 'All 30 Odisha Districts',
+    keywords: 'gk general knowledge odisha 30 districts rivers dams temples heritage gi tags history geography polity'
+  },
+  {
+    id: 'hub:study-current-affairs',
+    url: '/study-library/current-affairs/',
+    title_en: 'Current Affairs (PDFs) — Monthly, Weekly & Odisha Budget Compilations',
+    title_or: 'ସାମ୍ପ୍ରତିକ ଘଟଣାବଳୀ (PDF)',
+    org: 'Common Sense Odisha',
+    district: 'All Odisha & National',
+    keywords: 'current affairs pdf monthly weekly capsule odisha budget economic survey 2026'
+  },
+  {
+    id: 'hub:study-syllabus',
+    url: '/study-library/syllabus/',
+    title_en: 'Exam Syllabus & Marking Pattern',
+    title_or: 'ପରୀକ୍ଷା ସିଲାବସ୍ ଓ ପ୍ୟାଟର୍ଣ୍ଣ',
+    org: 'Common Sense Odisha',
+    district: 'All Odisha',
+    keywords: 'syllabus exam pattern marking scheme negative marking opsc ossc osssc otet osstet ctet'
+  },
+  {
+    id: 'hub:study-pyqs',
+    url: '/study-library/pyqs/',
+    title_en: 'Previous Year Question Papers (PYQs)',
+    title_or: 'ପୂର୍ବ ବର୍ଷ ପ୍ରଶ୍ନପତ୍ର (PYQs)',
+    org: 'Common Sense Odisha',
+    district: 'All Odisha',
+    keywords: 'pyq pyqs previous year question papers shift wise answer key pdf'
+  },
+  {
+    id: 'hub:study-share',
+    url: '/study-library/share/',
+    title_en: 'CSO Vidya Daan — Share & Request Notes, Books & PYQs',
+    title_or: 'CSO ବିଦ୍ୟା ଦାନ — ନୋଟ୍ସ ସେୟାର ଓ ଅନୁରୋଧ',
+    org: 'CSO Community Desk',
+    district: 'All 30 Odisha Districts',
+    keywords: 'vidya daan share notes upload pdf request book pyq wishlist community contributor'
   },
   {
     id: 'hub:exam-updates',

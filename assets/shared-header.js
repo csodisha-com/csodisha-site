@@ -1064,10 +1064,14 @@
       { slug: 'scholarship-finder', icon: '🎓', title_en: 'Odisha Scholarship Finder (AY 2026–27)', title_or: 'ଓଡ଼ିଶା ଛାତ୍ରବୃତ୍ତି ଖୋଜାଳି (AY 2026–27)', href: '/schemes/scholarship-finder/' }
     ],
     study: [
-      { slug: 'study-home', icon: '📚', title_en: 'Study Library Home', title_or: 'ପାଠାଗାର ମୂଳପୃଷ୍ଠା', href: '/study-library/' },
-      { slug: 'syllabus', icon: '📋', title_en: 'Syllabus', title_or: 'ସିଲାବସ୍', href: '/study-library/syllabus/' },
-      { slug: 'pyq', icon: '🗂️', title_en: 'Previous Year Questions', title_or: 'ପୂର୍ବ ବର୍ଷ ପ୍ରଶ୍ନ (PYQ)', href: '/study-library/pyq/' },
-      { slug: 'notes', icon: '📝', title_en: 'Notes', title_or: 'ଅଧ୍ୟୟନ ନୋଟ୍ସ', href: '/study-library/notes/' }
+      { slug: 'study-home', icon: '📚', title_en: 'All Study Resources', title_or: 'ସମସ୍ତ ଅଧ୍ୟୟନ ସମ୍ବଳ', href: '/study-library/' },
+      { slug: 'school', icon: '🏫', title_en: 'CSO School Desk (Nursery–12)', title_or: 'CSO ସ୍କୁଲ୍ ଡେସ୍କ୍ (ନର୍ସରୀ–୧୨)', href: '/study-library/school/' },
+      { slug: 'notes', icon: '📝', title_en: 'Subject-Wise Notes', title_or: 'ବିଷୟ-ଭିତ୍ତିକ ନୋଟ୍ସ', href: '/study-library/notes/' },
+      { slug: 'gk', icon: '🌍', title_en: 'General Knowledge (GK)', title_or: 'ସାଧାରଣ ଜ୍ଞାନ (GK)', href: '/study-library/gk/' },
+      { slug: 'current-affairs', icon: '🗞️', title_en: 'Current Affairs (PDFs)', title_or: 'ସାମ୍ପ୍ରତିକ ଘଟଣାବଳୀ (PDF)', href: '/study-library/current-affairs/' },
+      { slug: 'syllabus', icon: '📋', title_en: 'Exam Syllabus & Pattern', title_or: 'ପରୀକ୍ଷା ସିଲାବସ୍ ଓ ପ୍ୟାଟର୍ଣ୍ଣ', href: '/study-library/syllabus/' },
+      { slug: 'pyqs', icon: '🗂️', title_en: 'Previous Year Papers (PYQs)', title_or: 'ପୂର୍ବ ବର୍ଷ ପ୍ରଶ୍ନପତ୍ର (PYQs)', href: '/study-library/pyqs/' },
+      { slug: 'share', icon: '🤝', title_en: 'CSO Vidya Daan — Share & Request Notes', title_or: 'CSO ବିଦ୍ୟା ଦାନ — ନୋଟ୍ସ ସେୟାର ଓ ଅନୁରୋଧ', href: '/study-library/share/' }
     ],
     utilities: [
       { slug: 'age-calculator', icon: '🎂', title_en: 'Age-on-Cutoff Calculator', title_or: 'କଟ୍-ଅଫ୍ ବୟସ ଗଣକ', href: '/utilities/#age-calculator' },

@@ -84,12 +84,12 @@ assert.equal(petOk.status, 'eligible');
 
 // 7. Mounts on /exams/ & SSR /guides/, SW & Ops-Sentinel sync
 assert.ok(examsHtml.includes('id="cso-teacher-eligibility-root"'), 'exams/index.html must mount #cso-teacher-eligibility-root');
-assert.ok(examsHtml.includes('/assets/js/teacher-eligibility-checker.js?v=20261129v476'), 'exams/index.html must load teacher-eligibility-checker.js?v=20261129v476');
+assert.ok(examsHtml.includes('/assets/js/teacher-eligibility-checker.js?v=20261129v477'), 'exams/index.html must load teacher-eligibility-checker.js?v=20261129v477');
 assert.ok(guidesSsr.includes('id="cso-teacher-eligibility-root"'), 'informative-guides.js must mount #cso-teacher-eligibility-root');
-assert.ok(guidesSsr.includes('/assets/js/teacher-eligibility-checker.js?v=20261129v476'), 'informative-guides.js must load teacher-eligibility-checker.js?v=20261129v476');
-assert.ok(swSrc.includes("const CACHE_NAME = 'cso-candidate-cache-v476'"), 'sw.js must bump CACHE_NAME to v428');
-assert.ok(swSrc.includes("'/assets/js/teacher-eligibility-checker.js?v=20261129v476'"), 'sw.js must precache teacher-eligibility-checker.js');
-assert.ok(opsSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v476'"), 'ops-sentinel.js must bump ACTIVE_SW_CACHE_VERSION to v428');
+assert.ok(guidesSsr.includes('/assets/js/teacher-eligibility-checker.js?v=20261129v477'), 'informative-guides.js must load teacher-eligibility-checker.js?v=20261129v477');
+assert.ok(swSrc.includes("const CACHE_NAME = 'cso-candidate-cache-v477'"), 'sw.js must bump CACHE_NAME to v428');
+assert.ok(swSrc.includes("'/assets/js/teacher-eligibility-checker.js?v=20261129v477'"), 'sw.js must precache teacher-eligibility-checker.js');
+assert.ok(opsSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v477'"), 'ops-sentinel.js must bump ACTIVE_SW_CACHE_VERSION to v428');
 
 // 8. CSS 4-theme semantic tokens check
 const tecIdx = cssSrc.indexOf('/* ===== v428:');

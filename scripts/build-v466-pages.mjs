@@ -8,9 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const V = '20261129v476';
+const V = '20261129v477';
 const header = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-header.part'), 'utf8');
-const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v476');
+const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v477');
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
@@ -210,27 +210,85 @@ write('utilities/index.html', page({
   main: utilMain
 }));
 
-// ---------------- Study Library evergreen sub-pages ----------------
-const SECTIONS = [
-  { slug: 'syllabus', title: 'Exam Syllabus', or: 'ପରୀକ୍ଷା ସିଲାବସ୍', desc: 'Official exam patterns and syllabus for OPSC, OSSC, OSSSC, OTET/OSSTET, UGC NET and more.' },
-  { slug: 'pyq', title: 'Previous Year Questions (PYQ)', or: 'ପୂର୍ବ ବର୍ଷ ପ୍ରଶ୍ନ', desc: 'Previous year question papers, answer keys and PYQ trend analysis for Odisha and national exams.' },
-  { slug: 'notes', title: 'Subject Notes', or: 'ଅଧ୍ୟୟନ ନୋଟ୍', desc: 'Concise bilingual study notes and PDFs prepared for Odisha competitive exams.' }
+// ---------------- v477 Study Library Ecosystem (/study-library/ + 6 curated sections + CSO Vidya Daan) ----------------
+const STUDY_V477_PAGES = [
+  { key: 'all', rel: 'study-library/index.html', path: '/study-library/', label: 'All Resources', h1: 'Study Library — School & Exam Desk', title: 'Study Library — CSO School Desk (Nursery–12), Notes, GK, CA PDFs, Syllabus & PYQs | Common Sense Odisha', desc: 'Comprehensive Odisha school (Nursery–12 SCERT/BSE/CHSE/NCERT) and competitive exam study library: subject notes, Odisha GK, Current Affairs PDFs, syllabus, PYQs and CSO Vidya Daan.' },
+  { key: 'school', rel: 'study-library/school/index.html', path: '/study-library/school/', label: 'School Desk (N–12)', h1: 'CSO School Desk (Nursery–12)', title: 'CSO School Desk (Nursery–12) — SCERT, BSE Odisha, CHSE +2 & NCERT PDFs | Common Sense Odisha', desc: 'NEP 5+3+3+4 school textbooks, chapter notes, bagless worksheets and board sample papers for Nursery to Class 12 across SCERT/BSE Odisha, CHSE (+2) and NCERT/CBSE.' },
+  { key: 'notes', rel: 'study-library/notes/index.html', path: '/study-library/notes/', label: 'Subject Notes', h1: 'Subject-Wise Study Notes', title: 'Subject-Wise Study Notes — Odisha GK, Odia Grammar, GS, Math & Pedagogy | Common Sense Odisha', desc: 'Bilingual subject-wise notes for Odisha GK & History, Odia Language & Translation, General Studies, Arithmetic & DI, Reasoning, Computer Practical and Pedagogy.' },
+  { key: 'gk', rel: 'study-library/gk/index.html', path: '/study-library/gk/', label: 'GK Bank', h1: 'Odisha & India General Knowledge (GK)', title: 'Odisha 30-District GK, Rivers, GI Tags & India Static GK Bank | Common Sense Odisha', desc: 'Static Odisha 30-district facts, rivers & dams, temples & heritage, GI tags, and India & World GK compendiums for OPSC, OSSC, OSSSC and teaching exams.' },
+  { key: 'current-affairs', rel: 'study-library/current-affairs/index.html', path: '/study-library/current-affairs/', label: 'Current Affairs PDFs', h1: 'Current Affairs (PDFs & Capsules)', title: 'Odisha & National Current Affairs PDFs (Monthly, Weekly & Budget) | Common Sense Odisha', desc: 'PDF-first Odisha and National Current Affairs compilations, weekly capsules, Odisha Budget & Economic Survey notes with online reader and direct download.' },
+  { key: 'syllabus', rel: 'study-library/syllabus/index.html', path: '/study-library/syllabus/', label: 'Syllabus', h1: 'Exam Syllabus & Marking Pattern', title: 'Exam Syllabus & Marking Pattern (OPSC, OSSC, OSSSC, OTET, OSSTET, CTET) | Common Sense Odisha', desc: 'Verified exam syllabi, total marks, duration, negative marking patterns and updated syllabus notices for Odisha State and Central exams.' },
+  { key: 'pyqs', rel: 'study-library/pyqs/index.html', path: '/study-library/pyqs/', label: 'PYQs', h1: 'Previous Year Question Papers (PYQs)', title: 'Previous Year Question Papers (PYQs) — OPSC, OSSC, OSSSC, BSE & Central | Common Sense Odisha', desc: 'Shift-wise and year-wise official previous year question paper PDFs and solved keys for Odisha State and Central competitive exams.' },
+  { key: 'pyqs', rel: 'study-library/pyq/index.html', path: '/study-library/pyqs/', label: 'PYQs', h1: 'Previous Year Question Papers (PYQs)', title: 'Previous Year Question Papers (PYQs) | Study Library | Common Sense Odisha', desc: 'Previous year question papers, answer keys and PYQ trend analysis for Odisha and national exams.' }
 ];
-for (const s of SECTIONS) {
-  const subnav = SECTIONS.map((x) => `<a href="/study-library/${x.slug}/"${x.slug === s.slug ? ' class="is-active" aria-current="page"' : ''}>${esc(x.title)}</a>`).join('');
-  write(`study-library/${s.slug}/index.html`, page({
-    title: `${s.title} | Study Library | Common Sense Odisha`,
-    desc: s.desc,
-    canonical: `https://csodisha.com/study-library/${s.slug}/`,
-    bodyAttrs: 'class="cso-portal-page" data-cso-portal="study-section"',
-    scripts: ['/assets/js/study-sections-v466.js'],
-    main: `<main id="main-content" class="cso-util-main">
-  <section class="ss-hero"><h1 data-en="${esc(s.title)}" data-or="${esc(s.or)}">${esc(s.title)}</h1><p>${esc(s.desc)}</p></section>
-  <nav class="ss-subnav" aria-label="Study Library sections"><a href="/study-library/">Library Home</a>${subnav}</nav>
-  <div id="cso-study-section-grid" class="ss-grid" data-section="${s.slug}" aria-live="polite"></div>
-</main>`
+
+const STUDY_NAV_ITEMS = STUDY_V477_PAGES.filter((p) => p.rel !== 'study-library/pyq/index.html');
+for (const sp of STUDY_V477_PAGES) {
+  const secLinks = STUDY_NAV_ITEMS.map((item) => {
+    const active = item.key === sp.key;
+    return `        <a class="jv-cat${active ? ' is-active' : ''}" href="${item.path}"${active ? ' aria-current="page"' : ''}>${esc(item.label)}</a>`;
+  }).join('\n');
+
+  const studyMain = `<div id="study-v477-shell" class="cso-jobs-shell">
+<main id="main-content" class="cso-v466-main">
+  <section id="cso-study-v477-root" class="jv-root sl-root" data-study-section="${sp.key}" aria-label="${esc(sp.h1)}">
+    <div class="jv-row1">
+      <div class="jv-row1-head"><h1 class="jv-h1">${esc(sp.h1)}</h1><span class="jv-count-pill">…</span></div>
+      <div id="csoAskBarSlot" class="jv-row1-ask" data-ask-compact="1"></div>
+      <a class="sl-cta-pill" href="/study-library/share/">+ Share / Request →</a>
+    </div>
+    <div class="sl-filter-row">
+      <nav class="sl-sec-pills" aria-label="Study Library sections">
+${secLinks}
+      </nav>
+      <div class="sl-right-tools">
+        <button type="button" class="sl-pack-pill" id="csoMyStudyPackBtn">🎒 My Study Pack (0)</button>
+      </div>
+    </div>
+    <section class="sl-pack-panel" aria-label="My Study Pack" hidden></section>
+    <div class="sl-kits-host" hidden></div>
+    <div class="sl-context-host"></div>
+    <div class="sl-callout-host"></div>
+    <div class="sl-grid" aria-busy="true"></div>
+  </section>
+</main>
+</div>`;
+
+  write(sp.rel, page({
+    title: sp.title,
+    desc: sp.desc,
+    canonical: `https://csodisha.com${sp.path}`,
+    bodyAttrs: `class="cso-portal-page" data-cso-portal="study-library" data-cso-study-sec="${sp.key}"`,
+    css: ['/assets/css/study-library-v477.css'],
+    scripts: ['/assets/js/study-library-v477.js'],
+    main: studyMain,
+    jsonLd: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: `${sp.h1} — Common Sense Odisha`, url: `https://csodisha.com${sp.path}`, isPartOf: { '@type': 'WebSite', name: 'Common Sense Odisha', url: 'https://csodisha.com/' } }
   }));
 }
+
+const vidyaDaanMain = `<div id="vidya-daan-shell" class="cso-jobs-shell">
+<main id="main-content" class="cso-v466-main">
+  <section id="cso-vidya-daan-root" class="jv-root vd-root" aria-label="CSO Vidya Daan — Share and Request Notes">
+    <div class="jv-row1">
+      <div class="jv-row1-head"><h1 class="jv-h1">CSO Vidya Daan — Share &amp; Request Notes</h1><span class="jv-count-pill">…</span></div>
+      <div id="csoAskBarSlot" class="jv-row1-ask" data-ask-compact="1"></div>
+      <a class="sl-cta-pill sl-cta-pill--alt" href="/study-library/">← Back to Study Library</a>
+    </div>
+    <div class="vd-tabs" role="tablist" aria-label="CSO Vidya Daan modes"></div>
+    <div class="vd-host"></div>
+  </section>
+</main>
+</div>`;
+write('study-library/share/index.html', page({
+  title: 'CSO Vidya Daan — Share & Request Notes, Books & PYQs | Common Sense Odisha',
+  desc: 'Community study sharing desk for Odisha students and teachers: upload verified PDFs up to 15 MB with live duplicate check, earn district credit, or request notes & PYQs on the Community Wishlist.',
+  canonical: 'https://csodisha.com/study-library/share/',
+  bodyAttrs: 'class="cso-portal-page" data-cso-portal="study-vidya-daan"',
+  css: ['/assets/css/study-library-v477.css'],
+  scripts: ['/assets/js/study-vidya-daan-v477.js'],
+  main: vidyaDaanMain,
+  jsonLd: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'CSO Vidya Daan — Share & Request Notes', url: 'https://csodisha.com/study-library/share/' }
+}));
 
 // ---------------- v475 Careers hub (/careers/) + Career by Qualification (/careers/by-qualification/) ----------------
 const careersHubMain = `<div id="careers-shell" class="cso-jobs-shell">
