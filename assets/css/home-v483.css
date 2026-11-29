@@ -1236,3 +1236,19 @@ body #sf button[type='submit'] {
   padding: 0.5rem 1rem;
   margin: 0;
 }
+
+/* v490: constrained homepage container + balanced 2-column desktop hero */
+body.cso-home-v483 #main-content.h483-main,
+body.cso-home-v483 main.h483-main {
+  width: 100% !important;
+  max-width: 1120px !important;
+  margin-inline: auto !important;
+  padding-inline: 1.25rem !important;
+  box-sizing: border-box !important;
+}
+.h483-hero-grid { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: stretch; }
+@media (min-width: 960px) {
+  .h483-hero-grid { grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 1.25rem; align-items: stretch; }
+  .h483-hero-left .h483-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .h483-updates-card { max-height: none; }
+}
