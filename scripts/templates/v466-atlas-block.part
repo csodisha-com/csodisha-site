@@ -1,0 +1,50 @@
+    <section id="odisha-atlas" class="cso-util-section"><h2>4. Odisha 30-District &amp; 314-Block Atlas</h2><section id="cso-odisha-hub-root" class="cso-odisha-hub-root" aria-label="Odisha 30-District and 314-Block Atlas">
+      <div class="cso-od-hero cso-od-hero--v457">
+        <div class="cso-od-hero__top">
+          <div class="cso-od-hero__copy">
+            <div class="cso-od-eyebrow" data-en="🏺 ODISHA SPECIAL — UNIFIED 30-DISTRICT &amp; 314-BLOCK ATLAS" data-or="🏺 ଓଡ଼ିଶା ସ୍ୱତନ୍ତ୍ର — ୩୦ ଜିଲ୍ଲା ଓ ୩୧୪ ବ୍ଲକ୍ ଆଟଲାସ୍">🏺 ODISHA SPECIAL — UNIFIED 30-DISTRICT &amp; 314-BLOCK ATLAS</div>
+            <h1 class="cso-od-title" data-en="Odisha Special &amp; 30-District Atlas" data-or="ଓଡ଼ିଶା ସ୍ୱତନ୍ତ୍ର ଓ ୩୦ ଜିଲ୍ଲା ଆଟଲାସ୍">Odisha Special &amp; 30-District Atlas</h1>
+            <p class="cso-od-sub" data-en="Explore all 30 Odisha districts, 314 Panchayat Samiti blocks, live district jobs, exam center transit, reservation rosters, GI tags, and Odisha GK." data-or="ଓଡ଼ିଶାର ୩୦ ଜିଲ୍ଲା, ୩୧୪ ପଞ୍ଚାୟତ ସମିତି ବ୍ଲକ୍, ଲାଇଭ୍ ଜିଲ୍ଲା ଚାକିରି, ପରୀକ୍ଷା ଯାତାୟାତ, ସଂରକ୍ଷଣ ରୋଷ୍ଟର୍ ଓ ଓଡ଼ିଶା GK ଅଭ୍ୟାସ କରନ୍ତୁ।">Explore all 30 Odisha districts, 314 Panchayat Samiti blocks, live district jobs, exam center transit, reservation rosters, GI tags, and Odisha GK.</p>
+          </div>
+          <div class="cso-od-hero__right">
+            <div class="cso-od-hero-pills" role="group" aria-label="Odisha Special snapshot">
+              <span class="cso-od-hero-pill"><b data-od-kpi="districts">30</b> <span data-en="Districts" data-or="ଜିଲ୍ଲା">Districts</span></span>
+              <span class="cso-od-hero-pill"><b>314</b> <span data-en="Blocks" data-or="ବ୍ଲକ୍">Blocks</span></span>
+              <span class="cso-od-hero-pill"><b>3</b> <span data-en="Revenue Divisions" data-or="ରାଜସ୍ୱ ଡିଭିଜନ୍">Revenue Divisions</span></span>
+              <span class="cso-od-hero-pill cso-od-hero-pill--live"><b data-od-kpi="live-jobs">0</b> <span data-en="Live District Jobs" data-or="ଲାଇଭ୍ ଜିଲ୍ଲା ଚାକିରି">Live District Jobs</span></span>
+            </div>
+            <a href="/guides/?category=odisha-gk" class="cso-od-crosslink" data-en="📘 Odisha GK Guides →" data-or="📘 ଓଡ଼ିଶା GK ଗାଇଡ୍ →">📘 Odisha GK Guides →</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Unified 30-District & 314-Block Atlas (v457) -->
+      <section class="cso-od-section cso-od-atlas-section" id="districts" aria-labelledby="cso-od-dist-heading">
+        <div class="cso-od-sec-head">
+          <h2 class="cso-od-sec-title" id="cso-od-dist-heading" data-en="🗺️ Unified 30-District &amp; 314-Block Odisha Atlas" data-or="🗺️ ୩୦ ଜିଲ୍ଲା ଓ ୩୧୪ ବ୍ଲକ୍ ଓଡ଼ିଶା ଆଟଲାସ୍">🗺️ Unified 30-District &amp; 314-Block Odisha Atlas</h2>
+          <div class="cso-od-atlas-view-toggle" role="group" aria-label="District Atlas View Mode">
+            <button type="button" class="cso-od-view-btn is-active" id="cso-od-view-cards" data-od-view-mode="cards" aria-pressed="true" data-en="⊞ Cards Grid" data-or="⊞ କାର୍ଡ ଗ୍ରିଡ୍">⊞ Cards Grid</button>
+            <button type="button" class="cso-od-view-btn" id="cso-od-view-table" data-od-view-mode="table" aria-pressed="false" data-en="☰ Compact Table" data-or="☰ ସାରଣୀ ଭ୍ୟୁ">☰ Compact Table</button>
+          </div>
+        </div>
+        <div class="cso-od-atlas-toolbar">
+          <div class="cso-od-div-pills" role="group" aria-label="Filter districts by Revenue Division">
+            <button type="button" class="cso-od-div-pill is-active" data-division="all" aria-pressed="true" data-en="All 30 Districts" data-or="ସମସ୍ତ ୩୦ ଜିଲ୍ଲା">All 30 Districts</button>
+            <button type="button" class="cso-od-div-pill cso-od-div--central" data-division="central" aria-pressed="false" data-en="Central Division (10)" data-or="କେନ୍ଦ୍ରୀୟ ଡିଭିଜନ୍ (୧୦)">Central Division (10)</button>
+            <button type="button" class="cso-od-div-pill cso-od-div--northern" data-division="northern" aria-pressed="false" data-en="Northern Division (10)" data-or="ଉତ୍ତରାଞ୍ଚଳ ଡିଭିଜନ୍ (୧୦)">Northern Division (10)</button>
+            <button type="button" class="cso-od-div-pill cso-od-div--southern" data-division="southern" aria-pressed="false" data-en="Southern Division (10)" data-or="ଦକ୍ଷିଣାଞ୍ଚଳ ଡିଭିଜନ୍ (୧୦)">Southern Division (10)</button>
+          </div>
+          <button type="button" class="cso-od-active-toggle" id="cso-od-active-jobs-toggle" aria-pressed="false" data-en="🟢 Active Jobs Only" data-or="🟢 କେବଳ ସକ୍ରିୟ ଚାକିରି">🟢 Active Jobs Only</button>
+        </div>
+        <div class="cso-od-live-strip" id="cso-od-dist-live-strip" role="status" aria-live="polite">
+          <span class="cso-od-live-strip__text" data-en="📍 Live district-tagged notices across Odisha's 30 districts &amp; 314 blocks — loading counters…" data-or="📍 ଓଡ଼ିଶାର ୩୦ ଜିଲ୍ଲା ଓ ୩୧୪ ବ୍ଲକ୍ ରେ ଲାଇଭ୍ ବିଜ୍ଞପ୍ତି — ଗଣନା ଲୋଡ୍ ହେଉଛି…">📍 Live district-tagged notices across Odisha's 30 districts &amp; 314 blocks — loading counters…</span>
+          <a class="cso-od-btn cso-od-btn--primary cso-od-live-strip__cta" href="/jobs/" data-en="View All Odisha Jobs →" data-or="ସମସ୍ତ ଓଡ଼ିଶା ଚାକିରି ଦେଖନ୍ତୁ →">View All Odisha Jobs →</a>
+        </div>
+        <input type="search" id="cso-od-dist-search" class="cso-od-input" placeholder="Search district, block (314), HQ, PIN, RTO (OD-02), Chilika, Simlipal, GI tag..." aria-label="Search Odisha districts and 314 blocks">
+        <div class="cso-od-status-bar" id="cso-od-dist-count" aria-live="polite">Loading 30 Odisha districts &amp; 314 blocks…</div>
+        <div class="cso-od-dist-grid cso-od-dist-grid--v457" id="cso-od-districts-grid" aria-live="polite"></div>
+      </section>
+
+      <!-- Unified Data Bridge Mount (v418 contract preserved without rendering duplicate 30-card grid) -->
+      <div id="cso-odisha-admin-directory-root" class="cso-oad-unified-bridge" data-cso-unified-atlas="1" hidden></div>
+      </section></section>

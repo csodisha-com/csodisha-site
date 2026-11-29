@@ -51,7 +51,7 @@ export const BUILT_IN_CAREER_ROADMAPS_D1 = [
       },
       {
         "label": "CSO ORSP Pay Calculator",
-        "url": "/career-paths/#cso-orsp-salary-root"
+        "url": "/utilities/#age-calculator"
       }
     ],
     "featured": 1
@@ -487,7 +487,7 @@ export const BUILT_IN_CAREER_ROADMAPS_D1 = [
     "official_links": [
       {
         "label": "CSO Syllabus Mastery Tracker",
-        "url": "/exams/#cso-syllabus-mastery-tracker-root"
+        "url": "/study-library/syllabus/"
       },
       {
         "label": "CSO Live CBT Mock Tests",
@@ -515,7 +515,7 @@ export const BUILT_IN_CAREER_ROADMAPS_D1 = [
     "official_links": [
       {
         "label": "CSO MACP & ORSP Calculator",
-        "url": "/career-paths/#cso-orsp-salary-root"
+        "url": "/utilities/#age-calculator"
       },
       {
         "label": "HRMS Odisha Portal",

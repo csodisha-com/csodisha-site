@@ -262,12 +262,13 @@
     } catch (_e) {}
   }
 
-  var CANONICAL_CHANNEL_SLUGS = [
-    'exam-career-qa',
-    'schemes-citizen-help',
-    'study-groups-notes',
-    'success-stories-mentorship'
+  var CANONICAL_CHANNELS = [
+    { id: 'exam-career-qa', slug: 'exam-career-qa', icon: '❓', title_en: 'Exam & Career Q&A', title_or: 'ପରୀକ୍ଷା ଓ କ୍ୟାରିୟର୍ Q&A', level: 1 },
+    { id: 'schemes-citizen-help', slug: 'schemes-citizen-help', icon: '🏛️', title_en: 'Odisha Schemes & Citizen Help', title_or: 'ଓଡ଼ିଶା ଯୋଜନା ଓ ନାଗରିକ ସହାୟତା', level: 1 },
+    { id: 'study-groups-notes', slug: 'study-groups-notes', icon: '📚', title_en: 'Study Groups & Peer Notes', title_or: 'ଅଧ୍ୟୟନ ଗୋଷ୍ଠୀ ଓ ନୋଟ୍', level: 1 },
+    { id: 'success-stories-mentorship', slug: 'success-stories-mentorship', icon: '🏆', title_en: 'Success Stories & Mentorship', title_or: 'ସଫଳତା କାହାଣୀ ଓ ମାର୍ଗଦର୍ଶନ', level: 1 }
   ];
+  var CANONICAL_CHANNEL_SLUGS = CANONICAL_CHANNELS.map(function (c) { return c.slug; });
 
   function resolveChannelNode(val) {
     if (!val) return null;
@@ -316,8 +317,14 @@
       S.tree = res[0].tree || [];
       S.nodes = res[0].nodes || [];
       S.joinedIds = res[0].joined_node_ids || [];
+      S.turnstileSiteKey = String(res[0].turnstile_site_key || '');
       if (!S.allPosts.length) S.allPosts = res[0].posts || res[0].items || [];
     }
+    // Ensure all 4 canonical discussion channels exist even if D1 taxonomy is minimal
+    CANONICAL_CHANNELS.forEach(function (cc) {
+      var exists = S.nodes.some(function (n) { return Number(n.level) === 1 && String(n.slug || '').toLowerCase() === cc.slug; });
+      if (!exists) S.nodes.push(Object.assign({ threads_count: 0, posts_count: 0 }, cc));
+    });
     if (Array.isArray(res[1].nav_channels) && res[1].nav_channels.length) {
       var countMap = {};
       res[1].nav_channels.forEach(function (c) {
@@ -594,8 +601,8 @@
     allBtn.setAttribute('role', 'tab');
     allBtn.setAttribute('aria-selected', String(!S.filters.l1));
     var allLeft = el('span', 'com-channel-item-left');
-    allLeft.appendChild(el('span', 'com-channel-ico', '💬'));
-    allLeft.appendChild(el('span', 'com-channel-pill-label', S.lang === 'or' ? 'ସମସ୍ତ ଆଲୋଚନା' : 'All Discussions'));
+    allLeft.appendChild(el('span', 'com-channel-ico', '🌐'));
+    allLeft.appendChild(el('span', 'com-channel-pill-label', S.lang === 'or' ? 'ସମସ୍ତ ସମୁଦାୟ ଆଲୋଚନା' : 'All Community Discussions'));
     allBtn.appendChild(allLeft);
     allBtn.appendChild(el('span', 'com-channel-pill-count', num(S.allPosts.length || S.posts.length)));
     allBtn.addEventListener('click', function () { S.filters.l1 = ''; reloadBrowse(); });
@@ -1082,7 +1089,7 @@
     document.addEventListener('keydown', onEscComposer);
 
     var head = el('div', 'cp-pro-head');
-    var heading = el('h2', 'cp-pro-title', '✍️ Share Notes, Ask a Question, or Post Exam Intel');
+    var heading = el('h2', 'cp-pro-title', S.lang === 'or' ? '✍️ ଆଲୋଚନା ଆରମ୍ଭ କରନ୍ତୁ / ପ୍ରଶ୍ନ ପଚାରନ୍ତୁ' : '✍️ Ask / Start Discussion');
     heading.id = 'cp-composer-modal-title';
     head.appendChild(heading);
     var bClose = el('button', 'cp-btn cp-btn-sm cp-modal-close', '✕'); bClose.type = 'button';
@@ -1091,62 +1098,100 @@
     head.appendChild(bClose);
     card.appendChild(head);
 
-    var typeSel = el('select', 'cp-select');
-    typeSel.setAttribute('aria-label', 'Discussion type');
-    MEMBER_POST_TYPES.forEach(function (pt) { typeSel.appendChild(new Option(pt[1], pt[0])); });
+    var form = el('form', 'cp-public-composer-form');
+    form.setAttribute('data-turnstile-protected', '1');
+    form.noValidate = true;
 
-    var l1Sel = el('select', 'cp-select');
-    l1Sel.setAttribute('aria-label', 'Community circle');
-    l1Sel.appendChild(new Option('Select Community Circle...', ''));
-    S.nodes.filter(function (n) { return Number(n.level) === 1; }).forEach(function (n) { l1Sel.appendChild(new Option(pick(n, 'title'), n.id)); });
+    var nameInp = el('input', 'cp-input');
+    nameInp.name = 'name';
+    nameInp.required = true;
+    nameInp.placeholder = S.lang === 'or' ? 'ଆପଣଙ୍କ ନାମ (ଉଦା. ସୁଭମ ପଟ୍ଟନାୟକ)' : 'Your Name (e.g. Subham Patnaik)';
+    nameInp.setAttribute('aria-label', 'Your Name');
+    if (S.myProfile && S.myProfile.display_name) nameInp.value = S.myProfile.display_name;
 
-    var l2Sel = el('select', 'cp-select');
-    l2Sel.setAttribute('aria-label', 'Interest group');
-    l2Sel.appendChild(new Option('Select Interest Group...', ''));
-    l1Sel.addEventListener('change', function () {
-      clear(l2Sel); l2Sel.appendChild(new Option('Select Interest Group...', ''));
-      S.nodes.filter(function (n) { return Number(n.level) === 2 && n.parent_id === l1Sel.value; }).forEach(function (n) { l2Sel.appendChild(new Option(pick(n, 'title'), n.id)); });
+    var chanSel = el('select', 'cp-select');
+    chanSel.name = 'channel';
+    chanSel.required = true;
+    chanSel.setAttribute('aria-label', 'Discussion Channel');
+    CANONICAL_CHANNELS.forEach(function (ch) {
+      chanSel.appendChild(new Option(ch.icon + ' ' + (S.lang === 'or' ? ch.title_or : ch.title_en), ch.slug));
     });
+    if (S.filters.l1) {
+      var actNode = resolveChannelNode(S.filters.l1);
+      if (actNode && CANONICAL_CHANNEL_SLUGS.indexOf(actNode.slug) !== -1) chanSel.value = actNode.slug;
+    }
 
-    var titleInp = el('input', 'cp-input'); titleInp.placeholder = 'Clear title (e.g. OPSC OAS 2025 Odisha Geography Memory Questions)'; titleInp.setAttribute('aria-label', 'Discussion title');
-    var bodyTa = el('textarea', 'cp-textarea'); bodyTa.rows = 6; bodyTa.placeholder = 'Share your notes, question, answer-key proof, or exam center tip...'; bodyTa.setAttribute('aria-label', 'Discussion details');
-    var distInp = el('input', 'cp-input'); distInp.placeholder = 'District tag (e.g. Khordha, Cuttack, All Odisha)'; distInp.setAttribute('aria-label', 'District tag');
-    var bountySel = el('select', 'cp-select');
-    bountySel.setAttribute('aria-label', 'Priority doubt XP bounty');
-    [['0', 'No XP Bounty'], ['25', 'Attach +25 XP Priority Doubt Bounty']].forEach(function (b) { bountySel.appendChild(new Option(b[1], b[0])); });
-    var fileInp = el('input', 'cp-input'); fileInp.type = 'file'; fileInp.accept = 'application/pdf,image/jpeg,image/png,image/webp'; fileInp.setAttribute('aria-label', 'Attach PDF notes or screenshot');
+    var titleInp = el('input', 'cp-input');
+    titleInp.name = 'title';
+    titleInp.required = true;
+    titleInp.placeholder = S.lang === 'or' ? 'ଶୀର୍ଷକ (ଉଦା. OPSC OAS 2026 ଯୋଗ୍ୟତା କିମ୍ବା ସୁଭଦ୍ରା DBT)' : 'Title (e.g. OPSC OAS cutoff doubt or SUBHADRA e-KYC help)';
+    titleInp.setAttribute('aria-label', 'Discussion Title');
+
+    var bodyTa = el('textarea', 'cp-textarea');
+    bodyTa.name = 'message';
+    bodyTa.rows = 5;
+    bodyTa.required = true;
+    bodyTa.placeholder = S.lang === 'or' ? 'ଆପଣଙ୍କ ପ୍ରଶ୍ନ କିମ୍ବା ଆଲୋଚନା ବିସ୍ତୃତ ଭାବରେ ଲେଖନ୍ତୁ...' : 'Write your question, scheme doubt, or study tip clearly...';
+    bodyTa.setAttribute('aria-label', 'Discussion Message');
+
+    var hpInp = el('input', 'cso-sr-only');
+    hpInp.name = 'website';
+    hpInp.tabIndex = -1;
+    hpInp.autocomplete = 'off';
+    hpInp.setAttribute('aria-hidden', 'true');
+
+    var tsBox = el('div', 'cp-turnstile-wrap');
+    tsBox.setAttribute('data-cf-turnstile-box', '1');
+    if (S.turnstileSiteKey) {
+      var tsWidget = el('div', 'cf-turnstile');
+      tsWidget.setAttribute('data-sitekey', S.turnstileSiteKey);
+      tsBox.appendChild(tsWidget);
+    }
+    tsBox.appendChild(el('p', 'cp-muted', S.lang === 'or'
+      ? '🛡️ Cloudflare Turnstile ସୁରକ୍ଷିତ · ସମସ୍ତ ପୋଷ୍ଟ ଆଡମିନ୍ ଯାଞ୍ଚ ପରେ ଲାଇଭ୍ ପ୍ରକାଶିତ ହେବ।'
+      : '🛡️ Protected by Cloudflare Turnstile & Admin moderation — approved posts publish live cleanly.'));
+
     var statusMsg = el('div', 'cp-muted', '');
+    statusMsg.setAttribute('role', 'status');
+    statusMsg.setAttribute('aria-live', 'polite');
 
-    var bSubmit = el('button', 'cp-btn cp-btn-primary', '🚀 Publish & Earn Reputation XP');
-    bSubmit.type = 'button';
-    bSubmit.addEventListener('click', async function () {
+    var bSubmit = el('button', 'cp-btn cp-btn-primary', S.lang === 'or' ? '🚀 ଆଲୋଚନା ଦାଖଲ କରନ୍ତୁ' : '🚀 Submit for Moderation');
+    bSubmit.type = 'submit';
+
+    form.addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      var tsInput = form.querySelector('input[name="cf-turnstile-response"]');
+      bSubmit.disabled = true;
+      statusMsg.textContent = S.lang === 'or' ? 'ପଠାଯାଉଛି...' : 'Submitting...';
       try {
-        var fd = new FormData();
-        fd.append('post_type', typeSel.value);
-        fd.append('category_l1_id', l1Sel.value);
-        fd.append('category_l2_id', l2Sel.value);
-        fd.append('title_en', titleInp.value.trim());
-        fd.append('body_en', bodyTa.value.trim());
-        fd.append('district_tag', distInp.value.trim());
-        fd.append('bounty_xp', bountySel.value);
-        if (fileInp.files && fileInp.files[0]) fd.append('attachment', fileInp.files[0]);
-        var res = await api('/api/community/posts', { method: 'POST', body: fd });
-        closeComposer();
-        if (res.moderation_status === 'pending_review') {
-          window.alert('Submitted for moderator approval! Once approved, you earn XP toward Pro Membership.');
-        }
-        reloadBrowse();
+        var res = await api('/api/public/community/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: nameInp.value.trim(),
+            channel_slug: chanSel.value,
+            title: titleInp.value.trim(),
+            message: bodyTa.value.trim(),
+            website: hpInp.value,
+            turnstile_token: tsInput ? tsInput.value : ''
+          })
+        });
+        statusMsg.textContent = S.lang === 'or' ? (res.message_or || res.message_en) : (res.message_en || 'Submitted for moderation.');
+        titleInp.value = '';
+        bodyTa.value = '';
+        bSubmit.disabled = false;
       } catch (err) {
-        if (err.status === 401) window.location.href = '/login.html?next=/community/';
-        else statusMsg.textContent = err.message;
+        statusMsg.textContent = (err && err.message) || 'Could not submit right now. Please check all fields.';
+        bSubmit.disabled = false;
       }
     });
 
-    card.append(typeSel, l1Sel, l2Sel, titleInp, bodyTa, distInp, bountySel, el('label', 'cp-muted', 'Attach PDF Notes or Screenshot (Max 10 MB)'), fileInp, bSubmit, statusMsg);
+    form.append(nameInp, chanSel, titleInp, bodyTa, hpInp, tsBox, bSubmit, statusMsg);
+    card.appendChild(form);
     backdrop.appendChild(card);
     document.body.classList.add('cso-modal-open');
     document.body.appendChild(backdrop);
-    titleInp.focus();
+    nameInp.focus();
   }
 
   // ============================================================================

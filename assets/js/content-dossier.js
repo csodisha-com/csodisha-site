@@ -364,7 +364,7 @@
     var toolsGrid = el('div', 'cso-dossier-tools-grid');
     var toolList = Array.isArray(job.referenceLinks) ? job.referenceLinks : [
       { href: '/tools/#photo-resizer', title: '📸 Photo & Signature Resizer', desc: 'Format 20–50 KB JPG for OPSC / OSSC / OSSSC OTR' },
-      { href: '/tools/#orsp-salary-calculator', title: '💰 7th Pay Salary & Fee Calculator', desc: 'Compute ORSP Level 4–12 In-Hand Salary & ₹0 Fee Waiver' },
+      { href: '/utilities/#age-calculator', title: '💰 Student Utilities (Age & Photo Tools)', desc: 'Age-on-Cutoff Calculator, Photo Resizer & Schemes Finder' },
       { href: '/tools/#odisha-pet-checker', title: '🏃 Police & Forest PET Checker', desc: 'Verify Height, Weight, Chest (≥ 5 cm) & Run Targets' },
       { href: '/study-library/', title: '📚 Study Library & Odia Glossary', desc: 'Solved PYQs, 30-District GK & Administrative Glossary' }
     ];

@@ -1274,6 +1274,7 @@ export async function handlePublicCommunityBootstrapApi(request, env) {
     reward_rules: rules,
     my_profile: myProgress,
     leaderboard,
+    turnstile_site_key: String(env.TURNSTILE_SITE_KEY || '').trim(),
     kpis: {
       interest_circles: nodes.filter(n => Number(n.level) === 1 || Number(n.level) === 2).length,
       active_discussions: allPosts.length,
@@ -1515,6 +1516,99 @@ export async function handlePublicCommunityPostDetailApi(request, env) {
     best_answer: replies.find(r => r.is_best_answer || r.is_verified_answer) || null,
     replies
   }, 200, NO_STORE_HEADERS);
+}
+
+// ============================================================================
+// PUBLIC FRICTION-FREE COMPOSER (v466): Name + Channel + Title + Message
+// Protected by Cloudflare Turnstile + Honeypot + Rate Limit + /admin/ moderation
+// ============================================================================
+const V466_COMMUNITY_CHANNELS = new Set([
+  'exam-career-qa',
+  'schemes-citizen-help',
+  'study-groups-notes',
+  'success-stories-mentorship'
+]);
+
+async function verifyTurnstileIfConfigured(request, env, token) {
+  const secret = String(env && env.TURNSTILE_SECRET_KEY ? env.TURNSTILE_SECRET_KEY : '').trim();
+  if (!secret) return { ok: true, mode: 'unconfigured' };
+  const cleanToken = String(token || '').trim();
+  if (!cleanToken) return { ok: false, error: 'Please complete the Cloudflare Turnstile verification check.' };
+  const ip = request.headers.get('CF-Connecting-IP') || '';
+  const body = new URLSearchParams();
+  body.set('secret', secret);
+  body.set('response', cleanToken);
+  if (ip) body.set('remoteip', ip);
+  try {
+    const resp = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body
+    });
+    const data = await resp.json().catch(() => null);
+    if (!resp.ok || !data || !data.success) {
+      return { ok: false, error: 'Turnstile verification failed. Please retry.' };
+    }
+    return { ok: true, mode: 'verified' };
+  } catch {
+    return { ok: false, error: 'Unable to reach Turnstile verification right now. Please retry.' };
+  }
+}
+
+export async function handlePublicCommunitySubmitApi(request, env) {
+  try {
+    if (request.method !== 'POST') throw new HttpError(405, 'METHOD_NOT_ALLOWED', 'Use POST');
+    await ensureCommunityPlatformSchema(env.DB);
+    const ip = request.headers.get('CF-Connecting-IP') || 'anon';
+    await rateLimit(env, `comm-public-submit:${ip}`, 6, 600);
+
+    const body = await readJson(request, 24000);
+    if (str(body.website, 100)) {
+      return json({ ok: true, moderation_status: 'pending_review', message: 'Submitted for moderation.' }, 201, NO_STORE_HEADERS);
+    }
+
+    const displayName = str(body.author_display_name || body.name, 80);
+    const channelSlug = str(body.channel_slug || body.channel, 64).toLowerCase();
+    const titleEn = str(body.title_en || body.title, 200);
+    const bodyEn = str(body.body_en || body.message, 8000);
+    const turnstileToken = str(body.turnstile_token || body['cf-turnstile-response'], 2048);
+
+    if (!displayName || displayName.length < 2) throw validationError({ name: 'Please enter your name (min 2 characters).' });
+    if (!V466_COMMUNITY_CHANNELS.has(channelSlug)) throw validationError({ channel: 'Please choose one of the 4 discussion channels.' });
+    if (!titleEn || titleEn.length < 5) throw validationError({ title: 'Please enter a clear title (min 5 characters).' });
+    if (!bodyEn || bodyEn.length < 10) throw validationError({ message: 'Please enter your question or discussion details (min 10 characters).' });
+
+    const ts = await verifyTurnstileIfConfigured(request, env, turnstileToken);
+    if (!ts.ok) throw new HttpError(403, 'TURNSTILE_FAILED', ts.error);
+
+    const node = await env.DB.prepare(
+      'SELECT id FROM community_taxonomy_nodes WHERE slug = ? AND level = 1 LIMIT 1'
+    ).bind(channelSlug).first().catch(() => null);
+
+    const id = `cpost_pub_${Date.now().toString(36)}_${randomHex(3)}`;
+    let slug = slugify(titleEn, 'discussion-' + Date.now().toString(36));
+    const conflict = await env.DB.prepare('SELECT id FROM community_posts WHERE slug = ?').bind(slug).first().catch(() => null);
+    if (conflict) slug = `${slug}-${randomHex(2)}`;
+
+    await env.DB.prepare(
+      `INSERT INTO community_posts (
+        id, slug, author_user_id, author_display_name, author_badge, author_membership_tier,
+        category_l1_id, post_type, title_en, body_en, moderation_status, created_at, updated_at
+      ) VALUES (?, ?, 'public-guest', ?, 'Community Contributor', 'standard', ?, 'question', ?, ?, 'pending_review', datetime('now'), datetime('now'))`
+    ).bind(id, slug, displayName, (node && node.id) || '', titleEn, bodyEn).run();
+
+    await invalidateCommunityCaches(request, slug);
+    return json({
+      ok: true,
+      id,
+      slug,
+      moderation_status: 'pending_review',
+      message_en: 'Thank you! Your discussion has been submitted to Admin moderation and will appear live once approved.',
+      message_or: 'ଧନ୍ୟବାଦ! ଆପଣଙ୍କ ଆଲୋଚନା ଆଡମିନ୍ ଯାଞ୍ଚ ପାଇଁ ପଠାଯାଇଛି ଏବଂ ଅନୁମୋଦନ ପରେ ଲାଇଭ୍ ଦେଖାଯିବ।'
+    }, 201, NO_STORE_HEADERS);
+  } catch (e) {
+    return json({ ok: false, error: (e && e.message) || 'Submission failed', code: (e && e.code) || 'ERROR' }, (e && e.status) || 500, NO_STORE_HEADERS);
+  }
 }
 
 // ============================================================================

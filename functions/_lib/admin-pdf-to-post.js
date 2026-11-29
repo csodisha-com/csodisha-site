@@ -116,6 +116,49 @@ function normalizeDateString(raw) {
   return '';
 }
 
+export const RESERVED_JOB_CATEGORY_SLUGS = ['teaching', 'odisha-govt', 'central-govt', 'district-walkin', 'private', 'apprenticeships'];
+
+export function detectJobCategory(text, districtObj = { en: 'All Odisha' }) {
+  const hay = String(text || '');
+  if (/\b(?:apprentice(?:ship)?|naps|nats|trade\s+apprentice|graduate\s+apprentice|technician\s+apprentice)\b/i.test(hay)) {
+    return { job_category: 'apprenticeships', sector_slug: 'government', region_scope: districtObj.en !== 'All Odisha' ? 'odisha' : 'central' };
+  }
+  if (/\b(?:private\s+limited|pvt\.?\s*ltd\.?|campus\s+drive|placement\s+drive|corporate\s+hiring|ctc\b|wfh\b|work\s+from\s+home)\b/i.test(hay)) {
+    return { job_category: 'private', sector_slug: 'private', region_scope: 'odisha' };
+  }
+  if (/\b(?:teacher|teaching|guest\s+faculty|lecturer|assistant\s+professor|professor|principal|pgt|tgt|prt|oavs|jnv|kvs|nvs|itep|b\.?\s*ed)\b/i.test(hay)) {
+    const isCentral = /\b(?:jnv|kvs|nvs|cbse|central\s+university|kendriya|navodaya|ugc|ncert)\b/i.test(hay);
+    return { job_category: 'teaching', sector_slug: 'government', region_scope: isCentral ? 'central' : 'odisha' };
+  }
+  if (/\bwalk[\s-]?in\b/i.test(hay) && districtObj.en !== 'All Odisha') {
+    return { job_category: 'district-walkin', sector_slug: 'government', region_scope: 'odisha' };
+  }
+  if (/\b(?:upsc|ssc|rrb|ibps|sbi|rbi|drdo|isro|aiims|epfo|esic|railways?|govt\.?\s+of\s+india|ministry\s+of|central\s+govt)\b/i.test(hay)) {
+    return { job_category: 'central-govt', sector_slug: 'government', region_scope: 'central' };
+  }
+  return { job_category: 'odisha-govt', sector_slug: 'government', region_scope: 'odisha' };
+}
+
+export function detectCanonicalQualification(text) {
+  const hay = String(text || '');
+  if (/\b(?:b\.?\s*ed|otet|osstet|ctet|post\s*graduate|master'?s?\s+degree|m\.?\s*sc|m\.?\s*a\.?|m\.?\s*com|ugc\s+net|ph\.?\s*d|itep)\b/i.test(hay)) {
+    return { level: 'B.Ed / PG', summary: 'Post Graduate / B.Ed (and OTET/OSSTET/CTET/NET as applicable)' };
+  }
+  if (/\b(?:graduate|graduation|bachelor'?s?\s+degree|b\.?\s*tech|b\.?\s*e\.?|b\.?\s*sc|b\.?\s*a\.?|b\.?\s*com|mbbs)\b/i.test(hay)) {
+    return { level: 'Graduate', summary: 'Bachelor Degree / Graduation from a recognized University' };
+  }
+  if (/\b(?:iti|diploma|polytechnic|gnm|anm|d\.?\s*pharm)\b/i.test(hay)) {
+    return { level: 'ITI/Diploma', summary: 'ITI / Diploma / Technical certification from recognized board' };
+  }
+  if (/\b(?:\+2|12th|intermediate|higher\s+secondary|chse|hsc\s+plus\s+two)\b/i.test(hay)) {
+    return { level: '+2', summary: 'Higher Secondary (+2 / 12th) pass' };
+  }
+  if (/\b(?:10th|matric(?:ulation)?|hsc|high\s+school\s+certificate)\b/i.test(hay)) {
+    return { level: '10th', summary: '10th / Matriculation (HSC) pass' };
+  }
+  return { level: 'Graduate', summary: 'Refer to official notification PDF for post-wise educational eligibility.' };
+}
+
 export function detectOdishaDistrict(text) {
   const hay = String(text || '').toLowerCase();
   for (const d of ODISHA_30_DISTRICTS) {
@@ -289,33 +332,11 @@ export function parseNoticeToBilingualJobDraft({ rawText = '', pdfUrl = '', file
   const payMatch = text.match(/(?:₹|Rs\.?\s*)(\d{2,3},?\d{3}(?:\s*[-–to]+\s*(?:₹|Rs\.?\s*)?\d{2,3},?\d{3})?)(?:\s*(?:per\s+month|\/month|p\.?m\.?|consolidated))?/i);
   const salaryPayScale = payMatch ? `₹${payMatch[1].replace(/Rs\.?\s*/gi, '')} / month` : 'As per Odisha Govt. / Official Notification Norms';
 
-  // Qualification
-  let qualLevel = baseFromBytes.qualification_level || '';
-  let qualSummary = baseFromBytes.qualification_summary || '';
-  if (!qualLevel) {
-    if (/\b(?:b\.?\s*ed|otet|osstet|ctet)\b/i.test(text)) {
-      qualLevel = 'B.Ed / Teaching';
-      qualSummary = 'Graduate / Post Graduate with B.Ed & OTET/OSSTET/CTET as applicable';
-    } else if (/\b(?:post\s*graduate|master'?s?\s+degree|m\.?\s*sc|m\.?\s*a\.?|ugc\s+net)\b/i.test(text)) {
-      qualLevel = 'Post Graduate / NET';
-      qualSummary = 'Master Degree / Post Graduate with minimum 50%–55% marks';
-    } else if (/\b(?:b\.?\s*tech|b\.?\s*e\.?|engineering)\b/i.test(text)) {
-      qualLevel = 'B.Tech / Engineering';
-      qualSummary = 'B.E. / B.Tech Degree in relevant engineering branch';
-    } else if (/\b(?:graduate|bachelor'?s?\s+degree|graduation)\b/i.test(text)) {
-      qualLevel = 'Graduate (Any Discipline)';
-      qualSummary = 'Bachelor Degree from a recognized University';
-    } else if (/\b(?:diploma|iti|gnm|anm)\b/i.test(text)) {
-      qualLevel = 'ITI / Diploma';
-      qualSummary = 'Diploma / ITI / Nursing qualification from recognized board';
-    } else if (/\b(?:\+2|12th|higher\s+secondary|chse)\b/i.test(text)) {
-      qualLevel = '12th / +2 Pass';
-      qualSummary = 'Higher Secondary (+2 / 12th) pass';
-    } else {
-      qualLevel = 'Graduate / As per Notification';
-      qualSummary = 'Refer to official notification PDF for post-wise educational eligibility.';
-    }
-  }
+  // Qualification & Job Category (v466 canonical auto-detection)
+  const catDetected = detectJobCategory(text + ' ' + filename, districtObj);
+  const qualDetected = detectCanonicalQualification(text);
+  let qualLevel = baseFromBytes.qualification_level || qualDetected.level;
+  let qualSummary = baseFromBytes.qualification_summary || qualDetected.summary;
 
   // Official URLs
   const urlRe = /https?:\/\/[a-z0-9.-]+\.(?:gov\.in|nic\.in|odisha\.gov\.in|edu\.in|ac\.in)(?:\/[a-zA-Z0-9._~:/?#[\]@!$&'()*+,;=-]*)?/gi;
@@ -339,7 +360,8 @@ export function parseNoticeToBilingualJobDraft({ rawText = '', pdfUrl = '', file
 
   const titleEn = `${orgObj.en} — ${postLabelEn} Recruitment ${yearStr}${vacSuffixEn}`.slice(0, 180);
   const titleOr = `${orgObj.or} — ${postLabelEn} ନିଯୁକ୍ତି ${yearStr}${vacSuffixOr}`.slice(0, 200);
-  const slug = slugify(`${orgObj.en}-${postLabelEn}-${yearStr}`);
+  const rawSlug = slugify(`${orgObj.en}-${postLabelEn}-${yearStr}`);
+  const slug = RESERVED_JOB_CATEGORY_SLUGS.includes(rawSlug) ? `${rawSlug}-notice` : rawSlug;
 
   const summaryEn = `${orgObj.en} has invited applications for ${totalVacancies > 0 ? `${totalVacancies} ` : ''}${postLabelEn} posts in ${districtObj.en}, Odisha.${advtNumber ? ` Ref: ${advtNumber}.` : ''}${lastDate ? ` Last/Interview Date: ${lastDate}.` : ''} Qualification: ${qualSummary}.`;
   const summaryOr = `${orgObj.or} ପକ୍ଷରୁ ${districtObj.or} ଜିଲ୍ଲାରେ ${totalVacancies > 0 ? `${totalVacancies}ଟି ` : ''}${postLabelEn} ପଦବୀ ପାଇଁ ବିଜ୍ଞପ୍ତି ପ୍ରକାଶ ପାଇଛି।${lastDate ? ` ଶେଷ/ସାକ୍ଷାତକାର ତାରିଖ: ${lastDate}।` : ''} ଯୋଗ୍ୟତା: ${qualLevel}।`;
@@ -382,6 +404,9 @@ export function parseNoticeToBilingualJobDraft({ rawText = '', pdfUrl = '', file
 
   return {
     slug,
+    job_category: catDetected.job_category,
+    sector_slug: catDetected.sector_slug,
+    region_scope: catDetected.region_scope,
     title_en: titleEn,
     title_or: titleOr,
     advt_number: advtNumber,

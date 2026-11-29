@@ -597,7 +597,7 @@
     refs.foot.replaceChildren();
     var footLinks = el('div', 'crp-drawer-foot-actions');
     var orspA = el('a', 'crp-btn', t.orspDrawerCta);
-    orspA.href = '/career-paths/#cso-orsp-salary-root';
+    orspA.href = '/utilities/#age-calculator';
     var jobsA = el('a', 'crp-btn crp-btn-primary', t.jobsCta);
     jobsA.href = '/jobs/';
     footLinks.append(orspA, jobsA);
@@ -828,7 +828,7 @@
     var linksWrap = el('div', 'crp-links-list');
 
     var orspToolLink = el('a', 'crp-btn crp-btn-secondary', t.orspDrawerCta);
-    orspToolLink.href = '/career-paths/#cso-orsp-salary-root';
+    orspToolLink.href = '/utilities/#age-calculator';
     linksWrap.appendChild(orspToolLink);
 
     var syllabusLink = el('a', 'crp-btn crp-btn-secondary', t.syllabusDrawerCta);
@@ -1200,7 +1200,7 @@
     shortcuts.setAttribute('aria-label', 'Quick Tools');
     var shortcutList = [
       { label: t.shortcutJobs, href: '/jobs/' },
-      { label: t.shortcutSalary, href: '/career-paths/#cso-orsp-salary-root' },
+      { label: t.shortcutSalary, href: '/utilities/#age-calculator' },
       { label: t.shortcutSyllabus, href: '/exams/#cso-syllabus-mastery-tracker-root' }
     ];
     shortcutList.forEach(function (sc, idx) {

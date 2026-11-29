@@ -12,92 +12,164 @@ export const CORE_SEARCH_HUBS = [
   {
     id: 'hub:jobs',
     url: '/jobs/',
-    title_en: 'Live Jobs & Recruitment Command Center',
-    title_or: 'ଲାଇଭ୍ ଚାକିରି ଓ ନିଯୁକ୍ତି ହବ୍',
+    title_en: 'Live Jobs & Recruitment Openings',
+    title_or: 'ଲାଇଭ୍ ଚାକିରି ଓ ନିଯୁକ୍ତି',
     org: 'OPSC · OSSC · OSSSC · OAVS · Central',
     district: 'All 30 Odisha Districts',
-    keywords: 'jobs recruitment vacancy notification opsc ossc osssc oavs police railway banking teaching walk-in'
+    keywords: 'jobs recruitment vacancy notification opsc ossc osssc oavs police railway banking walk-in'
   },
   {
-    id: 'hub:exams',
-    url: '/exams/',
-    title_en: 'Exams & Prep Hub (Admit Cards, Schedules & Results)',
-    title_or: 'ପରୀକ୍ଷା, ଆଡମିଟ୍ କାର୍ଡ ଓ ଫଳାଫଳ ହବ୍',
-    org: 'BSE Odisha · CBSE · NTA · OPSC',
-    district: 'All Odisha & National',
-    keywords: 'exams admit card city slip result scorecard answer key ctet osstet otet ugc net oavs opsc ossc osssc'
-  },
-  {
-    id: 'hub:scholarships',
-    url: '/scholarships/',
-    title_en: 'Odisha & National Scholarships Hub',
-    title_or: 'ଓଡ଼ିଶା ଓ ଜାତୀୟ ବୃତ୍ତି ହବ୍',
-    org: 'State Scholarship Portal · NSP',
-    district: 'All 30 Odisha Districts',
-    keywords: 'scholarship post matric pre matric gopabandhu medhabruti nsp stipend'
-  },
-  {
-    id: 'hub:study-materials',
-    url: '/study-materials/',
-    title_en: 'Study Materials, Syllabus & PYQ Vault',
-    title_or: 'ଅଧ୍ୟୟନ ସାମଗ୍ରୀ, ସିଲାବସ୍ ଓ PYQ ଭଲ୍ଟ',
-    org: 'Common Sense Odisha',
+    id: 'hub:jobs-teaching',
+    url: '/jobs/teaching/',
+    title_en: 'Teaching Jobs in Odisha',
+    title_or: 'ଶିକ୍ଷକ ଚାକିରି',
+    org: 'Schools · Colleges · Universities',
     district: 'All Odisha',
-    keywords: 'study materials notes syllabus pyq previous year question papers pdf'
+    keywords: 'teaching teacher faculty lecturer guest faculty pgt tgt b.ed itep'
   },
   {
-    id: 'hub:career-paths',
-    url: '/career-paths/',
-    title_en: 'Career Paths & ORSP 7th Pay Explorer',
-    title_or: 'କ୍ୟାରିଅର ମାର୍ଗ ଓ ORSP ବେତନ ଏକ୍ସପ୍ଲୋରର',
-    org: 'Govt. of Odisha ORSP',
+    id: 'hub:jobs-odisha-govt',
+    url: '/jobs/odisha-govt/',
+    title_en: 'Odisha Govt Jobs',
+    title_or: 'ଓଡ଼ିଶା ସରକାରୀ ଚାକିରି',
+    org: 'OPSC · OSSC · OSSSC',
     district: 'All Odisha',
-    keywords: 'career paths roadmap orsp 7th pay salary matrix oas oes ri peo'
+    keywords: 'odisha government jobs opsc ossc osssc state'
+  },
+  {
+    id: 'hub:jobs-central-govt',
+    url: '/jobs/central-govt/',
+    title_en: 'Central Govt Jobs',
+    title_or: 'କେନ୍ଦ୍ର ସରକାରୀ ଚାକିରି',
+    org: 'UPSC · SSC · Railways · NVS',
+    district: 'All India',
+    keywords: 'central government jobs upsc ssc railway nvs kvs'
+  },
+  {
+    id: 'hub:jobs-district-walkin',
+    url: '/jobs/district-walkin/',
+    title_en: 'District Walk-in Interviews',
+    title_or: 'ଜିଲ୍ଲା ୱାକ୍-ଇନ୍',
+    org: 'District Offices · NHM · Colleges',
+    district: '30 Districts',
+    keywords: 'walk-in interview district contractual'
+  },
+  {
+    id: 'hub:jobs-private',
+    url: '/jobs/private/',
+    title_en: 'Private Sector Jobs',
+    title_or: 'ଘରୋଇ ଚାକିରି',
+    org: 'Private employers',
+    district: 'Odisha',
+    keywords: 'private jobs company fresher'
+  },
+  {
+    id: 'hub:jobs-apprenticeships',
+    url: '/jobs/apprenticeships/',
+    title_en: 'Apprenticeships (NAPS / NATS)',
+    title_or: 'ଅପ୍ରେଣ୍ଟିସ୍',
+    org: 'NAPS · NATS',
+    district: 'Odisha',
+    keywords: 'apprenticeship naps nats stipend iti diploma'
   },
   {
     id: 'hub:careers',
     url: '/careers/',
-    title_en: 'Odisha & National Career Roadmaps Explorer (18 Tracks)',
-    title_or: 'ଓଡ଼ିଶା ଓ ଜାତୀୟ କ୍ୟାରିୟର୍ ରୋଡମ୍ୟାପ୍ ଏକ୍ସପ୍ଲୋରର୍',
-    org: 'OPSC · OSSC · OSSSC · PSU · Banking · Healthcare · Agriculture',
+    title_en: 'Career Guides & Roadmaps',
+    title_or: 'କ୍ୟାରିୟର୍ ଗାଇଡ୍',
+    org: 'Editorial Career Guides',
     district: 'All Odisha & National',
-    keywords: 'careers roadmap oas cglre optcl gate sbi ibps rbi nabard oscb omhs nursing ayush aao vas ouat macp after 10th +2 graduate'
+    keywords: 'careers roadmap guide blog after 10th +2 graduate'
   },
   {
-    id: 'hub:odisha-special',
-    url: '/odisha-special/',
-    title_en: 'Odisha Special & 30-District Atlas',
-    title_or: 'ଓଡ଼ିଶା ସ୍ୱତନ୍ତ୍ର ଓ ୩୦ ଜିଲ୍ଲା ଆଟଲାସ୍',
+    id: 'hub:schemes',
+    url: '/schemes/',
+    title_en: 'Schemes, Scholarships & Benefits Guides',
+    title_or: 'ଯୋଜନା, ବୃତ୍ତି ଓ ସୁବିଧା',
+    org: 'Govt. of Odisha · Central',
+    district: 'All 30 Odisha Districts',
+    keywords: 'schemes subhadra kalia bsky ration dbt welfare scholarship benefits'
+  },
+  {
+    id: 'hub:study-library',
+    url: '/study-library/',
+    title_en: 'Study Library',
+    title_or: 'ଅଧ୍ୟୟନ ପାଠାଗାର',
+    org: 'Common Sense Odisha',
+    district: 'All Odisha',
+    keywords: 'study library syllabus pyq notes exams results'
+  },
+  {
+    id: 'hub:study-syllabus',
+    url: '/study-library/syllabus/',
+    title_en: 'Exam Syllabus',
+    title_or: 'ସିଲାବସ୍',
+    org: 'Common Sense Odisha',
+    district: 'All Odisha',
+    keywords: 'syllabus exam pattern opsc ossc osssc otet'
+  },
+  {
+    id: 'hub:study-pyq',
+    url: '/study-library/pyq/',
+    title_en: 'Previous Year Questions (PYQ)',
+    title_or: 'ପୂର୍ବ ବର୍ଷ ପ୍ରଶ୍ନ',
+    org: 'Common Sense Odisha',
+    district: 'All Odisha',
+    keywords: 'pyq previous year question papers answer key'
+  },
+  {
+    id: 'hub:study-notes',
+    url: '/study-library/notes/',
+    title_en: 'Study Notes',
+    title_or: 'ଅଧ୍ୟୟନ ନୋଟ୍',
+    org: 'Common Sense Odisha',
+    district: 'All Odisha',
+    keywords: 'notes study material pdf'
+  },
+  {
+    id: 'hub:study-exams-results',
+    url: '/study-library/exams-results/',
+    title_en: 'Exams, Admit Cards & Results',
+    title_or: 'ପରୀକ୍ଷା, ଆଡମିଟ୍ କାର୍ଡ ଓ ଫଳାଫଳ',
+    org: 'BSE Odisha · CBSE · NTA · OPSC',
+    district: 'All Odisha & National',
+    keywords: 'exams admit card city slip result scorecard answer key ctet osstet otet ugc net'
+  },
+  {
+    id: 'hub:utilities',
+    url: '/utilities/',
+    title_en: 'Student Utilities',
+    title_or: 'ଛାତ୍ର ଉପକରଣ',
+    org: 'Common Sense Odisha',
+    district: 'Online',
+    keywords: 'utilities age calculator photo signature resizer eligibility finder atlas'
+  },
+  {
+    id: 'hub:odisha-atlas',
+    url: '/utilities/#odisha-atlas',
+    title_en: 'Odisha 30-District & 314-Block Atlas',
+    title_or: 'ଓଡ଼ିଶା ୩୦ ଜିଲ୍ଲା ଓ ୩୧୪ ବ୍ଲକ୍ ଆଟଲାସ୍',
     org: 'Odisha GK & Districts',
     district: 'Angul Balangir Balasore Bargarh Bhadrak Boudh Cuttack Deogarh Dhenkanal Gajapati Ganjam Jagatsinghpur Jajpur Jharsuguda Kalahandi Kandhamal Kendrapara Kendujhar Khordha Koraput Malkangiri Mayurbhanj Nabarangpur Nayagarh Nuapada Puri Rayagada Sambalpur Subarnapur Sundargarh',
-    keywords: 'odisha districts 30 districts kalahandi bhawanipatna cuttack khordha puri sambalpur ganjam odisha gk'
+    keywords: 'odisha districts 30 districts 314 blocks atlas'
   },
   {
     id: 'hub:guides',
     url: '/guides/',
     title_en: 'Informative Guides & Exam Handbooks',
-    title_or: 'ସୂଚନାମୂଳକ ମାର୍ଗଦର୍ଶିକା ଓ ପରୀକ୍ଷା ପୁସ୍ତିକା',
+    title_or: 'ସୂଚନାମୂଳକ ମାର୍ଗଦର୍ଶିକା',
     org: 'Common Sense Odisha',
     district: 'All Odisha',
-    keywords: 'guides handbook how-to exam strategy bulletin syllabus'
+    keywords: 'guides handbook how-to exam strategy'
   },
   {
     id: 'hub:updates',
     url: '/updates/',
-    title_en: 'All Odisha Updates & Chronological Newsroom',
-    title_or: 'ସମସ୍ତ ଓଡ଼ିଶା ଅପଡେଟ୍ ଓ ନ୍ୟୁଜରୁମ୍',
+    title_en: 'All Odisha Updates & Newsroom',
+    title_or: 'ସମସ୍ତ ଓଡ଼ିଶା ଅପଡେଟ୍',
     org: 'Common Sense Odisha',
     district: 'All Odisha & National',
-    keywords: 'updates newsroom archive chronological rss json feed latest jobs exams results guides'
-  },
-  {
-    id: 'hub:mock-tests',
-    url: '/mock-tests/',
-    title_en: 'Live CBT Mock Tests',
-    title_or: 'ଲାଇଭ୍ CBT ମକ୍ ଟେଷ୍ଟ',
-    org: 'Common Sense Odisha',
-    district: 'Online',
-    keywords: 'mock test cbt practice mcq quiz timed test'
+    keywords: 'updates newsroom archive latest jobs exams results guides'
   },
   {
     id: 'hub:current-affairs',
@@ -109,22 +181,22 @@ export const CORE_SEARCH_HUBS = [
     keywords: 'current affairs daily news capsule gk odisha'
   },
   {
-    id: 'hub:schemes',
-    url: '/schemes/',
-    title_en: 'Odisha Government Welfare Schemes',
-    title_or: 'ଓଡ଼ିଶା ସରକାରୀ କଲ୍ୟାଣ ଯୋଜନା',
-    org: 'Govt. of Odisha · Central',
-    district: 'All 30 Odisha Districts',
-    keywords: 'schemes subhadra kalia bsky ration dbt welfare benefits'
+    id: 'hub:community',
+    url: '/community/',
+    title_en: 'Community Discussions & Q&A',
+    title_or: 'ସମୁଦାୟ ଆଲୋଚନା',
+    org: 'Student Community',
+    district: 'Online',
+    keywords: 'community discussion q&a study groups success stories mentorship'
   },
   {
-    id: 'hub:tools',
-    url: '/tools/',
-    title_en: 'Candidate Calculators & Utility Tools',
-    title_or: 'ପରୀକ୍ଷାର୍ଥୀ କାଲକୁଲେଟର ଓ ଟୁଲ୍ସ',
+    id: 'hub:about',
+    url: '/about/',
+    title_en: 'About Common Sense Odisha',
+    title_or: 'ଆମ ବିଷୟରେ',
     org: 'Common Sense Odisha',
-    district: 'Online',
-    keywords: 'tools age calculator percentage orsp salary photo resizer'
+    district: 'Odisha',
+    keywords: 'about aim objectives creator editorial policy privacy terms contact'
   }
 ];
 

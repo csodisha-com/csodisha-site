@@ -1,0 +1,52 @@
+  <footer><div class="w cso-footer-grid">
+    <div class="cso-footer-zone1">
+      <div class="cso-footer-brand-header">
+        <img src="/assets/img/cso-logo-96.webp?v=20261126v330" alt="" aria-hidden="true" class="cso-footer-logo cso-brand-emblem" width="54" height="38" loading="lazy" decoding="async">
+        <div class="cso-footer-title">Common Sense Odisha</div>
+      </div>
+      <p class="cso-footer-desc">Independent, open-access public resource platform.</p>
+      <p class="cso-footer-copy">© 2026 Common Sense Odisha. All rights reserved.</p>
+      <p class="cso-footer-contact">Contact: <a class="cso-footer-contact-link" href="mailto:contact@csodisha.com">contact@csodisha.com</a></p>
+    </div>
+  <div class="cso-footer-zone2">
+    <div class="cso-footer-col">
+      <h4>Explore</h4>
+      <a href="/jobs/">Jobs</a>
+      <a href="/careers/">Careers</a>
+      <a href="/schemes/">Schemes &amp; Benefits</a>
+      <a href="/study-library/">Study Library</a>
+      <a href="/study-library/exams-results/">Exams &amp; Results</a>
+      <a href="/utilities/">Utilities</a>
+      <a href="/guides/">Informative Guides</a>
+    </div>
+    <div class="cso-footer-col">
+      <h4>Quick Hubs</h4>
+      <a href="/current-affairs/">Daily Current Affairs</a>
+      <a href="/schemes/">Odisha Welfare Schemes</a>
+      <a href="/community/">Community</a>
+      <a href="/about/">About CSO</a>
+    </div>
+    <div class="cso-footer-col">
+      <h4>Support &amp; Legal</h4>
+      <a href="/support/#faqs">Help &amp; FAQs</a>
+      <a href="/support/#report-error">Report an Error</a>
+      <a href="/support/#suggest-resource">Suggest Resource</a>
+      <a href="/privacy-policy/">Privacy Policy</a>
+      <a href="/terms-of-use/">Terms of Use</a>
+      <a href="/disclaimer/">Disclaimer</a>
+      <a href="/copyright-policy/">Copyright Policy</a>
+    </div>
+  </div>
+  <div class="cso-footer-zone3">
+      <img class="cso-footer-odisha-map" src="/assets/odisha-footer-map.svg" alt="Odisha vector outline" loading="lazy" decoding="async" width="81" height="64">
+      <div class="cso-footer-motto">Be Self-Reliant · Build a Better Tomorrow</div>
+      <div class="cso-footer-lang-pills">
+        <button type="button" class="cso-footer-lang-pill" data-cso-lang="en">English</button>
+        <span class="cso-footer-lang-sep" aria-hidden="true">·</span>
+        <button type="button" class="cso-footer-lang-pill" data-cso-lang="or">ଓଡ଼ିଆ</button>
+        <span class="cso-footer-lang-sep" aria-hidden="true">·</span>
+        <button type="button" class="cso-footer-lang-pill" data-cso-lang="hi">हिन्दी</button>
+      </div>
+      <div class="cso-footer-build-pill" aria-label="Portal cache version">cso-candidate-cache-v465</div>
+    </div>
+  </div></footer>

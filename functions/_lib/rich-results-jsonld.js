@@ -147,7 +147,7 @@ export function buildJobDetailJsonLdBlocks(row, origin = SITE_ORIGIN) {
   const isResult = stage === 'result';
   const isExamNotice = ['admit_card', 'exam_date', 'answer_key', 'exam_update'].includes(stage);
   const sectionName = isResult ? 'Results' : (isExamNotice ? 'Exams & Admit Cards' : 'Jobs');
-  const sectionUrl = isResult ? `${cleanOrigin}/exams/#results` : (isExamNotice ? `${cleanOrigin}/exams/` : `${cleanOrigin}/jobs/`);
+  const sectionUrl = isResult ? `${cleanOrigin}/study-library/exams-results/` : (isExamNotice ? `${cleanOrigin}/study-library/exams-results/` : `${cleanOrigin}/jobs/`);
 
   const breadcrumbLd = {
     '@context': 'https://schema.org',
@@ -232,6 +232,15 @@ export function buildJobDetailJsonLdBlocks(row, origin = SITE_ORIGIN) {
   };
   if (validThrough) {
     jobPostingLd.validThrough = validThrough;
+  }
+  // v466: TELECOMMUTE strictly for 100% remote roles (never for on-site / walk-in postings)
+  const remoteHay = `${row.title_en || ''} ${row.location_district || ''} ${row.selection_mode || ''}`;
+  const isFullyRemote = /\b(100%\s*remote|fully\s*remote|work\s*from\s*home|wfh|remote\s*(role|job|position|work))\b/i.test(remoteHay)
+    && !/walk[\s-]?in|on[\s-]?site|hybrid/i.test(remoteHay);
+  if (isFullyRemote) {
+    jobPostingLd.jobLocationType = 'TELECOMMUTE';
+    jobPostingLd.applicantLocationRequirements = { '@type': 'Country', name: 'IN' };
+    delete jobPostingLd.jobLocation;
   }
   const qualStr = String(row.qualification_summary || row.qualification_level || '').trim();
   if (qualStr) {

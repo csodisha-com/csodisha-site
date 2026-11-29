@@ -345,7 +345,11 @@ export async function handleSlugCheck(request, env) {
   const exclude = url.searchParams.get('exclude') || '';
   const def = PILLAR_TABLES[pillar];
   if (!def || !def.slug) throw validationError({ pillar: 'Pillar does not support slugs' });
+  const RESERVED_JOB_SLUGS = ['teaching', 'odisha-govt', 'central-govt', 'district-walkin', 'private', 'apprenticeships'];
   if (!/^[a-z0-9][a-z0-9-]*$/.test(slug)) return json({ ok: true, valid: false, available: false, reason: 'Slug must be lowercase letters, numbers and hyphens.' });
+  if (pillar === 'jobs' && RESERVED_JOB_SLUGS.includes(slug)) {
+    return json({ ok: true, valid: false, available: false, reserved: true, reason: `Slug "${slug}" is reserved for the /jobs/${slug}/ category page.` });
+  }
   const row = await safeFirst(env.DB, `SELECT id FROM ${def.table} WHERE slug = ? AND id != ? LIMIT 1`, [slug, exclude]);
   return json({ ok: true, valid: true, available: !row, conflict_id: row ? row.id : null });
 }

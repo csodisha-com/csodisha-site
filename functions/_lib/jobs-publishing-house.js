@@ -240,6 +240,8 @@ function boolInt(v, fallback = 0) {
   return 0;
 }
 
+export const RESERVED_JOB_SLUGS = ['teaching', 'odisha-govt', 'central-govt', 'district-walkin', 'private', 'apprenticeships'];
+
 export function slugify(raw, fallback = 'item') {
   const s = String(raw || '')
     .toLowerCase()
@@ -1050,9 +1052,11 @@ function normalizeArticlePayload(body, existing = null) {
   const titleEn = body.title_en !== undefined ? str(body.title_en, 240) : (existing ? existing.title_en : '');
   if (!titleEn) errors.title_en = 'English job title is required.';
 
-  const slug = body.slug !== undefined
+  const slugRaw = body.slug !== undefined
     ? slugify(body.slug || titleEn, 'job-' + Date.now().toString(36))
     : (existing ? existing.slug : slugify(titleEn, 'job-' + Date.now().toString(36)));
+  // v466 guardrail: /jobs/<category>/ slugs are reserved routes; never let an article collide
+  const slug = RESERVED_JOB_SLUGS.includes(slugRaw) ? slugRaw + '-notice' : slugRaw;
 
   const stage = body.lifecycle_stage !== undefined
     ? str(body.lifecycle_stage, 32)

@@ -399,6 +399,12 @@
   function injectJobPostingJsonLd(article) {
     var prev = document.getElementById('cso-job-posting-jsonld');
     if (prev) prev.remove();
+    // v466: the Worker already emits a validated JobPosting on /jobs/<slug>; never emit a second one.
+    var existing = document.querySelectorAll('script[type="application/ld+json"]');
+    for (var ei = 0; ei < existing.length; ei += 1) {
+      if (/"@type"\s*:\s*"JobPosting"/.test(existing[ei].textContent || '')) return;
+    }
+    if (!document.body || document.body.getAttribute('data-cso-job-detail') !== '1') return;
     var ld = {
       '@context': 'https://schema.org',
       '@type': 'JobPosting',
@@ -817,6 +823,7 @@
         }
         if (document.body && document.body.classList) {
           document.body.classList.toggle('cso-pdf-fs-lock', isFullscreen);
+          document.body.classList.toggle('cso-pdf-open', isFullscreen);
         }
         if (fsBtn) {
           fsBtn.setAttribute('aria-pressed', isFullscreen ? 'true' : 'false');
@@ -1606,6 +1613,9 @@
       });
       return;
     }
+
+    // v466: listing pages are rendered by jobs-v466.js; this portal handles /jobs/<slug> detail only.
+    if (document.getElementById('cso-jobs-v466-root')) return;
 
     // Instant optimistic skeleton shell (<16ms mount) — preserve pre-rendered HTML hero+skeleton if present (CLS = 0)
     if (!mount.querySelector('.cso-portal-skeleton')) {

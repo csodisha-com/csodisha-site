@@ -333,7 +333,7 @@
       roadmap_body_or: '### OSSC CGLRE ସଫଳତା କୌଶଳ\n- ପ୍ରିଲିମ୍ସ ପାଇଁ ଦଶମ ସ୍ତରର ଗଣିତ ଓ ଡାଟା ଇଣ୍ଟରପ୍ରିଟେସନ୍ ଉପରେ ଅଧିକ ଅଭ୍ୟାସ କରନ୍ତୁ।\n- ମେନ୍ସ ପାଇଁ ଓଡ଼ିଆ ଅନୁବାଦ, ସାରାଂଶ ଲିଖନ ଓ ଇଂରାଜୀ ବ୍ୟାକରଣ ମଜବୁତ କରନ୍ତୁ।\n- ସ୍କିଲ୍ ଟେଷ୍ଟ ପୂର୍ବରୁ MS Word, Excel ଓ PowerPoint ଅଭ୍ୟାସ କରନ୍ତୁ।',
       official_links: [
         { label: 'OSSC Official Portal', url: 'https://www.ossc.gov.in' },
-        { label: 'CSO ORSP Pay Calculator', url: '/career-paths/#cso-orsp-salary-root' }
+        { label: 'CSO Student Utilities', url: '/utilities/#age-calculator' }
       ]
     },
     {
@@ -1659,7 +1659,7 @@
       roadmap_body_en: '### In-Service Growth & MACP Optimization\n- Use CSOdisha’s MACP Progression Simulator, Employee HBA/GPF Advance Calculator, and ORSP 7th Pay Estimator on `/career-paths/` to verify every increment and pay-fixation option (Option-I vs Option-II under ORSP Rule 12).\n- Never miss Departmental Exam windows — clearing Accounts/Law early removes promotion bottlenecks.',
       roadmap_body_or: '### ଚାକିରିରତ କର୍ମଚାରୀ ପଦୋନ୍ନତି ଓ MACP ମାର୍ଗ\n- `/career-paths/` ରେ ଥିବା CSO MACP ସିମୁଲେଟର୍, HBA/GPF କାଲକୁଲେଟର୍ ଏବଂ ORSP ବେତନ ଏଷ୍ଟିମେଟର୍ ବ୍ୟବହାର କରି ସଠିକ୍ ବେତନ ଫିକ୍ସେସନ୍ ଯାଞ୍ଚ କରନ୍ତୁ।\n- ପଦୋନ୍ନତି ବାଧା ଦୂର କରିବାକୁ ବିଭାଗୀୟ ଆକାଉଣ୍ଟସ୍/ଆଇନ ପରୀକ୍ଷା ଶୀଘ୍ର ପାସ୍ କରନ୍ତୁ।',
       official_links: [
-        { label: 'CSO MACP & ORSP Calculator', url: '/career-paths/#cso-orsp-salary-root' },
+        { label: 'CSO Student Utilities', url: '/utilities/#age-calculator' },
         { label: 'HRMS Odisha Portal', url: 'https://hrmsodisha.gov.in' },
         { label: 'Finance Dept Odisha (ORSP)', url: 'https://finance.odisha.gov.in' }
       ]

@@ -968,6 +968,11 @@
       }
     }
     if (!d.slug) d.slug = slugify(d.title_en);
+    var RESERVED_JOB_SLUGS = ['teaching', 'odisha-govt', 'central-govt', 'district-walkin', 'private', 'apprenticeships'];
+    if (RESERVED_JOB_SLUGS.indexOf(String(d.slug || '').toLowerCase()) !== -1) {
+      d.slug = d.slug + '-notice';
+      toast('Reserved /jobs/ category slug detected — auto-adjusted to "' + d.slug + '" to avoid route collision.', 'amber');
+    }
     var payload = Object.assign({}, d, {
       is_published: publishFlag !== undefined ? (publishFlag ? 1 : 0) : (d.is_published ? 1 : 0)
     });

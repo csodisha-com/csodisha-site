@@ -25,7 +25,7 @@ export const HUBS = [
     ],
     related: [
       { title: 'OPSC / OAS Syllabus & PYQs', text: 'Prelims and mains syllabus with previous-year papers.', href: '/resources/' },
-      { title: 'Odisha GK Mock Tests', text: 'Timed CBT practice for OSSC, OSSSC and OPSC exams.', href: '/mock-tests/' },
+      { title: 'Odisha GK Mock Tests', text: 'Timed CBT practice for OSSC, OSSSC and OPSC exams.', href: '/study-library/' },
       { title: 'Odisha Current Affairs', text: 'Daily state and national updates for exam preparation.', href: '/current-affairs/' },
       { title: 'Study Library', text: 'Structured notes for state-level competitive exams.', href: '/study-library/' }
     ]
@@ -53,7 +53,7 @@ export const HUBS = [
     ],
     related: [
       { title: 'OTET & OSSTET Syllabus / PYQs', text: 'Paper-wise syllabus and previous-year question papers.', href: '/resources/' },
-      { title: 'Teacher Eligibility Mock Tests', text: 'Child pedagogy, language and subject practice sets.', href: '/mock-tests/' },
+      { title: 'Teacher Eligibility Mock Tests', text: 'Child pedagogy, language and subject practice sets.', href: '/study-library/' },
       { title: 'Education Study Library', text: 'Concept notes on pedagogy and subject content.', href: '/study-library/' },
       { title: 'Career Guidance', text: 'Plan a teaching career path with B.Ed and TET steps.', href: '/career-guidance/' }
     ]
@@ -81,7 +81,7 @@ export const HUBS = [
     ],
     related: [
       { title: 'SSC, RRB & Banking Syllabus / PYQs', text: 'Tier-wise syllabus and previous papers.', href: '/resources/' },
-      { title: 'Quant & Reasoning Mock Tests', text: 'CBT drills for SSC, railways and bank exams.', href: '/mock-tests/' },
+      { title: 'Quant & Reasoning Mock Tests', text: 'CBT drills for SSC, railways and bank exams.', href: '/study-library/' },
       { title: 'Current Affairs', text: 'Daily national updates and monthly capsules.', href: '/current-affairs/' },
       { title: 'Study Library', text: 'General awareness, maths and English notes.', href: '/study-library/' }
     ]
@@ -109,7 +109,7 @@ export const HUBS = [
     ],
     related: [
       { title: 'Police & Defence Syllabus / PYQs', text: 'Written-test syllabus and previous papers.', href: '/resources/' },
-      { title: 'Constable & SI Mock Tests', text: 'Reasoning, GK and arithmetic practice.', href: '/mock-tests/' },
+      { title: 'Constable & SI Mock Tests', text: 'Reasoning, GK and arithmetic practice.', href: '/study-library/' },
       { title: 'Current Affairs', text: 'Security, defence and national updates.', href: '/current-affairs/' },
       { title: 'Career Guidance', text: 'Physical standards and selection-stage planning.', href: '/career-guidance/' }
     ]
@@ -137,7 +137,7 @@ export const HUBS = [
     ],
     related: [
       { title: 'GATE, JE & Technical Syllabus', text: 'Engineering and diploma exam syllabus with PYQs.', href: '/resources/' },
-      { title: 'Technical & Nursing Mock Tests', text: 'Subject practice for PSU, JE and nursing exams.', href: '/mock-tests/' },
+      { title: 'Technical & Nursing Mock Tests', text: 'Subject practice for PSU, JE and nursing exams.', href: '/study-library/' },
       { title: 'Study Library', text: 'Core engineering and health-science notes.', href: '/study-library/' },
       { title: 'Career Guidance', text: 'Choose between PSU, technical and healthcare tracks.', href: '/career-guidance/' }
     ]
@@ -164,7 +164,7 @@ export const HUBS = [
     ],
     related: [
       { title: 'Employability & Interview Prep', text: 'Resume, interview and aptitude guidance.', href: '/career-guidance/' },
-      { title: 'Aptitude Mock Tests', text: 'Practice tests commonly used in campus hiring.', href: '/mock-tests/' },
+      { title: 'Aptitude Mock Tests', text: 'Practice tests commonly used in campus hiring.', href: '/study-library/' },
       { title: 'Study Library', text: 'Skill and certification learning material.', href: '/study-library/' },
       { title: 'Schemes & Benefits', text: 'Skilling and stipend schemes for young job seekers.', href: '/schemes-benefits/' }
     ]

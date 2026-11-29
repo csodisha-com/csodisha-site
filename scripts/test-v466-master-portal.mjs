@@ -1,0 +1,200 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const ROOT = process.cwd();
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const exists = (rel) => fs.existsSync(path.join(ROOT, rel));
+
+// 1. Self-hosted fonts & Modern 2026 UI system
+const v466Css = read('assets/css/cso-v466.css');
+for (const fontFile of [
+  'assets/fonts/plus-jakarta-sans-latin-400-normal.woff2',
+  'assets/fonts/plus-jakarta-sans-latin-600-normal.woff2',
+  'assets/fonts/plus-jakarta-sans-latin-700-normal.woff2',
+  'assets/fonts/jetbrains-mono-latin-400-normal.woff2',
+  'assets/fonts/jetbrains-mono-latin-600-normal.woff2',
+  'assets/fonts/noto-sans-oriya-oriya-400-normal.woff2',
+  'assets/fonts/noto-sans-oriya-oriya-700-normal.woff2',
+]) {
+  assert.ok(exists(fontFile), `Missing self-hosted font: ${fontFile}`);
+}
+assert.ok(v466Css.includes('Plus Jakarta Sans') && v466Css.includes('JetBrains Mono') && v466Css.includes('Noto Sans Oriya'), 'v466 CSS must load Plus Jakarta Sans, JetBrains Mono, and Noto Sans Oriya');
+assert.ok(v466Css.includes('unicode-range: U+0B00-0B7F'), 'Noto Sans Oriya must be unicode-range scoped');
+assert.ok(v466Css.includes('line-height: 1.65'), 'Odia line-height must be 1.65');
+assert.ok(v466Css.includes('prefers-reduced-motion: reduce'), 'Must honor prefers-reduced-motion: reduce');
+assert.ok(v466Css.includes('*:not(#cso-main-navbar):not(.cso-v466-bottombar)'), 'Frosted glass must be restricted to navbar and mobile bottom bar');
+assert.ok(v466Css.includes('body.cso-pdf-open .cso-v466-bottombar'), 'Mobile bottom bar must hide when PDF fullscreen viewer is open');
+assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(v466Css), false, 'assets/css/cso-v466.css must use var(--cso-*) tokens with zero hex colors');
+
+// 2. Exact 8-item canonical navbar + Ask CSOdisha across all 18 canonical pages
+const CANON_NAV_KEYS = ['home', 'jobs', 'careers', 'schemes', 'study-library', 'utilities', 'community', 'about'];
+const CANON_PAGES = [
+  'index.html',
+  'jobs/index.html',
+  'jobs/teaching/index.html',
+  'jobs/odisha-govt/index.html',
+  'jobs/central-govt/index.html',
+  'jobs/district-walkin/index.html',
+  'jobs/private/index.html',
+  'jobs/apprenticeships/index.html',
+  'careers/index.html',
+  'schemes/index.html',
+  'study-library/index.html',
+  'study-library/syllabus/index.html',
+  'study-library/pyq/index.html',
+  'study-library/notes/index.html',
+  'study-library/exams-results/index.html',
+  'utilities/index.html',
+  'community/index.html',
+  'about/index.html',
+];
+const DELETED_WIDGET_PATTERNS = [
+  'orsp-salary-estimator.js',
+  'income-tax-takehome-estimator.js',
+  'pay-arrear-calculator.js',
+  'retirement-corpus-calculator.js',
+  'macp-progression-simulator.js',
+  'employee-advance-gpf-calculator.js',
+  'transfer-tada-calculator.js',
+  'service-rules-pension-guide.js',
+  'application-status-grievance-tracker.js',
+  'gk-flashcard-deck.js',
+  'offline-toolkit-hub.js',
+  'mock-tests-hub.js',
+  'qr-flyer-generator.js',
+  'multi-post-eligibility-matrix.js',
+  'subscription-alert-hub.js',
+  'candidate-watchlist.js',
+  'saved-alerts-drawer.js',
+  'weekly-digest-composer.js',
+  'tools-quick-jump-directory.js',
+];
+
+for (const rel of CANON_PAGES) {
+  assert.ok(exists(rel), `Missing canonical page: ${rel}`);
+  const html = read(rel);
+  for (const key of CANON_NAV_KEYS) {
+    assert.ok(html.includes(`data-nav-key="${key}"`), `${rel} missing nav item ${key}`);
+  }
+  assert.ok(html.includes('semantic-search.js'), `${rel} must preserve Ask CSOdisha (semantic-search.js)`);
+  assert.ok(html.includes('cso-nav-v466.js'), `${rel} must include cso-nav-v466.js`);
+  assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(html), false, `${rel} must comply with strict CSP (no inline style or on* attributes)`);
+  for (const bad of DELETED_WIDGET_PATTERNS) {
+    assert.equal(html.includes(bad), false, `${rel} must not load deleted widget ${bad}`);
+  }
+}
+
+// Deleted widget files must not exist in assets/js/ (QR studio moved strictly to /admin/)
+for (const bad of DELETED_WIDGET_PATTERNS) {
+  assert.equal(exists(path.join('assets/js', bad)), false, `Deleted widget assets/js/${bad} must be removed`);
+}
+assert.ok(exists('admin/qr-flyer-generator.js') && exists('admin/weekly-digest-composer.js'), 'QR Flyer & Broadcast Studio must remain available strictly inside /admin/');
+assert.ok(read('admin/index.html').includes('/admin/qr-flyer-generator.js'), 'admin/index.html must load /admin/qr-flyer-generator.js');
+
+// 3. Jobs 7-route architecture, filtering, adaptive cards, WhatsApp share, JSON-LD & reserved slug guardrails
+const jobsMod = require(path.join(ROOT, 'assets/js/jobs-v466.js'));
+assert.equal(jobsMod.CATEGORIES.length, 7, 'Jobs must define 7 canonical category routes');
+assert.deepEqual(jobsMod.RESERVED, ['teaching', 'odisha-govt', 'central-govt', 'district-walkin', 'private', 'apprenticeships']);
+assert.equal(jobsMod.isExamNotice({ lifecycle_stage: 'result' }), true, 'Results must be routed out of /jobs/');
+assert.equal(jobsMod.isExamNotice({ lifecycle_stage: 'admit_card' }), true, 'Admit cards must be routed out of /jobs/');
+assert.equal(jobsMod.isExamNotice({ lifecycle_stage: 'notification' }), false, 'Active recruitments stay in /jobs/');
+const wa = jobsMod.whatsappText({
+  slug: 'mmu-bhawanipatna-itep-teaching-recruitment-2026',
+  title_en: 'MMU Bhawanipatna ITEP Faculty',
+  organisation_en: 'MMU',
+  location_district: 'Kalahandi',
+  last_date: '2026-12-10'
+}, 'https://csodisha.com');
+assert.equal(wa.split('\n').length, 4, 'WhatsApp share must be formatted cleanly in 4 lines');
+assert.ok(wa.includes('https://csodisha.com/jobs/mmu-bhawanipatna-itep-teaching-recruitment-2026'));
+
+// Jobs listing pages must NOT emit JobPosting JSON-LD; detail pages DO via _worker.js
+for (const jp of CANON_PAGES.filter((p) => p.startsWith('jobs/'))) {
+  const html = read(jp);
+  assert.equal(html.includes('"@type": "JobPosting"'), false, `${jp} listing page must NOT emit JobPosting JSON-LD`);
+  assert.ok(html.includes('id="csoAskBarSlot"'), `${jp} Row 1 must host Ask CSOdisha slot`);
+}
+const jobsPortalJs = read('assets/js/jobs-portal.js');
+assert.ok(jobsPortalJs.includes('⤢ Full Screen') && jobsPortalJs.includes('↗ Open in New Tab') && jobsPortalJs.includes('✕ Close'), 'Inline PDF viewer must include Full Screen, Open in New Tab & Close');
+const richLd = await import(path.join(ROOT, 'functions/_lib/rich-results-jsonld.js'));
+const onsiteBlocks = richLd.buildJobDetailJsonLdBlocks({
+  slug: 'test-onsite', title_en: 'Odisha Govt Junior Clerk', organisation_en: 'OSSC',
+  location_district: 'Khordha', last_date: '2026-12-20', lifecycle_stage: 'notification', selection_mode: 'Written Exam'
+});
+const onsiteJp = onsiteBlocks.find((b) => b['@type'] === 'JobPosting');
+assert.ok(onsiteJp && onsiteJp.validThrough && !onsiteJp.jobLocationType, 'On-site job must not emit TELECOMMUTE');
+const remoteBlocks = richLd.buildJobDetailJsonLdBlocks({
+  slug: 'test-remote', title_en: 'Software Developer (100% Remote)', organisation_en: 'Acme India',
+  location_district: 'Remote', last_date: '2026-12-20', lifecycle_stage: 'notification', selection_mode: 'Online Interview'
+});
+const remoteJp = remoteBlocks.find((b) => b['@type'] === 'JobPosting');
+assert.equal(remoteJp.jobLocationType, 'TELECOMMUTE', '100% remote role must emit jobLocationType: TELECOMMUTE');
+
+// 4. Worker 301 redirects & reserved slugs + PDF-to-Post auto-detection + Sitemap
+const workerSrc = read('_worker.js');
+assert.ok(workerSrc.includes("JOBS_V466_CATEGORIES = ['teaching', 'odisha-govt', 'central-govt', 'district-walkin', 'private', 'apprenticeships']"), '_worker.js must define reserved job categories');
+assert.ok(workerSrc.includes("url.searchParams.has('cat')") && workerSrc.includes('301'), '_worker.js must 301-redirect /jobs/?cat=<slug>');
+for (const dest of ['/study-library/exams-results/', '/schemes/', '/study-library/', '/utilities/#odisha-atlas', '/utilities/']) {
+  assert.ok(workerSrc.includes(dest), `_worker.js must include 301 redirect destination ${dest}`);
+}
+const pdfMod = await import(path.join(ROOT, 'functions/_lib/admin-pdf-to-post.js'));
+const draft = pdfMod.parseNoticeToBilingualJobDraft({
+  rawText: 'PM SHRI School JNV Sundargarh Walk-in Interview for PGT Computer Science & TGT Odia Contractual Teacher. Qualification: Post Graduate with B.Ed. Last date: 15-12-2026.'
+});
+assert.equal(draft.job_category, 'teaching', 'PDF-to-post must auto-detect teaching category');
+assert.equal(draft.qualification_level, 'B.Ed / PG', 'PDF-to-post must auto-detect B.Ed / PG qualification');
+assert.equal(draft.location_district, 'Sundargarh', 'PDF-to-post must auto-detect Sundargarh district');
+
+const sitemapMod = await import(path.join(ROOT, 'functions/_lib/dynamic-sitemap.js'));
+const hubPaths = sitemapMod.CORE_SITEMAP_HUBS.map((h) => h.path);
+for (const reqPath of ['/jobs/', '/jobs/teaching/', '/jobs/odisha-govt/', '/jobs/central-govt/', '/jobs/district-walkin/', '/jobs/private/', '/jobs/apprenticeships/', '/study-library/', '/study-library/syllabus/', '/study-library/pyq/', '/study-library/notes/', '/study-library/exams-results/', '/utilities/']) {
+  assert.ok(hubPaths.includes(reqPath), `Sitemap missing canonical path ${reqPath}`);
+}
+
+// 5. Utilities page (strictly 4 tools) + Age Calculator logic + SSC/IBPS Photo Resizer presets
+const utilHtml = read('utilities/index.html');
+for (const id of ['age-calculator', 'photo-resizer', 'schemes-finder', 'odisha-atlas']) {
+  assert.ok(utilHtml.includes(`id="${id}"`), `utilities/index.html missing section #${id}`);
+}
+const ageCalc = require(path.join(ROOT, 'assets/js/age-cutoff-calculator.js'));
+const ageEval = ageCalc.evaluate({ dob: '1998-05-10', cutoff: '2026-01-01', minAge: 18, maxAge: 32, category: 'sebc' });
+assert.equal(ageEval.ok, true);
+assert.equal(ageEval.age.years, 27);
+assert.equal(ageEval.allowed, 35);
+assert.equal(ageEval.eligible, true);
+const photoSrc = read('assets/js/photo-signature-resizer.js');
+for (const key of ['opsc-photo', 'opsc-sign', 'ssc-photo', 'ssc-sign', 'ibps-photo', 'ibps-sign']) {
+  assert.ok(photoSrc.includes(`'${key}'`), `Photo resizer missing preset ${key}`);
+}
+
+// 6. Schemes Finder moved out of /schemes/, Community 5 channels + Turnstile composer, About 6 trust anchors
+const schemesHtml = read('schemes/index.html');
+assert.equal(schemesHtml.includes('cso-schemes-eligibility-finder-root'), false, 'Schemes Eligibility Finder must be moved out of /schemes/ into /utilities/');
+const commJs = read('assets/js/community-portal.js');
+for (const ch of ['exam-career-qa', 'schemes-citizen-help', 'study-groups-notes', 'success-stories-mentorship', 'All Community Discussions']) {
+  assert.ok(commJs.includes(ch), `Community portal missing channel ${ch}`);
+}
+assert.ok(commJs.includes('/api/public/community/submit') && commJs.includes('Turnstile'), 'Community portal must wire friction-free Turnstile-protected composer');
+const aboutHtml = read('about/index.html');
+for (const sec of ['id="aim"', 'id="creator"', 'id="editorial-policy"', 'id="privacy"', 'id="terms"', 'id="contact"']) {
+  assert.ok(aboutHtml.includes(sec), `about/index.html missing institutional anchor ${sec}`);
+}
+
+// 7. SW & ops-sentinel v466 parity + zero deleted JS in sw.js + strict CSP on new JS
+const swSrc = read('sw.js');
+const sentinelSrc = read('functions/_lib/ops-sentinel.js');
+assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v466'"), 'sw.js must use cso-candidate-cache-v466');
+assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v466'"), 'ops-sentinel.js must use cso-candidate-cache-v466');
+for (const bad of DELETED_WIDGET_PATTERNS) {
+  assert.equal(swSrc.includes(bad), false, `sw.js must not precache deleted asset ${bad}`);
+}
+for (const jsFile of ['assets/js/cso-nav-v466.js', 'assets/js/jobs-v466.js', 'assets/js/study-sections-v466.js', 'assets/js/age-cutoff-calculator.js', 'assets/js/community-portal.js']) {
+  const code = read(jsFile);
+  assert.equal(/\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML\s*\(/.test(code), false, `${jsFile} must not use innerHTML/outerHTML/insertAdjacentHTML`);
+  assert.equal(/\.style\.[a-zA-Z]+\s*=/.test(code), false, `${jsFile} must not mutate .style.*`);
+}
+
+console.log('✅ test-v466-master-portal.mjs: all assertions passed!');

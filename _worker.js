@@ -120,6 +120,7 @@ import {
   handlePublicCommunityTreeApi,
   handlePublicCommunityFeedApi,
   handlePublicCommunityPostDetailApi,
+  handlePublicCommunitySubmitApi,
   handleMemberCommunityJoinApi,
   handleMemberCommunityPostCreateApi,
   handleMemberCommunityReplyApi,
@@ -534,6 +535,8 @@ const TRACKED_PUBLIC_CACHE_URLS = new Set();
 const PUBLIC_EDGE_CACHE_CONTROL = 'public, max-age=15, s-maxage=300, stale-while-revalidate=60';
 const PUBLIC_LIST_EDGE_CACHE_CONTROL = 'public, max-age=120, stale-while-revalidate=300';
 const EDGE_CACHE_KEY_VERSION = 'v260';
+// v466: reserved /jobs/<category>/ slugs (job article slugs may never collide with these)
+const JOBS_V466_CATEGORIES = ['teaching', 'odisha-govt', 'central-govt', 'district-walkin', 'private', 'apprenticeships'];
 
 const SECURITY_TXT_BODY = [
   'Contact: mailto:contact@csodisha.com',
@@ -905,6 +908,9 @@ export default {
         recordPublicCachePut(edgeCache, request, fdRes, ctx);
       }
       return fdRes;
+    }
+    if (pathname === '/api/public/community/submit' && request.method === 'POST') {
+      return handlePublicCommunitySubmitApi(request, env);
     }
     if (pathname === '/api/community/posts' && request.method === 'POST') {
       return handleMemberCommunityPostCreateApi(request, env);
@@ -1701,6 +1707,53 @@ export default {
       '/community': '/community/',
       '/about': '/about/'
     };
+    // v466: retired hubs & widgets -> canonical destinations (301)
+    if (request.method === 'GET' || request.method === 'HEAD') {
+      const v466Retired = [
+        [/^\/(exams|results|admissions)(\.html)?(\/.*)?$/i, '/study-library/exams-results/'],
+        [/^\/scholarships(\.html)?(\/.*)?$/i, '/schemes/'],
+        [/^\/mock-tests(\.html)?(\/.*)?$/i, '/study-library/'],
+        [/^\/odisha-special(\.html)?(\/.*)?$/i, '/utilities/#odisha-atlas'],
+        [/^\/tools(\.html)?(\/.*)?$/i, '/utilities/'],
+        [/^\/(orsp-salary|income-tax|arrear|pension|macp|da-hra|rti-letter|helpdesk|grievance-tracker|multi-post|subscription-alerts|watchlist|qr-flyer)[a-z0-9-]*(\/.*)?$/i, '/utilities/']
+      ];
+      for (const [re, dest] of v466Retired) {
+        if (re.test(pathname)) return Response.redirect(new URL(dest, url.origin).toString(), 301);
+      }
+      if ((pathname === '/jobs/' || pathname === '/jobs/index.html' || pathname === '/jobs') && url.searchParams.has('cat')) {
+        const catQ = (url.searchParams.get('cat') || '').toLowerCase();
+        const destPath = JOBS_V466_CATEGORIES.includes(catQ) ? `/jobs/${catQ}/` : '/jobs/';
+        const catDest = new URL(destPath, url.origin);
+        for (const [k, v] of url.searchParams) { if (k !== 'cat') catDest.searchParams.set(k, v); }
+        return Response.redirect(catDest.toString(), 301);
+      }
+    }
+    // v466: dedicated /jobs/<category>/ listing routes serve static category template (fallback to /jobs/index.html)
+    {
+      const catRouteMatch = pathname.match(/^\/jobs\/([a-z-]+)\/?(index\.html)?$/);
+      if (catRouteMatch && JOBS_V466_CATEGORIES.includes(catRouteMatch[1]) && env.ASSETS && (request.method === 'GET' || request.method === 'HEAD')) {
+        if (!pathname.endsWith('/') && !catRouteMatch[2]) {
+          return Response.redirect(new URL(`/jobs/${catRouteMatch[1]}/`, url.origin).toString(), 301);
+        }
+        let catShell = await env.ASSETS.fetch(new Request(new URL(`/jobs/${catRouteMatch[1]}/index.html`, url.origin)));
+        if (!catShell.ok) {
+          catShell = await env.ASSETS.fetch(new Request(new URL('/jobs/index.html', url.origin)));
+        }
+        if (catShell.ok) {
+          let catHtml = await catShell.text();
+          if (!catHtml.includes(`data-cso-jobs-cat="${catRouteMatch[1]}"`)) {
+            catHtml = catHtml.replace(
+              /<body\s+class="cso-portal-page"\s+data-cso-portal="jobs">/i,
+              `<body class="cso-portal-page" data-cso-portal="jobs" data-cso-jobs-cat="${catRouteMatch[1]}">`
+            );
+          }
+          return new Response(catHtml, {
+            status: 200,
+            headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60, s-maxage=300, stale-while-revalidate=60' }
+          });
+        }
+      }
+    }
     const exactLegacyRedirect = LEGACY_CANONICAL_REDIRECTS[pathname];
     if (exactLegacyRedirect && (request.method === 'GET' || request.method === 'HEAD')) {
       const legacyDest = new URL(exactLegacyRedirect, url.origin);

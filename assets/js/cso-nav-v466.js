@@ -1,0 +1,242 @@
+/**
+ * v466 canonical 8-item navigation + thumb-first mobile bottom bar + Ask CSOdisha shortcuts.
+ * CSP-safe: DOM APIs only (createElement / createElementNS / textContent), no innerHTML, no inline style.
+ */
+(function () {
+  'use strict';
+  if (typeof document === 'undefined') return;
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+
+  var ICONS = {
+    home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
+    jobs: 'M3 7h18v13H3zM9 7V4h6v3M3 13h18',
+    careers: 'M12 3l2.5 5.5L20 9l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z',
+    schemes: 'M3 21h18M5 21V10M10 21V10M14 21V10M19 21V10M2 10l10-7 10 7',
+    library: 'M4 4h6a3 3 0 013 3v13a2 2 0 00-2-2H4zM20 4h-6a3 3 0 00-3 3v13a2 2 0 012-2h7z',
+    tools: 'M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z',
+    community: 'M16 11a3 3 0 100-6 3 3 0 000 6zM8 12a3 3 0 100-6 3 3 0 000 6zM2 20c0-3 3-5 6-5s6 2 6 5M14 20c0-2 2-4 5-4s3 1 3 4',
+    about: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 11v6M12 7.5v.01',
+    ask: 'M21 12a8 8 0 01-11.5 7.2L4 20l1-4.5A8 8 0 1121 12zM9.5 10a2.5 2.5 0 114 2c-.8.5-1.5 1-1.5 2M12 17v.01',
+    menu: 'M4 6h16M4 12h16M4 18h16'
+  };
+
+  function icon(name) {
+    var s = document.createElementNS(SVG_NS, 'svg');
+    s.setAttribute('class', 'cso-v466-ico');
+    s.setAttribute('viewBox', '0 0 24 24');
+    s.setAttribute('aria-hidden', 'true');
+    s.setAttribute('focusable', 'false');
+    var p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', ICONS[name] || ICONS.home);
+    s.appendChild(p);
+    return s;
+  }
+
+  var NAV = [
+    { key: 'home', full: 'Home', short: 'Home', or: 'ମୂଳପୃଷ୍ଠା', href: '/', icon: 'home' },
+    { key: 'jobs', full: 'Jobs', short: 'Jobs', or: 'ଚାକିରି', href: '/jobs/', icon: 'jobs', menu: [
+      ['💼 All Jobs', '/jobs/'], ['🎓 Teaching Jobs', '/jobs/teaching/'], ['🏛️ Odisha Govt Jobs', '/jobs/odisha-govt/'],
+      ['🇮🇳 Central Govt Jobs', '/jobs/central-govt/'], ['📍 District Walk-ins', '/jobs/district-walkin/'],
+      ['🏢 Private Jobs', '/jobs/private/'], ['🛠️ Apprenticeships', '/jobs/apprenticeships/']] },
+    { key: 'careers', full: 'Careers', short: 'Careers', or: 'କ୍ୟାରିୟର', href: '/careers/', icon: 'careers', menu: [
+      ['🧭 Editorial Career Guides & Blog', '/careers/']] },
+    { key: 'schemes', full: 'Schemes & Benefits', short: 'Schemes', or: 'ଯୋଜନା ଓ ସୁବିଧା', href: '/schemes/', icon: 'schemes', menu: [
+      ['🏛️ Schemes & Scholarships Guides & Blog', '/schemes/'], ['🧮 Schemes Eligibility Finder (Utilities)', '/utilities/#schemes-finder']] },
+    { key: 'study-library', full: 'Study Library', short: 'Library', or: 'ଅଧ୍ୟୟନ ପାଠାଗାର', href: '/study-library/', icon: 'library', menu: [
+      ['📚 Study Library Home', '/study-library/'], ['📋 Syllabus', '/study-library/syllabus/'], ['🗂️ Previous Year Questions', '/study-library/pyq/'],
+      ['📝 Notes', '/study-library/notes/'], ['🏆 Exams & Results', '/study-library/exams-results/']] },
+    { key: 'utilities', full: 'Utilities', short: 'Tools', or: 'ଉପକରଣ', href: '/utilities/', icon: 'tools', menu: [
+      ['🎂 Age-on-Cutoff Calculator', '/utilities/#age-calculator'], ['🖼️ Photo & Signature Resizer', '/utilities/#photo-resizer'],
+      ['🏛️ Schemes Eligibility Finder', '/utilities/#schemes-finder'], ['🗺️ Odisha 30-District & 314-Block Atlas', '/utilities/#odisha-atlas']] },
+    { key: 'community', full: 'Community', short: 'Community', or: 'ସମୁଦାୟ', href: '/community/', icon: 'community', menu: [
+      ['❓ Exam & Career Q&A', '/community/?channel=exam-career-qa'], ['🏛️ Odisha Schemes & Citizen Help', '/community/?channel=schemes-citizen-help'],
+      ['📚 Study Groups & Peer Notes', '/community/?channel=study-groups-notes'], ['🏆 Success Stories & Mentorship', '/community/?channel=success-stories-mentorship'],
+      ['🌐 All Community Discussions', '/community/']] },
+    { key: 'about', full: 'About', short: 'About', or: 'ଆମ ବିଷୟରେ', href: '/about/', icon: 'about', menu: [
+      ['🎯 Aim & Objectives', '/about/#aim'], ['👤 About the Creator', '/about/#creator'], ['✅ Editorial & Verification Policy', '/about/#editorial-policy'],
+      ['🔒 Privacy Policy', '/about/#privacy'], ['📄 Terms & Disclaimer', '/about/#terms'], ['✉️ Contact', '/about/#contact']] }
+  ];
+
+  function activeKey() {
+    var p = location.pathname;
+    if (p === '/' || p === '/index.html') return 'home';
+    if (/^\/(jobs|jobs-careers)(\/|$)/.test(p)) return 'jobs';
+    if (/^\/careers(\/|$)/.test(p)) return 'careers';
+    if (/^\/schemes(\/|$)/.test(p)) return 'schemes';
+    if (/^\/study-library(\/|$)/.test(p)) return 'study-library';
+    if (/^\/utilities(\/|$)/.test(p)) return 'utilities';
+    if (/^\/community(\/|$)/.test(p)) return 'community';
+    if (/^\/about(\/|$)/.test(p)) return 'about';
+    return '';
+  }
+
+  function isOdia() {
+    if (document.documentElement.getAttribute('lang') === 'or') return true;
+    try {
+      var l = localStorage.getItem('cso_lang') || localStorage.getItem('cso_lang_pref') || '';
+      if (l === 'or') return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function syncOdiaLineHeight() {
+    var or = isOdia();
+    if (document.body) document.body.classList.toggle('cso-lang-or', or);
+  }
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+
+  function buildDesktop(container) {
+    var act = activeKey();
+    var or = isOdia();
+    container.replaceChildren();
+    container.classList.add('cso-v466-nav');
+    container.setAttribute('data-cso-nav', 'v466');
+    NAV.forEach(function (it) {
+      var li = el('div', 'cso-v466-item' + (it.key === act ? ' is-active' : ''));
+      li.setAttribute('data-nav-key', it.key);
+      var a = el('a', 'cso-v466-link');
+      a.href = it.href;
+      if (it.key === act) a.setAttribute('aria-current', 'page');
+      a.appendChild(icon(it.icon));
+      a.appendChild(el('span', 'cso-n-full', or ? it.or : it.full));
+      a.appendChild(el('span', 'cso-n-short', or ? it.or : it.short));
+      if (it.menu) {
+        a.appendChild(el('span', 'cso-v466-caret', '▾'));
+        a.setAttribute('aria-haspopup', 'true');
+      }
+      li.appendChild(a);
+      if (it.menu) {
+        var menu = el('div', 'cso-v466-menu');
+        menu.setAttribute('role', 'menu');
+        it.menu.forEach(function (m) { var l = el('a', '', m[0]); l.href = m[1]; l.setAttribute('role', 'menuitem'); menu.appendChild(l); });
+        li.appendChild(menu);
+        li.addEventListener('keydown', function (e) { if (e.key === 'Escape') { li.classList.remove('is-open'); a.focus(); } });
+        a.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown') { e.preventDefault(); li.classList.add('is-open'); var f = menu.querySelector('a'); if (f) f.focus(); } });
+      }
+      container.appendChild(li);
+    });
+  }
+
+  function focusAsk() {
+    var input = document.getElementById('csoAskSearchInput') || document.getElementById('cso-ask-input') || document.querySelector('input[type="search"]');
+    if (input) { input.focus(); if (input.scrollIntoView) input.scrollIntoView({ block: 'center', behavior: 'auto' }); input.select(); return true; }
+    return false;
+  }
+
+  function buildMobile() {
+    if (document.getElementById('cso-v466-bottombar')) return;
+    var act = activeKey();
+    var or = isOdia();
+    var scrim = el('div', 'cso-v466-scrim'); scrim.id = 'cso-v466-scrim';
+    var drawer = el('aside', 'cso-v466-drawer'); drawer.id = 'cso-v466-drawer';
+    drawer.setAttribute('aria-label', 'Site menu');
+    NAV.forEach(function (it) {
+      var acc = el('div', 'cso-v466-acc');
+      if (it.menu) {
+        var btn = el('button', 'cso-v466-acc-btn');
+        btn.type = 'button';
+        btn.setAttribute('aria-expanded', 'false');
+        btn.appendChild(el('span', '', or ? it.or : it.full));
+        btn.appendChild(el('span', 'cso-v466-caret', '▾'));
+        var panel = el('div', 'cso-v466-acc-panel');
+        var all = el('a', '', '→ ' + it.full); all.href = it.href; panel.appendChild(all);
+        it.menu.forEach(function (m) { var l = el('a', '', m[0]); l.href = m[1]; panel.appendChild(l); });
+        btn.addEventListener('click', function () { var o = acc.classList.toggle('is-open'); btn.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+        acc.appendChild(btn); acc.appendChild(panel);
+      } else {
+        var a = el('a', 'cso-v466-acc-btn', or ? it.or : it.full); a.href = it.href; acc.appendChild(a);
+      }
+      drawer.appendChild(acc);
+    });
+
+    var bar = el('nav', 'cso-v466-bottombar'); bar.id = 'cso-v466-bottombar';
+    bar.setAttribute('aria-label', 'Quick navigation');
+    function tab(label, ico, href, key) {
+      var n = href ? el('a', 'cso-v466-tab' + (key === act ? ' is-active' : '')) : el('button', 'cso-v466-tab');
+      if (href) n.href = href; else n.type = 'button';
+      n.appendChild(icon(ico)); n.appendChild(el('span', '', label));
+      return n;
+    }
+    var home = tab('Home', 'home', '/', 'home');
+    var jobs = tab('Jobs', 'jobs', '/jobs/', 'jobs');
+    var ask = tab('Ask', 'ask'); ask.setAttribute('aria-label', 'Ask CSOdisha');
+    var tools = tab('Tools', 'tools', '/utilities/', 'utilities');
+    var menu = tab('Menu', 'menu'); menu.setAttribute('aria-controls', 'cso-v466-drawer'); menu.setAttribute('aria-expanded', 'false');
+    [home, jobs, ask, tools, menu].forEach(function (t) { bar.appendChild(t); });
+
+    function setDrawer(open) {
+      drawer.classList.toggle('is-open', open);
+      scrim.classList.toggle('is-open', open);
+      menu.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    menu.addEventListener('click', function () { setDrawer(!drawer.classList.contains('is-open')); });
+    scrim.addEventListener('click', function () { setDrawer(false); });
+    ask.addEventListener('click', function () { setDrawer(false); focusAsk(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setDrawer(false); });
+
+    document.body.appendChild(scrim);
+    document.body.appendChild(drawer);
+    document.body.appendChild(bar);
+  }
+
+  function bindShortcuts() {
+    document.addEventListener('keydown', function (e) {
+      var t = e.target;
+      var editable = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+      var isCmdK = (e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k';
+      var isSlash = e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && !editable;
+      if (!isCmdK && !isSlash) return;
+      if (window.matchMedia && window.matchMedia('(max-width: 900px)').matches && isSlash) return;
+      if (focusAsk()) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
+  }
+
+  function watchPdfViewer() {
+    var apply = function () {
+      var open = !!document.querySelector('.jp-inline-pdf-viewer--fullscreen, .cso-pdf-viewer.is-fullscreen, [data-pdf-fullscreen="1"]')
+        || document.body.classList.contains('cso-pdf-fs-lock');
+      document.body.classList.toggle('cso-pdf-open', open);
+    };
+    new MutationObserver(apply).observe(document.body, { subtree: true, attributes: true, childList: true, attributeFilter: ['class', 'data-pdf-fullscreen'] });
+    apply();
+  }
+
+  function init() {
+    syncOdiaLineHeight();
+    var container = document.getElementById('cso-nav-items');
+    if (container) {
+      buildDesktop(container);
+      var pending = false;
+      new MutationObserver(function () {
+        if (pending || (container.getAttribute('data-cso-nav') === 'v466' && container.querySelectorAll(':scope > .cso-v466-item').length === NAV.length && container.children.length === NAV.length)) return;
+        pending = true;
+        setTimeout(function () { pending = false; buildDesktop(container); }, 30);
+      }).observe(container, { childList: true });
+    }
+    buildMobile();
+    bindShortcuts();
+    watchPdfViewer();
+    // Watch html[lang] changes for Odia typography & nav label sync
+    new MutationObserver(function () {
+      syncOdiaLineHeight();
+      var c = document.getElementById('cso-nav-items');
+      if (c) buildDesktop(c);
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+    window.addEventListener('cso:lang-change', function () {
+      syncOdiaLineHeight();
+      var c = document.getElementById('cso-nav-items');
+      if (c) buildDesktop(c);
+    });
+    document.querySelectorAll('.cso-nav-saved-pill, #cso-menu-toggle').forEach(function (n) { n.setAttribute('data-cso-v466-hidden', '1'); });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(init, 0); });
+  else setTimeout(init, 0);
+  window.CSONavV466 = { NAV: NAV, activeKey: activeKey, focusAsk: focusAsk };
+})();

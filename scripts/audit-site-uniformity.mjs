@@ -25,10 +25,13 @@ const canonicalNavNorm = indexNavMatch ? normalizeNavMarkup(indexNavMatch[0]) : 
 if (!canonicalNavNorm) {
   errors.push('index.html: missing canonical #cso-main-navbar');
 } else {
-  for (const stageId of ['cso-mobile-drawer-backdrop', 'cso-jobs-stage1', 'cso-careers-stage1', 'cso-schemes-stage1', 'cso-study-stage1', 'cso-community-stage1']) {
-    if (!canonicalNavNorm.includes(`id="${stageId}"`)) {
-      errors.push(`index.html: canonical #cso-main-navbar missing #${stageId}`);
+  for (const key of ['home', 'jobs', 'careers', 'schemes', 'study-library', 'utilities', 'community', 'about']) {
+    if (!canonicalNavNorm.includes(`data-nav-key="${key}"`)) {
+      errors.push(`index.html: canonical #cso-main-navbar missing data-nav-key="${key}"`);
     }
+  }
+  if (!canonicalNavNorm.includes('id="cso-mobile-drawer-backdrop"')) {
+    errors.push('index.html: canonical #cso-main-navbar missing #cso-mobile-drawer-backdrop');
   }
 }
 for (const f of files) {
@@ -108,8 +111,8 @@ if (appDropdowns && sharedDropdowns) {
   if (JSON.stringify(appDropdowns) !== JSON.stringify(sharedDropdowns)) {
     errors.push('assets/app.js vs assets/shared-header.js: CSO_CANONICAL_NAV_DROPDOWNS mismatch');
   } else {
-    const htmlHrefs = Array.from(canonicalNavNorm.matchAll(/class="cso-js1-link"\s+href="([^"]+)"/g)).map((x) => x[1]);
-    const jsHrefs = ['jobs', 'careers', 'schemes', 'study', 'community'].flatMap((k) => (appDropdowns[k] || []).map((it) => it.href));
+    const htmlHrefs = Array.from(canonicalNavNorm.matchAll(/role="menuitem"\s+href="([^"]+)"/g)).map((x) => x[1]);
+    const jsHrefs = ['jobs', 'careers', 'schemes', 'study', 'utilities', 'community', 'about'].flatMap((k) => (appDropdowns[k] || []).map((it) => it.href));
     if (JSON.stringify(htmlHrefs) !== JSON.stringify(jsHrefs)) {
       errors.push(`Canonical navbar dropdown href mismatch between index.html (${htmlHrefs.join(', ')}) and JS (${jsHrefs.join(', ')})`);
     }

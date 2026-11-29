@@ -586,7 +586,8 @@ export async function handlePublicStudyLibraryRoute(request, env, url) {
     pathname === '/study-library/cbt-mock-test' ||
     pathname.startsWith('/study-library/cbt-mock-test/') ||
     pathname.startsWith('/study-library/assets/') ||
-    pathname.startsWith('/study-library/generated/')
+    pathname.startsWith('/study-library/generated/') ||
+    /^\/study-library\/(syllabus|pyq|notes|exams-results)(\/|$)/.test(pathname)
   ) {
     return null;
   }

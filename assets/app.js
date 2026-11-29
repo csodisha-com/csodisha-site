@@ -440,27 +440,33 @@ function nav(){
  // v450: Single-source-of-truth canonical aligned dropdowns (exact parity with assets/shared-header.js & SSR shells)
  const CSO_CANONICAL_NAV_DROPDOWNS={
   jobs:[
-   {slug:'job-alerts',icon:'💼',title_en:'Job Alerts',title_or:'ଚାକିରି ବିଜ୍ଞପ୍ତି',href:'/jobs/'},
-   {slug:'exam-updates',icon:'🪪',title_en:'Exam Updates & Admit Cards',title_or:'ପରୀକ୍ଷା ସୂଚନା ଓ ଆଡମିଟ୍ କାର୍ଡ',href:'/exams/'},
-   {slug:'results',icon:'🏆',title_en:'Results & Cut-Offs',title_or:'ଫଳାଫଳ ଓ କଟ୍-ଅଫ୍',href:'/results/'},
-   {slug:'admissions',icon:'🎓',title_en:'Admissions & Counselling',title_or:'ନାମଲେଖା ଓ କାଉନସେଲିଂ',href:'/admissions/'},
-   {slug:'odisha-recruitments',icon:'🏛️',title_en:'Odisha State & University Recruitments',title_or:'ଓଡ଼ିଶା ରାଜ୍ୟ ଓ ବିଶ୍ୱବିଦ୍ୟାଳୟ ନିଯୁକ୍ତି',href:'/jobs/#odisha'}
+   {slug:'all-jobs',icon:'💼',title_en:'All Jobs',title_or:'ସମସ୍ତ ଚାକିରି',href:'/jobs/'},
+   {slug:'teaching',icon:'🎓',title_en:'Teaching Jobs',title_or:'ଶିକ୍ଷକ ଚାକିରି',href:'/jobs/teaching/'},
+   {slug:'odisha-govt',icon:'🏛️',title_en:'Odisha Govt Jobs',title_or:'ଓଡ଼ିଶା ସରକାରୀ ଚାକିରି',href:'/jobs/odisha-govt/'},
+   {slug:'central-govt',icon:'🇮🇳',title_en:'Central Govt Jobs',title_or:'କେନ୍ଦ୍ର ସରକାରୀ ଚାକିରି',href:'/jobs/central-govt/'},
+   {slug:'district-walkin',icon:'📍',title_en:'District Walk-ins',title_or:'ଜିଲ୍ଲା ୱାକ୍-ଇନ୍',href:'/jobs/district-walkin/'},
+   {slug:'private',icon:'🏢',title_en:'Private Jobs',title_or:'ଘରୋଇ ଚାକିରି',href:'/jobs/private/'},
+   {slug:'apprenticeships',icon:'🛠️',title_en:'Apprenticeships',title_or:'ଅପ୍ରେଣ୍ଟିସ୍',href:'/jobs/apprenticeships/'}
   ],
   careers:[
-   {slug:'career-paths',icon:'🧭',title_en:'Career Paths & ORSP 7th Pay Explorer',title_or:'କ୍ୟାରିଅର ପଥ ଓ ORSP ୭ମ ବେତନ',href:'/career-paths/'},
-   {slug:'odisha-special',icon:'🗺️',title_en:'Odisha Special & 30-District Atlas',title_or:'ଓଡ଼ିଶା ସ୍ୱତନ୍ତ୍ର ଓ ୩୦ ଜିଲ୍ଲା ଆଟଲାସ୍',href:'/odisha-special/'},
-   {slug:'career-roadmaps',icon:'📋',title_en:'Career Roadmaps & Guides',title_or:'କ୍ୟାରିଅର ରୋଡମ୍ୟାପ୍ ଓ ଗାଇଡ୍',href:'/careers/'}
+   {slug:'career-guides',icon:'🧭',title_en:'Editorial Career Guides & Blog',title_or:'କ୍ୟାରିଅର ଗାଇଡ୍ ଓ ବ୍ଲଗ୍',href:'/careers/'}
   ],
   schemes:[
-   {slug:'scholarships',icon:'🎓',title_en:'Scholarships Hub',title_or:'ଛାତ୍ରବୃତ୍ତି ହବ୍',href:'/scholarships/'},
-   {slug:'odisha-schemes',icon:'🏛️',title_en:'Odisha Welfare Schemes',title_or:'ଓଡ଼ିଶା କଲ୍ୟାଣ ଯୋଜନା',href:'/schemes/'}
+   {slug:'schemes-guides',icon:'🏛️',title_en:'Schemes & Scholarships Guides & Blog',title_or:'ଯୋଜନା ଓ ଛାତ୍ରବୃତ୍ତି ଗାଇଡ୍',href:'/schemes/'},
+   {slug:'schemes-finder',icon:'🧮',title_en:'Schemes Eligibility Finder (Utilities)',title_or:'ଯୋଜନା ଯୋଗ୍ୟତା ଯାଞ୍ଚ (ଉପକରଣ)',href:'/utilities/#schemes-finder'}
   ],
   study:[
-   {slug:'study-materials',icon:'📚',title_en:'Study Materials & Notes',title_or:'ଅଧ୍ୟୟନ ସାମଗ୍ରୀ ଓ ନୋଟ୍ସ',href:'/study-materials/'},
-   {slug:'guides',icon:'📘',title_en:'Informative Guides',title_or:'ସୂଚନାମୂଳକ ଗାଇଡ୍',href:'/guides/'},
-   {slug:'updates',icon:'📰',title_en:'All Updates (Newsroom)',title_or:'ସମସ୍ତ ଅପଡେଟ୍ (ନ୍ୟୁଜରୁମ୍)',href:'/updates/'},
-   {slug:'mock-tests',icon:'⏱️',title_en:'Live CBT Mock Tests',title_or:'ଲାଇଭ୍ CBT ମକ୍ ଟେଷ୍ଟ',href:'/mock-tests/'},
-   {slug:'pyq',icon:'📑',title_en:'Syllabus & PYQ Papers',title_or:'ସିଲାବସ୍ ଓ ପୂର୍ବ ବର୍ଷ ପ୍ରଶ୍ନ (PYQ)',href:'/study-materials/#pyq'}
+   {slug:'study-home',icon:'📚',title_en:'Study Library Home',title_or:'ପାଠାଗାର ମୂଳପୃଷ୍ଠା',href:'/study-library/'},
+   {slug:'syllabus',icon:'📋',title_en:'Syllabus',title_or:'ସିଲାବସ୍',href:'/study-library/syllabus/'},
+   {slug:'pyq',icon:'🗂️',title_en:'Previous Year Questions',title_or:'ପୂର୍ବ ବର୍ଷ ପ୍ରଶ୍ନ (PYQ)',href:'/study-library/pyq/'},
+   {slug:'notes',icon:'📝',title_en:'Notes',title_or:'ଅଧ୍ୟୟନ ନୋଟ୍ସ',href:'/study-library/notes/'},
+   {slug:'exams-results',icon:'🏆',title_en:'Exams & Results',title_or:'ପରୀକ୍ଷା ଓ ଫଳାଫଳ',href:'/study-library/exams-results/'}
+  ],
+  utilities:[
+   {slug:'age-calculator',icon:'🎂',title_en:'Age-on-Cutoff Calculator',title_or:'କଟ୍-ଅଫ୍ ବୟସ ଗଣକ',href:'/utilities/#age-calculator'},
+   {slug:'photo-resizer',icon:'🖼️',title_en:'Photo & Signature Resizer',title_or:'ଫଟୋ ଓ ଦସ୍ତଖତ ରିସାଇଜର୍',href:'/utilities/#photo-resizer'},
+   {slug:'schemes-finder',icon:'🏛️',title_en:'Schemes Eligibility Finder',title_or:'ଯୋଜନା ଯୋଗ୍ୟତା ଯାଞ୍ଚ',href:'/utilities/#schemes-finder'},
+   {slug:'odisha-atlas',icon:'🗺️',title_en:'Odisha 30-District & 314-Block Atlas',title_or:'ଓଡ଼ିଶା ୩୦ ଜିଲ୍ଲା ଓ ୩୧୪ ବ୍ଲକ୍ ଆଟଲାସ୍',href:'/utilities/#odisha-atlas'}
   ],
   community:[
    {slug:'exam-career-qa',icon:'❓',title_en:'Exam & Career Q&A',title_or:'ପରୀକ୍ଷା ଓ କ୍ୟାରିୟର ପ୍ରଶ୍ନୋତ୍ତର',href:'/community/?channel=exam-career-qa'},
@@ -468,6 +474,14 @@ function nav(){
    {slug:'study-groups-notes',icon:'📚',title_en:'Study Groups & Peer Notes',title_or:'ଅଧ୍ୟୟନ ଦଳ ଓ ସହପାଠୀ ନୋଟ୍ସ',href:'/community/?channel=study-groups-notes'},
    {slug:'success-stories-mentorship',icon:'🏆',title_en:'Success Stories & Mentorship',title_or:'ସଫଳତା କାହାଣୀ ଓ ମାର୍ଗଦର୍ଶନ',href:'/community/?channel=success-stories-mentorship'},
    {slug:'all',icon:'🌐',title_en:'All Community Discussions',title_or:'ସମସ୍ତ ସମୁଦାୟ ଆଲୋଚନା',href:'/community/'}
+  ],
+  about:[
+   {slug:'aim',icon:'🎯',title_en:'Aim & Objectives',title_or:'ଲକ୍ଷ୍ୟ ଓ ଉଦ୍ଦେଶ୍ୟ',href:'/about/#aim'},
+   {slug:'creator',icon:'👤',title_en:'About the Creator',title_or:'ପ୍ରତିଷ୍ଠାତାଙ୍କ ବିଷୟରେ',href:'/about/#creator'},
+   {slug:'editorial-policy',icon:'✅',title_en:'Editorial & Verification Policy',title_or:'ସମ୍ପାଦକୀୟ ଓ ଯାଞ୍ଚ ନୀତି',href:'/about/#editorial-policy'},
+   {slug:'privacy',icon:'🔒',title_en:'Privacy Policy',title_or:'ଗୋପନୀୟତା ନୀତି',href:'/about/#privacy'},
+   {slug:'terms',icon:'📄',title_en:'Terms & Disclaimer',title_or:'ସର୍ତ୍ତାବଳୀ ଓ ଅସ୍ୱୀକାର',href:'/about/#terms'},
+   {slug:'contact',icon:'✉️',title_en:'Contact',title_or:'ଯୋଗାଯୋଗ',href:'/about/#contact'}
   ]
  };
  window.CSO_CANONICAL_NAV_DROPDOWNS=CSO_CANONICAL_NAV_DROPDOWNS;

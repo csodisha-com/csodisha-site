@@ -6,10 +6,12 @@
    WCAG 2.1 Verified: Primary ink >= 14.5:1, all text/link/button tokens >= 4.7:1
    ========================================================================== */
 
-/* 1. SYSTEM (LIGHT) */
+/* 1. SYSTEM (LIGHT) / CIVIC DAYLIGHT */
 :root,
 :root[data-theme="system"],
+:root[data-theme="civic-daylight"],
 :root[data-cso-theme="system"],
+:root[data-cso-theme="civic-daylight"],
 :root[data-cso-resolved-mode="light"] {
   color-scheme: light;
   --cso-bg: #f8fafc;
@@ -244,12 +246,16 @@
 
 :root[data-theme="dark"],
 :root[data-theme="dark-night"],
+:root[data-theme="midnight"],
 :root[data-cso-theme="dark"],
+:root[data-cso-theme="midnight"],
 :root[data-cso-theme="system"][data-cso-resolved-mode="dark"],
 :root[data-cso-resolved-mode="dark"],
 html[data-theme="dark"],
 html[data-theme="dark-night"],
+html[data-theme="midnight"],
 html[data-cso-theme="dark"],
+html[data-cso-theme="midnight"],
 html.dark,
 body.dark,
 body.theme-dark,
@@ -348,8 +354,12 @@ body.theme-dark,
 /* 3. READING MODE (WARM SEPIA PAPER) */
 :root[data-theme="reading"],
 :root[data-cso-theme="reading"],
+:root[data-theme="warm-paper"],
+:root[data-cso-theme="warm-paper"],
 html[data-theme="reading"],
+html[data-theme="warm-paper"],
 html[data-cso-theme="reading"],
+html[data-cso-theme="warm-paper"],
 body[data-theme="reading"],
 body[data-cso-theme="reading"] {
   color-scheme: light;
@@ -443,15 +453,19 @@ body[data-cso-theme="reading"] {
   --cso-pill-hover-fg: #ffffff;
 }
 
-/* 4. ODISHA & BHARAT (TERRACOTTA & SAFFRON) */
+/* 4. ODISHA & BHARAT / HIGH CONTRAST */
 :root[data-theme="odisha"],
 :root[data-theme="utkal-bharat"],
+:root[data-theme="high-contrast"],
 :root[data-cso-theme="utkal-bharat"],
 :root[data-cso-theme="odisha"],
+:root[data-cso-theme="high-contrast"],
 html[data-theme="odisha"],
 html[data-theme="utkal-bharat"],
+html[data-theme="high-contrast"],
 html[data-cso-theme="utkal-bharat"],
 html[data-cso-theme="odisha"],
+html[data-cso-theme="high-contrast"],
 body[data-theme="odisha"],
 body[data-theme="utkal-bharat"],
 body[data-cso-theme="utkal-bharat"],

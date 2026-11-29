@@ -50,6 +50,50 @@
       note: '240 × 240 px · 10–50 KB (JPG)'
     },
     {
+      key: 'ssc-photo',
+      en: 'SSC (CGL / CHSL / GD / MTS) Passport Photo',
+      or: 'SSC (CGL / CHSL / GD / MTS) ପାସପୋର୍ଟ ଫଟୋ',
+      kind: 'photo',
+      width: 276,
+      height: 354,
+      minKb: 20,
+      maxKb: 50,
+      note: '276 × 354 px (3.5 × 4.5 cm) · 20–50 KB (JPG)'
+    },
+    {
+      key: 'ssc-sign',
+      en: 'SSC (CGL / CHSL / GD / MTS) Signature',
+      or: 'SSC (CGL / CHSL / GD / MTS) ଦସ୍ତଖତ',
+      kind: 'signature',
+      width: 315,
+      height: 157,
+      minKb: 10,
+      maxKb: 20,
+      note: '315 × 157 px (4.0 × 2.0 cm) · 10–20 KB (JPG)'
+    },
+    {
+      key: 'ibps-photo',
+      en: 'IBPS / SBI Banking Passport Photo',
+      or: 'IBPS / SBI ବ୍ୟାଙ୍କିଂ ପାସପୋର୍ଟ ଫଟୋ',
+      kind: 'photo',
+      width: 200,
+      height: 230,
+      minKb: 20,
+      maxKb: 50,
+      note: '200 × 230 px · 20–50 KB (JPG)'
+    },
+    {
+      key: 'ibps-sign',
+      en: 'IBPS / SBI Banking Signature',
+      or: 'IBPS / SBI ବ୍ୟାଙ୍କିଂ ଦସ୍ତଖତ',
+      kind: 'signature',
+      width: 140,
+      height: 60,
+      minKb: 10,
+      maxKb: 20,
+      note: '140 × 60 px · 10–20 KB (JPG)'
+    },
+    {
       key: 'ctet-photo',
       en: 'CBSE CTET / KVS / NVS Photo',
       or: 'CBSE CTET / KVS / NVS ଫଟୋ',

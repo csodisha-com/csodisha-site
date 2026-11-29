@@ -263,7 +263,9 @@
     form.append(lbl, input, sel, btn, clearBtn);
     bar.append(form, resultsBox);
 
-    if (main.firstChild) main.insertBefore(bar, main.firstChild);
+    var slot = document.getElementById('csoAskBarSlot');
+    if (slot) slot.appendChild(bar);
+    else if (main.firstChild) main.insertBefore(bar, main.firstChild);
     else main.appendChild(bar);
 
     var activeController = null;

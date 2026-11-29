@@ -45,9 +45,9 @@ export const ADMIN_8_CONTENT_FOLDERS = [
     key: 'exams-admit-syllabus',
     num: '03',
     icon: '🪪',
-    title_en: 'Exams, Admit Cards & Syllabus (/exams/)',
+    title_en: 'Exams, Admit Cards & Syllabus (/study-library/exams-results/)',
     title_or: 'ପରୀକ୍ଷା, ଆଡମିଟ୍ କାର୍ଡ ଓ ସିଲାବସ୍ (/exams/)',
-    public_url: '/exams/',
+    public_url: '/study-library/exams-results/',
     d1_tables: ['study_articles', 'mock_tests', 'job_articles'],
     studio_target: { folderId: 'folder-study-library', subTab: 'articles', label: 'Open Exam & Syllabus Studio' },
     description_en: 'Exam calendar tracks, admit card releases, answer keys, CBT mock tests, PYQ vault & syllabus tracker modules.'
@@ -56,9 +56,9 @@ export const ADMIN_8_CONTENT_FOLDERS = [
     key: 'results-cutoffs-admissions',
     num: '04',
     icon: '🏆',
-    title_en: 'Results, Cut-Offs & Admissions (/results/)',
+    title_en: 'Results, Cut-Offs & Admissions (/study-library/exams-results/)',
     title_or: 'ଫଳାଫଳ, କଟଅଫ୍ ଓ ନାମଲେଖା (/results/)',
-    public_url: '/results/',
+    public_url: '/study-library/exams-results/',
     d1_tables: ['informative_guides', 'job_articles'],
     studio_target: { folderId: 'folder-informative-guides', subTab: 'exam-strategy', label: 'Open Results & Admissions Guides' },
     description_en: 'Exam results, merit lists, category-wise cut-off benchmarks, SAMS Odisha (+2/+3/PG/B.Ed.), OJEE & NCET/ITEP counselling.'
@@ -226,7 +226,7 @@ const RESULTS_AND_ADMISSIONS_GUIDES = [
     tags: 'results, cutoff, opsc, oas, merit list, prelims',
     body_en: '## OPSC OAS / OCS Prelims Official Cut-Off Benchmarks (GS Paper-I, 200 Marks)\n\n- **UR (General):** 76.09 (Male) · 69.70 (Women)\n- **SEBC:** 73.32 (Male) · 65.41 (Women)\n- **SC:** 56.92 (Male) · 50.49 (Women)\n- **ST:** 44.94 (Male) · 43.45 (Women)\n- **PwBD:** 45.00 – 50.00 (Category-dependent)\n\n### How to Estimate Your Rank on /results/\nUse the interactive **Odisha Result, Cut-Off & Merit Rank Estimator** on `/results/` to calculate net marks after 1/3rd negative marking and verify CSAT Paper-II (66/200 qualifying) readiness.',
     body_or: '## OPSC OAS / OCS ପ୍ରିଲିମ୍ସ କଟଅଫ୍ ମାନଦଣ୍ଡ (GS ପେପର୍-୧, ୨୦୦ ମାର୍କ)\n\n- **UR:** 76.09 (ପୁରୁଷ) · 69.70 (ମହିଳା)\n- **SEBC:** 73.32 (ପୁରୁଷ) · 65.41 (ମହିଳା)\n- **SC:** 56.92 · **ST:** 44.94\n\n`/results/` ପୃଷ୍ଠାରେ ଥିବା ଇଣ୍ଟରାକ୍ଟିଭ୍ କଟଅଫ୍ କାଲକୁଲେଟର ବ୍ୟବହାର କରି ନିଜର ନେଟ୍ ସ୍କୋର୍ ଯାଞ୍ଚ କରନ୍ତୁ।',
-    links: [{ label: 'OPSC Results Portal', url: 'https://www.opsc.gov.in' }, { label: 'Interactive Cut-Off Estimator', url: '/results/' }]
+    links: [{ label: 'OPSC Results Portal', url: 'https://www.opsc.gov.in' }, { label: 'Interactive Cut-Off Estimator', url: '/study-library/exams-results/' }]
   },
   {
     id: 'ig-results-ossc-osssc-cutoff',
@@ -561,7 +561,7 @@ function buildOdishaGuidesToSync() {
     tags: `odisha-gk, odisha-special, ${c.tab_key}, heritage, gi-tags`,
     body_en: `## ${c.title_en}\n\n${c.summary_en}\n\n### Exam Relevance (OPSC OAS, OSSC CGLRE, OSSSC, OAVS & OTET)\n- High-yield Odisha General Knowledge capsule synced with the interactive **Odisha Special & 30-District Atlas** on \`/odisha-special/\`.`,
     body_or: `## ${c.title_or}\n\n${c.summary_or}\n\nOPSC, OSSC, OSSSC ଓ OAVS ପରୀକ୍ଷା ପାଇଁ ଗୁରୁତ୍ୱପୂର୍ଣ୍ଣ ଓଡ଼ିଶା ସାଧାରଣ ଜ୍ଞାନ ନୋଟ୍ସ।`,
-    links: [{ label: 'Explore 30-District Odisha Atlas', url: '/odisha-special/' }],
+    links: [{ label: 'Explore 30-District Odisha Atlas', url: '/utilities/#odisha-atlas' }],
     quiz_json: JSON.stringify(ODISHA_GK_QUIZ)
   }));
 
@@ -586,7 +586,7 @@ function buildOdishaGuidesToSync() {
     tags: 'odisha-gk, 30-districts, 314-blocks, revenue-divisions, odisha-special, atlas',
     body_en: `## Complete 30-District Odisha Reference Directory\n\n${districtRowsMdEn}`,
     body_or: `## ଓଡ଼ିଶା ୩୦ ଜିଲ୍ଲା ସମ୍ପୂର୍ଣ୍ଣ ତାଲିକା\n\n${districtRowsMdOr}`,
-    links: [{ label: 'Interactive 30-District & 314-Block Atlas', url: '/odisha-special/' }],
+    links: [{ label: 'Interactive 30-District & 314-Block Atlas', url: '/utilities/#odisha-atlas' }],
     quiz_json: JSON.stringify(ODISHA_GK_QUIZ)
   });
 
@@ -621,7 +621,7 @@ function buildExamStudyArticlesToSync() {
       article_body_or: `## ${t.name_or}\n\n- **ପରିଚାଳନା ସଂସ୍ଥା:** ${t.conducting_body}\n- **ବର୍ତ୍ତମାନ ପର୍ଯ୍ୟାୟ:** ${t.stage}\n- **ପରୀକ୍ଷା ତାରିଖ:** ${t.exam_date}\n- **ଯୋଗ୍ୟତା:** ${t.eligibility_short}\n- **ପରୀକ୍ଷା ପଦ୍ଧତି:** ${t.pattern_summary}`,
       practice_mcqs_json: JSON.stringify(DAILY_QUIZ_BANK.slice(0, 3)),
       reference_links_json: JSON.stringify([
-        { title: 'Exams & Admit Cards Hub', url: '/exams/' },
+        { title: 'Exams & Results Hub', url: '/study-library/exams-results/' },
         { title: 'CBT Mock Tests', url: t.mock_test_url },
         { title: 'Study Library', url: t.syllabus_url }
       ]),
@@ -1016,7 +1016,7 @@ export async function syncWebsiteContentToD1(db, options = {}) {
         subtitle_en: 'Revenue divisions, headquarters, Ramsar wetlands, GI crafts & exam MCQs',
         badge_en: '30 DISTRICTS',
         icon: '🗺️',
-        href: '/odisha-special/',
+        href: '/utilities/#odisha-atlas',
         cta_label_en: 'Open Atlas →',
         sort_order: 3
       }
@@ -1163,7 +1163,7 @@ export async function getAdminFullSiteOverview(db) {
         badge: `CBT Mock · ${m.total_questions || 0} Qs`,
         is_published: Number(m.is_published ?? 1) === 1,
         is_featured: false,
-        live_url: '/mock-tests/',
+        live_url: '/study-library/',
         studio_folder: 'folder-study-library',
         updated_at: m.created_at || ''
       })),
@@ -1421,12 +1421,19 @@ const ALL_SYNC_PURGE_PATHS = [
   '/api/public/jobs-hub',
   '/api/public/jobs/bootstrap',
   '/api/public/jobs/list',
-  '/exams/',
+  '/jobs/teaching/',
+  '/jobs/odisha-govt/',
+  '/jobs/central-govt/',
+  '/jobs/district-walkin/',
+  '/jobs/private/',
+  '/jobs/apprenticeships/',
+  '/study-library/exams-results/',
+  '/study-library/syllabus/',
+  '/study-library/pyq/',
+  '/study-library/notes/',
+  '/utilities/',
   '/api/public/exams-hub',
-  '/results/',
-  '/admissions/',
   '/schemes/',
-  '/scholarships/',
   '/api/public/scholarships-hub',
   '/api/public/schemes/bootstrap',
   '/api/public/schemes/list',
@@ -1441,7 +1448,7 @@ const ALL_SYNC_PURGE_PATHS = [
   '/career-paths/',
   '/api/public/careers/bootstrap',
   '/api/public/careers/list',
-  '/odisha-special/',
+  '/utilities/',
   '/api/public/odisha-hub',
   '/community/'
 ];

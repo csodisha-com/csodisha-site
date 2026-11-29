@@ -541,21 +541,17 @@ function buildGuidesHead({ title, description, body = '', canonical, ogImage = '
   <link rel="icon" href="/assets/img/favicon-32x32.png?v=20261126v330" type="image/png" sizes="32x32">
   <link rel="manifest" href="/manifest.webmanifest">
   ${CSO_SHELL_HEAD_LINKS}
-  <link rel="stylesheet" href="/assets/css/guides-portal.css?v=20261129v465">
-  <script src="/assets/js/guides-portal.js?v=20261129v465" defer></script>
-  <script src="/assets/js/ics-calendar-export.js?v=20261129v465" defer></script>
-  <script src="/assets/js/saved-alerts-drawer.js?v=20261129v465" defer></script>
-  <script src="/assets/js/article-mini-quiz.js?v=20261129v465" defer></script>
-  <script src="/assets/js/certificate-fee-matrix.js?v=20261129v465" defer></script>
-  <script src="/assets/js/service-rules-pension-guide.js?v=20261129v465" defer></script>
-  <script src="/assets/js/pyq-vault-analyzer.js?v=20261129v465" defer></script>
-  <script src="/assets/js/holiday-exam-logistics.js?v=20261129v465" defer></script>
-  <script src="/assets/js/pet-pst-standards-checker.js?v=20261129v465" defer></script>
-  <script src="/assets/js/edistrict-service-walkthrough.js?v=20261129v465" defer></script>
-  <script src="/assets/js/teacher-eligibility-checker.js?v=20261129v465" defer></script>
-  <script src="/assets/js/study-packet-compiler.js?v=20261129v465" defer></script>
-  <script src="/assets/js/transfer-tada-calculator.js?v=20261129v465" defer></script>
-  <script src="/assets/js/application-status-grievance-tracker.js?v=20261129v465" defer></script>
+  <link rel="stylesheet" href="/assets/css/guides-portal.css?v=20261129v466">
+  <script src="/assets/js/guides-portal.js?v=20261129v466" defer></script>
+  <script src="/assets/js/ics-calendar-export.js?v=20261129v466" defer></script>
+  <script src="/assets/js/article-mini-quiz.js?v=20261129v466" defer></script>
+  <script src="/assets/js/certificate-fee-matrix.js?v=20261129v466" defer></script>
+  <script src="/assets/js/pyq-vault-analyzer.js?v=20261129v466" defer></script>
+  <script src="/assets/js/holiday-exam-logistics.js?v=20261129v466" defer></script>
+  <script src="/assets/js/pet-pst-standards-checker.js?v=20261129v466" defer></script>
+  <script src="/assets/js/edistrict-service-walkthrough.js?v=20261129v466" defer></script>
+  <script src="/assets/js/teacher-eligibility-checker.js?v=20261129v466" defer></script>
+  <script src="/assets/js/study-packet-compiler.js?v=20261129v466" defer></script>
   ${ldTag}
 </head>`;
 }
@@ -623,7 +619,7 @@ export function renderPublicGuidesHubHtml(guides, url) {
   });
 
   const topicPillHtml = activeTopicAlias && !GUIDE_CATEGORY_MAP.has(activeCat)
-    ? `<a class="gp-cat-pill is-active" href="/guides/?category=${encodeURIComponent(activeTopicAlias.key)}" data-guide-cat="${escShell(activeTopicAlias.key)}">${escShell(activeTopicAlias.icon)} <span class="gp-lang-en">${escShell(activeTopicAlias.label_en)}</span><span class="gp-lang-or">${escShell(activeTopicAlias.label_or)}</span> <span class="gp-cat-cnt">${filtered.length}</span></a>${activeCat === 'recruitment' ? '\n<a class="gp-cat-pill" href="/jobs/">💼 <span class="gp-lang-en">Open Live Jobs &amp; Recruitment Hub →</span><span class="gp-lang-or">ଲାଇଭ୍ ଚାକିରି ଓ ନିଯୁକ୍ତି ହବ୍ →</span></a>' : ''}${activeCat === 'exam-prep' ? '\n<a class="gp-cat-pill" href="/exams/">🎯 <span class="gp-lang-en">Open Live Exams &amp; Prep Hub →</span><span class="gp-lang-or">ଲାଇଭ୍ ପରୀକ୍ଷା ଓ ପ୍ରସ୍ତୁତି ହବ୍ →</span></a>' : ''}${activeCat === 'scholarships' ? '\n<a class="gp-cat-pill" href="/scholarships/">🎓 <span class="gp-lang-en">Open Scholarships &amp; Eligibility Hub →</span><span class="gp-lang-or">ବୃତ୍ତି ଓ ଯୋଗ୍ୟତା ହବ୍ →</span></a>' : ''}${activeCat === 'study-notes' ? '\n<a class="gp-cat-pill" href="/study-materials/">📚 <span class="gp-lang-en">Open Study Materials &amp; PYQ Vault →</span><span class="gp-lang-or">ଅଧ୍ୟୟନ ସାମଗ୍ରୀ ଓ PYQ ଭଲ୍ଟ →</span></a>' : ''}${activeCat === 'career' ? '\n<a class="gp-cat-pill" href="/career-paths/">🧭 <span class="gp-lang-en">Open Career Paths &amp; ORSP Pay Explorer →</span><span class="gp-lang-or">କ୍ୟାରିଅର ମାର୍ଗ ଓ ORSP ବେତନ →</span></a>' : ''}${activeCat === 'odisha-gk' ? '\n<a class="gp-cat-pill" href="/odisha-special/">🏺 <span class="gp-lang-en">Open Odisha Special &amp; 30-District Explorer →</span><span class="gp-lang-or">ଓଡ଼ିଶା ସ୍ୱତନ୍ତ୍ର ଓ ୩୦ ଜିଲ୍ଲା ଏକ୍ସପ୍ଲୋରର →</span></a>' : ''}`
+    ? `<a class="gp-cat-pill is-active" href="/guides/?category=${encodeURIComponent(activeTopicAlias.key)}" data-guide-cat="${escShell(activeTopicAlias.key)}">${escShell(activeTopicAlias.icon)} <span class="gp-lang-en">${escShell(activeTopicAlias.label_en)}</span><span class="gp-lang-or">${escShell(activeTopicAlias.label_or)}</span> <span class="gp-cat-cnt">${filtered.length}</span></a>${activeCat === 'recruitment' ? '\n<a class="gp-cat-pill" href="/jobs/">💼 <span class="gp-lang-en">Open Live Jobs &amp; Recruitment Hub →</span><span class="gp-lang-or">ଲାଇଭ୍ ଚାକିରି ଓ ନିଯୁକ୍ତି ହବ୍ →</span></a>' : ''}${activeCat === 'exam-prep' ? '\n<a class="gp-cat-pill" href="/study-library/exams-results/">🎯 <span class="gp-lang-en">Open Live Exams &amp; Prep Hub →</span><span class="gp-lang-or">ଲାଇଭ୍ ପରୀକ୍ଷା ଓ ପ୍ରସ୍ତୁତି ହବ୍ →</span></a>' : ''}${activeCat === 'scholarships' ? '\n<a class="gp-cat-pill" href="/schemes/">🎓 <span class="gp-lang-en">Open Scholarships &amp; Eligibility Hub →</span><span class="gp-lang-or">ବୃତ୍ତି ଓ ଯୋଗ୍ୟତା ହବ୍ →</span></a>' : ''}${activeCat === 'study-notes' ? '\n<a class="gp-cat-pill" href="/study-library/notes/">📚 <span class="gp-lang-en">Open Study Materials &amp; PYQ Vault →</span><span class="gp-lang-or">ଅଧ୍ୟୟନ ସାମଗ୍ରୀ ଓ PYQ ଭଲ୍ଟ →</span></a>' : ''}${activeCat === 'career' ? '\n<a class="gp-cat-pill" href="/careers/">🧭 <span class="gp-lang-en">Open Career Paths &amp; ORSP Pay Explorer →</span><span class="gp-lang-or">କ୍ୟାରିଅର ମାର୍ଗ ଓ ORSP ବେତନ →</span></a>' : ''}${activeCat === 'odisha-gk' ? '\n<a class="gp-cat-pill" href="/utilities/#odisha-atlas">🏺 <span class="gp-lang-en">Open Odisha Special &amp; 30-District Explorer →</span><span class="gp-lang-or">ଓଡ଼ିଶା ସ୍ୱତନ୍ତ୍ର ଓ ୩୦ ଜିଲ୍ଲା ଏକ୍ସପ୍ଲୋରର →</span></a>' : ''}`
     : '';
 
   const pillsHtml = [
@@ -721,15 +717,12 @@ ${CSO_SHELL_HEADER}
   </section>
 
   <section id="cso-certificate-fee-matrix-root" class="cso-cfm-root" aria-label="Bilingual Odisha Certificate Validity and Fee Waiver Matrix"></section>
-  <section id="cso-service-rules-guide-root" class="cso-srp-root" aria-label="Odisha Govt Leave, TA/DA and NPS vs UPS Pension Quick Reference"></section>
   <section id="cso-pyq-vault-analyzer-root" class="cso-pyq-root" aria-label="Odisha Govt PYQ Paper Vault and Topic Weightage Analyzer"></section>
   <section id="cso-holiday-exam-logistics-root" class="cso-hel-root" aria-label="Odisha Govt Holiday, Treasury and Exam-Day Logistics Calendar"></section>
   <section id="cso-pet-pst-standards-root" class="cso-pps-root" aria-label="Odisha Police SI, Constable, Forest Guard and Excise PET/PST Standards Checker"></section>
   <section id="cso-edistrict-walkthrough-root" class="cso-edw-root" aria-label="e-District Odisha Certificate and Revenue Service Walkthrough"></section>
   <section id="cso-teacher-eligibility-root" class="cso-tec-root" aria-label="Odisha Govt Teacher Eligibility and Subject-Combination Checker"></section>
   <section id="cso-study-packet-compiler-root" class="cso-spc-root" aria-label="Odisha Govt Job and Exam Clean-Sheet Study Packet Compiler"></section>
-  <section id="cso-transfer-tada-calculator-root" class="cso-ttc-root" aria-label="Odisha Govt Employee Transfer, Joining Time and TA/DA Rule Calculator"></section>
-  <section id="cso-application-grievance-root" class="cso-agt-root" aria-label="Odisha Govt Recruitment Application Status, Admit Card and Grievance Escalation Tracker"></section>
 </main>
 ${CSO_SHELL_FOOTER}
 </body>
