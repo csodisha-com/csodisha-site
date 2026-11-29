@@ -93,8 +93,8 @@ test('5. Strict CSP & 100% var(--cso-*) tokens (zero hex) across v470 admin file
 });
 
 test('6. SW v470 & /admin/ network-only bypass + ops-sentinel parity', () => {
-  assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v480'"), 'sw.js must use cso-candidate-cache-v480');
-  assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v480'"), 'ops-sentinel.js must use cso-candidate-cache-v480');
+  assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v481'"), 'sw.js must use cso-candidate-cache-v481');
+  assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v481'"), 'ops-sentinel.js must use cso-candidate-cache-v481');
   assert.ok(swJs.includes("url.pathname.startsWith('/admin')"), 'sw.js must bypass /admin* strictly');
 });
 

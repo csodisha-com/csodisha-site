@@ -37,7 +37,7 @@ const opsJs = read('functions/_lib/ops-sentinel.js');
 test('1. Strictly 13 core sidebar items in exact order + Add New Module + 0 legacy duplicate groups', () => {
   assert.equal(adminHtml.includes('csoUnifiedContentFoldersNav'), false, 'admin/index.html must not contain legacy #csoUnifiedContentFoldersNav');
   assert.equal(adminHtml.includes('csoAdvancedStudiosGroup'), false, 'admin/index.html must not contain legacy #csoAdvancedStudiosGroup');
-  assert.ok(adminHtml.includes('neural-studio-v471.js?v=20261129v480'), 'admin/index.html must load neural-studio-v471.js?v=20261129v480');
+  assert.ok(adminHtml.includes('neural-studio-v471.js?v=20261129v481'), 'admin/index.html must load neural-studio-v471.js?v=20261129v481');
 
   const expected14 = [
     'Overview & Live Monitor',
@@ -102,8 +102,8 @@ test('4. D1 schema 0156 & SW v471 parity', () => {
     assert.ok(migSql.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), `0156_neural_studio_v471.sql missing ${tbl}`);
   }
   assert.ok(migSql.includes('deleted_at') && migSql.includes('corrigendum_json'), '0156_neural_studio_v471.sql must alter job_articles with deleted_at & corrigendum_json');
-  assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v480'"), 'sw.js must use cso-candidate-cache-v480');
-  assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v480'"), 'ops-sentinel.js must use cso-candidate-cache-v480');
+  assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v481'"), 'sw.js must use cso-candidate-cache-v481');
+  assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v481'"), 'ops-sentinel.js must use cso-candidate-cache-v481');
   assert.ok(swJs.includes("url.pathname.startsWith('/admin')") && swJs.includes("url.pathname.startsWith('/api/')"), 'sw.js must keep /admin* and /api/* network-only');
 });
 

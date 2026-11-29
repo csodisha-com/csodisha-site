@@ -62,10 +62,13 @@ assert.equal(highIncome[0].id, 'pm-surya-ghar-odisha', 'PM Surya Ghar must be th
 const seniorBpl = SEF.filterSchemes(SEF.FLAGSHIP_SCHEMES, { profile: 'senior_pwbd', incomeBracket: '<= 1L' });
 assert.ok(seniorBpl.some(s => s.id === 'madhu-babu-pension-yojana'), 'Senior/PwBD <= 1L must match Madhu Babu Pension');
 
-// 3. Markup, Strict CSP, 4-Theme CSS & v466 Cache Sync (mounted on /utilities/)
+// 3. Markup, Strict CSP, 4-Theme CSS & v481 Compact Launcher Bar on /utilities/
 const utilHtml = fs.readFileSync(path.join(ROOT, 'utilities/index.html'), 'utf8');
-assert.match(utilHtml, /id="cso-schemes-eligibility-finder-root"/, 'utilities/index.html must mount #cso-schemes-eligibility-finder-root');
-assert.match(utilHtml, /\/assets\/js\/schemes-eligibility-finder\.js\?v=20261129v480/, 'utilities/index.html must load schemes-eligibility-finder.js?v=20261129v480');
+assert.match(utilHtml, /id="cso-schemes-launcher-bar"/, 'utilities/index.html must render compact #cso-schemes-launcher-bar');
+assert.equal(utilHtml.includes('id="cso-schemes-eligibility-finder-root"'), false, 'utilities/index.html must not embed tall 14-card #cso-schemes-eligibility-finder-root grid (v481)');
+assert.equal(utilHtml.includes('schemes-eligibility-finder.js'), false, 'utilities/index.html must not auto-mount embedded 14-card scheme grid script (v481)');
+assert.ok(utilHtml.includes('Interactive Odisha Govt Scheme &amp; Scholarship Eligibility Finder') && utilHtml.includes('Open Eligibility Finder →') && utilHtml.includes('href="/schemes/"'), 'utilities/index.html must render compact single-row launcher bar linking to /schemes/');
+assert.ok(schemesHtml.includes('schemes-hub-v476.js') && read('schemes/eligibility-checker/index.html').includes('scheme-eligibility-v476.js'), '/schemes/ and /schemes/eligibility-checker/ must keep full interactive finder unaffected');
 assert.ok(!/\sstyle="/i.test(utilHtml), 'utilities/index.html must have zero inline style attributes');
 assert.ok(!/\son[a-z]+="/i.test(utilHtml), 'utilities/index.html must have zero inline on* handlers');
 assert.ok(!sefSrc.includes('.innerHTML') && !sefSrc.includes('.outerHTML') && !sefSrc.includes('insertAdjacentHTML') && !sefSrc.includes('.style.'), 'schemes-eligibility-finder.js must obey strict CSP');
@@ -79,7 +82,7 @@ assert.ok(v410Css.includes('prefers-reduced-motion: reduce'), 'v410 CSS must res
 assert.ok(v410Css.includes('@media print'), 'v410 CSS must include @media print support');
 assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(v410Css), 'v410 CSS block must have zero hardcoded hex values');
 
-assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v480'"), 'sw.js CACHE_NAME must be v410');
-assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v480'"), 'ops-sentinel.js ACTIVE_SW_CACHE_VERSION must be v410');
+assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v481'"), 'sw.js CACHE_NAME must be v410');
+assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v481'"), 'ops-sentinel.js ACTIVE_SW_CACHE_VERSION must be v410');
 
 console.log('✅ v410 Interactive Odisha Scheme & Scholarship Eligibility Finder Audit PASSED');

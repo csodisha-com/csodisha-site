@@ -8,9 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const V = '20261129v480';
+const V = '20261129v481';
 const header = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-header.part'), 'utf8');
-const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v480');
+const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v481');
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
@@ -261,7 +261,7 @@ const hubCardsHtml = UTILITY_GROUPS.map((g) => {
   const linksHtml = g.tools.map((t) => (
     `          <a class="ut-tool-link" href="/utilities/${t.slug}" data-keywords="${esc(g.title + ' ' + t.label + ' ' + t.desc)}"><span>${t.icon} ${esc(t.label)}</span><span aria-hidden="true">→</span></a>`
   )).join('\n');
-  return `      <section id="${g.anchor}" class="ut-hub-card" aria-label="${esc(g.title)}">
+  return `      <section id="${g.anchor}" class="ut-hub-card cso-util-hub-card" aria-label="${esc(g.title)}">
         <h2>${esc(g.title)}</h2>
         <p class="ut-hub-sub">${esc(g.sub)}</p>
         <div class="ut-tool-links">
@@ -282,16 +282,21 @@ const utilLauncherMain = `<div id="utilities-shell" class="cso-jobs-shell">
       <input id="csoUtilLauncherSearch" class="ut-search-in" type="search" placeholder="Search all 24 tools (e.g. Photo Resizer, PDF, Age, CGPA, ORSP Salary, Atlas, Land, Solar, IFSC, Resume)…">
       <span class="ut-privacy-badge">🔒 100% On-Device · Zero Uploads</span>
     </div>
-    <div class="ut-hub-grid">
+    <div class="ut-hub-grid cso-util-hub-grid">
 ${hubCardsHtml}
     </div>
-    <section id="cso-schemes-eligibility-finder-root" class="ut-guide-box" aria-label="Schemes Eligibility Quick Jump">
-      <h2>Looking for Schemes &amp; Scholarship Eligibility Finders?</h2>
-      <p class="ut-hub-sub">Both interactive finders now live on dedicated pages inside Schemes &amp; Benefits with live D1 rules and AY 2026–27 deadlines.</p>
-      <div class="ut-btn-row">
-        <a class="jv-btn jv-btn--primary" href="/schemes/eligibility-checker/">✅ Check Scheme Eligibility →</a>
-        <a class="jv-btn" href="/schemes/scholarship-finder/">🎓 Odisha Scholarship Finder (AY 2026–27) →</a>
+    <section id="cso-schemes-launcher-bar" class="ut-scheme-banner" aria-label="Interactive Odisha Govt Scheme and Scholarship Eligibility Finder">
+      <div class="ut-scheme-banner__info">
+        <h2>Interactive Odisha Govt Scheme &amp; Scholarship Eligibility Finder</h2>
+        <nav class="ut-scheme-banner__pills" aria-label="Quick scheme category jumps">
+          <a class="ut-scheme-pill" href="/schemes/">All Schemes</a>
+          <a class="ut-scheme-pill" href="/schemes/?domain=women-welfare">Women &amp; Girls</a>
+          <a class="ut-scheme-pill" href="/schemes/scholarship-finder/">Students &amp; Scholarships</a>
+          <a class="ut-scheme-pill" href="/schemes/?domain=agriculture-livelihoods">Farmers</a>
+          <a class="ut-scheme-pill" href="/schemes/?domain=health-housing-protection">Senior Citizens</a>
+        </nav>
       </div>
+      <a class="jv-btn jv-btn--primary ut-scheme-banner__cta" href="/schemes/">Open Eligibility Finder →</a>
     </section>
   </section>
 </main>
@@ -303,7 +308,7 @@ write('utilities/index.html', page({
   canonical: 'https://csodisha.com/utilities/',
   bodyAttrs: 'class="cso-portal-page" data-cso-portal="utilities"',
   css: ['/assets/css/utilities-v478.css'],
-  scripts: ['/assets/js/utilities-shell-v478.js', '/assets/js/schemes-eligibility-finder.js'],
+  scripts: ['/assets/js/utilities-shell-v478.js'],
   main: utilLauncherMain,
   jsonLd: { '@context': 'https://schema.org', '@type': 'CollectionPage', name: 'Citizen & Exam Utilities — Common Sense Odisha', url: 'https://csodisha.com/utilities/' }
 }));
