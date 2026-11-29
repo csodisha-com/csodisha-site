@@ -244,3 +244,56 @@ body[data-cso-portal="schemes"] .sp-article-wrap {
 /* ---- Community Friction-Free Composer (v466) ---- */
 .cp-public-composer-form { display: grid; gap: 10px; }
 .cp-turnstile-wrap { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--cso-border); background: var(--cso-card-subtle, var(--cso-surface)); }
+
+/* ---- Global Urgent Notice Bar (v471) ---- */
+.cso-urgent-bar {
+  width: 100%;
+  background: var(--cso-warn-bg, var(--cso-card-subtle));
+  color: var(--cso-warn-fg, var(--cso-ink));
+  border-bottom: 1px solid var(--cso-warn-fg, var(--cso-border));
+  padding: 8px clamp(12px, 2vw, 24px);
+  box-sizing: border-box;
+}
+.cso-urgent-bar[hidden] { display: none; }
+.cso-urgent-bar__inner {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.cso-urgent-bar__badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--cso-danger, var(--cso-warn-fg));
+  color: var(--cso-cta-fg, var(--cso-surface));
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.cso-urgent-bar__link,
+.cso-urgent-bar__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: inherit;
+}
+.cso-urgent-bar__link {
+  text-decoration: underline;
+  font-weight: 700;
+}
+.cso-urgent-bar__close {
+  flex: none;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 999px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface);
+  color: var(--cso-ink);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}

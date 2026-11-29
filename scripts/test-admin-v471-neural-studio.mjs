@@ -1,0 +1,109 @@
+#!/usr/bin/env node
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = process.cwd();
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+
+let passed = 0;
+function test(name, fn) {
+  fn();
+  passed += 1;
+  console.log(`  ✓ ${name}`);
+}
+
+console.log('Running v471 Neural Studio, Obsidian Glass & 13-Item Sidebar Suite...');
+
+const adminHtml = read('admin/index.html');
+const adminJs = read('admin/admin.js');
+const shellCss = read('admin/admin-shell-v463.css');
+const cmdCss = read('admin/command-suite.css');
+const cmdJs = read('admin/command-suite.js');
+const jobsCss = read('admin/jobs-publishing-studio.css');
+const jobsJs = read('admin/jobs-publishing-studio.js');
+const neuralJs = read('admin/neural-studio-v471.js');
+const commJs = read('admin/community-publishing-studio.js');
+const fnNeural = read('functions/_lib/neural-studio-v471.js');
+const fnCmd = read('functions/_lib/command-suite.js');
+const fnSitemap = read('functions/_lib/dynamic-sitemap.js');
+const workerJs = read('_worker.js');
+const globalEnhJs = read('assets/js/cso-global-enhancements.js');
+const v466Css = read('assets/css/cso-v466.css');
+const migSql = read('migrations/0156_neural_studio_v471.sql');
+const swJs = read('sw.js');
+const opsJs = read('functions/_lib/ops-sentinel.js');
+
+test('1. Strictly 13 core sidebar items in exact order + Add New Module + 0 legacy duplicate groups', () => {
+  assert.equal(adminHtml.includes('csoUnifiedContentFoldersNav'), false, 'admin/index.html must not contain legacy #csoUnifiedContentFoldersNav');
+  assert.equal(adminHtml.includes('csoAdvancedStudiosGroup'), false, 'admin/index.html must not contain legacy #csoAdvancedStudiosGroup');
+  assert.ok(adminHtml.includes('neural-studio-v471.js?v=20261129v471'), 'admin/index.html must load neural-studio-v471.js?v=20261129v471');
+
+  const expected13 = [
+    'Overview & Live Monitor',
+    'Analytics & Search Insights',
+    'Homepage',
+    'Jobs',
+    'Careers',
+    'Schemes & Benefits',
+    'Study Library',
+    'Utilities',
+    'Community & Inbox',
+    'About & Legal',
+    'Media & PDF Vault',
+    'SEO, Redirects & Link Health',
+    'Security, Cache & Backups',
+  ];
+  let lastIdx = adminJs.indexOf('function renderNavigationTree');
+  assert.ok(lastIdx > 0, 'admin/admin.js must define renderNavigationTree');
+  for (const label of expected13) {
+    const idx = adminJs.indexOf(`title: "${label}"`, lastIdx);
+    assert.ok(idx > lastIdx, `renderNavigationTree must include '${label}' in exact order`);
+    lastIdx = idx;
+  }
+  assert.ok(adminJs.includes('+ Add New Module') && adminJs.includes('Custom Modules'), 'admin/admin.js must include + Add New Module and Custom Modules sub-list');
+});
+
+test('2. Obsidian Glass + Civic Daylight toggle, Spotlight Ctrl+K, strict CSP & zero hex colors', () => {
+  assert.ok(adminHtml.includes('id="btnAdminSpotlight"') && adminHtml.includes('id="btnAdminThemeDaylight"'), 'admin/index.html must include Spotlight & Daylight buttons');
+  assert.ok(shellCss.includes('data-admin-theme="daylight"'), 'admin/admin-shell-v463.css must define Civic Daylight theme tokens');
+  assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(adminHtml), false, 'admin/index.html must comply with strict CSP');
+  for (const jsRel of ['admin/admin.js', 'admin/command-suite.js', 'admin/jobs-publishing-studio.js', 'admin/neural-studio-v471.js', 'admin/community-publishing-studio.js', 'assets/js/cso-global-enhancements.js']) {
+    const src = read(jsRel);
+    assert.equal(/\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML\s*\(/.test(src), false, `${jsRel} must not use innerHTML/outerHTML/insertAdjacentHTML`);
+    assert.equal(/\.style\.[a-zA-Z]+\s*=/.test(src), false, `${jsRel} must not mutate .style.*`);
+  }
+  for (const cssRel of ['admin/admin-shell-v463.css', 'admin/command-suite.css', 'admin/jobs-publishing-studio.css', 'assets/css/cso-v466.css']) {
+    const css = read(cssRel);
+    assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(css), false, `${cssRel} must have zero hex colors`);
+  }
+});
+
+test('3. All 8 prefixed module templates, Corrigendum, Trash/Revisions, Redirects, Link-Rot, Urgent Bar & Zero-Result Insights', () => {
+  const TEMPLATES = ['notice-feed', 'editorial-hub', 'resource-library', 'directory-table', 'timeline-tracker', 'faq-hub', 'utility-shell', 'static-page'];
+  for (const tpl of TEMPLATES) {
+    assert.ok(neuralJs.includes(`'${tpl}'`) || neuralJs.includes(`"${tpl}"`), `admin/neural-studio-v471.js missing template ${tpl}`);
+    assert.ok(fnNeural.includes(`'${tpl}'`) || fnNeural.includes(`"${tpl}"`), `functions/_lib/neural-studio-v471.js missing template ${tpl}`);
+  }
+  assert.ok(jobsJs.includes('corrigendum') && jobsJs.includes('archive-overdue'), 'admin/jobs-publishing-studio.js must wire Corrigendum & archive-overdue');
+  assert.ok(cmdJs.includes('buildSvgSparkline') && cmdJs.includes('buildSvgParityDonut'), 'admin/command-suite.js must wire SVG sparklines & parity donut');
+  assert.ok(commJs.includes('renderInboxPanel'), 'admin/community-publishing-studio.js must integrate Error Reports & Suggestions inbox');
+  assert.ok(neuralJs.includes('renderAnalyticsInsights') && neuralJs.includes('renderSeoRedirectsPanel') && neuralJs.includes('renderSecurityBackupsPanel') && neuralJs.includes('openNewModuleWizard') && neuralJs.includes('renderUrgentNoticeEditor') && neuralJs.includes('openRevisionRollbackDrawer') && neuralJs.includes('renderTrashPanel'), 'admin/neural-studio-v471.js must implement all neural panels & wizard');
+  assert.ok(globalEnhJs.includes('mountUrgentNoticeBar') && globalEnhJs.includes('/api/public/urgent-notice'), 'assets/js/cso-global-enhancements.js must mount Global Urgent Notice Bar');
+  assert.ok(v466Css.includes('.cso-urgent-bar'), 'assets/css/cso-v466.css must style .cso-urgent-bar');
+  assert.ok(workerJs.includes('/api/admin/neural/') && workerJs.includes('/api/public/urgent-notice') && workerJs.includes('/api/public/reports') && workerJs.includes('matchDynamicRedirect'), '_worker.js must dispatch v471 neural & public endpoints');
+  assert.ok(fnSitemap.includes('custom_modules'), 'functions/_lib/dynamic-sitemap.js must include published custom_modules');
+  assert.ok(fnCmd.includes('bilingual_parity') && fnCmd.includes('deadline_alerts'), 'functions/_lib/command-suite.js must emit v471 telemetry');
+});
+
+test('4. D1 schema 0156 & SW v471 parity', () => {
+  for (const tbl of ['custom_modules', 'custom_module_items', 'content_revisions', 'site_redirects', 'search_zero_results', 'user_reports_suggestions', 'site_urgent_notice']) {
+    assert.ok(migSql.includes(`CREATE TABLE IF NOT EXISTS ${tbl}`), `0156_neural_studio_v471.sql missing ${tbl}`);
+  }
+  assert.ok(migSql.includes('deleted_at') && migSql.includes('corrigendum_json'), '0156_neural_studio_v471.sql must alter job_articles with deleted_at & corrigendum_json');
+  assert.ok(swJs.includes("CACHE_NAME = 'cso-candidate-cache-v471'"), 'sw.js must use cso-candidate-cache-v471');
+  assert.ok(opsJs.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v471'"), 'ops-sentinel.js must use cso-candidate-cache-v471');
+  assert.ok(swJs.includes("url.pathname.startsWith('/admin')") && swJs.includes("url.pathname.startsWith('/api/')"), 'sw.js must keep /admin* and /api/* network-only');
+});
+
+console.log(`\nALL ${passed} v471 NEURAL STUDIO & SITE-WIDE OPS CHECKS PASSED.`);

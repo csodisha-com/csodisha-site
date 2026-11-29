@@ -386,9 +386,75 @@
     }
   });
 
+  function mountUrgentNoticeBar() {
+    if (typeof window !== 'undefined' && window.location && /^\/admin\b/.test(window.location.pathname)) return;
+    if (document.getElementById('cso-urgent-notice-bar')) return;
+
+    fetch('/api/public/urgent-notice', { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null)
+      .then((data) => {
+        if (!data || !data.ok) return;
+        const n = data.notice || data;
+        const active = Boolean(n && (n.is_active === 1 || n.is_active === true || n.active === 1 || n.active === true));
+        if (!active) return;
+        if (n.expires_at) {
+          const expMs = Date.parse(String(n.expires_at));
+          if (Number.isFinite(expMs) && expMs <= Date.now()) return;
+        }
+        const textEn = String(n.text_en || '').trim();
+        const textOr = String(n.text_or || '').trim();
+        if (!textEn && !textOr) return;
+
+        const bar = el('div', 'cso-urgent-bar');
+        bar.id = 'cso-urgent-notice-bar';
+        bar.setAttribute('role', 'region');
+        bar.setAttribute('aria-label', 'Urgent Public Notice');
+
+        const inner = el('div', 'cso-urgent-bar__inner');
+        inner.appendChild(el('span', 'cso-urgent-bar__badge', 'URGENT'));
+
+        const rawUrl = String(n.url || '').trim();
+        const safeUrl = /^(\/|https?:\/\/)/i.test(rawUrl) ? rawUrl : '';
+        const msgEl = safeUrl ? el('a', 'cso-urgent-bar__link') : el('span', 'cso-urgent-bar__text');
+        if (safeUrl) {
+          msgEl.href = safeUrl;
+          if (/^https?:\/\//i.test(safeUrl)) {
+            msgEl.target = '_blank';
+            msgEl.rel = 'noopener noreferrer';
+          }
+        }
+
+        function syncNoticeText() {
+          const isOr = getLang() === 'or';
+          msgEl.textContent = (isOr && textOr) ? textOr : (textEn || textOr);
+        }
+        syncNoticeText();
+        window.addEventListener('cso:lang-change', syncNoticeText);
+
+        const closeBtn = el('button', 'cso-urgent-bar__close', '×');
+        closeBtn.type = 'button';
+        closeBtn.setAttribute('aria-label', 'Dismiss urgent notice');
+        closeBtn.addEventListener('click', () => { bar.hidden = true; });
+
+        inner.append(msgEl, closeBtn);
+        bar.appendChild(inner);
+
+        const nav = document.getElementById('cso-main-navbar');
+        if (nav && nav.parentNode) {
+          nav.parentNode.insertBefore(bar, nav);
+        } else if (document.body.firstChild) {
+          document.body.insertBefore(bar, document.body.firstChild);
+        } else {
+          document.body.appendChild(bar);
+        }
+      });
+  }
+
   function init() {
     applyA11y();
     syncLang(getLang());
+    mountUrgentNoticeBar();
   }
 
   if (document.readyState === 'loading') {

@@ -194,6 +194,7 @@
       { id: 'taxonomy', label: '🗂 3-Layer Interest Circles', count: S.taxonomyNodes.length },
       { id: 'rewards', label: '👑 Pro & Permanent Rewards', count: S.kpis.pro_permanent_granted || 0 },
       { id: 'safety', label: '⚖️ Q&A, Keys, Memory & DM Safety', count: (S.moderation.flagged_messages || []).length + (S.moderation.memory_promote_queue || []).length },
+      { id: 'inbox', label: '📥 Error Reports & Suggestions', count: 'Inbox' },
       { id: 'ops', label: '🛠 Citizen Feedback & System Ops', count: 'Tools' }
     ];
     defs.forEach(function (d) {
@@ -301,6 +302,29 @@
       return;
     }
 
+    var selectedIds = {};
+    var bulkBar = el('div', 'cmps-filter-bar');
+    var bBulkApp = el('button', 'cmps-btn cmps-btn-sm cmps-btn-primary', '✓ Bulk Approve'); bBulkApp.type = 'button';
+    var bBulkRej = el('button', 'cmps-btn cmps-btn-sm', '✕ Bulk Reject'); bBulkRej.type = 'button';
+    var bBulkDel = el('button', 'cmps-btn cmps-btn-sm cmps-btn-danger', '🗑 Bulk Delete'); bBulkDel.type = 'button';
+
+    async function runBulkModeration(mode) {
+      var ids = Object.keys(selectedIds).filter(function (id) { return selectedIds[id]; });
+      if (!ids.length) { toast('Select one or more posts first.', 'info'); return; }
+      if (mode === 'delete' && !window.confirm('Delete ' + ids.length + ' selected community post(s) permanently?')) return;
+      for (var i = 0; i < ids.length; i++) {
+        if (mode === 'delete') await api('/api/admin/community/posts/' + encodeURIComponent(ids[i]), { method: 'DELETE' });
+        else await api('/api/admin/community/posts/' + encodeURIComponent(ids[i]), { method: 'PUT', body: { moderation_status: mode === 'approve' ? 'published' : 'hidden' } });
+      }
+      toast('Bulk action (' + mode + ') completed for ' + ids.length + ' post(s).', 'success');
+      refreshAndRender();
+    }
+    bBulkApp.addEventListener('click', function () { runBulkModeration('approve'); });
+    bBulkRej.addEventListener('click', function () { runBulkModeration('reject'); });
+    bBulkDel.addEventListener('click', function () { runBulkModeration('delete'); });
+    bulkBar.append(bBulkApp, bBulkRej, bBulkDel);
+    shell.appendChild(bulkBar);
+
     var list = el('div', 'cmps-post-list');
     S.posts.forEach(function (p) {
       var cardCls = 'cmps-post-card';
@@ -311,6 +335,10 @@
       var card = el('article', cardCls);
       var top = el('div', 'cmps-section-head');
       var meta = el('div', 'cmps-inline-row');
+      var chk = el('input'); chk.type = 'checkbox';
+      chk.setAttribute('aria-label', 'Select post ' + (p.title_en || p.id));
+      chk.addEventListener('change', function () { selectedIds[p.id] = chk.checked; });
+      meta.appendChild(chk);
       meta.appendChild(el('span', 'cmps-pill' + (p.moderation_status === 'pending_review' ? ' is-pending' : (p.moderation_status === 'hidden' ? ' is-hidden' : '')), p.moderation_status.toUpperCase()));
       meta.appendChild(el('span', 'cmps-pill', p.post_type.replace(/_/g, ' ')));
       if (p.is_pinned) meta.appendChild(el('span', 'cmps-pill is-perm', '📌 PINNED'));
@@ -936,6 +964,15 @@
     else if (S.activeTab === 'taxonomy') renderTaxonomyTab(shell);
     else if (S.activeTab === 'rewards') renderRewardsTab(shell);
     else if (S.activeTab === 'safety') renderSafetyTab(shell);
+    else if (S.activeTab === 'inbox') {
+      var inboxHost = el('div', 'cmps-list');
+      shell.appendChild(inboxHost);
+      if (window.CSONeuralStudio && window.CSONeuralStudio.renderInboxPanel) {
+        window.CSONeuralStudio.renderInboxPanel(inboxHost, null);
+      } else {
+        inboxHost.appendChild(el('div', 'cmps-empty', 'Error Reports & Resource Suggestions Inbox is loading…'));
+      }
+    }
     else if (S.activeTab === 'ops') renderOpsTab(shell);
     else renderFeedTab(shell);
     S.root.appendChild(shell);
@@ -967,7 +1004,7 @@
         return;
       }
       S.composerOpen = false;
-      S.activeTab = ['feed', 'taxonomy', 'rewards', 'safety', 'ops'].indexOf(initialTab) !== -1 ? initialTab : 'feed';
+      S.activeTab = ['feed', 'taxonomy', 'rewards', 'safety', 'inbox', 'ops'].indexOf(initialTab) !== -1 ? initialTab : 'feed';
       renderWorkspace();
       refreshAndRender();
     }

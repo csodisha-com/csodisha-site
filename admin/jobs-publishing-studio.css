@@ -1527,3 +1527,43 @@
 .jph-pv-pdf { display: grid; gap: 10px; }
 .jph-pv-pdf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--cso-surface); border: 1px solid var(--cso-border); }
 .jph-pv-pdf-frame { width: 100%; height: 420px; border: 1px solid var(--cso-border); border-radius: 10px; background: var(--cso-surface); }
+
+/* v471 Obsidian Glass + Horizontal Category Tabs & Corrigendum Block (Zero Hex) */
+.jph-cat-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--cso-border-subtle, var(--cso-border));
+  background: var(--cso-card-subtle, var(--cso-surface));
+}
+
+.jph-cat-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--cso-ink-secondary, var(--cso-muted));
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.jph-cat-tab.is-active {
+  background: var(--cso-cta-bg, var(--cso-accent));
+  color: var(--cso-cta-fg, var(--cso-accent-ink));
+}
+
+.jph-corrigendum-box {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px dashed var(--cso-warn-fg, var(--cso-border));
+  background: var(--cso-warn-bg, var(--cso-card-subtle));
+  display: grid;
+  gap: 10px;
+}

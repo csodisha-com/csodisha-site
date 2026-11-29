@@ -13,6 +13,61 @@
  * Strict CSP: external stylesheet only, 100% var(--cso-*) 4-theme tokens (zero hex).
  * ========================================================================== */
 
+/* 0. Obsidian Glass (Default Dark) + Civic Daylight (Light) Semantic Tokens (Zero Hex) */
+html.cso-studio-html {
+  --studio-bg: rgb(9, 13, 22);
+  --studio-surface: rgba(17, 24, 39, 0.74);
+  --studio-card: rgba(20, 28, 46, 0.78);
+  --studio-card-elev: rgba(30, 41, 59, 0.84);
+  --studio-text: rgb(241, 245, 249);
+  --studio-muted: rgb(148, 163, 184);
+  --studio-border: rgba(148, 163, 184, 0.18);
+  --studio-accent: rgb(20, 184, 166);
+  --studio-accent-fg: rgb(6, 18, 22);
+  --studio-amber: rgb(245, 158, 11);
+  --studio-red: rgb(248, 113, 113);
+  --studio-err-fg: rgb(254, 202, 202);
+  --studio-err-border: rgba(248, 113, 113, 0.45);
+  --studio-aurora: radial-gradient(900px 420px at 12% -6%, rgba(20, 184, 166, 0.16), transparent 65%), radial-gradient(760px 380px at 90% 8%, rgba(56, 189, 248, 0.12), transparent 60%);
+  --cso-canvas-bg: var(--studio-bg);
+  --cso-bg: var(--studio-bg);
+  --cso-surface: var(--studio-card);
+  --cso-surface-alt: var(--studio-card-elev);
+  --cso-card-bg: var(--studio-card);
+  --cso-card-subtle: var(--studio-card-elev);
+  --cso-ink: var(--studio-text);
+  --cso-ink-primary: var(--studio-text);
+  --cso-ink-secondary: var(--studio-muted);
+  --cso-text: var(--studio-text);
+  --cso-muted: var(--studio-muted);
+  --cso-border: var(--studio-border);
+  --cso-border-subtle: var(--studio-border);
+  --cso-brand-primary: var(--studio-accent);
+  --cso-accent: var(--studio-accent);
+  --cso-accent-ink: var(--studio-accent-fg);
+  --cso-cta-bg: var(--studio-accent);
+  --cso-cta-fg: var(--studio-accent-fg);
+  --cso-card-shadow: 0 12px 32px rgba(2, 6, 23, 0.42);
+}
+
+html.cso-studio-html[data-admin-theme="daylight"] {
+  --studio-bg: rgb(246, 248, 252);
+  --studio-surface: rgba(255, 255, 255, 0.92);
+  --studio-card: rgb(255, 255, 255);
+  --studio-card-elev: rgb(241, 245, 249);
+  --studio-text: rgb(15, 23, 42);
+  --studio-muted: rgb(71, 85, 105);
+  --studio-border: rgba(15, 23, 42, 0.12);
+  --studio-accent: rgb(13, 148, 136);
+  --studio-accent-fg: rgb(255, 255, 255);
+  --studio-amber: rgb(217, 119, 6);
+  --studio-red: rgb(220, 38, 38);
+  --studio-err-fg: rgb(185, 28, 28);
+  --studio-err-border: rgba(220, 38, 38, 0.35);
+  --studio-aurora: radial-gradient(880px 360px at 10% -5%, rgba(13, 148, 136, 0.08), transparent 65%), radial-gradient(720px 340px at 92% 6%, rgba(14, 165, 233, 0.06), transparent 60%);
+  --cso-card-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+
 /* 1. Full-Width Fluid Admin Shell (Zero Right-Column Clipping) */
 html.cso-studio-html,
 body.cso-studio-body {
@@ -21,8 +76,20 @@ body.cso-studio-body {
   min-height: 100dvh;
   height: auto;
   overflow-x: clip;
-  background: var(--cso-canvas-bg, var(--cso-bg));
-  color: var(--cso-ink-primary, var(--cso-ink));
+  background-color: var(--studio-bg);
+  background-image: var(--studio-aurora);
+  background-attachment: fixed;
+  color: var(--studio-text);
+}
+
+.cso-topbar,
+#sidebarConsole.cso-sidebar,
+.cso-card,
+.studio-card,
+.adm-card,
+.cs-card {
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 .cso-shell {
@@ -953,4 +1020,117 @@ body.cso-studio-body {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: auto;
+}
+
+/* 10. Neural Studio 3-Group Sidebar & Custom Modules Rail (v471) */
+.cso-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+}
+
+.cso-nav-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 2px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--studio-muted, var(--cso-muted));
+}
+
+.cso-nav-add-module-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: calc(100% - 16px);
+  margin: 6px 8px 4px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--studio-accent, var(--cso-accent));
+  background: rgba(20, 184, 166, 0.12);
+  color: var(--studio-text, var(--cso-ink));
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cso-nav-add-module-btn:hover,
+.cso-nav-add-module-btn:focus-visible {
+  background: var(--studio-accent, var(--cso-accent));
+  color: var(--studio-accent-fg, var(--cso-cta-fg));
+  outline: none;
+}
+
+.cso-nav-custom-details {
+  margin: 4px 8px;
+  border: 1px solid var(--studio-border, var(--cso-border));
+  border-radius: 10px;
+  background: var(--studio-surface, var(--cso-surface));
+  padding: 4px 6px;
+}
+
+.cso-nav-custom-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 6px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--studio-muted, var(--cso-muted));
+  cursor: pointer;
+  list-style: none;
+}
+
+.cso-topbar-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid var(--studio-border, var(--cso-border));
+  background: var(--studio-card-elev, var(--cso-surface-alt));
+  color: var(--studio-text, var(--cso-ink));
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.cso-topbar-theme-btn:hover,
+.cso-topbar-theme-btn:focus-visible {
+  border-color: var(--studio-accent, var(--cso-accent));
+  outline: none;
+}
+
+/* 11. Animated Scan-Bar Probe & SVG Telemetry Styles */
+@keyframes csoScanPulse {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+.cs-scan-bar {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--studio-border, var(--cso-border));
+}
+
+.cs-scan-bar.is-scanning::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  border-radius: 999px;
+  background: var(--studio-accent, var(--cso-accent));
+  animation: csoScanPulse 1.2s ease-in-out infinite;
 }

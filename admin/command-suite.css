@@ -498,3 +498,111 @@
   background: var(--cso-card-bg, var(--studio-surface));
   font-size: 0.8rem;
 }
+
+/* v471 Obsidian Glass + SVG Telemetry Charts & Neural Studio Styles (Zero Hex) */
+.cs-card,
+.cs-kpi,
+.cs-route-chip {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: var(--cso-card-shadow, none);
+}
+
+.cs-svg-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.cs-sparkline-wrap,
+.cs-donut-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--cso-border-subtle, var(--studio-border));
+  background: var(--cso-card-bg, var(--studio-card));
+}
+
+.cs-sparkline-svg {
+  width: 120px;
+  height: 38px;
+  flex-shrink: 0;
+}
+
+.cs-sparkline-path {
+  fill: none;
+  stroke: var(--studio-accent, var(--cso-accent));
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cs-donut-svg {
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+  transform: rotate(-90deg);
+}
+
+.cs-donut-track {
+  fill: none;
+  stroke: var(--studio-border, var(--cso-border));
+  stroke-width: 7;
+}
+
+.cs-donut-ring {
+  fill: none;
+  stroke: var(--studio-accent, var(--cso-accent));
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.cs-wizard-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.cs-wizard-step {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--studio-border, var(--cso-border));
+  background: var(--studio-card-elev, var(--cso-card-subtle));
+  color: var(--studio-muted, var(--cso-muted));
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.cs-wizard-step.is-active {
+  background: var(--studio-accent, var(--cso-accent));
+  color: var(--studio-accent-fg, var(--cso-cta-fg));
+  border-color: transparent;
+}
+
+.cs-template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.cs-template-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--studio-border, var(--cso-border));
+  background: var(--studio-card, var(--cso-surface));
+  color: var(--studio-text, var(--cso-ink));
+  text-align: left;
+  cursor: pointer;
+}
+
+.cs-template-card.is-selected,
+.cs-template-card:hover {
+  border-color: var(--studio-accent, var(--cso-accent));
+}

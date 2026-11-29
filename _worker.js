@@ -80,6 +80,14 @@ import { handlePublicTelemetryBeacon, handlePublicSearchSynonymsApi } from './fu
 import { handlePublicFeedbackSubmitApi } from './functions/_lib/analytics-telemetry-batch2.js';
 import { handlePublicTelemetryOutboundApi } from './functions/_lib/analytics-telemetry-batch3.js';
 import { handlePublicAboutOverviewApi } from './functions/api/public/about-overview.js';
+import {
+  handleNeuralStudioAdminApi,
+  handlePublicUrgentNoticeApi,
+  handlePublicReportSubmitApi,
+  handlePublicSearchZeroApi,
+  matchDynamicRedirect,
+  renderCustomModuleStandalonePage
+} from './functions/_lib/neural-studio-v471.js';
 import { handlePublicCurrentAffairsApi } from './functions/api/public/current-affairs.js';
 import { handlePublicJobsHubApi } from './functions/api/public/jobs-hub.js';
 import { handlePublicExamsHubApi } from './functions/api/public/exams-hub.js';
@@ -675,7 +683,9 @@ export default {
 
     // 0c. CMS: admin JSON API (requireRole + CSRF + rate limits live in the router)
     if (pathname === '/api/admin' || pathname.startsWith('/api/admin/')) {
-      const adminRes = await handleAdminApi(request, env, ctx);
+      const adminRes = (pathname === '/api/admin/neural' || pathname.startsWith('/api/admin/neural/'))
+        ? await handleNeuralStudioAdminApi(request, env, ctx)
+        : await handleAdminApi(request, env, ctx);
       if (request.method !== 'GET' && request.method !== 'HEAD' && adminRes.status >= 200 && adminRes.status < 400) {
         const edgeCache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
         await Promise.all([
@@ -1394,6 +1404,15 @@ export default {
     if (pathname === '/api/public/search-index' && (request.method === 'GET' || request.method === 'HEAD')) {
       return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicSearchIndexApi(request, env), PUBLIC_LIST_EDGE_CACHE_CONTROL);
     }
+    if (pathname === '/api/public/urgent-notice' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return handlePublicUrgentNoticeApi(request, env);
+    }
+    if (pathname === '/api/public/reports' && request.method === 'POST') {
+      return handlePublicReportSubmitApi(request, env);
+    }
+    if (pathname === '/api/public/search-zero' && request.method === 'POST') {
+      return handlePublicSearchZeroApi(request, env);
+    }
     if ((request.method === 'GET' || request.method === 'HEAD') && isIndexNowKeyPath(pathname, env)) {
       return handleIndexNowKeyTxt(env);
     }
@@ -1974,6 +1993,11 @@ export default {
       let res = await env.ASSETS.fetch(request);
       const isPageReq = (request.method === 'GET' || request.method === 'HEAD') && !pathname.startsWith('/api/') && !pathname.startsWith('/assets/') && (pathname.endsWith('/') || pathname.endsWith('.html') || !/\.[a-z0-9]+$/i.test(pathname));
       if (isPageReq) {
+        const dynRedirect = await matchDynamicRedirect(env, pathname, ctx);
+        if (dynRedirect && dynRedirect.target_path && dynRedirect.target_path !== pathname) {
+          const destUrl = dynRedirect.target_path.startsWith('http') ? dynRedirect.target_path : new URL(dynRedirect.target_path, url.origin).toString();
+          return Response.redirect(destUrl, dynRedirect.status_code || 301);
+        }
         const redirectTarget = await getPageRedirect(env, pathname);
         if (redirectTarget && redirectTarget.startsWith('/') && redirectTarget !== pathname) {
           return Response.redirect(new URL(redirectTarget, url.origin).toString(), 301);
@@ -2000,6 +2024,8 @@ export default {
           }
         }
         if (res.status === 404 && !live) {
+          const customModRes = await renderCustomModuleStandalonePage(request, env, pathname);
+          if (customModRes) return customModRes;
           const notFoundAsset = await env.ASSETS.fetch(new Request(new URL('/404.html', url.origin).toString(), { method: request.method }));
           if (notFoundAsset && notFoundAsset.status === 200) {
             const nfHeaders = new Headers(notFoundAsset.headers);

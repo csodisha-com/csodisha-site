@@ -167,12 +167,17 @@ export async function handleOverviewStats(request, env) {
   const cats = await safeFirst(db, "SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN status='published' THEN 1 ELSE 0 END),0) AS published FROM nav_categories");
   const menus = await safeFirst(db, "SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN status='published' THEN 1 ELSE 0 END),0) AS published FROM nav_menu_items");
 
-  // v470: 6-category job breakdown (Active, Closing Soon <= 72h, Expired, Draft), 4 Study subpages, & Community pending moderation
-  const [jobRows, jobTaxRows, studyRows, commModRow] = await Promise.all([
-    safeAll(db, 'SELECT id, category_l1_id, category_l2_id, category_l3_id, sector_badge, title_en, organisation_en, selection_mode, location_district, last_date, is_published, lifecycle_stage FROM job_articles'),
+  // v470 + v471: 6-category job breakdown, 4 Study subpages, Community/Reports pending, & 7D/30D analytics velocity
+  const [jobRows, jobTaxRows, studyRows, commModRow, reportsRow, zeroRow, customModRow, vel7Row, vel30Row] = await Promise.all([
+    safeAll(db, 'SELECT id, category_l1_id, category_l2_id, category_l3_id, sector_badge, title_en, title_or, organisation_en, selection_mode, location_district, last_date, is_published, lifecycle_stage FROM job_articles'),
     safeAll(db, 'SELECT id, slug FROM job_taxonomy_nodes'),
     safeAll(db, 'SELECT id, resource_type_badge, pyq_year, pyq_pdf_url, pyq_analysis_json, syllabus_pdf_url, syllabus_topics_json, notes_pdf_url, is_published FROM study_articles'),
-    safeFirst(db, "SELECT COUNT(*) AS pending FROM community_posts WHERE moderation_status IN ('pending_review', 'pending', 'flagged')")
+    safeFirst(db, "SELECT COUNT(*) AS pending FROM community_posts WHERE moderation_status IN ('pending_review', 'pending', 'flagged')"),
+    safeFirst(db, "SELECT COUNT(*) AS pending FROM user_reports_suggestions WHERE status = 'pending'"),
+    safeFirst(db, "SELECT COUNT(*) AS open_cnt FROM search_zero_results WHERE status = 'open'"),
+    safeFirst(db, "SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END), 0) AS published FROM custom_modules WHERE deleted_at IS NULL"),
+    safeFirst(db, "SELECT COUNT(*) AS cnt FROM job_articles WHERE created_at >= date('now', '-7 days')"),
+    safeFirst(db, "SELECT COUNT(*) AS cnt FROM job_articles WHERE created_at >= date('now', '-30 days')")
   ]);
 
   const taxSlugById = new Map();
@@ -262,6 +267,24 @@ export async function handleOverviewStats(request, env) {
     health = { posture: probe.posture, subsystems: probe.subsystems, probed_at: probe.probed_at, total_latency_ms: probe.total_latency_ms, freeze_enabled: probe.freeze_enabled, error: '' };
   } catch (e) { health.error = String(e && e.message || e).slice(0, 200); }
 
+  let totalClosingSoon = 0;
+  let totalOverdue = 0;
+  let parityPublished = 0;
+  let parityBilingual = 0;
+  (jobRows || []).forEach((j) => {
+    const isPub = Number(j.is_published) === 1;
+    if (isPub) {
+      parityPublished += 1;
+      if (String(j.title_or || '').trim()) parityBilingual += 1;
+    }
+    const lastDateStr = String(j.last_date || '').slice(0, 10);
+    const endMs = lastDateStr ? Date.parse(`${lastDateStr}T23:59:59+05:30`) : NaN;
+    if (isPub && !Number.isNaN(endMs)) {
+      if (endMs < nowMs) totalOverdue += 1;
+      else if (endMs <= soonMs) totalClosingSoon += 1;
+    }
+  });
+
   const published = pillars.reduce((n, p) => n + p.published, 0) + homepage.published;
   const draft = pillars.reduce((n, p) => n + p.draft, 0) + homepage.draft;
   return json({
@@ -272,6 +295,12 @@ export async function handleOverviewStats(request, env) {
     job_categories: Array.from(jobCatMap.values()),
     study_subpages: Object.values(studySubMap),
     community_moderation: { pending: Number((commModRow && commModRow.pending) || 0) },
+    inbox_reports: { pending: Number((reportsRow && reportsRow.pending) || 0) },
+    search_zero: { open: Number((zeroRow && zeroRow.open_cnt) || 0) },
+    custom_modules: { total: Number((customModRow && customModRow.total) || 0), published: Number((customModRow && customModRow.published) || 0) },
+    deadline_alerts: { closing_soon: totalClosingSoon, overdue: totalOverdue },
+    bilingual_parity: { published: parityPublished, bilingual: parityBilingual, pct: parityPublished ? Math.round((parityBilingual / parityPublished) * 100) : 100 },
+    velocity: { jobs_7d: Number((vel7Row && vel7Row.cnt) || 0), jobs_30d: Number((vel30Row && vel30Row.cnt) || 0) },
     homepage,
     web_studio: {
       homepage_blocks: homepage.total,

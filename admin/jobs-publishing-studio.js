@@ -35,7 +35,8 @@
   ];
 
   var RESERVED_JOB_CATEGORY_SLUGS = [
-    'teaching', 'odisha-govt', 'central-govt', 'district-walkin', 'private', 'apprenticeships'
+    'teaching', 'odisha-govt', 'central-govt', 'district-walkin', 'private', 'apprenticeships',
+    'admin', 'api', 'utilities', 'careers', 'schemes', 'study-library', 'community', 'about'
   ];
 
   var JOB_CATEGORIES_V466 = [
@@ -1045,6 +1046,23 @@
     });
     container.appendChild(kpiGrid);
 
+    // 1B. Top Horizontal Category Tabs (All Jobs + 6 Public Categories)
+    var catTabs = el('div', 'jph-tabs');
+    catTabs.setAttribute('role', 'tablist');
+    [['', 'All Jobs']].concat(JOB_CATEGORIES_V466).forEach(function (pair) {
+      var active = String(state.filters.cat_v466 || '') === pair[0];
+      var tb = el('button', 'jph-tab' + (active ? ' is-active' : ''), pair[1]);
+      tb.type = 'button';
+      tb.setAttribute('role', 'tab');
+      tb.setAttribute('aria-selected', String(active));
+      tb.addEventListener('click', function () {
+        state.filters.cat_v466 = pair[0];
+        renderCurrentView();
+      });
+      catTabs.appendChild(tb);
+    });
+    container.appendChild(catTabs);
+
     // 2. Cascading 3-Layer Filter Bar + CTA
     var filterCard = el('section', 'jph-card');
     var fHead = el('div', 'jph-card-head');
@@ -1058,6 +1076,17 @@
     }));
     fhRight.appendChild(btn('📄 Upload PDF-to-Post', 'jph-btn', function () {
       openPdfToPostModal();
+    }));
+    fhRight.appendChild(btn('📦 Bulk Archive Overdue Drives', 'jph-btn', async function () {
+      if (!window.confirm('Archive all published jobs whose Last Date has already passed?')) return;
+      try {
+        var r = await api('/api/admin/neural/jobs/archive-overdue', { method: 'POST', body: {} });
+        toast('Archived ' + (r.archived || 0) + ' overdue drives & purged edge caches.', 'emerald');
+        await loadArticles();
+        renderCurrentView();
+      } catch (e) {
+        toast(e.message || 'Archive overdue endpoint unavailable.', 'amber');
+      }
     }));
     if (window.CSOPublishTools && window.CSOPublishTools.openBulkImporter) {
       fhRight.appendChild(btn('📥 Bulk CSV/JSON Import', 'jph-btn', function () {
@@ -2187,10 +2216,37 @@
       }));
     }
 
-    // SECTION 7: Scheduled Publishing, Corrigendum Alert & Revision History
+    // SECTION 7: Scheduled Publishing, Corrigendum & Date-Extension Block & Revision History
     var pubCard = el('section', 'jph-card');
-    pubCard.appendChild(el('h3', 'jph-card-title', '7. Corrigendum Alert, Scheduled Publish & Revision History'));
+    pubCard.appendChild(el('h3', 'jph-card-title', '7. Corrigendum & Date-Extension Block, Scheduled Publish & Revision History'));
+
+    var corBanner = el('div', 'jph-slug-warn');
+    var todayIso = new Date().toISOString().slice(0, 10);
+    corBanner.appendChild(el('strong', '', 'Updated • ' + (d.corrigendum_updated_at || todayIso)));
+    corBanner.appendChild(document.createTextNode(' — Preserves the same canonical /jobs/' + (d.slug || '<slug>') + ' URL while highlighting date extensions on public cards & detail pages.'));
+    pubCard.appendChild(corBanner);
+
     var pg = el('div', 'jph-form-grid jph-form-grid--2');
+
+    var corDateInp = el('input', 'jph-input'); corDateInp.type = 'date';
+    corDateInp.value = (d.last_date || '').slice(0, 10);
+    corDateInp.addEventListener('input', function () {
+      d.last_date = corDateInp.value;
+      d.expires_at = corDateInp.value;
+      d.corrigendum_updated_at = new Date().toISOString().slice(0, 10);
+    });
+    var wCorDate = el('div', 'jph-field');
+    wCorDate.appendChild(el('label', 'jph-label', 'Extend Application Last Date (Corrigendum)'));
+    wCorDate.appendChild(corDateInp);
+    pg.appendChild(wCorDate);
+
+    var corBadgeDate = el('input', 'jph-input'); corBadgeDate.type = 'date';
+    corBadgeDate.value = (d.corrigendum_updated_at || todayIso).slice(0, 10);
+    corBadgeDate.addEventListener('input', function () { d.corrigendum_updated_at = corBadgeDate.value; });
+    var wCorBadge = el('div', 'jph-field');
+    wCorBadge.appendChild(el('label', 'jph-label', 'Corrigendum "Updated • Date" Badge'));
+    wCorBadge.appendChild(corBadgeDate);
+    pg.appendChild(wCorBadge);
 
     var corEn = el('textarea', 'jph-textarea'); corEn.placeholder = 'Optional Corrigendum / Extension alert shown at the top of the public job page…'; corEn.value = d.corrigendum_note_en || '';
     corEn.addEventListener('input', function () { d.corrigendum_note_en = corEn.value; });

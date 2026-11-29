@@ -46,6 +46,9 @@
     systemOpsCount: null,
     activeWebStudioSubTab: 'homepage',
     activeSystemOpsSubTab: 'security',
+    activeNeuralSection: '',
+    activeCustomModuleId: '',
+    customModules: [],
     liveBrandSummary: ''
   };
 
@@ -282,18 +285,17 @@
   }
 
   function syncModuleCountLabels() {
-    var hubCount = 10;
-    document.title = 'CS Odisha — 8-Hub Editorial Studio & Command Suite (Live D1 / R2)';
+    document.title = 'CS Odisha — Neural Studio & Command Suite (Live D1 / R2)';
     var brandSub = document.querySelector('.cso-brand-sub');
     if (brandSub) {
-      brandSub.textContent = CSOState.liveBrandSummary || '8-Hub Mirror · Live D1 Studio';
+      brandSub.textContent = CSOState.liveBrandSummary || 'Neural Studio · Obsidian Glass';
     }
     var searchLabel = document.querySelector('label[for="moduleSearchInput"]');
-    if (searchLabel) searchLabel.textContent = 'Filter 8-Hub Mirror & Studio tools';
-    if (dom.moduleSearchInput) dom.moduleSearchInput.placeholder = 'Filter hubs & studio tools...';
-    if (dom.accordionNav) dom.accordionNav.setAttribute('aria-label', '8-Hub Mirror Studio Tree');
+    if (searchLabel) searchLabel.textContent = 'Filter 13 studio hubs & tools';
+    if (dom.moduleSearchInput) dom.moduleSearchInput.placeholder = 'Filter 13 studio hubs & tools...';
+    if (dom.accordionNav) dom.accordionNav.setAttribute('aria-label', 'Neural Studio Navigation');
     var coverageStrong = document.querySelector('.cso-sidebar-footer .cso-text-accent');
-    if (coverageStrong) coverageStrong.textContent = '8 + 2 Ops';
+    if (coverageStrong) coverageStrong.textContent = '13 Items';
   }
 
   function refreshBrandSummary() {
@@ -390,23 +392,22 @@
     var matchCount = 0;
     clearNode(dom.accordionNav);
 
-    function addNavGroup(opts) {
-      var labelStr = (opts.title + " " + (opts.keywords || "")).toLowerCase();
-      var subs = Array.isArray(opts.subs) ? opts.subs : [];
-      var parentMatch = !query || labelStr.indexOf(query) !== -1;
-      var filteredSubs = subs.filter(function (sub) {
-        return parentMatch || String(sub.title || "").toLowerCase().indexOf(query) !== -1 || String(sub.kw || "").toLowerCase().indexOf(query) !== -1;
-      });
-      if (query && !parentMatch && !filteredSubs.length) return;
-      matchCount += filteredSubs.length || 1;
+    function addGroupHeading(title, countText) {
+      var head = el("div", "cso-nav-group-head");
+      head.appendChild(el("span", "cso-nav-group-title", title));
+      if (countText !== undefined) head.appendChild(el("span", "cso-rail-badge cso-tabular", String(countText)));
+      return head;
+    }
 
+    function addNavItem(groupEl, opts) {
+      var labelStr = (opts.title + " " + (opts.keywords || "")).toLowerCase();
+      if (query && labelStr.indexOf(query) === -1) return false;
+      matchCount += 1;
       var isActive = !!opts.isActive;
-      var isExpanded = subs.length ? (query ? true : CSOState.expandedFolders.has(opts.folderId)) : false;
       var wrap = el("div", "cso-nav-folder " + (opts.cls || "") + (isActive ? " is-current" : ""));
       var btn = el("button", "cso-nav-folder-btn" + (isActive ? " is-active" : ""));
       btn.type = "button";
       if (opts.btnId) btn.id = opts.btnId;
-      if (subs.length) btn.setAttribute("aria-expanded", String(isExpanded));
       if (isActive) btn.setAttribute("aria-current", "page");
       if (opts.tooltip) btn.title = opts.tooltip;
 
@@ -419,251 +420,189 @@
       if (opts.badge !== undefined && opts.badge !== null) {
         right.appendChild(el("span", "cso-nav-count cso-tabular", String(opts.badge)));
       }
-      right.appendChild(createChevronEl(isExpanded, !subs.length));
       btn.appendChild(left);
       btn.appendChild(right);
-
       btn.addEventListener("click", function () {
-        if (subs.length) {
-          if (CSOState.expandedFolders.has(opts.folderId)) CSOState.expandedFolders.delete(opts.folderId);
-          else CSOState.expandedFolders.add(opts.folderId);
-          persistOpenGroups();
-        }
-        if (typeof opts.onClick === "function") opts.onClick(isActive);
+        opts.onClick();
         if (window.innerWidth <= 900) closeMobileDrawer();
       });
-
       wrap.appendChild(btn);
-      if (subs.length) {
-        var modList = el("div", "cso-nav-modules" + (isExpanded ? "" : " is-collapsed"));
-        if (opts.listId) modList.id = opts.listId;
-        modList.hidden = !isExpanded;
-        filteredSubs.forEach(function (sub) {
-          if (sub.sep) {
-            modList.appendChild(el("div", "cso-nav-jobs-sector-sep", sub.sep));
-            return;
-          }
-          var sBtn = el("button", "cso-nav-mod-btn" + (sub.isSector ? " cso-nav-mod-btn--sector" : "") + (sub.active ? " is-active" : ""));
-          sBtn.type = "button";
-          if (sub.titleAttr) sBtn.title = sub.titleAttr;
-          sBtn.appendChild(el("span", "cso-nav-mod-num", sub.num));
-          sBtn.appendChild(el("span", "cso-nav-mod-title", sub.title));
-          sBtn.appendChild(el("span", "cso-nav-mod-tag" + (sub.live === false ? "" : " is-live") + (sub.tabular ? " cso-tabular" : ""), String(sub.tag)));
-          sBtn.addEventListener("click", function () {
-            sub.onClick();
-            if (window.innerWidth <= 900) closeMobileDrawer();
-          });
-          modList.appendChild(sBtn);
-        });
-        wrap.appendChild(modList);
-      }
-      dom.accordionNav.appendChild(wrap);
+      groupEl.appendChild(wrap);
+      return true;
     }
 
-    // 1) Overview & Live Monitor (default view)
-    addNavGroup({
-      folderId: OV_FOLDER_ID,
+    // Group 1 — Command & Insights (2)
+    var g1 = el("section", "cso-nav-group");
+    g1.setAttribute("aria-label", "Command and Insights");
+    g1.appendChild(addGroupHeading("Command & Insights", "2"));
+    var g1Count = 0;
+    if (addNavItem(g1, {
       cls: "cso-nav-command-overview",
       icon: "\uD83D\uDCCA",
       title: "Overview & Live Monitor",
       keywords: "command overview telemetry dashboard ops sentinel health cache",
-      tooltip: "Overview & Live Monitor — real-time D1 & edge telemetry (Alt+0)",
+      tooltip: "Overview & Live Monitor (Alt+0)",
       kbd: "Alt 0",
-      isActive: CSOState.activeModuleId === OV_MODULE_ID,
-      onClick: function () { selectModule(OV_FOLDER_ID, OV_MODULE_ID); }
-    });
+      isActive: CSOState.activeModuleId === OV_MODULE_ID && !CSOState.activeNeuralSection,
+      onClick: function () { CSOState.activeNeuralSection = ""; selectModule(OV_FOLDER_ID, OV_MODULE_ID); }
+    })) g1Count++;
+    if (addNavItem(g1, {
+      btnId: "navTabAnalyticsInsights",
+      icon: "\uD83D\uDCC8",
+      title: "Analytics & Search Insights",
+      keywords: "analytics search insights zero result queries ask csodisha traffic",
+      tooltip: "Analytics & Search Insights",
+      isActive: CSOState.activeNeuralSection === "analytics",
+      onClick: function () { openNeuralSection("analytics", "Command & Insights", "Analytics & Search Insights"); }
+    })) g1Count++;
+    if (g1Count > 0) dom.accordionNav.appendChild(g1);
 
-    // 2) Homepage
-    var wsActive = CSOState.activeFolderId === WS_FOLDER_ID && CSOState.activeWebStudioSubTab === "homepage";
-    addNavGroup({
-      folderId: HS_FOLDER_ID,
-      cls: "cso-nav-web-studio",
+    // Group 2 — Website Hubs (8) + Add New Module + Custom Modules
+    var g2 = el("section", "cso-nav-group");
+    g2.setAttribute("aria-label", "Website Hubs");
+    g2.appendChild(addGroupHeading("Website Hubs", "8"));
+    var g2Count = 0;
+    if (addNavItem(g2, {
       btnId: "navTabHomepage",
       icon: "\uD83C\uDFE0",
       title: "Homepage",
-      keywords: "homepage hero metrics featured highlights quick links blocks ticker",
-      tooltip: "Homepage — hero metrics, featured highlights & quick links (Alt+6)",
+      keywords: "homepage hero metrics featured highlights quick links urgent notice",
       badge: CSOState.homepageCount === null ? "\u2026" : CSOState.homepageCount,
-      isActive: wsActive,
-      onClick: function () { openWebStudio("homepage"); }
-    });
-
-    // 3) Jobs (all 6 categories + PDF-to-Post)
-    var jobsActive = CSOState.activeFolderId === "folder-jobs-careers";
-    var jobsSubs = [
-      { num: "01", title: "All Jobs (D1)", tag: "D1", kw: "all jobs published draft", active: jobsActive && CSOState.activeJobsSubTab === "articles" && !CSOState.activeJobsSectorId, onClick: function () { openJobsPublishingStudio("articles", ""); } },
-      { num: "02", title: "+ Add New / PDF-to-Post", tag: "PDF", kw: "new job alert pdf to post auto extractor", active: jobsActive && CSOState.activeJobsSubTab === "new", onClick: function () { openJobsPublishingStudio("new", ""); } },
-      { num: "03", title: "3-Layer Taxonomy & Snippets", tag: "L1-L3", kw: "taxonomy hierarchy snippets", active: jobsActive && CSOState.activeJobsSubTab === "taxonomy", onClick: function () { openJobsPublishingStudio("taxonomy", ""); } },
-      { sep: "6 Public /jobs/* Categories" }
-    ].concat(DEFAULT_JOBS_SECTORS.map(function (sec) {
-      return {
-        num: sec.icon,
-        title: sec.title_en,
-        tag: sec.slug,
-        kw: sec.slug + " " + sec.title_en,
-        isSector: true,
-        tabular: true,
-        active: jobsActive && CSOState.activeJobsSubTab === "articles" && CSOState.activeJobsSectorId === sec.id,
-        onClick: function () { openJobsPublishingStudio("articles", sec.id); }
-      };
-    }));
-    addNavGroup({
-      folderId: "folder-jobs-careers",
-      listId: "jobsSidebarSubnav",
+      isActive: CSOState.activeFolderId === WS_FOLDER_ID && CSOState.activeWebStudioSubTab === "homepage" && !CSOState.activeNeuralSection,
+      onClick: function () { CSOState.activeNeuralSection = ""; openWebStudio("homepage"); }
+    })) g2Count++;
+    if (addNavItem(g2, {
+      btnId: "navTabJobs",
       icon: "\uD83D\uDCBC",
       title: "Jobs",
-      keywords: "jobs recruitment teaching odisha govt central walkin private apprenticeships pdf",
-      tooltip: "Jobs Publishing House — 6 categories + PDF-to-Post (Alt+1)",
+      keywords: "jobs teaching odisha govt central walkin private apprenticeships pdf",
       badge: CSOState.jobsCount === null ? "\u2026" : CSOState.jobsCount,
-      isActive: jobsActive,
-      subs: jobsSubs,
-      onClick: function (wasActive) { if (!wasActive) openJobsPublishingStudio("articles", ""); else renderNavigationTree(); }
-    });
-
-    // 4) Careers (editorial career guides & blog posts)
-    var crActive = CSOState.activeFolderId === CR_FOLDER_ID || CSOState.activeModuleId === CR_MODULE_ID;
-    var crSubs = [
-      { num: "01", title: "Published & Draft Guides", tag: "D1", kw: "career guides blog posts", active: crActive && CSOState.activeCareersSubTab === "list" && !CSOState.activeCareersTrackSlug, onClick: function () { openCareersPublishingStudio("list", ""); } },
-      { num: "02", title: "3-Layer Career Hierarchy", tag: "L1-L3", kw: "taxonomy career tracks", active: crActive && CSOState.activeCareersSubTab === "taxonomy", onClick: function () { openCareersPublishingStudio("taxonomy", ""); } },
-      { num: "03", title: "+ Publish New Career Guide", tag: "NEW", kw: "new career guide", active: crActive && CSOState.activeCareersSubTab === "new", onClick: function () { openCareersPublishingStudio("new", ""); } }
-    ];
-    addNavGroup({
-      folderId: CR_FOLDER_ID,
-      listId: "careersSidebarSubnav",
+      isActive: CSOState.activeFolderId === "folder-jobs-careers" && !CSOState.activeNeuralSection,
+      onClick: function () { CSOState.activeNeuralSection = ""; openJobsPublishingStudio("articles", ""); }
+    })) g2Count++;
+    if (addNavItem(g2, {
       btnId: "navTabCareers",
-      cls: "cso-nav-careers-studio",
       icon: "\uD83E\uDDED",
       title: "Careers",
       keywords: "careers editorial career guides blog roadmaps",
-      tooltip: "Careers Publishing House (Alt+8)",
       badge: CSOState.careersCount === null ? "\u2026" : CSOState.careersCount,
-      isActive: crActive,
-      subs: crSubs,
-      onClick: function (wasActive) { if (!wasActive) openCareersPublishingStudio("list", ""); else renderNavigationTree(); }
-    });
-
-    // 5) Schemes & Benefits
-    var schActive = CSOState.activeFolderId === "folder-schemes-benefits";
-    var schSubs = [
-      { num: "01", title: "Published & Draft Schemes", tag: "D1", kw: "schemes welfare scholarships", active: schActive && CSOState.activeSchemesSubTab === "articles", onClick: function () { openSchemesPublishingStudio("articles", ""); } },
-      { num: "02", title: "3-Layer Welfare Hierarchy", tag: "L1-L3", kw: "taxonomy welfare domains", active: schActive && CSOState.activeSchemesSubTab === "taxonomy", onClick: function () { openSchemesPublishingStudio("taxonomy", ""); } },
-      { num: "03", title: "+ Publish New Scheme Guide", tag: "NEW", kw: "new scheme guide", active: schActive && CSOState.activeSchemesSubTab === "new", onClick: function () { openSchemesPublishingStudio("new", ""); } }
-    ];
-    addNavGroup({
-      folderId: "folder-schemes-benefits",
-      listId: "schemesSidebarSubnav",
+      isActive: (CSOState.activeFolderId === CR_FOLDER_ID || CSOState.activeModuleId === CR_MODULE_ID) && !CSOState.activeNeuralSection,
+      onClick: function () { CSOState.activeNeuralSection = ""; openCareersPublishingStudio("list", ""); }
+    })) g2Count++;
+    if (addNavItem(g2, {
+      btnId: "navTabSchemes",
       icon: "\uD83C\uDFDB\uFE0F",
       title: "Schemes & Benefits",
       keywords: "schemes benefits welfare scholarship guides",
-      tooltip: "Schemes & Benefits Publishing House (Alt+2)",
       badge: CSOState.schemesCount === null ? "\u2026" : CSOState.schemesCount,
-      isActive: schActive,
-      subs: schSubs,
-      onClick: function (wasActive) { if (!wasActive) openSchemesPublishingStudio("articles", ""); else renderNavigationTree(); }
-    });
-
-    // 6) Study Library (4 dedicated subpages: Syllabus, PYQs, Subject Notes, Exams & Results)
-    var stActive = CSOState.activeFolderId === "folder-study-library";
-    var stSubs = [
-      { num: "01", title: "All Study Resources", tag: "D1", kw: "study library resources", active: stActive && CSOState.activeStudySubTab === "articles" && !CSOState.activeStudyTrackId, onClick: function () { openStudyPublishingStudio("articles", ""); } },
-      { num: "02", title: "4-Track Hierarchy & Snippets", tag: "L1-L3", kw: "taxonomy snippets", active: stActive && CSOState.activeStudySubTab === "taxonomy", onClick: function () { openStudyPublishingStudio("taxonomy", ""); } },
-      { num: "03", title: "Reader Doubts & PYQ Queue", tag: "Q&A", kw: "doubts pyq queue", active: stActive && CSOState.activeStudySubTab === "doubts", onClick: function () { openStudyPublishingStudio("doubts", ""); } },
-      { num: "04", title: "+ Publish Study Resource", tag: "NEW", kw: "new study resource", active: stActive && CSOState.activeStudySubTab === "new", onClick: function () { openStudyPublishingStudio("new", ""); } },
-      { sep: "4 Dedicated Subpages" }
-    ].concat(DEFAULT_STUDY_TRACKS.map(function (trk) {
-      return {
-        num: trk.icon,
-        title: trk.title_en,
-        tag: trk.slug,
-        kw: trk.slug + " " + trk.title_en,
-        isSector: true,
-        tabular: true,
-        active: stActive && CSOState.activeStudySubTab === "articles" && CSOState.activeStudyTrackId === trk.id,
-        onClick: function () { openStudyPublishingStudio("articles", trk.id); }
-      };
-    }));
-    addNavGroup({
-      folderId: "folder-study-library",
-      listId: "studyLibrarySidebarSubnav",
+      isActive: CSOState.activeFolderId === "folder-schemes-benefits" && !CSOState.activeNeuralSection,
+      onClick: function () { CSOState.activeNeuralSection = ""; openSchemesPublishingStudio("articles", ""); }
+    })) g2Count++;
+    if (addNavItem(g2, {
+      btnId: "navTabStudyLibrary",
       icon: "\uD83D\uDCDA",
       title: "Study Library",
       keywords: "study library syllabus pyq subject notes exams results",
-      tooltip: "Study Library — Syllabus, PYQs, Subject Notes, Exams & Results (Alt+3)",
       badge: CSOState.studyCount === null ? "\u2026" : CSOState.studyCount,
-      isActive: stActive,
-      subs: stSubs,
-      onClick: function (wasActive) { if (!wasActive) openStudyPublishingStudio("articles", ""); else renderNavigationTree(); }
-    });
-
-    // 7) Utilities (status & preset management for the 4 active tools)
-    var utActive = CSOState.activeFolderId === UT_FOLDER_ID || CSOState.activeModuleId === UT_MODULE_ID;
-    addNavGroup({
-      folderId: UT_FOLDER_ID,
+      isActive: CSOState.activeFolderId === "folder-study-library" && !CSOState.activeNeuralSection,
+      onClick: function () { CSOState.activeNeuralSection = ""; openStudyPublishingStudio("articles", ""); }
+    })) g2Count++;
+    if (addNavItem(g2, {
       btnId: "navTabUtilities",
       icon: "\uD83D\uDEE0\uFE0F",
       title: "Utilities",
-      keywords: "utilities age calculator photo resizer schemes eligibility finder 30 district atlas",
-      tooltip: "Utilities — status & preset management for 4 active tools",
+      keywords: "utilities age calculator photo resizer schemes finder district atlas",
       badge: 4,
-      isActive: utActive,
-      onClick: function () { openUtilitiesStudio(); }
-    });
-
-    // 8) Community (5-channel moderation queue: Approve / Reject / Delete)
-    var cmActive = CSOState.activeFolderId === "folder-community";
-    var cmSubs = [
-      { num: "01", title: "Moderation Queue (Approve/Reject)", tag: String(CSOState.communityModerationCount || 0), kw: "moderation queue approve reject delete pending", active: cmActive && CSOState.activeCommunitySubTab === "safety", onClick: function () { openCommunityPublishingStudio("safety", ""); } },
-      { num: "02", title: "Community Feed & Spotlights", tag: "D1", kw: "community feed spotlights", active: cmActive && CSOState.activeCommunitySubTab === "feed" && !CSOState.activeCommunityChannelId, onClick: function () { openCommunityPublishingStudio("feed", ""); } },
-      { num: "03", title: "5-Channel Hierarchy", tag: "L1-L3", kw: "5-channel hierarchy taxonomy", active: cmActive && CSOState.activeCommunitySubTab === "taxonomy", onClick: function () { openCommunityPublishingStudio("taxonomy", ""); } },
-      { num: "04", title: "Pro & Permanent Rewards", tag: "XP", kw: "rewards xp pro", active: cmActive && CSOState.activeCommunitySubTab === "rewards", onClick: function () { openCommunityPublishingStudio("rewards", ""); } }
-    ];
-    addNavGroup({
-      folderId: "folder-community",
-      listId: "communitySidebarSubnav",
+      isActive: (CSOState.activeFolderId === UT_FOLDER_ID || CSOState.activeModuleId === UT_MODULE_ID) && !CSOState.activeNeuralSection,
+      onClick: function () { CSOState.activeNeuralSection = ""; openUtilitiesStudio(); }
+    })) g2Count++;
+    if (addNavItem(g2, {
+      btnId: "navTabCommunity",
       icon: "\uD83D\uDC65",
-      title: "Community",
-      keywords: "community 5-channel moderation queue approve reject delete",
-      tooltip: "Community — 5-channel moderation queue (Alt+4)",
+      title: "Community & Inbox",
+      keywords: "community inbox moderation queue error reports suggestions",
       badge: CSOState.communityModerationCount || CSOState.communityCount || 0,
-      isActive: cmActive,
-      subs: cmSubs,
-      onClick: function (wasActive) { if (!wasActive) openCommunityPublishingStudio("safety", ""); else renderNavigationTree(); }
-    });
-
-    // 9) About & Legal (Aim, Creator, Editorial Policy, Privacy, Terms, Disclaimer, Contact)
-    var abActive = CSOState.activeFolderId === WS_FOLDER_ID && CSOState.activeWebStudioSubTab === "legal";
-    addNavGroup({
-      folderId: "folder-about",
+      isActive: CSOState.activeFolderId === "folder-community" && !CSOState.activeNeuralSection,
+      onClick: function () { CSOState.activeNeuralSection = ""; openCommunityPublishingStudio("safety", ""); }
+    })) g2Count++;
+    if (addNavItem(g2, {
       btnId: "navTabAboutLegal",
       icon: "\u2139\uFE0F",
       title: "About & Legal",
       keywords: "about legal aim creator editorial policy privacy terms disclaimer contact",
-      tooltip: "About & Legal — Aim, Creator, Editorial Policy, Privacy, Terms, Disclaimer, Contact (Alt+5)",
       badge: CSOState.aboutCount === null ? "\u2026" : CSOState.aboutCount,
-      isActive: abActive,
-      onClick: function () { openWebStudio("legal", "about_studio"); }
-    });
+      isActive: CSOState.activeFolderId === WS_FOLDER_ID && CSOState.activeWebStudioSubTab === "legal" && !CSOState.activeNeuralSection,
+      onClick: function () { CSOState.activeNeuralSection = ""; openWebStudio("legal", "about_studio"); }
+    })) g2Count++;
 
-    // 10) Media / PDF Vault & Broadcast / QR Studio
-    var fmActive = CSOState.activeFolderId === FM_FOLDER_ID || CSOState.activeModuleId === FM_MODULE_ID;
-    var bcActive = CSOState.activeFolderId === BC_FOLDER_ID || CSOState.activeModuleId === BC_MODULE_ID;
-    var soActive = CSOState.activeFolderId === SO_FOLDER_ID || CSOState.activeModuleId === SO_MODULE_ID;
-    addNavGroup({
-      folderId: FM_FOLDER_ID,
-      btnId: "navTabMediaBroadcast",
-      icon: "\uD83D\uDCC1",
-      title: "Media Vault & Broadcast",
-      keywords: "media pdf vault r2 broadcast qr studio weekly digest system security ops",
-      tooltip: "Media / PDF Vault & Broadcast / QR Studio",
-      badge: CSOState.filesCount === null ? "\u2026" : CSOState.filesCount,
-      isActive: fmActive || bcActive || soActive,
-      subs: [
-        { num: "01", title: "Media / PDF Vault (R2)", tag: "R2", kw: "media pdf vault r2 uploads", active: fmActive, onClick: function () { openFileManager(); } },
-        { num: "02", title: "Broadcast & QR Studio", tag: "QR", kw: "broadcast qr flyer weekly digest whatsapp telegram", active: bcActive, onClick: function () { openBroadcastStudio(); } },
-        { num: "03", title: "System, Security & Ops", tag: "OPS", kw: "system security audit logs cache purge", active: soActive, onClick: function () { openSystemOps("security"); } }
-      ],
-      onClick: function (wasActive) { if (!wasActive) openFileManager(); else renderNavigationTree(); }
+    var addModBtn = el("button", "cso-nav-add-module-btn", "+ Add New Module");
+    addModBtn.type = "button";
+    addModBtn.id = "btnAddNewCustomModule";
+    addModBtn.addEventListener("click", function () {
+      openNeuralSection("custom-wizard", "Website Hubs", "Add New Module Wizard");
+      if (window.innerWidth <= 900) closeMobileDrawer();
     });
+    g2.appendChild(addModBtn);
+
+    var customList = Array.isArray(CSOState.customModules) ? CSOState.customModules : [];
+    var custDetails = el("details", "cso-nav-custom-details");
+    custDetails.id = "csoCustomModulesDetails";
+    if (CSOState.activeNeuralSection === "custom-module") custDetails.open = true;
+    var custSummary = el("summary", "cso-nav-custom-summary");
+    custSummary.appendChild(el("span", "", "Custom Modules"));
+    custSummary.appendChild(el("span", "cso-rail-badge cso-tabular", String(customList.length)));
+    custDetails.appendChild(custSummary);
+    if (!customList.length) {
+      custDetails.appendChild(el("p", "cs-muted", "No custom modules yet."));
+    } else {
+      customList.forEach(function (cm) {
+        var cmBtn = el("button", "cso-nav-mod-btn" + (CSOState.activeNeuralSection === "custom-module" && CSOState.activeCustomModuleId === cm.id ? " is-active" : ""));
+        cmBtn.type = "button";
+        cmBtn.appendChild(el("span", "cso-nav-mod-num", cm.icon || "\uD83E\uDDE9"));
+        cmBtn.appendChild(el("span", "cso-nav-mod-title", cm.title_en || cm.slug));
+        cmBtn.appendChild(el("span", "cso-nav-mod-tag is-live", cm.status || "draft"));
+        cmBtn.addEventListener("click", function () {
+          openNeuralSection("custom-module", "Custom Modules", cm.title_en || cm.slug, cm.id);
+          if (window.innerWidth <= 900) closeMobileDrawer();
+        });
+        custDetails.appendChild(cmBtn);
+      });
+    }
+    g2.appendChild(custDetails);
+    if (g2Count > 0 || !query) dom.accordionNav.appendChild(g2);
+
+    // Group 3 — Assets, SEO & System (3)
+    var g3 = el("section", "cso-nav-group");
+    g3.setAttribute("aria-label", "Assets, SEO and System");
+    g3.appendChild(addGroupHeading("Assets, SEO & System", "3"));
+    var g3Count = 0;
+    var mediaActive = (CSOState.activeFolderId === FM_FOLDER_ID || CSOState.activeModuleId === FM_MODULE_ID || CSOState.activeFolderId === BC_FOLDER_ID || CSOState.activeModuleId === BC_MODULE_ID) && !CSOState.activeNeuralSection;
+    if (addNavItem(g3, {
+      btnId: "navTabMediaVault",
+      icon: "\uD83D\uDCC1",
+      title: "Media & PDF Vault",
+      keywords: "media pdf vault r2 qr flyer broadcast studio weekly digest",
+      badge: CSOState.filesCount === null ? "\u2026" : CSOState.filesCount,
+      isActive: mediaActive,
+      onClick: function () { CSOState.activeNeuralSection = ""; openFileManager(); }
+    })) g3Count++;
+    if (addNavItem(g3, {
+      btnId: "navTabSeoRedirects",
+      icon: "\uD83D\uDD17",
+      title: "SEO, Redirects & Link Health",
+      keywords: "seo sitemap feed redirects 301 link rot checker search index",
+      isActive: CSOState.activeNeuralSection === "seo",
+      onClick: function () { openNeuralSection("seo", "Assets, SEO & System", "SEO, Redirects & Link Health"); }
+    })) g3Count++;
+    if (addNavItem(g3, {
+      btnId: "navTabSecurityBackups",
+      icon: "\uD83D\uDEE1\uFE0F",
+      title: "Security, Cache & Backups",
+      keywords: "security csp rbac turnstile ops sentinel cache purge backups d1",
+      isActive: CSOState.activeNeuralSection === "security",
+      onClick: function () { openNeuralSection("security", "Assets, SEO & System", "Security, Cache & Backups"); }
+    })) g3Count++;
+    if (g3Count > 0) dom.accordionNav.appendChild(g3);
 
     if (dom.searchCountBadge) {
       if (query) {
@@ -794,21 +733,66 @@
     }
   }
 
+  function openNeuralSection(sectionKey, groupLabel, title, extraId) {
+    CSOState.activeNeuralSection = sectionKey;
+    CSOState.activeCustomModuleId = extraId || '';
+    if (dom.breadcrumbFolder) dom.breadcrumbFolder.textContent = groupLabel || 'Neural Studio';
+    if (dom.breadcrumbModule) dom.breadcrumbModule.textContent = title || sectionKey;
+    if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = title || sectionKey;
+    if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v471 · Live D1';
+    renderNavigationTree();
+    clearNode(dom.workspaceRoot);
+    clearNode(dom.moduleHeaderActions);
+    if (window.CSONeuralStudio && typeof window.CSONeuralStudio.renderSection === 'function') {
+      window.CSONeuralStudio.renderSection(sectionKey, dom.workspaceRoot, dom.moduleHeaderActions, extraId);
+    } else {
+      var card = el('div', 'cso-empty-state');
+      card.appendChild(el('h2', '', title || 'Neural Studio'));
+      card.appendChild(el('p', '', 'Neural Studio module is loading or unavailable.'));
+      dom.workspaceRoot.appendChild(card);
+    }
+  }
+
+  function refreshCustomModules() {
+    return fetch('/api/admin/neural/custom-modules', { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (d && Array.isArray(d.modules)) {
+          CSOState.customModules = d.modules;
+          renderNavigationTree();
+        }
+      })
+      .catch(function () {});
+  }
+
+  function appendMediaVaultTabs(activeTab) {
+    if (!dom.moduleHeaderActions) return;
+    var tab1 = el('button', 'cso-pill-btn' + (activeTab === 'media' ? ' is-active' : ''), '📁 Media & PDFs');
+    tab1.type = 'button';
+    tab1.addEventListener('click', function () { openFileManager(); });
+    var tab2 = el('button', 'cso-pill-btn' + (activeTab === 'broadcast' ? ' is-active' : ''), '📲 QR & Broadcast Studio');
+    tab2.type = 'button';
+    tab2.addEventListener('click', function () { openBroadcastStudio(); });
+    dom.moduleHeaderActions.append(tab1, tab2);
+  }
+
   function openFileManager() {
     CSOState.activeFolderId = FM_FOLDER_ID;
     CSOState.activeModuleId = FM_MODULE_ID;
+    CSOState.activeNeuralSection = '';
     try { localStorage.setItem('cso_active_module_id', FM_MODULE_ID); } catch (_e) {}
     if (window.location.hash !== '#file-manager' && window.history && window.history.replaceState) {
       window.history.replaceState(null, '', '#file-manager');
     }
-    if (dom.breadcrumbFolder) dom.breadcrumbFolder.textContent = 'File & Media Manager';
-    if (dom.breadcrumbModule) dom.breadcrumbModule.textContent = 'Cloudflare R2 Storage';
-    if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'File & Media Manager';
+    if (dom.breadcrumbFolder) dom.breadcrumbFolder.textContent = 'Assets, SEO & System';
+    if (dom.breadcrumbModule) dom.breadcrumbModule.textContent = 'Media & PDF Vault';
+    if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Media & PDF Vault';
     if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'R2 CSO_FILES · /files/:key';
     renderNavigationTree();
     showWorkspacePanel();
     clearNode(dom.workspaceRoot);
     clearNode(dom.moduleHeaderActions);
+    appendMediaVaultTabs('media');
     if (window.CSOFileManager) {
       window.CSOFileManager.render(dom.workspaceRoot, dom.moduleHeaderActions);
     } else {
@@ -1043,12 +1027,13 @@
     if (window.location.hash !== '#broadcast-studio' && window.history && window.history.replaceState) {
       window.history.replaceState(null, '', '#broadcast-studio');
     }
-    if (dom.breadcrumbFolder) dom.breadcrumbFolder.textContent = 'Media Vault & Broadcast';
-    if (dom.breadcrumbModule) dom.breadcrumbModule.textContent = 'Broadcast & QR Studio';
-    if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Broadcast & QR Studio';
+    if (dom.breadcrumbFolder) dom.breadcrumbFolder.textContent = 'Assets, SEO & System';
+    if (dom.breadcrumbModule) dom.breadcrumbModule.textContent = 'QR & Broadcast Studio';
+    if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Media & PDF Vault — QR & Broadcast Studio';
     if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'Weekly Digest · QR Flyer';
     renderNavigationTree();
     clearNode(dom.moduleHeaderActions);
+    appendMediaVaultTabs('broadcast');
     var ws = dom.workspaceRoot || document.getElementById('workspaceRoot');
     var fss = document.getElementById('cso-full-site-sync-root');
     var bc = document.getElementById('cso-broadcast-studio-root');
@@ -1791,6 +1776,36 @@
     var drawerCloseBtn = document.getElementById('sidebarCloseBtn');
     if (drawerCloseBtn) drawerCloseBtn.addEventListener('click', closeMobileDrawer);
     if (dom.btnModalClose) dom.btnModalClose.addEventListener('click', closeModal);
+
+    var spotlightBtn = document.getElementById('btnAdminSpotlight');
+    if (spotlightBtn) {
+      spotlightBtn.addEventListener('click', function () {
+        if (window.CSOCommandSuite && typeof window.CSOCommandSuite.openPalette === 'function') {
+          window.CSOCommandSuite.openPalette();
+        } else if (dom.moduleSearchInput) {
+          dom.moduleSearchInput.focus();
+        }
+      });
+    }
+
+    var daylightBtn = document.getElementById('btnAdminThemeDaylight');
+    var daylightLbl = document.getElementById('adminThemeToggleLabel');
+    function applyAdminDaylight(isDaylight) {
+      if (isDaylight) document.documentElement.setAttribute('data-admin-theme', 'daylight');
+      else document.documentElement.removeAttribute('data-admin-theme');
+      if (daylightBtn) daylightBtn.setAttribute('aria-pressed', String(!!isDaylight));
+      if (daylightLbl) daylightLbl.textContent = isDaylight ? 'Obsidian Glass' : 'Civic Daylight';
+      try { localStorage.setItem('cso_admin_daylight', isDaylight ? '1' : '0'); } catch (_e) {}
+    }
+    try {
+      applyAdminDaylight(localStorage.getItem('cso_admin_daylight') === '1');
+    } catch (_e) { applyAdminDaylight(false); }
+    if (daylightBtn) {
+      daylightBtn.addEventListener('click', function () {
+        var cur = document.documentElement.getAttribute('data-admin-theme') === 'daylight';
+        applyAdminDaylight(!cur);
+      });
+    }
   }
 
   window.showToast = showToast;
@@ -2013,6 +2028,10 @@
     openAboutPublishingTab: function (tab) { openAboutPublishingStudio(tab); },
     openWebStudioTab: function (tab, legalView) { openWebStudio(tab, legalView); },
     openFileManager: function () { openFileManager(); },
+    openBroadcastStudio: function () { openBroadcastStudio(); },
+    openUtilitiesStudio: function () { openUtilitiesStudio(); },
+    openNeuralSection: function (k, g, t, id) { openNeuralSection(k, g, t, id); },
+    refreshCustomModules: refreshCustomModules,
     openSystemOpsTab: function (tab) { openSystemOps(tab); },
     setFilesCount: function (n) {
       if (CSOState.filesCount !== n) { CSOState.filesCount = n; renderNavigationTree(); }
@@ -2047,5 +2066,6 @@
     selectModule(target.folderId, target.moduleId);
     refreshHomepageCount();
     refreshBrandSummary();
+    refreshCustomModules();
   });
 })(window, document);

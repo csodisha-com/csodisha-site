@@ -248,12 +248,80 @@
     }
   }
 
-  function runHubRoutesHealthCheck(triggerBtn, outGrid) {
+  function buildSvgSparkline(values) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 120 32');
+    svg.setAttribute('class', 'cs-svg-spark');
+    svg.setAttribute('aria-hidden', 'true');
+    var arr = (Array.isArray(values) && values.length) ? values.map(function (v) { return Number(v || 0); }) : [2, 4, 3, 5, 4, 6, 7];
+    var max = Math.max.apply(null, arr.concat([1]));
+    var step = arr.length > 1 ? 116 / (arr.length - 1) : 116;
+    var pts = arr.map(function (v, i) {
+      var x = 2 + i * step;
+      var y = 28 - Math.round((v / max) * 24);
+      return x.toFixed(1) + ',' + y.toFixed(1);
+    }).join(' ');
+    var poly = document.createElementNS(ns, 'polyline');
+    poly.setAttribute('fill', 'none');
+    poly.setAttribute('stroke', 'currentColor');
+    poly.setAttribute('stroke-width', '2');
+    poly.setAttribute('stroke-linecap', 'round');
+    poly.setAttribute('stroke-linejoin', 'round');
+    poly.setAttribute('points', pts);
+    svg.appendChild(poly);
+    return svg;
+  }
+
+  function buildSvgParityDonut(pct, labelText) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var wrap = el('div', 'cs-donut-wrap');
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 80 80');
+    svg.setAttribute('class', 'cs-svg-donut');
+    svg.setAttribute('aria-label', labelText + ' ' + pct + '%');
+    var r = 30;
+    var circ = 2 * Math.PI * r;
+    var cleanPct = Math.max(0, Math.min(100, Number(pct || 0)));
+    var dash = (cleanPct / 100) * circ;
+
+    var bg = document.createElementNS(ns, 'circle');
+    bg.setAttribute('cx', '40'); bg.setAttribute('cy', '40'); bg.setAttribute('r', String(r));
+    bg.setAttribute('fill', 'none');
+    bg.setAttribute('stroke', 'var(--cso-border-subtle, currentColor)');
+    bg.setAttribute('stroke-opacity', '0.25');
+    bg.setAttribute('stroke-width', '8');
+
+    var fg = document.createElementNS(ns, 'circle');
+    fg.setAttribute('cx', '40'); fg.setAttribute('cy', '40'); fg.setAttribute('r', String(r));
+    fg.setAttribute('fill', 'none');
+    fg.setAttribute('stroke', 'var(--cso-brand-accent, currentColor)');
+    fg.setAttribute('stroke-width', '8');
+    fg.setAttribute('stroke-linecap', 'round');
+    fg.setAttribute('stroke-dasharray', dash.toFixed(1) + ' ' + circ.toFixed(1));
+    fg.setAttribute('transform', 'rotate(-90 40 40)');
+
+    var txt = document.createElementNS(ns, 'text');
+    txt.setAttribute('x', '40'); txt.setAttribute('y', '44');
+    txt.setAttribute('text-anchor', 'middle');
+    txt.setAttribute('class', 'cs-svg-donut-text');
+    txt.setAttribute('fill', 'currentColor');
+    txt.textContent = cleanPct + '%';
+
+    svg.append(bg, fg, txt);
+    wrap.appendChild(svg);
+    wrap.appendChild(el('span', 'cs-muted', labelText));
+    return wrap;
+  }
+
+  function runHubRoutesHealthCheck(triggerBtn, outGrid, scanBar) {
     var routes = [
       '/', '/jobs/', '/careers/', '/schemes/', '/study-library/', '/utilities/', '/community/', '/about/',
-      '/jobs/teaching/', '/jobs/odisha-govt/', '/jobs/central-govt/', '/jobs/district-walkin/', '/jobs/private/', '/jobs/apprenticeships/'
+      '/jobs/teaching/', '/jobs/odisha-govt/', '/jobs/central-govt/', '/jobs/district-walkin/', '/jobs/private/', '/jobs/apprenticeships/',
+      '/sitemap.xml'
     ];
-    if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = 'Checking 14 routes…'; }
+    if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = 'Scanning 15 routes…'; }
+    if (scanBar) scanBar.hidden = false;
     clear(outGrid);
     Promise.all(routes.map(function (r) {
       var t0 = Date.now();
@@ -267,16 +335,28 @@
         chip.appendChild(el('span', 'cs-pill ' + (res.ok ? 'cs-pill--ok' : 'cs-pill--bad'), (res.status || 'ERR') + ' · ' + res.ms + 'ms'));
         outGrid.appendChild(chip);
       });
-      if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = '🩺 Check 8 Hubs + 6 Job Routes'; }
+      if (scanBar) scanBar.hidden = true;
+      if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = '🩺 Run 15-Route Health Check'; }
     });
   }
 
-  function renderLiveMonitor(d) {
+  function renderLiveMonitor(d, va) {
     if (!ov.refs.liveMonitor) return;
     var box = clear(ov.refs.liveMonitor);
 
-    // Card 1: 6-Category Jobs Breakdown (Active, Closing Soon <= 72h, Expired, Draft)
+    // Card 1: 6-Category Jobs Breakdown + Closing-Soon / Overdue Alerts
     var jobCard = section('Jobs Live Monitor (6 Categories)', 'Active · Closing <= 72h · Expired · Draft');
+    var totalClosing = 0;
+    var totalExpired = 0;
+    (d.job_categories || []).forEach(function (c) {
+      totalClosing += Number(c.closing_soon || 0);
+      totalExpired += Number(c.expired || 0);
+    });
+    var alertStrip = el('div', 'cs-filters');
+    alertStrip.appendChild(el('span', 'cs-pill ' + (totalClosing ? 'cs-pill--warn' : 'cs-pill--ok'), '⏰ Closing <= 72h: ' + num(totalClosing)));
+    alertStrip.appendChild(el('span', 'cs-pill ' + (totalExpired ? 'cs-pill--bad' : 'cs-pill--ok'), '⚠ Overdue / Expired: ' + num(totalExpired)));
+    jobCard.appendChild(alertStrip);
+
     var jTbl = el('table', 'cs-cat-table');
     var jHead = el('thead');
     var jHr = el('tr');
@@ -298,8 +378,17 @@
     jobCard.appendChild(jTbl);
     box.appendChild(jobCard);
 
-    // Card 2: Careers, Schemes, 4 Study Subpages & Community Moderation Queue
-    var hubCard = section('Careers, Schemes & 4 Study Subpages', 'Published vs Draft + Pending Community Queue');
+    // Card 2: Careers, Schemes, 4 Study Subpages & Community/Inbox Badges + Parity Ring
+    var hubCard = section('Hubs, 4 Study Subpages & Moderation', 'Published vs Draft · Bilingual Parity');
+    var parityPct = (d.bilingual_parity && d.bilingual_parity.pct !== undefined)
+      ? d.bilingual_parity.pct
+      : (d.totals && d.totals.published ? Math.min(100, Math.round((d.totals.published / Math.max(1, d.totals.published + d.totals.draft)) * 100)) : 100);
+    var trendActs = (va && Array.isArray(va.trend_14d)) ? va.trend_14d.map(function (x) { return x.admin_actions; }) : [];
+    var telemetryRow = el('div', 'cs-filters');
+    telemetryRow.appendChild(buildSvgParityDonut(parityPct, 'Bilingual Parity'));
+    telemetryRow.appendChild(buildSvgSparkline(trendActs));
+    hubCard.appendChild(telemetryRow);
+
     var hTbl = el('table', 'cs-cat-table');
     var hHead = el('thead');
     var hHr = el('tr');
@@ -325,7 +414,9 @@
 
     var modRow = el('div', 'cs-filters');
     var pendingCount = d.community_moderation ? Number(d.community_moderation.pending || 0) : 0;
-    modRow.appendChild(el('span', 'cs-pill ' + (pendingCount ? 'cs-pill--warn' : 'cs-pill--ok'), 'Community Pending Moderation: ' + num(pendingCount)));
+    var inboxCount = d.inbox_pending !== undefined ? Number(d.inbox_pending || 0) : 0;
+    modRow.appendChild(el('span', 'cs-pill ' + (pendingCount ? 'cs-pill--warn' : 'cs-pill--ok'), 'Community Pending: ' + num(pendingCount)));
+    modRow.appendChild(el('span', 'cs-pill ' + (inboxCount ? 'cs-pill--warn' : 'cs-pill--ok'), 'Reports Inbox: ' + num(inboxCount)));
     modRow.appendChild(btn('Approve / Reject Queue →', 'cs-btn cs-btn--xs is-primary', function () {
       if (studio().openCommunityPublishingTab) studio().openCommunityPublishingTab('pending');
       else goFolder('folder-community');
@@ -333,14 +424,17 @@
     hubCard.appendChild(modRow);
     box.appendChild(hubCard);
 
-    // Card 3: Ops-Sentinel SW Version, 1-Click Purge Edge Cache & Live Route Health
-    var opsCard = section('Ops-Sentinel & Edge Telemetry', 'SW: ' + (d.sw_cache_version || 'cso-candidate-cache-v470'));
+    // Card 3: Ops-Sentinel SW Version, 1-Click Purge Edge Cache & Animated 15-Route Health Check
+    var opsCard = section('Ops-Sentinel & 15-Route Health', 'SW: ' + (d.sw_cache_version || 'cso-candidate-cache-v471'));
     var opsBar = el('div', 'cs-filters');
+    var scanBar = el('div', 'cs-scan-bar');
+    scanBar.hidden = true;
     var routeGrid = el('div', 'cs-route-grid');
-    var chkBtn = btn('🩺 Check 8 Hubs + 6 Job Routes', 'cs-btn is-primary', function () { runHubRoutesHealthCheck(chkBtn, routeGrid); });
+    var chkBtn = btn('🩺 Run 15-Route Health Check', 'cs-btn is-primary', function () { runHubRoutesHealthCheck(chkBtn, routeGrid, scanBar); });
     opsBar.appendChild(chkBtn);
     opsBar.appendChild(btn('⚡ Purge Edge Cache', 'cs-btn is-danger', purgeAll));
     opsCard.appendChild(opsBar);
+    opsCard.appendChild(scanBar);
     opsCard.appendChild(routeGrid);
     box.appendChild(opsCard);
   }
@@ -348,7 +442,7 @@
   function loadOverview() {
     return Promise.all([api('overview-stats'), api('visual-analytics').catch(function () { return null; })]).then(function (pair) {
       var d = pair[0]; var va = pair[1];
-      renderKpis(d, va); renderLiveMonitor(d); renderPipeline(d); renderHealth(d); renderVisualCharts(d, va);
+      renderKpis(d, va); renderLiveMonitor(d, va); renderPipeline(d); renderHealth(d); renderVisualCharts(d, va);
       if (ov.refs.stamp) ov.refs.stamp.textContent = 'Updated ' + when(d.generated_at);
     }).catch(function (e) { toast('Overview failed: ' + e.message, 'crimson'); });
   }

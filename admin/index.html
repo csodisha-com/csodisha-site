@@ -10,29 +10,29 @@
   <link rel="icon" href="/assets/img/favicon-32x32.png?v=20261126v330" type="image/png" sizes="32x32"><link rel="icon" href="/assets/img/favicon-16x16.png?v=20261126v330" type="image/png" sizes="16x16">
   <link rel="icon" href="/favicon.ico?v=20261126v330" sizes="any">
   <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png?v=20261126v330">
-  <link rel="stylesheet" href="/assets/css/cso-themes.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/suite.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/cms/cms-embed.css?v=20261129v470">
-  <link rel="stylesheet" href="/assets/css/guides-portal.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/studio.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/homepage-studio.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/visual-analytics.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/command-suite.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/candidate-hub-studio.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/jobs-publishing-studio.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/careers-publishing-studio.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/schemes-publishing-studio.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/study-publishing-studio.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/community-publishing-studio.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/about-publishing-studio.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/web-studio.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/file-manager.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/system-ops.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/file-picker-modal.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/publish-tools.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/cms/security.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/full-site-sync-studio.css?v=20261129v470">
-  <link rel="stylesheet" href="/admin/admin-shell-v463.css?v=20261129v470">
+  <link rel="stylesheet" href="/assets/css/cso-themes.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/suite.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/cms/cms-embed.css?v=20261129v471">
+  <link rel="stylesheet" href="/assets/css/guides-portal.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/studio.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/homepage-studio.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/visual-analytics.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/command-suite.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/candidate-hub-studio.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/jobs-publishing-studio.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/careers-publishing-studio.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/schemes-publishing-studio.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/study-publishing-studio.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/community-publishing-studio.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/about-publishing-studio.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/web-studio.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/file-manager.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/system-ops.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/file-picker-modal.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/publish-tools.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/cms/security.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/full-site-sync-studio.css?v=20261129v471">
+  <link rel="stylesheet" href="/admin/admin-shell-v463.css?v=20261129v471">
 </head>
 <body class="cso-studio-body">
 <a class="cso-skip-link" href="#main-content">Skip to main content</a>
@@ -51,7 +51,7 @@
             <span class="cso-brand-name">Common Sense Odisha</span>
             <span class="cso-brand-badge">Studio</span>
           </div>
-          <p class="cso-brand-sub" id="brandSubSummary">8-Hub Mirror · Live D1 Studio</p>
+          <p class="cso-brand-sub" id="brandSubSummary">Neural Studio · Obsidian Glass</p>
         </div>
       </div>
 
@@ -61,6 +61,10 @@
     </div>
 
     <div class="cso-topbar-center">
+      <button id="btnAdminSpotlight" type="button" class="cs-topbar-search" title="Admin Spotlight Quick-Search (Ctrl+K)" aria-label="Open Admin Spotlight Quick-Search (Ctrl+K)">
+        <span>🔍 Quick-Search Studio…</span>
+        <kbd class="cs-kbd">Ctrl K</kbd>
+      </button>
       <button id="csoTopbarHealthPill" type="button" class="cso-telemetry-pill cso-health-status-pill" title="View Ops Sentinel System Health &amp; Audit" aria-label="System Health Status">
         <span class="cso-live-dot" aria-hidden="true"></span>
         <span id="csoTopbarHealthText">D1 &amp; R2 Live</span>
@@ -133,6 +137,11 @@
         </button>
       </div>
 
+      <button id="btnAdminThemeDaylight" type="button" class="cso-topbar-theme-btn" aria-pressed="false" title="Toggle Obsidian Glass (Dark) / Civic Daylight (Light)">
+        <span aria-hidden="true">☀</span>
+        <span id="adminThemeToggleLabel">Civic Daylight</span>
+      </button>
+
       <div id="themeMenuWrap" class="cso-theme-menu-wrap">
         <button type="button" id="themeMenuBtn" class="cso-theme-icon-btn" aria-haspopup="menu" aria-expanded="false" aria-label="Switch Theme" title="Switch Theme (Alt+T)">◐ ▾</button>
         <div id="themeMenuPopover" class="cso-theme-popover" role="menu" hidden>
@@ -203,18 +212,10 @@
         </div>
       </div>
 
-      <div id="csoUnifiedContentFoldersNav" aria-label="Consolidated 3-Group Admin Navigation Rail"></div>
-
-      <details id="csoAdvancedStudiosGroup" class="cso-sidebar-advanced" open>
-        <summary class="cso-sidebar-advanced-summary">
-          <span>8-Hub Mirror &amp; Broadcast</span>
-          <span class="cso-rail-badge cso-tabular">10</span>
-        </summary>
-        <nav id="accordionNav" class="cso-nav-tree" aria-label="8-Hub Mirror Studio Tree"></nav>
-      </details>
+      <nav id="accordionNav" class="cso-nav-tree" aria-label="Neural Studio Navigation"></nav>
 
       <div class="cso-sidebar-footer cso-tabular">
-        <span>Hubs: <strong class="cso-text-accent">8 + 2 Ops</strong></span>
+        <span>Core: <strong class="cso-text-accent">13 Items</strong></span>
         <span class="cso-text-muted">Live D1 / R2</span>
       </div>
     </aside>
@@ -749,37 +750,38 @@
   </div>
 
   <!-- SCRIPTS (Strict CSP: self-hosted only, on-demand suite lazy loading) -->
-  <script src="/admin/suite-boot.js?v=20261129v470" defer></script>
-  <script src="/admin/charts.js?v=20261129v470" defer></script>
-  <script src="/admin/fast-publish.js?v=20261129v470" defer></script>
-  <script src="/admin/cms/cms.js?v=20261129v470" defer></script>
-  <script src="/admin/lazy-suite-loader.js?v=20261129v470" defer></script>
-  <script src="/admin/modules-restored.js?v=20261129v470" defer></script>
-  <script src="/admin/suite-live.js?v=20261129v470" defer></script>
-  <script src="/assets/js/homepage-blocks.js?v=20261129v470" defer></script>
-  <script src="/admin/visual-analytics.js?v=20261129v470" defer></script>
-  <script src="/admin/homepage-studio.js?v=20261129v470" defer></script>
-  <script src="/admin/candidate-hub-studio.js?v=20261129v470" defer></script>
-  <script src="/admin/file-picker-modal.js?v=20261129v470" defer></script>
-  <script src="/admin/publish-tools.js?v=20261129v470" defer></script>
-  <script src="/admin/jobs-publishing-studio.js?v=20261129v470" defer></script>
-  <script src="/admin/careers-publishing-studio.js?v=20261129v470" defer></script>
-  <script src="/admin/schemes-publishing-studio.js?v=20261129v470" defer></script>
-  <script src="/admin/study-publishing-studio.js?v=20261129v470" defer></script>
-  <script src="/admin/guides-publishing-studio.js?v=20261129v470" defer></script>
-  <script src="/admin/community-publishing-studio.js?v=20261129v470" defer></script>
-  <script src="/admin/about-publishing-studio.js?v=20261129v470" defer></script>
-  <script src="/admin/web-studio.js?v=20261129v470" defer></script>
-  <script src="/admin/file-manager.js?v=20261129v470" defer></script>
-  <script src="/admin/qr-svg.js?v=20261129v470" defer></script>
-  <script src="/admin/billing-ads.js?v=20261129v470" defer></script>
-  <script src="/admin/system-ops.js?v=20261129v470" defer></script>
-  <script src="/admin/command-suite.js?v=20261129v470" defer></script>
-  <script src="/admin/quick-create-studio.js?v=20261129v470" defer></script>
-  <script src="/admin/studio-translator.js?v=20261129v470" defer></script>
-  <script src="/admin/full-site-sync-studio.js?v=20261129v470" defer></script>
-  <script src="/admin/admin.js?v=20261129v470" defer></script>
-  <script src="/admin/weekly-digest-composer.js?v=20261129v470" defer></script>
-  <script src="/admin/qr-flyer-generator.js?v=20261129v470" defer></script>
+  <script src="/admin/suite-boot.js?v=20261129v471" defer></script>
+  <script src="/admin/charts.js?v=20261129v471" defer></script>
+  <script src="/admin/fast-publish.js?v=20261129v471" defer></script>
+  <script src="/admin/cms/cms.js?v=20261129v471" defer></script>
+  <script src="/admin/lazy-suite-loader.js?v=20261129v471" defer></script>
+  <script src="/admin/modules-restored.js?v=20261129v471" defer></script>
+  <script src="/admin/suite-live.js?v=20261129v471" defer></script>
+  <script src="/assets/js/homepage-blocks.js?v=20261129v471" defer></script>
+  <script src="/admin/visual-analytics.js?v=20261129v471" defer></script>
+  <script src="/admin/homepage-studio.js?v=20261129v471" defer></script>
+  <script src="/admin/candidate-hub-studio.js?v=20261129v471" defer></script>
+  <script src="/admin/file-picker-modal.js?v=20261129v471" defer></script>
+  <script src="/admin/publish-tools.js?v=20261129v471" defer></script>
+  <script src="/admin/jobs-publishing-studio.js?v=20261129v471" defer></script>
+  <script src="/admin/careers-publishing-studio.js?v=20261129v471" defer></script>
+  <script src="/admin/schemes-publishing-studio.js?v=20261129v471" defer></script>
+  <script src="/admin/study-publishing-studio.js?v=20261129v471" defer></script>
+  <script src="/admin/guides-publishing-studio.js?v=20261129v471" defer></script>
+  <script src="/admin/community-publishing-studio.js?v=20261129v471" defer></script>
+  <script src="/admin/about-publishing-studio.js?v=20261129v471" defer></script>
+  <script src="/admin/web-studio.js?v=20261129v471" defer></script>
+  <script src="/admin/file-manager.js?v=20261129v471" defer></script>
+  <script src="/admin/qr-svg.js?v=20261129v471" defer></script>
+  <script src="/admin/billing-ads.js?v=20261129v471" defer></script>
+  <script src="/admin/system-ops.js?v=20261129v471" defer></script>
+  <script src="/admin/command-suite.js?v=20261129v471" defer></script>
+  <script src="/admin/quick-create-studio.js?v=20261129v471" defer></script>
+  <script src="/admin/studio-translator.js?v=20261129v471" defer></script>
+  <script src="/admin/full-site-sync-studio.js?v=20261129v471" defer></script>
+  <script src="/admin/neural-studio-v471.js?v=20261129v471" defer></script>
+  <script src="/admin/admin.js?v=20261129v471" defer></script>
+  <script src="/admin/weekly-digest-composer.js?v=20261129v471" defer></script>
+  <script src="/admin/qr-flyer-generator.js?v=20261129v471" defer></script>
 </body>
 </html>

@@ -56,7 +56,7 @@ export function toIsoLastMod(raw, fallbackIso = '') {
   return fallbackIso || new Date().toISOString();
 }
 
-export function buildSitemapXmlString({ origin = SITE_ORIGIN, jobRows = [], guideRows = [], nowIso = new Date().toISOString() }) {
+export function buildSitemapXmlString({ origin = SITE_ORIGIN, jobRows = [], guideRows = [], customModuleRows = [], nowIso = new Date().toISOString() }) {
   const cleanOrigin = String(origin || SITE_ORIGIN).replace(/\/+$/, '');
   const seen = new Set();
   const entries = [];
@@ -97,6 +97,14 @@ export function buildSitemapXmlString({ origin = SITE_ORIGIN, jobRows = [], guid
     pushUrl(`${cleanOrigin}/guides/${encodeURIComponent(slug)}`, lm, 'weekly', '0.80');
   }
 
+  for (const m of (Array.isArray(customModuleRows) ? customModuleRows : [])) {
+    if (!m || !m.slug) continue;
+    const slug = String(m.slug).trim();
+    if (!slug) continue;
+    const lm = m.updated_at || m.created_at || nowIso;
+    pushUrl(`${cleanOrigin}/${encodeURIComponent(slug)}/`, lm, 'weekly', '0.75');
+  }
+
   return (
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
     `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
@@ -110,18 +118,23 @@ export async function collectLiveSitemapData(env, origin = SITE_ORIGIN) {
   const nowIso = new Date().toISOString();
   let jobRows = [];
   let guideRows = [];
+  let customModuleRows = [];
 
   if (env && env.DB) {
-    const [jobsRes, guidesRes] = await Promise.all([
+    const [jobsRes, guidesRes, modRes] = await Promise.all([
       env.DB.prepare(
         `SELECT slug, updated_at, published_at FROM job_articles WHERE is_published = 1 ORDER BY updated_at DESC LIMIT 2000`
       ).all().catch(() => ({ results: [] })),
       env.DB.prepare(
         `SELECT slug, updated_at, created_at FROM informative_guides WHERE status = 'published' ORDER BY updated_at DESC LIMIT 2000`
+      ).all().catch(() => ({ results: [] })),
+      env.DB.prepare(
+        `SELECT slug, updated_at, created_at FROM custom_modules WHERE status = 'published' AND mount_mode = 'standalone' AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 500`
       ).all().catch(() => ({ results: [] }))
     ]);
     jobRows = (jobsRes && jobsRes.results) || [];
     guideRows = (guidesRes && guidesRes.results) || [];
+    customModuleRows = (modRes && modRes.results) || [];
   }
 
   const seen = new Set();
@@ -159,6 +172,12 @@ export async function collectLiveSitemapData(env, origin = SITE_ORIGIN) {
     if (!slug) continue;
     track(`${cleanOrigin}/guides/${encodeURIComponent(slug)}`, g.updated_at || g.published_at || g.created_at, 'guide');
   }
+  for (const m of customModuleRows) {
+    if (!m || !m.slug) continue;
+    const slug = String(m.slug).trim();
+    if (!slug) continue;
+    track(`${cleanOrigin}/${encodeURIComponent(slug)}/`, m.updated_at || m.created_at, 'hub');
+  }
 
   return {
     origin: cleanOrigin,
@@ -170,7 +189,8 @@ export async function collectLiveSitemapData(env, origin = SITE_ORIGIN) {
     latest_lastmod: latestLastmod || nowIso,
     urls,
     jobRows,
-    guideRows
+    guideRows,
+    customModuleRows
   };
 }
 
@@ -180,6 +200,7 @@ export async function handleDynamicSitemapXml(request, env) {
     origin: data.origin,
     jobRows: data.jobRows,
     guideRows: data.guideRows,
+    customModuleRows: data.customModuleRows,
     nowIso: data.nowIso
   });
 
