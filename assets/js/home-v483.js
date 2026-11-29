@@ -440,8 +440,16 @@
       : ((state.feed && Array.isArray(state.feed.community_posts)) ? state.feed.community_posts : []);
     if (!posts.length) return;
 
+    var seenQa = {};
+    var uniquePosts = posts.filter(function (p) {
+      var k = String(p.slug || p.id || p.title || '').trim().toLowerCase();
+      if (!k || seenQa[k]) return false;
+      seenQa[k] = true;
+      return true;
+    });
+    if (!uniquePosts.length) return;
     var frag = document.createDocumentFragment();
-    posts.slice(0, 3).forEach(function (p) {
+    uniquePosts.slice(0, 3).forEach(function (p) {
       var pt = String(p.post_type || 'doubt').toLowerCase();
       var href = pt === 'review' ? '/community/exam-reviews' : (pt === 'story' ? '/community/success-stories' : '/community/ask-doubt');
       var row = el('a', 'h483-qa-row');
@@ -476,6 +484,21 @@
     });
     host.replaceChildren(frag);
   }
+
+  /* v491: Flagship Schemes — keep exactly 4 unique tiles (dedupe by href, replaceChildren) */
+  (function dedupeSchemeTiles() {
+    var grid = document.querySelector('.h483-scheme-grid');
+    if (!grid) return;
+    var seen = {};
+    var keep = [];
+    Array.prototype.forEach.call(grid.children, function (tile) {
+      var k = tile.getAttribute('href') || tile.textContent;
+      if (seen[k]) return;
+      seen[k] = true;
+      keep.push(tile);
+    });
+    if (keep.length !== grid.children.length) grid.replaceChildren.apply(grid, keep.slice(0, 4));
+  })();
 
   /* 7. Wire Interactive Controls */
   function wireControls() {
