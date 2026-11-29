@@ -71,8 +71,13 @@
     }
 
     var hashMatch = resolveKey(win.location && win.location.hash);
+    var isSchemeDetail = container.id === 'cso-schemes-workspace-tabs' && (
+      (doc.body && doc.body.getAttribute('data-cso-scheme-detail') === '1') ||
+      (win.location && /[?&](?:slug|preview_token)=/i.test(String(win.location.search || ''))) ||
+      (win.location && /^\/schemes\/(?!index\.html$)[^/?#]+/i.test(String(win.location.pathname || '')))
+    );
     var state = {
-      activeKey: hashMatch || loadSaved(),
+      activeKey: isSchemeDetail ? (resolveKey('directory') || loadSaved()) : (hashMatch || loadSaved()),
       expandAll: false,
       lang: getLang()
     };

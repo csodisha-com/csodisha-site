@@ -661,7 +661,7 @@
 
     var h3 = el('h3', 'sp-scheme-title');
     var a = el('a', '', pick(sc, 'title') || sc.title_en);
-    a.href = '/schemes/?slug=' + encodeURIComponent(sc.slug);
+    a.href = '/schemes/' + encodeURIComponent(sc.slug);
     h3.appendChild(a); body.appendChild(h3);
 
     var facts = el('div', 'sp-scheme-facts');
@@ -692,8 +692,8 @@
 
     var acts = el('div', 'sp-scheme-foot');
     var leftActs = el('div', 'sp-pills-row');
-    var viewA = el('a', 'sp-btn sp-btn--xs sp-btn--primary', state.lang === 'or' ? 'ସମ୍ପୂର୍ଣ୍ଣ ବିବରଣୀ ଦେଖନ୍ତୁ →' : 'View Full Guide →');
-    viewA.href = '/schemes/?slug=' + encodeURIComponent(sc.slug);
+    var viewA = el('a', 'sp-btn sp-btn--xs sp-btn--primary', state.lang === 'or' ? 'ସମ୍ପୂର୍ଣ୍ଣ ବିବରଣୀ ଦେଖନ୍ତୁ →' : 'View Details →');
+    viewA.href = '/schemes/' + encodeURIComponent(sc.slug);
     leftActs.appendChild(viewA);
 
     if (sc.official_apply_url && safeHref(sc.official_apply_url) && !sc.is_expired) {

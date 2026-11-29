@@ -49,7 +49,7 @@ console.log('Running v462 All-4-Tracks Verification Suite...');
 // ---------------------------------------------------------------------------
 test('Track 1: /schemes/, /exams/, /results/, /study-library/ have cso-adm-stealth, hero stat pills, workspace tabs & Ask CSOdisha', () => {
   const hubs = [
-    { file: 'schemes/index.html', wsId: 'cso-schemes-workspace-tabs', tabs: 2 },
+    { file: 'schemes/index.html', wsId: 'cso-schemes-workspace-tabs', tabs: 3 },
     { file: 'exams/index.html', wsId: 'cso-exams-workspace-tabs', tabs: 5 },
     { file: 'results/index.html', wsId: 'cso-results-workspace-tabs', tabs: 2 },
     { file: 'study-library/index.html', wsId: 'cso-study-workspace-tabs', tabs: 4 }
@@ -60,7 +60,7 @@ test('Track 1: /schemes/, /exams/, /results/, /study-library/ have cso-adm-steal
     assert.match(html, /cso-hub-hero-pills/, `${h.file} missing cso-hub-hero-pills`);
     assert.match(html, /cso-hub-stat-pill/, `${h.file} missing cso-hub-stat-pill`);
     assert.match(html, new RegExp(`id="${h.wsId}"`), `${h.file} missing ${h.wsId}`);
-    assert.match(html, /hub-workspace-tabs\.js\?v=20261129v464/, `${h.file} missing hub-workspace-tabs.js`);
+    assert.match(html, /hub-workspace-tabs\.js\?v=20261129v465/, `${h.file} missing hub-workspace-tabs.js`);
     assert.match(html, /semantic-search\.js/, `${h.file} missing Ask CSOdisha semantic-search.js`);
     const tabMatches = html.match(/data-hwt-tab="/g) || [];
     assert.equal(tabMatches.length, h.tabs, `${h.file} expected ${h.tabs} workspace tabs, got ${tabMatches.length}`);
@@ -297,13 +297,13 @@ test('Track 4: _worker.js serves /.well-known/security.txt & edge-caches public 
 // ---------------------------------------------------------------------------
 // SW / Ops-Sentinel Cache Bump Parity (v462)
 // ---------------------------------------------------------------------------
-test('Cache v462 parity: sw.js & functions/_lib/ops-sentinel.js synced to cso-candidate-cache-v464 + Ask CSOdisha preserved', () => {
+test('Cache v462 parity: sw.js & functions/_lib/ops-sentinel.js synced to cso-candidate-cache-v465 + Ask CSOdisha preserved', () => {
   const sw = read('sw.js');
-  assert.match(sw, /const CACHE_NAME = 'cso-candidate-cache-v464';/);
-  assert.match(sw, /\/assets\/js\/hub-workspace-tabs\.js\?v=20261129v464/);
+  assert.match(sw, /const CACHE_NAME = 'cso-candidate-cache-v465';/);
+  assert.match(sw, /\/assets\/js\/hub-workspace-tabs\.js\?v=20261129v465/);
 
   const ops = read('functions/_lib/ops-sentinel.js');
-  assert.match(ops, /cso-candidate-cache-v464/);
+  assert.match(ops, /cso-candidate-cache-v465/);
 
   for (const p of ['index.html', 'jobs/index.html']) {
     const html = read(p);

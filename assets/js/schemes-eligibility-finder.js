@@ -307,11 +307,130 @@
     return 'social-security';
   }
 
+  function canonicalSchemeKey(slug, title) {
+    var hay = (String(slug || '') + ' ' + String(title || '')).toLowerCase();
+    if (/subhadra/.test(hay)) return 'canon:subhadra';
+    if (/cm-kisan|cm_kisan|samrudha-krushak/.test(hay)) return 'canon:cm-kisan';
+    if (/gopabandhu-jan|gopabandhu-jana-arogya|gjay/.test(hay)) return 'canon:gjay';
+    if (/madhu-babu-pension|mbpy/.test(hay)) return 'canon:mbpy';
+    if (/post-matric|post_matric/.test(hay)) return 'canon:post-matric';
+    if (/surya-ghar/.test(hay)) return 'canon:surya-ghar';
+    if (/antyodaya-gruha/.test(hay)) return 'canon:antyodaya-gruha';
+    var normSlug = String(slug || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (normSlug) return 'slug:' + normSlug;
+    return 'title:' + String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  }
+
+  function mapD1SchemeRecord(it) {
+    if (!it || typeof it !== 'object') return null;
+    var rawSlug = String(it.slug || it.id || '').replace(/^scheme:/i, '').trim();
+    var titleEn = String(it.title_en || it.name_en || it.title || '').trim();
+    if (!rawSlug || !titleEn || /^odisha scheme$/i.test(titleEn)) return null;
+    var titleOr = String(it.title_or || it.name_or || titleEn).trim();
+    var summaryEn = String(it.summary_en || it.description_en || it.summary || '').trim();
+    var summaryOr = String(it.summary_or || it.summary_en || summaryEn).trim();
+    var benefitEn = String(it.benefit_amount_summary || it.benefit_summary || it.benefit_en || '').trim() || 'Verified Govt Benefit';
+    var benefitOr = String(it.benefit_or || benefitEn).trim();
+    var deptEn = String(it.department_en || it.department || '').trim();
+    var deptOr = String(it.department_or || deptEn).trim();
+    var eligSummary = String(it.target_beneficiaries || it.eligibility_summary || '').trim();
+    var eligList = Array.isArray(it.eligibility_en) && it.eligibility_en.length
+      ? it.eligibility_en
+      : (eligSummary ? [eligSummary] : []);
+
+    var docs = [];
+    if (Array.isArray(it.required_documents) && it.required_documents.length) {
+      docs = it.required_documents.map(function (d) {
+        return typeof d === 'string' ? d : String((d && (d.document || d.name || d.title)) || '').trim();
+      }).filter(Boolean);
+    } else if (Array.isArray(it.required_docs) && it.required_docs.length) {
+      docs = it.required_docs.map(function (d) { return String(d || '').trim(); }).filter(Boolean);
+    } else if (Array.isArray(it.documents) && it.documents.length) {
+      docs = it.documents.slice();
+    }
+
+    var officialUrl = String(it.official_apply_url || it.official_portal_url || it.official_url || '').trim();
+    if (!/^https?:\/\//i.test(officialUrl)) officialUrl = '';
+    var detailUrl = '/schemes/' + encodeURIComponent(rawSlug);
+
+    var hay = [titleEn, summaryEn, deptEn, eligSummary].join(' ').toLowerCase();
+    var profs = [];
+    if (/women|female|girl|mahila|subhadra|sudakshya/.test(hay)) profs.push('women');
+    if (/student|scholarship|matric|medhabruti|sikhya|stipend|ug|pg|class/.test(hay)) profs.push('student');
+    if (/farmer|kisan|kalia|agri|krushak/.test(hay)) profs.push('farmer');
+    if (/senior|widow|pwbd|pension|disability/.test(hay)) profs.push('senior_pwbd');
+    if (/solar|housing|gruha|health|family|all/.test(hay) || !profs.length) {
+      profs = ['women', 'student', 'farmer', 'senior_pwbd', 'residential_consumer'];
+    }
+
+    var maxIncomeLakh = null;
+    if (it.max_annual_income !== null && it.max_annual_income !== undefined && Number(it.max_annual_income) > 0) {
+      maxIncomeLakh = Number(it.max_annual_income) / 100000;
+    }
+
+    return {
+      id: String(it.id || ('d1-' + rawSlug)),
+      slug: rawSlug,
+      detail_url: detailUrl,
+      name_en: titleEn,
+      name_or: titleOr,
+      category: inferCategoryFromText(titleEn + ' ' + summaryEn + ' ' + deptEn),
+      department_en: deptEn,
+      department_or: deptOr,
+      benefit_en: benefitEn,
+      benefit_or: benefitOr,
+      summary_en: summaryEn,
+      summary_or: summaryOr,
+      profiles: profs,
+      social_categories: ['general', 'sebc', 'sc', 'st', 'ews_nfsa'],
+      income_max_lakh: maxIncomeLakh,
+      eligibility_en: eligList,
+      documents: docs,
+      official_url: officialUrl || detailUrl
+    };
+  }
+
+  function mergeSchemesCatalog(baseCatalog, d1Rows) {
+    var base = Array.isArray(baseCatalog) ? baseCatalog.map(function (x) {
+      return Object.assign({}, x, { detail_url: x.detail_url || ('/schemes/' + encodeURIComponent(x.slug)) });
+    }) : [];
+    var rows = Array.isArray(d1Rows) ? d1Rows : [];
+    var byKey = {};
+    base.forEach(function (c, idx) {
+      byKey[canonicalSchemeKey(c.slug, c.name_en)] = idx;
+      byKey['slug:' + String(c.slug || '').toLowerCase()] = idx;
+    });
+
+    for (var i = 0; i < rows.length; i += 1) {
+      var mapped = mapD1SchemeRecord(rows[i]);
+      if (!mapped) continue;
+      var cKey = canonicalSchemeKey(mapped.slug, mapped.name_en);
+      var sKey = 'slug:' + mapped.slug.toLowerCase();
+      var existingIdx = (cKey in byKey) ? byKey[cKey] : ((sKey in byKey) ? byKey[sKey] : -1);
+      if (existingIdx !== -1) {
+        // Enrich flagship entry with real D1 detail slug, department, and portal URL without duplicating
+        var cur = base[existingIdx];
+        base[existingIdx] = Object.assign({}, cur, {
+          slug: mapped.slug,
+          detail_url: mapped.detail_url,
+          department_en: mapped.department_en || cur.department_en || '',
+          department_or: mapped.department_or || cur.department_or || '',
+          official_url: /^https?:\/\//i.test(mapped.official_url) ? mapped.official_url : cur.official_url
+        });
+      } else {
+        byKey[cKey] = base.length;
+        byKey[sKey] = base.length;
+        base.push(mapped);
+      }
+    }
+    return base;
+  }
+
   function mount(container) {
     if (!doc || !container) return null;
     var state = Object.assign({
       lang: detectLang(),
-      catalog: FLAGSHIP_SCHEMES.slice()
+      catalog: mergeSchemesCatalog(FLAGSHIP_SCHEMES, [])
     }, loadPrefs());
 
     function persistAndRender() {
@@ -325,43 +444,15 @@
       render();
     }
 
-    // Merge live published scheme articles from /api/public/search-index
+    // Hydrate live published scheme articles from /api/public/schemes/bootstrap (fallback: /api/public/schemes/list)
     if (typeof fetch === 'function') {
-      fetch('/api/public/search-index', { credentials: 'same-origin' })
-        .then(function (r) { return r.ok ? r.json() : null; })
+      fetch('/api/public/schemes/bootstrap', { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : fetch('/api/public/schemes/list', { credentials: 'same-origin' }).then(function (r2) { return r2.ok ? r2.json() : null; }); })
         .then(function (payload) {
-          var items = payload && Array.isArray(payload.items) ? payload.items : [];
-          var existingSlugs = {};
-          state.catalog.forEach(function (c) { existingSlugs[String(c.slug || c.id).toLowerCase()] = true; });
-          var added = 0;
-          for (var i = 0; i < items.length; i += 1) {
-            var it = items[i];
-            if (!it) continue;
-            var isScheme = String(it.category || '').toLowerCase() === 'schemes' || String(it.type || '').toLowerCase() === 'scheme';
-            if (!isScheme) continue;
-            var sl = String(it.slug || it.id || '').toLowerCase();
-            if (!sl || existingSlugs[sl]) continue;
-            existingSlugs[sl] = true;
-            state.catalog.push({
-              id: 'd1-' + sl,
-              slug: sl,
-              name_en: String(it.title || 'Odisha Scheme').trim(),
-              name_or: String(it.title_or || it.title || 'ଓଡ଼ିଶା ଯୋଜନା').trim(),
-              category: inferCategoryFromText(it.title + ' ' + (it.summary || '')),
-              benefit_en: 'Live D1 Scheme Notice',
-              benefit_or: 'ଲାଇଭ୍ D1 ଯୋଜନା ସୂଚନା',
-              summary_en: String(it.summary || 'Published official scheme guide on Common Sense Odisha.').trim(),
-              summary_or: String(it.summary_or || it.summary || 'କମନ୍ ସେନ୍ସ ଓଡ଼ିଶାରେ ପ୍ରକାଶିତ ଯୋଜନା ଗାଇଡ୍।').trim(),
-              profiles: ['women', 'student', 'farmer', 'senior_pwbd', 'residential_consumer'],
-              social_categories: ['general', 'sebc', 'sc', 'st', 'ews_nfsa'],
-              income_max_lakh: null,
-              eligibility_en: ['Published in Admin Studio — open the full guide for exact eligibility & apply steps.'],
-              documents: ['Aadhaar Card', 'Residence Proof', 'Bank Passbook'],
-              official_url: String(it.url || ('/schemes/?slug=' + encodeURIComponent(sl)))
-            });
-            added += 1;
-          }
-          if (added > 0) render();
+          var rows = payload && (Array.isArray(payload.articles) ? payload.articles : (Array.isArray(payload.items) ? payload.items : []));
+          if (!rows || !rows.length) return;
+          state.catalog = mergeSchemesCatalog(FLAGSHIP_SCHEMES, rows);
+          render();
         })
         .catch(function () {});
     }
@@ -523,7 +614,14 @@
           topRow.appendChild(el('span', 'cso-sef-benefit', isOr ? s.benefit_or : s.benefit_en));
           card.appendChild(topRow);
 
-          card.appendChild(el('h3', 'cso-sef-item-title', isOr ? s.name_or : s.name_en));
+          var titleLink = el('a', 'cso-sef-item-title-link', isOr ? s.name_or : s.name_en);
+          titleLink.setAttribute('href', s.detail_url || ('/schemes/' + encodeURIComponent(s.slug)));
+          var h3 = el('h3', 'cso-sef-item-title');
+          h3.appendChild(titleLink);
+          card.appendChild(h3);
+          if (s.department_en || s.department_or) {
+            card.appendChild(el('div', 'cso-sef-item-dept', isOr ? (s.department_or || s.department_en) : s.department_en));
+          }
           card.appendChild(el('p', 'cso-sef-item-sum', isOr ? s.summary_or : s.summary_en));
 
           if (Array.isArray(s.eligibility_en) && s.eligibility_en.length) {
@@ -544,10 +642,13 @@
           }
 
           var foot = el('div', 'cso-sef-item-foot');
+          var detailsLink = el('a', 'cso-sef-btn cso-sef-btn--details', isOr ? 'ବିବରଣୀ ଦେଖନ୍ତୁ →' : 'View Details →');
+          detailsLink.setAttribute('href', s.detail_url || ('/schemes/' + encodeURIComponent(s.slug)));
+
           var saved = isSchemeSaved(s.slug);
           var saveBtn = el('button', 'cso-sef-btn' + (saved ? ' is-saved' : ''), saved
             ? (isOr ? '★ ସେଭ୍ ହୋଇଛି' : '★ Saved')
-            : (isOr ? '☆ ଯୋଜନା ସେଭ୍ କରନ୍ତୁ' : '☆ Save Scheme'));
+            : (isOr ? '☆ ସେଭ୍' : '☆ Save'));
           saveBtn.type = 'button';
           saveBtn.addEventListener('click', function () { toggleSaveScheme(s); });
 
@@ -558,7 +659,7 @@
             portalLink.setAttribute('rel', 'noopener noreferrer');
           }
 
-          foot.append(saveBtn, portalLink);
+          foot.append(detailsLink, portalLink, saveBtn);
           card.appendChild(foot);
           grid.appendChild(card);
         });
@@ -592,6 +693,8 @@
     INCOME_BRACKETS: INCOME_BRACKETS,
     FLAGSHIP_SCHEMES: FLAGSHIP_SCHEMES,
     filterSchemes: filterSchemes,
+    mapD1SchemeRecord: mapD1SchemeRecord,
+    mergeSchemesCatalog: mergeSchemesCatalog,
     mount: mount
   };
 });

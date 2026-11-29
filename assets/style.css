@@ -20287,14 +20287,18 @@ nav#cso-hub-top-tabs {
 
 .cso-sef-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  max-width: 1280px;
+  margin-inline: auto;
+  gap: 16px;
+  align-items: stretch;
 }
 
 .cso-sef-item {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 10px;
-  align-content: start;
+  height: 100%;
   padding: 16px;
   border-radius: 14px;
   border: 1px solid var(--cso-border);
@@ -20391,12 +20395,50 @@ nav#cso-hub-top-tabs {
   font-weight: 600;
 }
 
+.cso-sef-item-title-link {
+  color: var(--cso-ink);
+  text-decoration: none;
+}
+
+.cso-sef-item-title-link:hover,
+.cso-sef-item-title-link:focus-visible {
+  color: var(--cso-brand);
+  text-decoration: underline;
+}
+
+.cso-sef-item-dept {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--cso-ink-muted);
+}
+
 .cso-sef-item-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 4px;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.cso-sef-btn--details {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: var(--cso-cta-bg, var(--cso-brand));
+  color: var(--cso-cta-fg, var(--cso-surface));
+  font-weight: 700;
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.cso-sef-btn--details:hover,
+.cso-sef-btn--details:focus-visible {
+  opacity: 0.92;
 }
 
 .cso-sef-cta {
@@ -26403,14 +26445,18 @@ nav#cso-hub-top-tabs {
 
 .cso-saf-schemes-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  max-width: 1280px;
+  margin-inline: auto;
+  gap: 16px;
+  align-items: stretch;
 }
 
 .cso-saf-scheme {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  height: 100%;
   padding: 15px;
   border-radius: 14px;
   border: 1px solid var(--cso-border);
@@ -26506,7 +26552,10 @@ nav#cso-hub-top-tabs {
 .cso-saf-scheme-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
 }
 
 .cso-saf-checklist {

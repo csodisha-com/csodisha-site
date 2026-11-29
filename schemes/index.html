@@ -15,7 +15,7 @@
   <meta property="og:image" content="https://csodisha.com/assets/img/cso-logo.png?v=20261126v330">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="/assets/img/favicon-32x32.png?v=20261126v330" type="image/png" sizes="32x32"><link rel="icon" href="/assets/img/favicon-16x16.png?v=20261126v330" type="image/png" sizes="16x16"><link rel="icon" href="/favicon.ico?v=20261126v330" sizes="any"><link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png?v=20261126v330">
-  <link rel="stylesheet" href="/assets/style.css?v=20261129v464">
+  <link rel="stylesheet" href="/assets/style.css?v=20261129v465">
   <link rel="stylesheet" href="/assets/css/student-utilities.css?v=20261125v296">
   <link rel="stylesheet" href="/schemes/assets/schemes-explorer.css?v=20261122v212">
   <link rel="stylesheet" href="/assets/css/portal-shell.css?v=20261125v304">
@@ -24,13 +24,13 @@
   <script src="/assets/js/semantic-search.js?v=20261126v329" defer></script>
   <script src="/assets/js/student-utilities.js?v=20261121v164" defer></script>
   <script src="/assets/js/scheme-tracker.js?v=20261122v212" defer></script>
-  <script src="/assets/js/ics-calendar-export.js?v=20261129v464" defer></script>
-  <script src="/assets/js/saved-alerts-drawer.js?v=20261129v464" defer></script>
-  <script src="/assets/js/schemes-eligibility-finder.js?v=20261129v464" defer></script>
-  <script src="/assets/js/scholarship-aid-finder.js?v=20261129v464" defer></script>
-  <script src="/assets/js/hub-workspace-tabs.js?v=20261129v464" defer></script>
+  <script src="/assets/js/ics-calendar-export.js?v=20261129v465" defer></script>
+  <script src="/assets/js/saved-alerts-drawer.js?v=20261129v465" defer></script>
+  <script src="/assets/js/schemes-eligibility-finder.js?v=20261129v465" defer></script>
+  <script src="/assets/js/scholarship-aid-finder.js?v=20261129v465" defer></script>
+  <script src="/assets/js/hub-workspace-tabs.js?v=20261129v465" defer></script>
   <script src="/schemes/assets/schemes-explorer.js?v=20261122v212" defer></script>
-  <script src="/assets/js/schemes-portal.js?v=20261129v464" defer></script>
+  <script src="/assets/js/schemes-portal.js?v=20261129v465" defer></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -69,7 +69,7 @@
     ]
   }
   </script>
-  <script src="/assets/shared-header.js?v=20261129v464" defer></script>
+  <script src="/assets/shared-header.js?v=20261129v465" defer></script>
   <script src="/assets/js/voice-search.js?v=20261121v176" defer></script>
 </head>
 <body class="cso-portal-page" data-cso-portal="schemes">
@@ -125,6 +125,9 @@
             <button type="button" role="tab" class="cso-hwt-tab" id="cso-sch-ws-tab-aid" data-hwt-tab="scholarship-aid" data-hwt-aliases="scholarship,aid,cso-scholarship-aid-finder-root" aria-selected="false" aria-controls="cso-sch-ws-panel-aid" tabindex="-1">
               <span data-en="🎓 Scholarship &amp; Student Aid Finder" data-or="🎓 ବୃତ୍ତି ଓ ଛାତ୍ର ସହାୟତା ଯାଞ୍ଚ">🎓 Scholarship &amp; Student Aid Finder</span>
             </button>
+            <button type="button" role="tab" class="cso-hwt-tab" id="cso-sch-ws-tab-dir" data-hwt-tab="directory" data-hwt-aliases="directory,verified-schemes,cso-schemes-portal-root" aria-selected="false" aria-controls="cso-sch-ws-panel-dir" tabindex="-1">
+              <span data-en="📚 Full Schemes Directory" data-or="📚 ସମ୍ପୂର୍ଣ୍ଣ ଯୋଜନା ତାଲିକା">📚 Full Schemes Directory</span>
+            </button>
           </div>
           <button type="button" class="cso-hwt-expand-btn" data-hwt-expand-all="1" aria-pressed="false">⤢ Show All Expanded</button>
         </div>
@@ -134,27 +137,28 @@
         <div class="cso-hwt-panel" id="cso-sch-ws-panel-aid" role="tabpanel" aria-labelledby="cso-sch-ws-tab-aid" data-hwt-panel="scholarship-aid" hidden>
           <section id="cso-scholarship-aid-finder-root" class="cso-saf-root" aria-label="Interactive Odisha State Scholarship Portal and Student Financial Aid Finder"></section>
         </div>
-      </section>
-
-      <section id="cso-schemes-portal-root" class="cso-schemes-portal-root" aria-label="Live Schemes Publishing Portal">
-        <div class="sp-root">
-          <section class="sp-hero sch-hero--compact" aria-label="Odisha &amp; Central Government Schemes &amp; Benefits">
-            <div class="sp-hero-top">
-              <div class="sp-hero-copy">
-                <h1 class="sp-hero-title">Odisha &amp; Central Government Schemes &amp; Benefits</h1>
-                <p class="sp-hero-sub">Verified Odisha State &amp; Central welfare schemes, scholarships, DBT pensions, and citizen guides.</p>
-              </div>
-              <div class="cso-hub-hero-pills" aria-label="Schemes Hub Summary">
-                <span class="cso-hub-stat-pill">12+ Verified Schemes</span>
-                <span class="cso-hub-stat-pill">Odisha State &amp; Central</span>
-                <span class="cso-hub-stat-pill">Direct .gov.in DBT Links</span>
+        <div class="cso-hwt-panel" id="cso-sch-ws-panel-dir" role="tabpanel" aria-labelledby="cso-sch-ws-tab-dir" data-hwt-panel="directory" hidden>
+          <section id="cso-schemes-portal-root" class="cso-schemes-portal-root" aria-label="Live Schemes Publishing Portal">
+            <div class="sp-root">
+              <section class="sp-hero sch-hero--compact" aria-label="Odisha &amp; Central Government Schemes &amp; Benefits">
+                <div class="sp-hero-top">
+                  <div class="sp-hero-copy">
+                    <h1 class="sp-hero-title">Odisha &amp; Central Government Schemes &amp; Benefits</h1>
+                    <p class="sp-hero-sub">Verified Odisha State &amp; Central welfare schemes, scholarships, DBT pensions, and citizen guides.</p>
+                  </div>
+                  <div class="cso-hub-hero-pills" aria-label="Schemes Hub Summary">
+                    <span class="cso-hub-stat-pill">12+ Verified Schemes</span>
+                    <span class="cso-hub-stat-pill">Odisha State &amp; Central</span>
+                    <span class="cso-hub-stat-pill">Direct .gov.in DBT Links</span>
+                  </div>
+                </div>
+              </section>
+              <div class="cso-portal-skeleton" aria-busy="true" aria-label="Loading live welfare schemes">
+                <div class="cso-skel-bar"></div>
+                <div class="cso-skel-grid"><div class="cso-skel-card"></div><div class="cso-skel-card"></div></div>
               </div>
             </div>
           </section>
-          <div class="cso-portal-skeleton" aria-busy="true" aria-label="Loading live welfare schemes">
-            <div class="cso-skel-bar"></div>
-            <div class="cso-skel-grid"><div class="cso-skel-card"></div><div class="cso-skel-card"></div></div>
-          </div>
         </div>
       </section>
 
