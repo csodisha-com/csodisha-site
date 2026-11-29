@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const V = '20261129v479';
+const V = '20261129v480';
 
 export const DELETED_WIDGET_JS = [
   'orsp-salary-estimator', 'income-tax-takehome-estimator', 'pay-arrear-calculator', 'retirement-corpus-calculator',
@@ -59,7 +59,7 @@ export function transform(html) {
     s = s.replace(new RegExp(`[ \\t]*<(section|div)[^>]*id="${id}"[^>]*>\\s*</\\1>[ \\t]*\\r?\\n?`, 'g'), '');
   }
   s = s.replace(/href="(\/[^"#?]*(?:#[^"]*)?)"/g, (m, h) => `href="${rewriteHref(h)}"`);
-  s = s.replace(/\?v=20261129v47[678]/g, `?v=${V}`).replace(/cso-candidate-cache-v47[678]/g, 'cso-candidate-cache-v479');
+  s = s.replace(/\?v=20261129v47[6789]/g, `?v=${V}`).replace(/cso-candidate-cache-v47[6789]/g, 'cso-candidate-cache-v480');
   const isPublicShell = /shared-header\.js|assets\/app\.js/.test(s);
   if (isPublicShell && !s.includes('cso-nav-v466.js')) {
     s = s.replace('</head>', `  <link rel="stylesheet" href="/assets/css/cso-v466.css?v=${V}">\n  <script src="/assets/js/cso-nav-v466.js?v=${V}" defer></script>\n</head>`);

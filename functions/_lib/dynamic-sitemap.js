@@ -68,6 +68,12 @@ export const CORE_SITEMAP_HUBS = [
   { path: '/updates/', changefreq: 'hourly', priority: '0.90' },
   { path: '/current-affairs/', changefreq: 'daily', priority: '0.90' },
   { path: '/community/', changefreq: 'daily', priority: '0.85' },
+  { path: '/community/join', changefreq: 'weekly', priority: '0.80' },
+  { path: '/community/ask-doubt', changefreq: 'daily', priority: '0.85' },
+  { path: '/community/exam-reviews', changefreq: 'daily', priority: '0.85' },
+  { path: '/community/success-stories', changefreq: 'weekly', priority: '0.80' },
+  { path: '/community/report-correction', changefreq: 'monthly', priority: '0.75' },
+  { path: '/community/channels', changefreq: 'weekly', priority: '0.80' },
   { path: '/about/', changefreq: 'monthly', priority: '0.85' }
 ];
 

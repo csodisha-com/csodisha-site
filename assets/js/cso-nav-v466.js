@@ -120,9 +120,13 @@
       ['🪪 Admit Cards', '/exam-updates/admit-cards/'], ['🔑 Answer Keys', '/exam-updates/answer-keys/'],
       ['🏆 Results', '/exam-updates/results/']] },
     { key: 'community', full: 'Community', short: 'Community', or: 'ସମୁଦାୟ', href: '/community/', icon: 'community', menu: [
-      ['❓ Exam & Career Q&A', '/community/?channel=exam-career-qa'], ['🏛️ Odisha Schemes & Citizen Help', '/community/?channel=schemes-citizen-help'],
-      ['📚 Study Groups & Peer Notes', '/community/?channel=study-groups-notes'], ['🏆 Success Stories & Mentorship', '/community/?channel=success-stories-mentorship'],
-      ['🌐 All Community Discussions', '/community/']] },
+      ['💬 Community Hub & Aspirant Forum', '/community/'],
+      ['🤝 Join Community & Alert Channels', '/community/join'],
+      ['❓ Ask a Doubt / Exam Q&A', '/community/ask-doubt'],
+      ['📊 Exam Reviews & Shift Analysis', '/community/exam-reviews'],
+      ['🏆 Success Stories & Topper Notes', '/community/success-stories'],
+      ['🚩 Report a Correction / Dead Link', '/community/report-correction'],
+      ['📢 Official Channels Directory', '/community/channels']] },
     { key: 'about', full: 'About', short: 'About', or: 'ଆମ ବିଷୟରେ', href: '/about/', icon: 'about', menu: [
       ['🎯 Aim & Objectives', '/about/#aim'], ['👤 About the Creator', '/about/#creator'], ['✅ Editorial & Verification Policy', '/about/#editorial-policy'],
       ['🔒 Privacy Policy', '/about/#privacy'], ['📄 Terms & Disclaimer', '/about/#terms'], ['✉️ Contact', '/about/#contact']] }
@@ -184,7 +188,7 @@
       }
       li.appendChild(a);
       if (it.menu) {
-        var menu = el('div', 'cso-v466-menu' + ((it.key === 'careers' || it.key === 'schemes' || it.key === 'study-library') ? ' cso-v466-menu--grouped' : (it.key === 'utilities' ? ' cso-v466-menu--flyout' : '')));
+        var menu = el('div', 'cso-v466-menu' + ((it.key === 'careers' || it.key === 'schemes' || it.key === 'study-library') ? ' cso-v466-menu--grouped' : (it.key === 'utilities' ? ' cso-v466-menu--flyout' : (it.key === 'community' ? ' cso-v466-menu--right' : ''))));
         menu.setAttribute('role', 'menu');
         it.menu.forEach(function (m) {
           if (m[0] === '__DIV__') { var d = el('div', 'cso-v466-menu-divider'); d.setAttribute('role', 'separator'); menu.appendChild(d); return; }
@@ -412,6 +416,11 @@
       if (c) buildDesktop(c);
     });
     document.querySelectorAll('.cso-nav-saved-pill, #cso-menu-toggle').forEach(function (n) { n.setAttribute('data-cso-v466-hidden', '1'); });
+    // v480: attach current pathname to footer 'Report Outdated Date / Broken Link' links
+    var curPath = (location.pathname || '/') + (location.search || '');
+    document.querySelectorAll('a[data-cso-report-link="1"], footer a[href="/community/report-correction"]').forEach(function (a) {
+      a.href = '/community/report-correction?url=' + encodeURIComponent(curPath);
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

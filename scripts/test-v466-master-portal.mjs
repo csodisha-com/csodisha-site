@@ -199,8 +199,8 @@ for (const sec of ['id="aim"', 'id="creator"', 'id="editorial-policy"', 'id="pri
 // 7. SW & ops-sentinel v468 parity + zero deleted JS in sw.js + strict CSP on new JS + v468 footer/jobs polish
 const swSrc = read('sw.js');
 const sentinelSrc = read('functions/_lib/ops-sentinel.js');
-assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v479'"), 'sw.js must use cso-candidate-cache-v479');
-assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v479'"), 'ops-sentinel.js must use cso-candidate-cache-v479');
+assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v480'"), 'sw.js must use cso-candidate-cache-v480');
+assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v480'"), 'ops-sentinel.js must use cso-candidate-cache-v480');
 for (const bad of DELETED_WIDGET_PATTERNS) {
   assert.equal(swSrc.includes(bad), false, `sw.js must not precache deleted asset ${bad}`);
 }
@@ -316,9 +316,9 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const rel of ['careers/index.html', 'careers/by-qualification/index.html']) {
     const h = read(rel);
     assert.equal(/\sstyle="|\son[a-z]+="/i.test(h), false, `${rel} must have zero inline style / on* attributes`);
-    assert.ok(h.includes('?v=20261129v479'), `${rel} must use ?v=20261129v479`);
+    assert.ok(h.includes('?v=20261129v480'), `${rel} must use ?v=20261129v480`);
   }
-  assert.ok(read('sw.js').includes('cso-candidate-cache-v479') && read('functions/_lib/ops-sentinel.js').includes('cso-candidate-cache-v479'), 'SW + ops-sentinel must be v476');
+  assert.ok(read('sw.js').includes('cso-candidate-cache-v480') && read('functions/_lib/ops-sentinel.js').includes('cso-candidate-cache-v480'), 'SW + ops-sentinel must be v476');
 }
 
 // v476: Two-section Schemes & Benefits dropdown + Unstacked /schemes/ + Dedicated Finders (/schemes/eligibility-checker/ & /schemes/scholarship-finder/) + SSR Reader
@@ -368,7 +368,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const rel of ['schemes/index.html', 'schemes/eligibility-checker/index.html', 'schemes/scholarship-finder/index.html']) {
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must have zero inline style / on* attributes`);
-    assert.ok(h.includes('?v=20261129v479'), `${rel} must use ?v=20261129v479`);
+    assert.ok(h.includes('?v=20261129v480'), `${rel} must use ?v=20261129v480`);
   }
 
   const schCss = read('assets/css/schemes-v476.css');
@@ -436,7 +436,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const rel of studyRoutes) {
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must comply with strict CSP (zero inline style / on*)`);
-    assert.ok(h.includes('?v=20261129v479') && h.includes('csoAskBarSlot'), `${rel} must use v477 assets and host Ask CSOdisha slot`);
+    assert.ok(h.includes('?v=20261129v480') && h.includes('csoAskBarSlot'), `${rel} must use v477 assets and host Ask CSOdisha slot`);
   }
   assert.ok(read('study-library/share/index.html').includes('study-vidya-daan-v477.js'), '/study-library/share/ must load study-vidya-daan-v477.js');
   assert.ok(read('study-library/school/index.html').includes('CSO School Desk (Nursery–12)'), '/study-library/school/ must render CSO School Desk');
@@ -478,7 +478,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must comply with strict CSP (zero inline style / on*)`);
     assert.ok(h.includes(`https://csodisha.com/utilities/${slug}`), `${rel} must declare canonical extensionless URL`);
-    assert.ok(h.includes('?v=20261129v479') && h.includes('csoAskBarSlot') && h.includes('ut-sibling-strip'), `${rel} must include v478 assets, Ask CSOdisha & sibling pill strip`);
+    assert.ok(h.includes('?v=20261129v480') && h.includes('csoAskBarSlot') && h.includes('ut-sibling-strip'), `${rel} must include v478 assets, Ask CSOdisha & sibling pill strip`);
     assert.ok(/"@type"\s*:\s*"WebApplication"/.test(h) && /"@type"\s*:\s*"FAQPage"/.test(h), `${rel} must emit WebApplication + FAQPage JSON-LD`);
   }
 
@@ -515,5 +515,39 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   assert.ok(navJs.includes('checkFlyoutBoundary') && navJs.includes('cso-flyout--flip-left') && navJs.includes("setAttribute('data-flyout-flip', 'left')") && navJs.includes('window.innerWidth - 16'), 'cso-nav-v466.js must enforce viewport-boundary flyout flip guard');
   assert.equal(/\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML\s*\(|\.style\.[a-zA-Z]+\s*=/.test(navJs), false, 'cso-nav-v466.js must comply with strict CSP');
   assert.ok(navJs.indexOf("key: 'utilities'") < navJs.indexOf("key: 'careers'") && navJs.indexOf("key: 'study-library'") < navJs.indexOf("key: 'exam-updates'"), 'cso-nav-v466.js NAV order must place Utilities in slot 3 and Exam Updates in slot 7');
+
+  // v480: Pure Vertical 7-Item Community Dropdown (zero flyouts) + 7 Flat community/*.html Pages + DPDP Consent/Erasure + Discuss Bar + Strict CSP
+  const commSlugs = ['join', 'ask-doubt', 'exam-reviews', 'success-stories', 'report-correction', 'channels'];
+  for (const slug of commSlugs) {
+    assert.equal(fs.existsSync(path.join(ROOT, 'community', slug, 'index.html')), false, `community/${slug}/index.html nested folder must NOT exist`);
+    const rel = `community/${slug}.html`;
+    const h = read(rel);
+    assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must comply with strict CSP`);
+    assert.ok(h.includes(`https://csodisha.com/community/${slug}`), `${rel} must declare canonical extensionless URL`);
+    assert.ok(h.includes('?v=20261129v480') && h.includes('csoAskBarSlot') && h.includes('cso-comm-v480-host'), `${rel} must include v480 assets, Ask CSOdisha & community host`);
+  }
+  const commHubHtml = read('community/index.html');
+  assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(commHubHtml), false, 'community/index.html must comply with strict CSP');
+  assert.ok(commHubHtml.includes('?v=20261129v480') && commHubHtml.includes('data-comm-page="hub"'), 'community/index.html must render v480 hub');
+
+  let checkedCommNav = 0;
+  for (const rel of publicHtmlFiles) {
+    const html = read(rel);
+    if (!html.includes('data-nav-key="community"')) continue;
+    const seg = html.slice(html.indexOf('data-nav-key="community"'), html.indexOf('data-nav-key="about"'));
+    assert.equal(seg.includes('cso-v466-submenu') || seg.includes('cso-v466-subwrap') || seg.includes('cso-v466-fly') || seg.includes('▸'), false, `${rel} Community dropdown must be pure single-level vertical with ZERO slide-right flyouts`);
+    assert.ok(seg.includes('cso-v466-menu--right') && seg.includes('href="/community/"'), `${rel} Community dropdown must use right-edge alignment`);
+    for (const slug of commSlugs) assert.ok(seg.includes(`href="/community/${slug}"`), `${rel} Community dropdown must link /community/${slug}`);
+    checkedCommNav += 1;
+  }
+  assert.ok(checkedCommNav >= 60, `Pure vertical 7-item Community dropdown must appear across all public pages (got ${checkedCommNav})`);
+
+  const cmCss = read('assets/css/community-v480.css');
+  assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(cmCss), false, 'assets/css/community-v480.css must use var(--cso-*) tokens with zero hex colors');
+  const cmJs = read('assets/js/community-v480.js');
+  assert.equal(/\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML\s*\(|\.style\.[a-zA-Z]+\s*=/.test(cmJs), false, 'assets/js/community-v480.js must comply with strict CSP');
+  assert.ok(cmJs.includes('dpdp_consent') && cmJs.includes('/api/public/community/erasure') && cmJs.includes('/api/public/community/tickets') && cmJs.includes('Verified District Helper'), 'community-v480.js must wire DPDP consent, erasure, tickets & district helper badges');
+  assert.ok(read('scripts/templates/v466-chrome-footer.part').includes('/community/report-correction') && read('functions/_lib/ssr-shell.js').includes('renderCommunityDiscussBar') && read('functions/_lib/exam-updates-v474.js').includes('renderCommunityDiscussBar') && read('assets/js/jobs-portal.js').includes('Discuss This Exam / Ask a Doubt'), 'Footer report link & Discuss This Exam cross-link bars must be wired');
+  assert.ok(wk.includes('COMMUNITY_SLUGS.includes(cSlug)') && fs.existsSync(path.join(ROOT, 'functions/api/public/community/[[route]].js')), '_worker.js and Pages Function catch-all must route v480 Community APIs & flat pages');
 }
 console.log('✅ test-v466-master-portal.mjs: all assertions passed!');

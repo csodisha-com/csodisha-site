@@ -35,6 +35,14 @@ if (!canonicalNavNorm) {
   if (!(uIdx > -1 && eIdx > -1 && uIdx < eIdx)) {
     errors.push('index.html: canonical #cso-main-navbar must place Utilities before Exam Updates (v479)');
   }
+  const cIdx = canonicalNavNorm.indexOf('data-nav-key="community"');
+  const aIdx = canonicalNavNorm.indexOf('data-nav-key="about"');
+  if (cIdx > -1 && aIdx > cIdx) {
+    const commSeg = canonicalNavNorm.slice(cIdx, aIdx);
+    if (commSeg.includes('cso-v466-submenu') || commSeg.includes('cso-v466-subwrap') || commSeg.includes('cso-v466-fly')) {
+      errors.push('index.html: Community dropdown must be a pure single-level vertical menu with zero slide-right flyouts (v480)');
+    }
+  }
   if (!canonicalNavNorm.includes('id="cso-mobile-drawer-backdrop"')) {
     errors.push('index.html: canonical #cso-main-navbar missing #cso-mobile-drawer-backdrop');
   }

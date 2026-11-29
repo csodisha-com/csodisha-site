@@ -529,10 +529,10 @@
       btnId: "navTabCommunity",
       icon: "\uD83D\uDC65",
       title: "Community & Inbox",
-      keywords: "community inbox moderation queue error reports suggestions",
+      keywords: "community inbox moderation queue cbt reviews corrections dpdp volunteers channels",
       badge: CSOState.communityModerationCount || CSOState.communityCount || 0,
-      isActive: CSOState.activeFolderId === "folder-community" && !CSOState.activeNeuralSection,
-      onClick: function () { CSOState.activeNeuralSection = ""; openCommunityPublishingStudio("safety", ""); }
+      isActive: CSOState.activeNeuralSection === "community" || (CSOState.activeFolderId === "folder-community" && !CSOState.activeNeuralSection),
+      onClick: function () { openNeuralSection("community", "Website Hubs", "Community & Inbox"); }
     })) g2Count++;
     if (addNavItem(g2, {
       btnId: "navTabAboutLegal",

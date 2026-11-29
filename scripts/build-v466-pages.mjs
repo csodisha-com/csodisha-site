@@ -8,9 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const V = '20261129v479';
+const V = '20261129v480';
 const header = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-header.part'), 'utf8');
-const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v479');
+const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v480');
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
@@ -596,3 +596,53 @@ write('schemes/scholarship-finder/index.html', page({
   main: scholarshipFinderMain,
   jsonLd: { '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Odisha Scholarship Finder (AY 2026–27) — Common Sense Odisha', url: 'https://csodisha.com/schemes/scholarship-finder/', applicationCategory: 'EducationalApplication', operatingSystem: 'Any' }
 }));
+
+// ---------------- v480 Community & Citizen Desk (community/index.html + 6 flat .html pages) ----------------
+const COMM_V480_PAGES = [
+  { key: 'hub', rel: 'community/index.html', href: '/community/', label: '💬 Aspirant Forum', h1: 'Community Hub & Aspirant Forum', title: 'Community Hub & Odisha Aspirant Forum (EN / ଓଡ଼ିଆ) | Common Sense Odisha', desc: 'Verified Odisha competitive exam Q&A, CBT shift reviews, exam-center travel logistics, topper booklists and district helper answers.' },
+  { key: 'join', rel: 'community/join.html', href: '/community/join', label: '🤝 Join & Alerts', h1: 'Join Community & Alert Channels', title: 'Join CSOdisha Community & Official Alert Channels | Common Sense Odisha', desc: 'Instant Telegram, WhatsApp and 30-district invite generator plus DPDP Rules 2025 itemized consent onboarding and self-service data erasure.' },
+  { key: 'ask-doubt', rel: 'community/ask-doubt.html', href: '/community/ask-doubt', label: '❓ Ask a Doubt', h1: 'Ask a Doubt / Exam Q&A', title: 'Ask an Exam Doubt or Share Exam-Center Logistics | Community | Common Sense Odisha', desc: 'Submit Odisha exam doubts (OPSC, OSSC, OSSSC, OTET) or exam-center travel tips with automatic privacy scrubbing and zero-login CSO-Q ticket tracking.' },
+  { key: 'exam-reviews', rel: 'community/exam-reviews.html', href: '/community/exam-reviews', label: '📊 Shift Reviews', h1: 'Exam Reviews & Multi-Shift CBT Analysis', title: 'Odisha Exam Reviews & Multi-Shift CBT Good-Attempt Poll | Common Sense Odisha', desc: 'Live multi-shift CBT difficulty ratings and UR/SEBC/SC/ST category-wise good-attempt averages for Odisha competitive exams.' },
+  { key: 'success-stories', rel: 'community/success-stories.html', href: '/community/success-stories', label: '🏆 Success Stories', h1: 'Success Stories & Topper Notes', title: 'Odisha Exam Success Stories & Topper Booklists | Common Sense Odisha', desc: 'Read verified OPSC, OSSC, OSSSC and teaching qualifier journeys, self-study booklists and submit your own strategy.' },
+  { key: 'report-correction', rel: 'community/report-correction.html', href: '/community/report-correction', label: '🚩 Report Correction', h1: 'Report a Correction / Dead Link', title: 'Report Outdated Exam Date, Broken Link or Eligibility Correction | Common Sense Odisha', desc: 'Help keep CSOdisha 100% accurate by flagging outdated dates, broken .gov.in PDFs or eligibility edits with zero-login CSO-R ticket tracking.' },
+  { key: 'channels', rel: 'community/channels.html', href: '/community/channels', label: '📢 Official Channels', h1: 'Official Channels & Verified District Helpers', title: 'Verified CSOdisha Official Channels & 30-District Helpers | Common Sense Odisha', desc: 'Verified Telegram, WhatsApp, YouTube, X and Instagram channels plus active Verified District Helpers across Odisha.' }
+];
+
+for (const cp of COMM_V480_PAGES) {
+  const navPills = COMM_V480_PAGES.map((item) => {
+    const act = item.key === cp.key;
+    return `      <a class="jv-cat${act ? ' is-active' : ''}" href="${item.href}"${act ? ' aria-current="page"' : ''}>${esc(item.label)}</a>`;
+  }).join('\n');
+
+  const commMain = `<div id="comm-v480-shell" class="cso-jobs-shell">
+<main id="main-content" class="cso-v466-main">
+  <section class="jv-root cm-root" aria-label="${esc(cp.h1)}">
+    <div class="jv-row1">
+      <div class="jv-row1-head"><h1 class="jv-h1">${esc(cp.h1)}</h1><span class="jv-count-pill">EN · ଓଡ଼ିଆ · Moderated</span></div>
+      <div id="csoAskBarSlot" class="jv-row1-ask" data-ask-compact="1"></div>
+    </div>
+    <nav class="cm-subnav" aria-label="Community &amp; Citizen Desk sections">
+${navPills}
+    </nav>
+    <div id="cso-comm-v480-host" class="cm-root" data-comm-page="${cp.key}" aria-live="polite"></div>
+  </section>
+</main>
+</div>`;
+
+  write(cp.rel, page({
+    title: cp.title,
+    desc: cp.desc,
+    canonical: `https://csodisha.com${cp.href}`,
+    bodyAttrs: `class="cso-portal-page" data-cso-portal="community" data-cso-comm-page="${cp.key}"`,
+    css: ['/assets/css/community-v480.css'],
+    scripts: ['/assets/js/community-v480.js'],
+    main: commMain,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: cp.title,
+      url: `https://csodisha.com${cp.href}`,
+      description: cp.desc
+    }
+  }));
+}

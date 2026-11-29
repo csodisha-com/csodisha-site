@@ -57,7 +57,10 @@ html[lang="or"] body, body.cso-lang-or { line-height: 1.65; }
 a.cso-hero-kpi { text-decoration: none; color: inherit; }
 .cso-v466-menu { position: absolute; top: 100%; left: 0; min-width: 260px; z-index: 60; display: none; flex-direction: column; padding: 6px;
   background: var(--cso-surface); border: 1px solid var(--cso-border); border-radius: 12px; box-shadow: var(--cso-card-shadow); }
-.cso-v466-item:last-child .cso-v466-menu, .cso-v466-item:nth-last-child(2) .cso-v466-menu { left: auto; right: 0; }
+.cso-v466-item:last-child .cso-v466-menu, .cso-v466-item:nth-last-child(2) .cso-v466-menu, .cso-v466-menu--right, .cso-v466-item[data-nav-key="community"] > .cso-v466-menu { left: auto; right: 0; }
+.cso-discuss-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; margin: 16px 0; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--cso-border); background: var(--cso-card-subtle, var(--cso-surface)); }
+.cso-discuss-bar__title { margin: 0; font-size: 0.94rem; font-weight: 700; color: var(--cso-ink); }
+.cso-discuss-bar__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .cso-v466-item:hover > .cso-v466-menu, .cso-v466-item.is-open > .cso-v466-menu, .cso-v466-item:focus-within > .cso-v466-menu { display: flex; }
 .cso-v466-menu a { display: flex; align-items: center; gap: 8px; padding: 10px 12px; min-height: 44px; border-radius: 8px; color: var(--cso-ink); text-decoration: none; font-size: 0.9rem; }
 .cso-v466-menu a:hover, .cso-v466-menu a:focus-visible { background: var(--cso-card-subtle, var(--cso-surface)); color: var(--cso-brand-primary, var(--cso-brand)); }

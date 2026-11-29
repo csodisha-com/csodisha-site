@@ -71,7 +71,7 @@ import { LEGACY_JOBS_REDIRECTS, matchJobsCategoryPath, matchJobsDetailPath } fro
 import { handlePublicSchemesRoute } from './functions/_lib/schemes-directory-ssr.js';
 import { handlePublicSchemesOverviewApi, handlePublicSchemesItemsApi, handlePublicSchemesSuggestApi, handleSchemesDirectorySitemapXml } from './functions/_lib/schemes-directory-studio.js';
 import { handlePublicCommunityRoute } from './functions/_lib/community-directory-ssr.js';
-import { hydrateExplorerIndexHtml } from './functions/_lib/ssr-shell.js';
+import { hydrateExplorerIndexHtml, renderCommunityDiscussBar } from './functions/_lib/ssr-shell.js';
 import { handlePublicCommunityOverviewApi, handlePublicCommunityItemsApi, handlePublicCommunitySuggestApi, handleCommunityDirectorySitemapXml } from './functions/_lib/community-directory-studio.js';
 import { handlePublicCommunityPostsApi } from './functions/_lib/users-community-batch2.js';
 import { handlePublicCommunityQnaApi } from './functions/_lib/users-community-batch4.js';
@@ -131,6 +131,11 @@ import {
   handlePublicUtilitiesApi,
   handleAdminUtilitiesApi
 } from './functions/_lib/utilities-v478.js';
+import {
+  COMMUNITY_SLUGS,
+  handlePublicCommunityV480Api,
+  handleAdminCommunityV480Api
+} from './functions/_lib/community-v480.js';
 import { handlePublicOdishaHubApi } from './functions/api/public/odisha-hub.js';
 import { handlePublicHomepageBlocksApi, handlePublicHomepageBlockClick } from './functions/_lib/homepage-studio.js';
 import {
@@ -640,7 +645,7 @@ async function invalidatePublicEdgeCache(edgeCache, origin) {
     '/api/public/schemes', '/api/public/schemes/list', '/api/public/schemes/tree', '/api/public/schemes/bootstrap', '/api/public/schemes/article', '/api/public/schemes-hub/list', '/api/public/schemes-hub/finder-rules', '/schemes/', '/schemes/eligibility-checker/', '/schemes/scholarship-finder/',
     '/api/public/study', '/api/public/study/tree', '/api/public/study/bootstrap', '/api/public/study/article', '/api/public/study-library/bootstrap', '/api/public/study-library/list', '/api/public/study-library/requests', '/study-library/', '/study-library/school/', '/study-library/notes/', '/study-library/gk/', '/study-library/current-affairs/', '/study-library/syllabus/', '/study-library/pyqs/', '/study-library/share/',
     '/api/public/utilities/districts', '/api/public/utilities/portals', '/api/public/utilities/holidays', '/utilities/',
-    '/api/public/community/tree', '/api/public/community/posts', '/api/public/community/list', '/api/public/community/bootstrap', '/api/public/community/post', '/community/', '/student-dashboard/',
+    '/api/public/community/tree', '/api/public/community/posts', '/api/public/community/list', '/api/public/community/bootstrap', '/api/public/community/post', '/api/public/community/channels', '/api/public/community/tickets', '/community/', '/student-dashboard/',
     '/api/public/guides', '/guides/',
     '/api/public/about/tree', '/api/public/about/pages', '/api/public/about/bootstrap', '/api/public/about/article', '/api/public/about/sources', '/about/',
     '/api/public/mock-tests', '/mock-tests/', '/api/public/ads',
@@ -756,6 +761,13 @@ export default {
         } catch (err) {
           adminRes = careersHubErrorResponse(err);
         }
+      } else if (/^\/api\/admin\/community\/(posts|reviews|corrections|members|channels)(?:\/|$)/.test(pathname) || pathname.startsWith('/api/admin/community-v480/')) {
+        try {
+          const cmSub = pathname.replace(/^\/api\/admin\/community(?:-v480)?\/?/, '');
+          adminRes = await handleAdminCommunityV480Api(request, env, ctx, cmSub);
+        } catch (err) {
+          adminRes = careersHubErrorResponse(err);
+        }
       } else if (pathname === '/api/admin/exam-updates' || pathname.startsWith('/api/admin/exam-updates/')) {
         const sub = pathname.replace(/^\/api\/admin\/exam-updates\/?/, '');
         adminRes = await handleAdminExamUpdatesApi(request, env, ctx, sub);
@@ -803,7 +815,7 @@ export default {
         });
       }
 
-      if (!flags.community_posting_enabled && isMutating && (pathname.startsWith('/api/public/community/') || pathname.startsWith('/api/community/'))) {
+      if (!flags.community_posting_enabled && isMutating && pathname !== '/api/public/community/erasure' && (pathname.startsWith('/api/public/community/') || pathname.startsWith('/api/community/'))) {
         return new Response(JSON.stringify({ ok: false, code: 'COMMUNITY_POSTING_DISABLED', error: 'Community posting is temporarily paused by site administration.' }), {
           status: 503,
           headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
@@ -994,6 +1006,13 @@ export default {
         recordPublicCachePut(edgeCache, request, fdRes, ctx);
       }
       return fdRes;
+    }
+    if (/^\/api\/public\/community\/(posts|tickets|channels|submit|reply|upvote|report|join|erasure)\/?$/i.test(pathname)) {
+      const commSub = pathname.replace(/^\/api\/public\/community\/?/, '');
+      if ((commSub === 'posts' || commSub === 'channels') && (request.method === 'GET' || request.method === 'HEAD')) {
+        return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicCommunityV480Api(request, env, commSub));
+      }
+      return handlePublicCommunityV480Api(request, env, commSub);
     }
     if (pathname === '/api/public/community/submit' && request.method === 'POST') {
       return handlePublicCommunitySubmitApi(request, env);
@@ -1877,6 +1896,26 @@ export default {
           }
         }
       }
+      // v480: Flat community pages canonical extensionless routing (/community/<slug>/ & .html -> 301 /community/<slug>; serve community/<slug>.html cleanly)
+      const commMatch = pathname.match(/^\/community\/([a-z0-9-]+)(\/|(?:\.html))?$/i);
+      if (commMatch) {
+        const cSlug = commMatch[1].toLowerCase();
+        const cSuffix = commMatch[2] || '';
+        if (COMMUNITY_SLUGS.includes(cSlug)) {
+          if (cSuffix === '/' || cSuffix.toLowerCase() === '.html') {
+            return Response.redirect(new URL(`/community/${cSlug}${url.search}`, url.origin).toString(), 301);
+          }
+          if (env.ASSETS) {
+            const assetReq = new Request(new URL(`/community/${cSlug}.html`, url.origin), { method: request.method, headers: request.headers });
+            const assetRes = await env.ASSETS.fetch(assetReq);
+            if (assetRes && assetRes.ok) {
+              const h = new Headers(assetRes.headers);
+              h.set('Content-Type', 'text/html; charset=utf-8');
+              return new Response(assetRes.body, { status: 200, headers: h });
+            }
+          }
+        }
+      }
       // v474: /exam-updates/<category> canonical slash + /exam-updates/<notice-slug> SSR detail page
       const examMatch = pathname.match(/^\/exam-updates\/([^/]+)\/?$/);
       if (examMatch) {
@@ -2026,16 +2065,17 @@ export default {
                 /<section\s+id="cso-jobs-hub-root"\s+class="cso-jobs-hub-root"\s+aria-label="Live Jobs and Recruitment Hub">/i,
                 '<section id="cso-jobs-hub-root" class="cso-jobs-hub-root" aria-label="Live Jobs and Recruitment Hub" hidden>'
               );
+              const jobDiscussBar = renderCommunityDiscussBar(row.recruiting_body || row.slug || 'JOBS', row.recruiting_body || row.title_en);
               const jobPortalRootRe = /<section\s+id="cso-jobs-portal-root"\s+class="cso-jobs-portal-root"\s+aria-label="Live Jobs Publishing Portal"\s+hidden>[\s\S]*?cso-portal-skeleton[\s\S]*?<\/div>\s*<\/div>\s*<\/div>\s*<\/section>/i;
               if (jobPortalRootRe.test(hydratedHtml)) {
                 hydratedHtml = hydratedHtml.replace(
                   jobPortalRootRe,
-                  `<section id="cso-jobs-portal-root" class="cso-jobs-portal-root" aria-label="Live Jobs Publishing Portal">\n${ssrFallbackArticle}\n      </section>`
+                  `<section id="cso-jobs-portal-root" class="cso-jobs-portal-root" aria-label="Live Jobs Publishing Portal">\n${ssrFallbackArticle}\n${jobDiscussBar}\n      </section>`
                 );
               } else {
                 hydratedHtml = hydratedHtml.replace(
                   /<section\s+id="cso-jobs-portal-root"\s+class="cso-jobs-portal-root"\s+aria-label="Live Jobs Publishing Portal"\s+hidden>/i,
-                  `<section id="cso-jobs-portal-root" class="cso-jobs-portal-root" aria-label="Live Jobs Publishing Portal">\n${ssrFallbackArticle}`
+                  `<section id="cso-jobs-portal-root" class="cso-jobs-portal-root" aria-label="Live Jobs Publishing Portal">\n${ssrFallbackArticle}\n${jobDiscussBar}`
                 );
               }
               hydratedHtml = hydratedHtml.replace(

@@ -270,11 +270,65 @@ export const CORE_SEARCH_HUBS = [
   {
     id: 'hub:community',
     url: '/community/',
-    title_en: 'Community Discussions & Q&A',
-    title_or: 'ସମୁଦାୟ ଆଲୋଚନା',
-    org: 'Student Community',
-    district: 'Online',
-    keywords: 'community discussion q&a study groups success stories mentorship'
+    title_en: 'Community Hub & Aspirant Forum',
+    title_or: 'ସମୁଦାୟ ହବ୍ ଓ ଫୋରମ୍',
+    org: 'Odisha Aspirant Community',
+    district: 'All 30 Districts',
+    keywords: 'community discussion q&a study groups success stories mentorship doubt logistics'
+  },
+  {
+    id: 'hub:community-join',
+    url: '/community/join',
+    title_en: 'Join Community & Alert Channels',
+    title_or: 'ସମୁଦାୟରେ ଯୋଗ ଦିଅନ୍ତୁ',
+    org: 'CSOdisha Community Desk',
+    district: 'All 30 Districts',
+    keywords: 'join telegram whatsapp district helper dpdp consent alert invite'
+  },
+  {
+    id: 'hub:community-ask-doubt',
+    url: '/community/ask-doubt',
+    title_en: 'Ask a Doubt / Exam Q&A',
+    title_or: 'ପ୍ରଶ୍ନ ପଚାରନ୍ତୁ / ପରୀକ୍ଷା Q&A',
+    org: 'CSOdisha Doubt Desk',
+    district: 'All 30 Districts',
+    keywords: 'ask doubt question exam center travel logistics ticket cso-q'
+  },
+  {
+    id: 'hub:community-exam-reviews',
+    url: '/community/exam-reviews',
+    title_en: 'Exam Reviews & Multi-Shift CBT Analysis',
+    title_or: 'ପରୀକ୍ଷା ସମୀକ୍ଷା ଓ ସିଫ୍ଟ ବିଶ୍ଳେଷଣ',
+    org: 'CSOdisha CBT Poll',
+    district: 'All 30 Districts',
+    keywords: 'exam review cbt shift analysis good attempts normalization ur sebc sc st'
+  },
+  {
+    id: 'hub:community-success-stories',
+    url: '/community/success-stories',
+    title_en: 'Success Stories & Topper Notes',
+    title_or: 'ସଫଳତା କାହାଣୀ ଓ ଟପର୍ ନୋଟ୍ସ',
+    org: 'Odisha Exam Qualifiers',
+    district: 'All 30 Districts',
+    keywords: 'success story topper booklist strategy opsc ossc osssc qualifier'
+  },
+  {
+    id: 'hub:community-report-correction',
+    url: '/community/report-correction',
+    title_en: 'Report a Correction / Dead Link',
+    title_or: 'ସଂଶୋଧନ / ତ୍ରୁଟି ରିପୋର୍ଟ',
+    org: 'CSOdisha Editorial Desk',
+    district: 'All Odisha',
+    keywords: 'report correction outdated date broken link dead link error cso-r'
+  },
+  {
+    id: 'hub:community-channels',
+    url: '/community/channels',
+    title_en: 'Official Channels & Verified District Helpers',
+    title_or: 'ଅଫିସିଆଲ୍ ଚ୍ୟାନେଲ୍ ତାଲିକା',
+    org: 'CSOdisha Official',
+    district: 'All 30 Districts',
+    keywords: 'telegram whatsapp youtube official channels verified district helpers'
   },
   {
     id: 'hub:about',

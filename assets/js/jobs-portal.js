@@ -1059,6 +1059,19 @@
       wrap.appendChild(relSec);
     }
 
+    // 12b. v480 Community Discuss This Exam / Ask a Doubt Cross-Link Bar
+    var examTag = String(a.recruiting_body || a.department_name || a.slug || 'GENERAL').trim().toUpperCase().replace(/[^A-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'GENERAL';
+    var discussBar = el('aside', 'cso-discuss-bar');
+    discussBar.setAttribute('aria-label', 'Discuss this exam in CSOdisha Community');
+    discussBar.appendChild(el('p', 'cso-discuss-bar__title', '💬 Discuss This Exam / Ask a Doubt (' + (a.recruiting_body || 'Odisha Aspirants') + ')'));
+    var dActs = el('div', 'cso-discuss-bar__actions');
+    var dView = el('a', 'jv-btn', 'View Aspirant Q&A'); dView.href = '/community/?exam=' + encodeURIComponent(examTag);
+    var dAsk = el('a', 'jv-btn jv-btn--primary', 'Ask a Doubt ↗'); dAsk.href = '/community/ask-doubt?exam=' + encodeURIComponent(examTag);
+    var dRev = el('a', 'jv-btn', 'Shift Reviews'); dRev.href = '/community/exam-reviews?exam=' + encodeURIComponent(examTag);
+    dActs.append(dView, dAsk, dRev);
+    discussBar.appendChild(dActs);
+    wrap.appendChild(discussBar);
+
     // 13. Print-Only Clean-Sheet Attribution Footer (v390)
     var printFoot = el('div', 'cso-print-footer');
     printFoot.textContent = 'Source: Common Sense Odisha (csodisha.com) · ' + canonicalJobUrl;

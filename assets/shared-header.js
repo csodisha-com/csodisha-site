@@ -1101,11 +1101,13 @@
       { slug: 'results', icon: '🏆', title_en: 'Results & Merit Lists', title_or: 'ଫଳାଫଳ ଓ ମେରିଟ୍ ତାଲିକା', href: '/exam-updates/results/' }
     ],
     community: [
-      { slug: 'exam-career-qa', icon: '❓', title_en: 'Exam & Career Q&A', title_or: 'ପରୀକ୍ଷା ଓ କ୍ୟାରିୟର ପ୍ରଶ୍ନୋତ୍ତର', href: '/community/?channel=exam-career-qa' },
-      { slug: 'schemes-citizen-help', icon: '🏛️', title_en: 'Odisha Schemes & Citizen Help', title_or: 'ଓଡ଼ିଶା ଯୋଜନା ଓ ନାଗରିକ ସହାୟତା', href: '/community/?channel=schemes-citizen-help' },
-      { slug: 'study-groups-notes', icon: '📚', title_en: 'Study Groups & Peer Notes', title_or: 'ଅଧ୍ୟୟନ ଦଳ ଓ ସହପାଠୀ ନୋଟ୍ସ', href: '/community/?channel=study-groups-notes' },
-      { slug: 'success-stories-mentorship', icon: '🏆', title_en: 'Success Stories & Mentorship', title_or: 'ସଫଳତା କାହାଣୀ ଓ ମାର୍ଗଦର୍ଶନ', href: '/community/?channel=success-stories-mentorship' },
-      { slug: 'all', icon: '🌐', title_en: 'All Community Discussions', title_or: 'ସମସ୍ତ ସମୁଦାୟ ଆଲୋଚନା', href: '/community/' }
+      { slug: 'community-hub', icon: '💬', title_en: 'Community Hub & Aspirant Forum', title_or: 'ସମୁଦାୟ ହବ୍ ଓ ଫୋରମ୍', href: '/community/' },
+      { slug: 'join', icon: '🤝', title_en: 'Join Community & Alert Channels', title_or: 'ସମୁଦାୟରେ ଯୋଗ ଦିଅନ୍ତୁ', href: '/community/join' },
+      { slug: 'ask-doubt', icon: '❓', title_en: 'Ask a Doubt / Exam Q&A', title_or: 'ପ୍ରଶ୍ନ ପଚାରନ୍ତୁ / ପରୀକ୍ଷା Q&A', href: '/community/ask-doubt' },
+      { slug: 'exam-reviews', icon: '📊', title_en: 'Exam Reviews & Shift Analysis', title_or: 'ପରୀକ୍ଷା ସମୀକ୍ଷା ଓ ସିଫ୍ଟ ବିଶ୍ଳେଷଣ', href: '/community/exam-reviews' },
+      { slug: 'success-stories', icon: '🏆', title_en: 'Success Stories & Topper Notes', title_or: 'ସଫଳତା କାହାଣୀ ଓ ଟପର୍ ନୋଟ୍ସ', href: '/community/success-stories' },
+      { slug: 'report-correction', icon: '🚩', title_en: 'Report a Correction / Dead Link', title_or: 'ସଂଶୋଧନ / ତ୍ରୁଟି ରିପୋର୍ଟ', href: '/community/report-correction' },
+      { slug: 'channels', icon: '📢', title_en: 'Official Channels Directory', title_or: 'ଅଫିସିଆଲ୍ ଚ୍ୟାନେଲ୍ ତାଲିକା', href: '/community/channels' }
     ],
     about: [
       { slug: 'aim', icon: '🎯', title_en: 'Aim & Objectives', title_or: 'ଲକ୍ଷ୍ୟ ଓ ଉଦ୍ଦେଶ୍ୟ', href: '/about/#aim' },

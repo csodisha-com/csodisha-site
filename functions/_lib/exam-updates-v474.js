@@ -6,7 +6,7 @@
 import { HttpError, json, readJson, validationError } from './http.js';
 import { STAFF_ROLES, requireRole, verifyCsrf, audit } from './rbac.js';
 import { invalidateAllPublicCaches } from './edge-cache-invalidator.js';
-import { CSO_SHELL_HEAD_LINKS, CSO_SHELL_HEADER, CSO_SHELL_FOOTER } from './ssr-shell.js';
+import { CSO_SHELL_HEAD_LINKS, CSO_SHELL_HEADER, CSO_SHELL_FOOTER, renderCommunityDiscussBar } from './ssr-shell.js';
 import { extractJobMetadataFromPdfBytes } from './jobs-publishing-house.js';
 
 export const RESERVED_EXAM_CATEGORIES = ['exam-dates', 'admit-cards', 'answer-keys', 'results'];
@@ -505,6 +505,7 @@ ${CSO_SHELL_HEADER}
       <a class="jv-btn" href="/exam-updates/${escHtml(item.category)}/">← Back to ${escHtml(catInfo.en)}</a>
     </div>
   </article>
+  ${renderCommunityDiscussBar(item.conducting_body || item.slug || 'EXAM', item.conducting_body || item.title_en)}
   ${pdfSectionHtml}
 </main>
 ${CSO_SHELL_FOOTER}

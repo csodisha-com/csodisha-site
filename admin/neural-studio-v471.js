@@ -3067,12 +3067,282 @@
     loadDistricts().then(draw);
   }
 
+  // =========================================================================
+  // v480: #10 Community & Inbox — 4-Tab Admin Studio
+  // =========================================================================
+  function renderCommunityStudio(root, headerActions) {
+    var COMM_API = '/api/admin/community';
+    var st = {
+      mainTab: 'moderation',
+      statusFilter: '',
+      posts: [],
+      counts: {},
+      pendingReplies: [],
+      reviews: [],
+      reviewAgg: { shifts: [], categories: [] },
+      corrections: [],
+      members: [],
+      channels: [],
+      addingChannel: false
+    };
+
+    async function loadPosts() {
+      var q = st.statusFilter ? '?status=' + encodeURIComponent(st.statusFilter) : '';
+      var res = await api(COMM_API + '/posts' + q);
+      st.posts = (res && res.items) || [];
+      st.counts = (res && res.counts) || {};
+      st.pendingReplies = (res && res.pending_replies) || [];
+    }
+    async function loadReviews() {
+      var res = await api(COMM_API + '/reviews');
+      st.reviews = (res && res.items) || [];
+      st.reviewAgg = (res && res.review_aggregates) || { shifts: [], categories: [] };
+    }
+    async function loadCorrections() {
+      var res = await api(COMM_API + '/corrections');
+      st.corrections = (res && res.items) || [];
+    }
+    async function loadMembersAndChannels() {
+      var [mRes, cRes] = await Promise.all([api(COMM_API + '/members'), api(COMM_API + '/channels')]);
+      st.members = (mRes && mRes.items) || [];
+      st.channels = (cRes && cRes.items) || [];
+    }
+
+    function openMentorReplyModal(post) {
+      var ov = el('div', 'cs-modal-overlay');
+      var box = el('div', 'cs-modal');
+      var hd = el('div', 'cs-modal-head');
+      hd.appendChild(el('h3', '', 'Official Mentor Reply · ' + (post.ticket_code || post.id)));
+      hd.appendChild(btn('✕', 'cs-btn cs-btn--xs', function () { ov.remove(); }));
+      var bd = el('div', 'cs-modal-body');
+      bd.appendChild(el('p', 'cs-muted', post.title || ''));
+      var ta = el('textarea', 'cs-textarea');
+      ta.rows = 5;
+      ta.value = post.admin_reply || '';
+      ta.placeholder = 'Write verified official mentor reply (published immediately)...';
+      bd.appendChild(ta);
+      var ft = el('div', 'cs-modal-foot');
+      ft.appendChild(btn('Cancel', 'cs-btn', function () { ov.remove(); }));
+      ft.appendChild(btn('Publish Official Reply & Approve', 'cs-btn is-primary', async function () {
+        await api(COMM_API + '/posts/' + encodeURIComponent(post.id), {
+          method: 'PUT',
+          body: { status: 'approved', admin_reply: ta.value.trim(), replied_by: 'CSO Editorial Mentor' }
+        });
+        ov.remove();
+        await loadPosts(); draw();
+      }));
+      box.append(hd, bd, ft); ov.appendChild(box); document.body.appendChild(ov);
+    }
+
+    function draw() {
+      clear(root);
+      if (headerActions) {
+        clear(headerActions);
+        headerActions.appendChild(btn('↻ Refresh', 'cs-btn', async function () {
+          if (st.mainTab === 'moderation') await loadPosts();
+          else if (st.mainTab === 'reviews') await loadReviews();
+          else if (st.mainTab === 'corrections') await loadCorrections();
+          else await loadMembersAndChannels();
+          draw();
+        }));
+        var openPub = el('a', 'cs-btn', 'View /community/ ↗');
+        openPub.href = '/community/'; openPub.target = '_blank'; openPub.rel = 'noopener noreferrer';
+        headerActions.appendChild(openPub);
+      }
+
+      var topTabs = el('div', 'cs-filters');
+      topTabs.appendChild(btn('🛡️ Tab 1: Moderation Queue (' + (st.counts.pending || 0) + ' pending)', 'cs-tab' + (st.mainTab === 'moderation' ? ' is-active' : ''), async function () {
+        st.mainTab = 'moderation'; await loadPosts(); draw();
+      }));
+      topTabs.appendChild(btn('📊 Tab 2: Multi-Shift CBT Poll & Review Monitor', 'cs-tab' + (st.mainTab === 'reviews' ? ' is-active' : ''), async function () {
+        st.mainTab = 'reviews'; await loadReviews(); draw();
+      }));
+      topTabs.appendChild(btn('🚩 Tab 3: Citizen Corrections & Dead-Link Inbox', 'cs-tab' + (st.mainTab === 'corrections' ? ' is-active' : ''), async function () {
+        st.mainTab = 'corrections'; await loadCorrections(); draw();
+      }));
+      topTabs.appendChild(btn('🤝 Tab 4: Members, District Volunteers & Channels', 'cs-tab' + (st.mainTab === 'members' ? ' is-active' : ''), async function () {
+        st.mainTab = 'members'; await loadMembersAndChannels(); draw();
+      }));
+      root.appendChild(topTabs);
+
+      if (st.mainTab === 'moderation') {
+        var fBar = el('div', 'cs-filters');
+        [['', 'All'], ['pending', 'Pending (' + (st.counts.pending || 0) + ')'], ['approved', 'Approved (' + (st.counts.approved || 0) + ')'], ['pinned', 'Pinned (' + (st.counts.pinned || 0) + ')'], ['rejected', 'Rejected (' + (st.counts.rejected || 0) + ')']].forEach(function (f) {
+          fBar.appendChild(btn(f[1], 'cs-tab' + (st.statusFilter === f[0] ? ' is-active' : ''), async function () {
+            st.statusFilter = f[0]; await loadPosts(); draw();
+          }));
+        });
+        root.appendChild(fBar);
+
+        var qCard = card('Moderation Queue — Doubts, Logistics & Stories', st.posts.length + ' posts · CSO-Q* Ticket Inspector');
+        if (!st.posts.length) qCard.appendChild(el('p', 'cs-muted', 'No community posts match this filter.'));
+        st.posts.forEach(function (p) {
+          var row = el('div', 'cs-radar-row');
+          var left = el('div');
+          left.appendChild(el('strong', '', (p.ticket_code ? '[' + p.ticket_code + '] ' : '') + (p.title || 'Untitled') + ' (' + p.status + (p.is_pinned ? ' · 📌' : '') + ')'));
+          left.appendChild(el('div', 'cs-muted', p.post_type + ' · ' + (p.exam_tag || 'GENERAL') + ' · ' + (p.district_slug || 'odisha') + ' · by ' + (p.author_name || 'Aspirant')));
+          if (p.admin_reply) left.appendChild(el('div', 'cs-muted', '✓ Official Reply: ' + p.admin_reply));
+          var acts = el('div', 'cs-radar-actions');
+          if (p.status !== 'approved') acts.appendChild(btn('Approve', 'cs-btn cs-btn--xs is-primary', async function () {
+            await api(COMM_API + '/posts/' + encodeURIComponent(p.id), { method: 'PUT', body: { status: 'approved' } });
+            await loadPosts(); draw();
+          }));
+          if (p.status !== 'rejected') acts.appendChild(btn('Reject', 'cs-btn cs-btn--xs is-danger', async function () {
+            await api(COMM_API + '/posts/' + encodeURIComponent(p.id), { method: 'PUT', body: { status: 'rejected' } });
+            await loadPosts(); draw();
+          }));
+          acts.appendChild(btn(p.is_pinned ? 'Unpin' : 'Pin', 'cs-btn cs-btn--xs', async function () {
+            await api(COMM_API + '/posts/' + encodeURIComponent(p.id), { method: 'PUT', body: { is_pinned: !p.is_pinned } });
+            await loadPosts(); draw();
+          }));
+          acts.appendChild(btn('Official Mentor Reply', 'cs-btn cs-btn--xs', function () { openMentorReplyModal(p); }));
+          row.append(left, acts); qCard.appendChild(row);
+        });
+        root.appendChild(qCard);
+
+        if (st.pendingReplies.length) {
+          var rpCard = card('Pending Peer Replies', st.pendingReplies.length + ' awaiting approval');
+          st.pendingReplies.forEach(function (r) {
+            var rRow = el('div', 'cs-radar-row');
+            var rL = el('div');
+            rL.appendChild(el('strong', '', (r.author_name || 'Aspirant') + ' on "' + (r.post_title || r.post_id) + '"'));
+            rL.appendChild(el('div', 'cs-muted', r.body));
+            var rA = el('div', 'cs-radar-actions');
+            rA.appendChild(btn('Approve Reply', 'cs-btn cs-btn--xs is-primary', async function () {
+              await api(COMM_API + '/posts/' + encodeURIComponent(r.post_id), { method: 'PUT', body: { reply_id: r.id, status: 'approved' } });
+              await loadPosts(); draw();
+            }));
+            rA.appendChild(btn('Reject', 'cs-btn cs-btn--xs is-danger', async function () {
+              await api(COMM_API + '/posts/' + encodeURIComponent(r.post_id), { method: 'PUT', body: { reply_id: r.id, status: 'rejected' } });
+              await loadPosts(); draw();
+            }));
+            rRow.append(rL, rA); rpCard.appendChild(rRow);
+          });
+          root.appendChild(rpCard);
+        }
+        return;
+      }
+
+      if (st.mainTab === 'reviews') {
+        var aggCard = card('Multi-Shift CBT Poll & Category-Wise Averages (UR / SEBC / SC / ST)', 'Computed from approved CBT shift reviews');
+        (st.reviewAgg.shifts || []).forEach(function (s) {
+          var r = el('div', 'cs-radar-row');
+          r.appendChild(el('strong', '', (s.exam_tag ? s.exam_tag + ' · ' : '') + s.shift_label));
+          r.appendChild(el('span', 'cs-muted', 'Avg Net Attempts: ' + s.avg_attempts + ' · Avg Difficulty: ' + s.avg_difficulty + '/5 (' + s.count + ' reviews)'));
+          aggCard.appendChild(r);
+        });
+        (st.reviewAgg.categories || []).forEach(function (c) {
+          var r = el('div', 'cs-radar-row');
+          r.appendChild(el('strong', '', 'Category ' + c.category_code));
+          r.appendChild(el('span', 'cs-muted', 'Avg Net Attempts: ' + c.avg_attempts + ' (' + c.count + ' submissions)'));
+          aggCard.appendChild(r);
+        });
+        root.appendChild(aggCard);
+
+        var rvCard = card('CBT Shift Review Submissions', st.reviews.length + ' entries');
+        st.reviews.forEach(function (p) {
+          var row = el('div', 'cs-radar-row');
+          var left = el('div');
+          left.appendChild(el('strong', '', (p.exam_tag || '') + ' · ' + (p.shift_label || 'Shift') + ' · ' + (p.category_code || 'UR') + ' · ' + (p.good_attempts || 0) + ' attempts (' + p.status + ')'));
+          left.appendChild(el('div', 'cs-muted', (p.title || '') + ' · Toughest: ' + (p.toughest_section || 'N/A')));
+          var acts = el('div', 'cs-radar-actions');
+          if (p.status !== 'approved') acts.appendChild(btn('Approve', 'cs-btn cs-btn--xs is-primary', async function () {
+            await api(COMM_API + '/posts/' + encodeURIComponent(p.id), { method: 'PUT', body: { status: 'approved' } });
+            await loadReviews(); draw();
+          }));
+          if (p.status !== 'rejected') acts.appendChild(btn('Reject', 'cs-btn cs-btn--xs is-danger', async function () {
+            await api(COMM_API + '/posts/' + encodeURIComponent(p.id), { method: 'PUT', body: { status: 'rejected' } });
+            await loadReviews(); draw();
+          }));
+          row.append(left, acts); rvCard.appendChild(row);
+        });
+        root.appendChild(rvCard);
+        return;
+      }
+
+      if (st.mainTab === 'corrections') {
+        var cCard = card('Citizen Corrections & Dead-Link Inbox (CSO-R*)', st.corrections.length + ' reports');
+        if (!st.corrections.length) cCard.appendChild(el('p', 'cs-muted', 'Inbox clear — zero open correction reports.'));
+        st.corrections.forEach(function (c) {
+          var row = el('div', 'cs-radar-row');
+          var left = el('div');
+          left.appendChild(el('strong', '', '[' + c.ticket_code + '] ' + c.issue_type + ' · ' + c.status));
+          if (c.page_url) {
+            var a = el('a', 'cs-muted', c.page_url + ' ↗');
+            a.href = c.page_url.startsWith('/') ? c.page_url : '/community/report-correction';
+            a.target = '_blank'; a.rel = 'noopener noreferrer';
+            left.appendChild(a);
+          }
+          left.appendChild(el('div', 'cs-muted', c.details));
+          var acts = el('div', 'cs-radar-actions');
+          if (c.status !== 'resolved') {
+            acts.appendChild(btn('Mark Resolved', 'cs-btn cs-btn--xs is-primary', async function () {
+              await api(COMM_API + '/corrections/' + encodeURIComponent(c.id), { method: 'PUT', body: { status: 'resolved', admin_note: 'Verified & updated by CSO Editorial Desk.' } });
+              await loadCorrections(); draw();
+            }));
+          }
+          row.append(left, acts); cCard.appendChild(row);
+        });
+        root.appendChild(cCard);
+        return;
+      }
+
+      // Tab 4: Members, District Volunteers & Channels
+      var mCard = card('Members & Verified District Helpers (DPDP 2025 Audit Log)', st.members.length + ' records');
+      st.members.forEach(function (m) {
+        var row = el('div', 'cs-radar-row');
+        var left = el('div');
+        left.appendChild(el('strong', '', m.display_name + ' · ' + m.district_slug + ' (' + m.primary_track + ')' + (m.volunteer_approved ? ' · ✓ Verified Helper' : '')));
+        left.appendChild(el('div', 'cs-muted', 'Status: ' + m.status + ' · Consent: ' + (m.consent_version || 'DPDP-2025-v1') + ' @ ' + (m.consent_granted_at || '') + ' · Retain until: ' + (m.retention_until || '')));
+        var acts = el('div', 'cs-radar-actions');
+        if (m.status === 'active') {
+          acts.appendChild(btn(m.volunteer_approved ? 'Revoke Helper Badge' : 'Approve District Helper', 'cs-btn cs-btn--xs' + (m.volunteer_approved ? '' : ' is-primary'), async function () {
+            await api(COMM_API + '/members/' + encodeURIComponent(m.id), { method: 'PUT', body: { volunteer_approved: !m.volunteer_approved, is_volunteer_helper: 1 } });
+            await loadMembersAndChannels(); draw();
+          }));
+        }
+        row.append(left, acts); mCard.appendChild(row);
+      });
+      root.appendChild(mCard);
+
+      var chCard = card('Official Verified Channels Directory (community_channels)', st.channels.length + ' channels · /community/channels');
+      var addRow = el('div', 'cs-filters');
+      var inTitle = el('input', 'cs-input'); inTitle.placeholder = 'Channel Title (EN)';
+      var inUrl = el('input', 'cs-input'); inUrl.placeholder = 'https://t.me/... or https://whatsapp.com/...';
+      var inPlat = el('select', 'cs-select');
+      ['telegram', 'whatsapp', 'youtube', 'x', 'instagram', 'facebook'].forEach(function (p) { var o = el('option', '', p); o.value = p; inPlat.appendChild(o); });
+      addRow.append(inPlat, inTitle, inUrl, btn('+ Add Channel', 'cs-btn is-primary', async function () {
+        if (!inTitle.value.trim() || !inUrl.value.trim()) return;
+        await api(COMM_API + '/channels', { method: 'POST', body: { platform: inPlat.value, title_en: inTitle.value.trim(), handle_or_url: inUrl.value.trim() } });
+        inTitle.value = ''; inUrl.value = '';
+        await loadMembersAndChannels(); draw();
+      }));
+      chCard.appendChild(addRow);
+      st.channels.forEach(function (c) {
+        var row = el('div', 'cs-radar-row');
+        var left = el('div');
+        left.appendChild(el('strong', '', '[' + String(c.platform || '').toUpperCase() + '] ' + c.title_en));
+        left.appendChild(el('div', 'cs-muted', c.handle_or_url + ' · ' + (c.region_or_exam || 'All Odisha')));
+        var acts = el('div', 'cs-radar-actions');
+        acts.appendChild(btn('Delete', 'cs-btn cs-btn--xs is-danger', async function () {
+          await api(COMM_API + '/channels/' + encodeURIComponent(c.id), { method: 'DELETE' });
+          await loadMembersAndChannels(); draw();
+        }));
+        row.append(left, acts); chCard.appendChild(row);
+      });
+      root.appendChild(chCard);
+    }
+
+    loadPosts().then(draw);
+  }
+
   function renderSection(sectionKey, root, headerActions, extraId) {
     if (sectionKey === 'exam-updates') return renderExamUpdatesStudio(root, headerActions, extraId);
     if (sectionKey === 'careers') return renderCareersStudio(root, headerActions, extraId);
     if (sectionKey === 'schemes') return renderSchemesStudio(root, headerActions, extraId);
     if (sectionKey === 'study-library') return renderStudyLibraryStudio(root, headerActions, extraId);
     if (sectionKey === 'utilities') return renderUtilitiesStudio(root, headerActions);
+    if (sectionKey === 'community') return renderCommunityStudio(root, headerActions);
     if (sectionKey === 'analytics') return renderAnalyticsInsights(root, headerActions);
     if (sectionKey === 'seo-redirects') return renderSeoRedirectsPanel(root, headerActions);
     if (sectionKey === 'security-backups') return renderSecurityBackupsPanel(root, headerActions);
@@ -3089,6 +3359,7 @@
     renderSchemesStudio: renderSchemesStudio,
     renderStudyLibraryStudio: renderStudyLibraryStudio,
     renderUtilitiesStudio: renderUtilitiesStudio,
+    renderCommunityStudio: renderCommunityStudio,
     renderAnalyticsInsights: renderAnalyticsInsights,
     renderUrgentNoticeEditor: renderUrgentNoticeEditor,
     renderInboxPanel: renderInboxPanel,
