@@ -78,9 +78,9 @@ const HUB_SPECS = [
   {
     key: 'homepage',
     name: 'Homepage',
-    pubSql: "SELECT COUNT(*) AS n FROM homepage_blocks WHERE is_published = 1",
-    draftSql: "SELECT COUNT(*) AS n FROM homepage_blocks WHERE is_published = 0",
-    lastSql: "SELECT MAX(updated_at) AS ts FROM homepage_blocks"
+    pubSql: "SELECT COUNT(*) AS n FROM homepage_live_items WHERE deleted_at = '' AND is_enabled = 1 AND status = 'published'",
+    draftSql: "SELECT COUNT(*) AS n FROM homepage_live_items WHERE deleted_at = '' AND (status = 'draft' OR is_enabled = 0)",
+    lastSql: "SELECT MAX(updated_at) AS ts FROM homepage_live_items"
   },
   {
     key: 'jobs',

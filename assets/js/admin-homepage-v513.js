@@ -38,13 +38,14 @@
     previewTheme: 'light',
     data: null,
     error: '',
-    toast: ''
+    toast: '',
+    toastKind: 'ok'
   };
 
   async function loadStudio() {
     state.error = '';
     try {
-      const r = await fetch('/api/admin/homepage-studio', { credentials: 'include' });
+      const r = await fetch('/api/admin/homepage-studio', { credentials: 'same-origin' });
       if (!r.ok) {
         state.error = `Homepage Studio API returned HTTP ${r.status}.`;
       } else {
@@ -69,14 +70,15 @@
     try {
       const r = await fetch('/api/admin/homepage-studio', {
         method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
         body: JSON.stringify(payload)
       });
       if (r.ok) {
         const res = await r.json().catch(() => ({}));
         if (payload.action === 'verify_links' && res.results) {
           state.linkStatus = res.results;
+          state.toastKind = 'ok';
           state.toast = 'Link verification complete.';
           render();
           return;
@@ -86,14 +88,18 @@
           state.selectedKey = res.id;
         }
         state.checkedIds.clear();
+        state.toastKind = 'ok';
         state.toast = msg || 'Saved & synced live.';
         await loadStudio();
       } else {
-        state.toast = `Action failed (HTTP ${r.status}).`;
+        const errBody = await r.json().catch(() => ({}));
+        state.toastKind = 'err';
+        state.toast = `Action failed (HTTP ${r.status}${errBody.error ? ': ' + errBody.error : ''}).`;
         render();
       }
     } catch {
-      state.toast = 'Network error.';
+      state.toastKind = 'err';
+      state.toast = 'Network error while saving to D1.';
       render();
     }
   }
@@ -154,7 +160,9 @@
     bar.append(barL, barR);
     wrap.appendChild(bar);
 
-    if (state.toast) wrap.appendChild(el('div', 'hp513-pill hp513-pill--ok', state.toast));
+    if (state.toast) {
+      wrap.appendChild(el('div', `hp513-pill ${state.toastKind === 'err' ? 'hp513-pill--err' : 'hp513-pill--ok'}`, state.toast));
+    }
 
     if (!d) {
       const box = el('div', 'hp513-empty', state.error || 'Loading Live Home Page Studio...');
@@ -281,6 +289,9 @@
           iMain.appendChild(meta);
 
           const iActs = el('div', 'hp513-group');
+          const edBtn = el('button', 'hp513-btn', 'Edit');
+          edBtn.type = 'button';
+          edBtn.addEventListener('click', (e) => { e.stopPropagation(); state.editMode = 'item'; state.selectedKey = it.id; render(); });
           const pin = el('button', 'hp513-btn', it.is_pinned ? 'Unpin' : 'Pin');
           pin.type = 'button';
           pin.addEventListener('click', (e) => { e.stopPropagation(); postStudio({ action: 'toggle_pin', id: it.id }, 'Pin toggled.'); });
@@ -290,7 +301,7 @@
           const del = el('button', 'hp513-btn hp513-btn--danger', 'Trash');
           del.type = 'button';
           del.addEventListener('click', (e) => { e.stopPropagation(); postStudio({ action: 'trash_item', id: it.id }, 'Moved to Trash.'); });
-          iActs.append(pin, onOff, del);
+          iActs.append(edBtn, pin, onOff, del);
 
           iRow.addEventListener('click', () => { state.editMode = 'item'; state.selectedKey = it.id; render(); });
           iRow.append(chk, iMain, iActs);
@@ -397,8 +408,20 @@
       saveDraft.type = 'button';
       saveDraft.addEventListener('click', () => postStudio(buildItem('draft'), 'Saved as draft.'));
       acts.append(saveLive, saveDraft);
+      if (active.id) {
+        const trashBtn = el('button', 'hp513-btn hp513-btn--danger', 'Trash');
+        trashBtn.type = 'button';
+        trashBtn.addEventListener('click', () => postStudio({ action: 'trash_item', id: active.id }, 'Moved to Trash.'));
+        acts.appendChild(trashBtn);
+      }
+      const viewLive = el('a', 'hp513-btn', 'View Live ↗');
+      viewLive.href = active.target_url || 'https://csodisha.com/';
+      viewLive.target = '_blank';
+      viewLive.rel = 'noopener noreferrer';
+      acts.appendChild(viewLive);
+      form.appendChild(acts);
       form.addEventListener('submit', (e) => { e.preventDefault(); postStudio(buildItem('published'), 'Saved & synced live.'); });
-      right.append(form, acts);
+      right.appendChild(form);
     }
 
     // Revision History (Last 5)

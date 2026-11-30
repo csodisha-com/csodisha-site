@@ -191,6 +191,12 @@
   border-color: var(--cso-warn-border);
 }
 
+.hp513-pill--err {
+  background: var(--cso-err-bg);
+  color: var(--cso-err-fg);
+  border-color: var(--cso-err-border);
+}
+
 /* Live Frontend Preview Card */
 .hp513-preview-box {
   padding: 1rem;

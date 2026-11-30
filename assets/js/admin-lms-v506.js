@@ -61,8 +61,8 @@
     try {
       const r = await fetch('/api/admin/lms', {
         method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
         body: JSON.stringify(payload)
       });
       if (r.ok) {
@@ -82,7 +82,8 @@
     try {
       const r = await fetch(`/api/admin/lms?type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}`, {
         method: 'DELETE',
-        credentials: 'include'
+        credentials: 'same-origin',
+        headers: { 'X-CSO-CSRF': '1' }
       });
       if (r.ok) {
         state.toast = 'Deleted successfully.';

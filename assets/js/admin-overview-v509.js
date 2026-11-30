@@ -63,8 +63,8 @@
     try {
       const r = await fetch('/api/admin/overview-live', {
         method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
         body: JSON.stringify(payload)
       });
       if (r.ok) {

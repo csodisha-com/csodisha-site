@@ -748,7 +748,7 @@
     clearNode(dom.moduleHeaderActions);
     if (tabKey === 'homepage' && window.CSOHomepageStudioV513 && typeof window.CSOHomepageStudioV513.render === 'function') {
       if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Home Page Studio';
-      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v513 · Live D1';
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'Live D1';
       window.CSOHomepageStudioV513.render(dom.workspaceRoot);
       return;
     }
@@ -1056,10 +1056,10 @@
         if (d) renderNavigationTree();
       })
       .catch(function () {});
-    fetch('/api/admin/homepage-blocks', { credentials: 'same-origin' })
+    fetch('/api/admin/homepage-studio', { credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) {
-        if (d && d.stats) { CSOState.homepageCount = d.stats.published; renderNavigationTree(); }
+        if (d && d.kpis) { CSOState.homepageCount = d.kpis.liveCards; renderNavigationTree(); }
       })
       .catch(function () {});
     fetch('/api/admin/candidates?limit=1', { credentials: 'same-origin' })
