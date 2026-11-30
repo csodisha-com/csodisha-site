@@ -108,6 +108,9 @@
         if (d && d.ok) {
           state.data = d;
           state.dirty = false;
+          if (window.CSOStudio && typeof window.CSOStudio.setExamUpdatesCount === 'function' && d.kpis) {
+            window.CSOStudio.setExamUpdatesCount(Number(d.kpis.totalUpdates || 0));
+          }
           if (!state.selectedId && d.items && d.items.length) {
             state.selectedId = d.items[0].id;
           }

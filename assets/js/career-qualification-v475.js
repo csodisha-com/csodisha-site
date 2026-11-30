@@ -147,19 +147,22 @@
       var top = el('div', 'jv-card-top');
       top.appendChild(el('span', 'jv-chip jv-chip--cat', it.stream_label_en || 'Any Stream'));
       if (it.related_pillar) top.appendChild(el('span', 'jv-chip', it.related_pillar));
+      if (it.ncrf_level) top.appendChild(el('span', 'jv-chip', 'NCrF ' + it.ncrf_level));
+      if (it.admission_portal) top.appendChild(el('span', 'jv-chip', it.admission_portal));
       c.appendChild(top);
-      c.appendChild(el('h3', 'jv-card-title', it.title_en));
+      c.appendChild(el('h3', 'jv-card-title', (Number(it.is_pinned) === 1 ? '📌 ' : '') + it.title_en));
       if (it.title_or) c.appendChild(el('p', 'cq-title-or', it.title_or));
       if (it.summary_en) c.appendChild(el('p', 'jv-card-org', it.summary_en));
       if (it.summary_or) c.appendChild(el('p', 'cq-summary-or', it.summary_or));
-      var steps = stepsOf(it.next_steps_en);
+      var steps = Array.isArray(it.next_steps_en_list) && it.next_steps_en_list.length ? it.next_steps_en_list : stepsOf(it.next_steps_en);
       if (steps.length) {
         c.appendChild(el('strong', 'cq-steps-h', 'Next steps · ପରବର୍ତ୍ତୀ ପଦକ୍ଷେପ'));
         var ul = el('ul', 'cq-steps-list');
-        steps.slice(0, 4).forEach(function (s) { ul.appendChild(el('li', '', s)); });
+        steps.slice(0, 5).forEach(function (s) { ul.appendChild(el('li', '', s)); });
         c.appendChild(ul);
       }
-      if (it.next_steps_or) c.appendChild(el('p', 'cq-summary-or', it.next_steps_or));
+      var stepsOrText = Array.isArray(it.next_steps_or_list) && it.next_steps_or_list.length ? it.next_steps_or_list.join(' · ') : it.next_steps_or;
+      if (stepsOrText) c.appendChild(el('p', 'cq-summary-or', stepsOrText));
       if (it.skills_tags) c.appendChild(el('p', 'cq-skills', '🏷 ' + it.skills_tags));
 
       var foot = el('div', 'jv-card-foot');
@@ -173,6 +176,20 @@
         renderTray(); renderResults();
       });
       foot.appendChild(cmp);
+      if (it.brochure_pdf_url) {
+        var pdfA = el('a', 'jv-btn', '📄 Brochure PDF');
+        pdfA.href = it.brochure_pdf_url;
+        pdfA.target = '_blank';
+        pdfA.rel = 'noopener noreferrer';
+        foot.appendChild(pdfA);
+      }
+      if (it.official_url) {
+        var offA = el('a', 'jv-btn', '🏛️ Official Portal ↗');
+        offA.href = it.official_url;
+        offA.target = '_blank';
+        offA.rel = 'noopener noreferrer';
+        foot.appendChild(offA);
+      }
       var ins = el('a', 'jv-btn', 'Career Insights →');
       ins.href = '/careers/?pillar=' + encodeURIComponent(it.related_pillar || 'discovery');
       foot.appendChild(ins);
@@ -211,17 +228,43 @@
       });
     }
 
+    var cachedLivePathways = null;
+    var previewDraft = false;
+    try { previewDraft = new URLSearchParams((win && win.location && win.location.search) || '').get('preview') === 'draft'; } catch (_) {}
+
     function loadPaths() {
       renderQualPills();
       renderTray();
+      if (cachedLivePathways !== null) {
+        state.items = cachedLivePathways.filter(function (it) {
+          return String(it.qual_level || it.qualification_tier || '').toLowerCase() === state.qual;
+        });
+        renderStreamPills();
+        renderResults();
+        return;
+      }
       resultsHost.replaceChildren(el('p', 'jv-empty-sub', 'Loading career pathways…'));
-      fetch('/api/public/careers/qualification-paths?qual_level=' + encodeURIComponent(state.qual), { credentials: 'same-origin' })
-        .then(function (r) { return r.ok ? r.json() : { items: [] }; })
-        .catch(function () { return { items: [] }; })
+      fetch('/api/public/careers-live' + (previewDraft ? '?preview=draft' : ''), { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; })
         .then(function (d) {
-          state.items = (d && Array.isArray(d.items)) ? d.items : [];
-          renderStreamPills();
-          renderResults();
+          if (d && d.ok && Array.isArray(d.pathways)) {
+            cachedLivePathways = d.pathways;
+            state.items = cachedLivePathways.filter(function (it) {
+              return String(it.qual_level || it.qualification_tier || '').toLowerCase() === state.qual;
+            });
+            renderStreamPills();
+            renderResults();
+            return;
+          }
+          fetch('/api/public/careers/qualification-paths?qual_level=' + encodeURIComponent(state.qual), { credentials: 'same-origin' })
+            .then(function (r) { return r.ok ? r.json() : { items: [] }; })
+            .catch(function () { return { items: [] }; })
+            .then(function (fb) {
+              state.items = (fb && Array.isArray(fb.items)) ? fb.items : [];
+              renderStreamPills();
+              renderResults();
+            });
         });
     }
 

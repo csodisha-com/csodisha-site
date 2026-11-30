@@ -308,7 +308,8 @@
       fetch('/api/admin/schemes/taxonomy', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
       fetch('/api/admin/study/taxonomy', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
       fetch('/api/admin/community/taxonomy', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
-      fetch('/api/admin/about/taxonomy', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+      fetch('/api/admin/about/taxonomy', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+      fetch('/api/admin/overview-live', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
     ]).then(function (arr) {
       var ov = arr[0];
       var jTax = arr[1];
@@ -316,6 +317,7 @@
       var stTax = arr[3];
       var cTax = arr[4];
       var aTax = arr[5];
+      var liveOv = arr[6];
       var liveItems = ov && ov.totals ? Number(ov.totals.published || 0) : 0;
       var activeCats = (ov && ov.categories ? Number(ov.categories.published || 0) : 0)
         + (jTax && Array.isArray(jTax.nodes) ? jTax.nodes.length : 0)
@@ -337,6 +339,15 @@
       if (commPillar) { CSOState.communityCount = commPillar.total; }
       var aboutPillar = ov && Array.isArray(ov.pillars) ? ov.pillars.find(function (p) { return p.key === 'about'; }) : null;
       if (aboutPillar) { CSOState.aboutCount = aboutPillar.total; }
+      if (liveOv && Array.isArray(liveOv.hubs)) {
+        var exHub = liveOv.hubs.find(function (h) { return h.key === 'exam-updates'; });
+        if (exHub) CSOState.examUpdatesCount = Number(exHub.published || 0) + Number(exHub.drafts || 0);
+        var crHub = liveOv.hubs.find(function (h) { return h.key === 'careers'; });
+        if (crHub) CSOState.careersCount = Number(crHub.published || 0) + Number(crHub.drafts || 0);
+        var hpHub = liveOv.hubs.find(function (h) { return h.key === 'homepage'; });
+        if (hpHub && CSOState.homepageCount === null) CSOState.homepageCount = Number(hpHub.published || 0) + Number(hpHub.drafts || 0);
+      }
+      if (CSOState.examUpdatesCount === undefined || CSOState.examUpdatesCount === null) CSOState.examUpdatesCount = 0;
       if (ov && ov.web_studio) {
         CSOState.webStudioCount = Number(ov.web_studio.homepage_blocks || 0) + Number(ov.web_studio.institutional_pages || 0) + Number(ov.web_studio.site_snippets || 0);
       }
@@ -786,6 +797,14 @@
       }
       return;
     }
+    if (sectionKey === 'careers') {
+      if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Careers Studio';
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v520 · Live D1';
+      if (window.CSOCareersStudioV520 && typeof window.CSOCareersStudioV520.render === 'function') {
+        window.CSOCareersStudioV520.render(dom.workspaceRoot, dom.moduleHeaderActions, extraId);
+      }
+      return;
+    }
     if (sectionKey === 'analytics') {
       if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v512 · Live D1';
       if (window.CSOAnalyticsInsightsV512 && typeof window.CSOAnalyticsInsightsV512.render === 'function') {
@@ -940,7 +959,9 @@
     renderNavigationTree();
     clearNode(dom.workspaceRoot);
     clearNode(dom.moduleHeaderActions);
-    if (window.CSOCareersPublishingStudio) {
+    if (window.CSOCareersStudioV520 && typeof window.CSOCareersStudioV520.render === 'function') {
+      window.CSOCareersStudioV520.render(dom.workspaceRoot, dom.moduleHeaderActions, tabKey === 'new' ? 'new' : '');
+    } else if (window.CSOCareersPublishingStudio) {
       window.CSOCareersPublishingStudio.render(dom.workspaceRoot, dom.moduleHeaderActions, tabKey, CSOState.activeCareersTrackSlug);
     } else {
       var card = el('div', 'cso-empty-state');
@@ -2058,6 +2079,9 @@
     },
     setCareersCount: function (n) {
       if (CSOState.careersCount !== n) { CSOState.careersCount = n; renderNavigationTree(); }
+    },
+    setExamUpdatesCount: function (n) {
+      if (CSOState.examUpdatesCount !== n) { CSOState.examUpdatesCount = n; renderNavigationTree(); }
     },
     setJobsSubTab: function (tab) {
       if (tab && CSOState.activeJobsSubTab !== tab) { CSOState.activeJobsSubTab = tab; renderNavigationTree(); }

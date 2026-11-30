@@ -101,9 +101,9 @@ const HUB_SPECS = [
   {
     key: 'careers',
     name: 'Careers',
-    pubSql: "SELECT COUNT(*) AS n FROM careers_articles WHERE status = 'published'",
-    draftSql: "SELECT COUNT(*) AS n FROM careers_articles WHERE status != 'published'",
-    lastSql: "SELECT MAX(updated_at) AS ts FROM careers_articles"
+    pubSql: "SELECT (SELECT COUNT(*) FROM career_qualification_paths WHERE status = 'published' AND deleted_at IS NULL) + (SELECT COUNT(*) FROM informative_guides WHERE LOWER(category) IN ('career-guidance', 'career-update') AND status = 'published' AND deleted_at IS NULL) + (SELECT COUNT(*) FROM careers_articles WHERE status = 'published') AS n",
+    draftSql: "SELECT (SELECT COUNT(*) FROM career_qualification_paths WHERE status != 'published' AND deleted_at IS NULL) + (SELECT COUNT(*) FROM informative_guides WHERE LOWER(category) IN ('career-guidance', 'career-update') AND status != 'published' AND deleted_at IS NULL) + (SELECT COUNT(*) FROM careers_articles WHERE status != 'published') AS n",
+    lastSql: "SELECT MAX(updated_at) AS ts FROM career_qualification_paths"
   },
   {
     key: 'schemes',

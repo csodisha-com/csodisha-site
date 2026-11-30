@@ -459,14 +459,16 @@ export async function renderCareerDetailPage(request, env, slug) {
       author: { '@type': 'Organization', name: 'CSOdisha Career Desk' },
       publisher: { '@type': 'Organization', name: 'Common Sense Odisha', url: 'https://csodisha.com/' },
       mainEntityOfPage: canonical
+    },
+    {
+      '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://csodisha.com/' },
+        { '@type': 'ListItem', position: 2, name: 'Careers', item: 'https://csodisha.com/careers/' },
+        { '@type': 'ListItem', position: 3, name: item.title_en, item: canonical }
+      ]
     }
   ];
-  if (faqs.length) {
-    jsonLdBlocks.push({
-      '@context': 'https://schema.org', '@type': 'FAQPage',
-      mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.q || f.question || '', acceptedAnswer: { '@type': 'Answer', text: f.a || f.answer || '' } }))
-    });
-  }
 
   const adaptiveTopHtml = format === 'update' && takeaways.length
     ? `<section class="cr-top-box" aria-label="Key Takeaways"><h2>Key Takeaways (TL;DR)</h2><ul>${takeaways.map((t) => `<li>${escHtml(typeof t === 'string' ? t : (t.text || t.en || ''))}</li>`).join('')}</ul></section>`

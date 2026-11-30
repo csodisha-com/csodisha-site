@@ -119,9 +119,25 @@
       return b;
     }
 
+    function injectJsonLd(blocks) {
+      if (!Array.isArray(blocks) || !blocks.length) return;
+      var existing = document.getElementById('cso-careers-live-jsonld');
+      if (existing) existing.remove();
+      var sc = document.createElement('script');
+      sc.id = 'cso-careers-live-jsonld';
+      sc.type = 'application/ld+json';
+      sc.textContent = JSON.stringify(blocks);
+      document.head.appendChild(sc);
+    }
+
+    var activePillars = PILLARS.slice();
+    var allInsights = null;
+    var previewDraft = false;
+    try { previewDraft = new URLSearchParams(win.location.search || '').get('preview') === 'draft'; } catch (_) {}
+
     function drawBars() {
       pillarBar.replaceChildren();
-      PILLARS.forEach(function (p) { pillarBar.appendChild(pill(p.icon + ' ' + p.label, state.pillar === p.key, function () { state.pillar = p.key; load(); })); });
+      activePillars.forEach(function (p) { pillarBar.appendChild(pill(p.icon + ' ' + p.label, state.pillar === p.key, function () { state.pillar = p.key; load(); })); });
       fmtBar.replaceChildren();
       FORMATS.forEach(function (f) { fmtBar.appendChild(pill(f.label, state.format === f.key, function () { state.format = f.key; load(); })); });
     }
@@ -154,21 +170,57 @@
       rest.forEach(function (it) { grid.appendChild(buildCard(it, false)); });
     }
 
+    function filterAndDraw() {
+      state.items = (allInsights || []).filter(function (it) {
+        if (state.pillar !== 'all' && String(it.pursuit_pillar || it.pillar_slug || '').toLowerCase() !== state.pillar) return false;
+        if (state.format !== 'all' && String(it.career_format || 'guide').toLowerCase() !== state.format) return false;
+        if (state.stage !== 'all' && String(it.life_stage || 'explorer').toLowerCase() !== state.stage) return false;
+        return true;
+      });
+      grid.setAttribute('aria-busy', 'false');
+      draw();
+    }
+
     function load() {
       drawBars();
       syncUrl();
+      if (allInsights !== null) {
+        filterAndDraw();
+        return;
+      }
       grid.setAttribute('aria-busy', 'true');
-      var q = new URLSearchParams();
-      if (state.pillar !== 'all') q.set('pillar', state.pillar);
-      if (state.format !== 'all') q.set('format', state.format);
-      if (state.stage !== 'all') q.set('life_stage', state.stage);
-      fetch('/api/public/careers/list' + (q.toString() ? '?' + q.toString() : ''), { credentials: 'same-origin' })
-        .then(function (r) { return r.ok ? r.json() : { items: [] }; })
-        .catch(function () { return { items: [] }; })
+      var liveUrl = '/api/public/careers-live' + (previewDraft ? '?preview=draft' : '');
+      fetch(liveUrl, { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; })
         .then(function (d) {
-          state.items = (d && Array.isArray(d.items)) ? d.items : [];
-          grid.setAttribute('aria-busy', 'false');
-          draw();
+          if (d && d.ok && Array.isArray(d.insights)) {
+            if (d.portalConfig && Array.isArray(d.portalConfig.pursuit_pillars)) {
+              activePillars = [{ key: 'all', label: 'All', icon: '✨' }].concat(
+                d.portalConfig.pursuit_pillars
+                  .filter(function (p) { return p.enabled !== false; })
+                  .sort(function (a, b) { return Number(a.sort_order || 0) - Number(b.sort_order || 0); })
+                  .map(function (p) { return { key: p.slug, label: p.label_en, icon: p.icon || '✨' }; })
+              );
+              drawBars();
+            }
+            if (d.jsonLd) injectJsonLd(d.jsonLd);
+            allInsights = d.insights;
+            filterAndDraw();
+            return;
+          }
+          var q = new URLSearchParams();
+          if (state.pillar !== 'all') q.set('pillar', state.pillar);
+          if (state.format !== 'all') q.set('format', state.format);
+          if (state.stage !== 'all') q.set('life_stage', state.stage);
+          fetch('/api/public/careers/list' + (q.toString() ? '?' + q.toString() : ''), { credentials: 'same-origin' })
+            .then(function (r) { return r.ok ? r.json() : { items: [] }; })
+            .catch(function () { return { items: [] }; })
+            .then(function (fb) {
+              state.items = (fb && Array.isArray(fb.items)) ? fb.items : [];
+              grid.setAttribute('aria-busy', 'false');
+              draw();
+            });
         });
     }
 
