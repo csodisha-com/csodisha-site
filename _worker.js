@@ -203,6 +203,7 @@ import { handlePublicInboundWebhookApi } from './functions/_lib/integrations-web
 import { handlePublicSiteConfigBatch4Api } from './functions/_lib/settings-configuration-batch4.js';
 import { onRequestGet as handleBookmarksGet, onRequestPost as handleBookmarksPost, onRequestOptions as handleBookmarksOptions } from './functions/api/candidate/bookmarks.js';
 import { onRequestGet as handleChecklistGet, onRequestPost as handleChecklistPost, onRequestOptions as handleChecklistOptions } from './functions/api/candidate/checklist.js';
+import { onRequestPost as handleCandidateAccountPost, onRequestOptions as handleCandidateAccountOptions } from './functions/api/candidate/account.js';
 import { handleCandidateAiAssistant } from './functions/api/candidate/ai-assistant.js';
 import { handlePublicSemanticSearch } from './functions/api/search/semantic.js';
 import { reindexPublishedContent } from './functions/_lib/semantic-search.js';
@@ -1724,6 +1725,12 @@ export default {
       if (request.method === 'OPTIONS') return handleChecklistOptions();
       if (request.method === 'GET') return handleChecklistGet({ request, env, ctx });
       if (request.method === 'POST') return handleChecklistPost({ request, env, ctx });
+    }
+
+    // 9a. /api/candidate/account (v504 Authenticated Account & Profile Update)
+    if (pathname === '/api/candidate/account') {
+      if (request.method === 'OPTIONS') return handleCandidateAccountOptions();
+      if (request.method === 'POST') return handleCandidateAccountPost({ request, env });
     }
 
     // 9a. /api/candidate/ai-assistant (v319 Free-Tier Candidate Study & Eligibility AI)

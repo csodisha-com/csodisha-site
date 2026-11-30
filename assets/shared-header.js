@@ -812,7 +812,8 @@
     };
     if (userObj) {
       const isAdm = userObj.role === 'admin' || userObj.role === 'superadmin';
-      addLink('Candidate Dashboard', '/student-dashboard/', '');
+      addLink('Candidate Dashboard', '/candidate-hub/', '');
+      addLink('Account Settings', '/candidate-hub/#account-settings', '');
       if (isAdm) addLink('Admin Studio', '/admin/', 'cso-account-popover__item--admin');
       const lo = el('button', 'cso-account-popover__item cso-account-popover__item--logout', 'Logout');
       lo.type = 'button';

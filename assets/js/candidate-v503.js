@@ -9,6 +9,31 @@
   const STORAGE_ASSIGN = 'cso_lms_v503_assignments';
   const STORAGE_READ_NOTICES = 'cso_lms_v503_read_notices';
   const STORAGE_PREFS = 'cso_lms_v503_prefs';
+  const STORAGE_LAYOUT = 'cso_lms_layout_v504';
+  const STORAGE_ACCOUNT = 'cso_lms_account_v504';
+
+  const ODISHA_DISTRICTS = [
+    'Angul', 'Balangir', 'Balasore', 'Bargarh', 'Bhadrak', 'Boudh', 'Cuttack',
+    'Deogarh', 'Dhenkanal', 'Gajapati', 'Ganjam', 'Jagatsinghpur', 'Jajpur',
+    'Jharsuguda', 'Kalahandi', 'Kandhamal', 'Kendrapara', 'Kendujhar', 'Khordha',
+    'Koraput', 'Malkangiri', 'Mayurbhanj', 'Nabarangpur', 'Nayagarh', 'Nuapada',
+    'Puri', 'Rayagada', 'Sambalpur', 'Subarnapur', 'Sundargarh'
+  ];
+
+  const SUBJECT_CHIPS = [
+    'Odisha GK & Current Affairs',
+    'Odia Grammar',
+    'English',
+    'Quantitative Aptitude',
+    'Reasoning',
+    'Computer & IT',
+    'General Science',
+    'Polity & Economy'
+  ];
+
+  const CATEGORIES = ['UR', 'SEBC', 'SC', 'ST', 'EWS', 'PwBD'];
+  const EXAM_TRACKS = ['OSSC / OSSSC', 'OPSC OAS', 'OTET / OSSTET / LTR', 'SSC / Banking / Railway', 'College / Scholarship'];
+  const QUALIFICATIONS = ['10th / Matric', '+2 / Intermediate', 'Graduate', 'Post-Graduate', 'B.Ed / Technical'];
 
   const I18N = {
     en: {
@@ -49,8 +74,9 @@
       signupBtn: 'Sign Up',
       adminBtn: 'Admin Studio',
       dashBtn: 'Student Dashboard',
+      accountSettingsBtn: 'Account Settings',
       saveBtn: 'Save Changes',
-      savedMsg: 'Saved locally.'
+      savedMsg: 'Saved successfully.'
     },
     or: {
       sidebarTitle: 'ଛାତ୍ର LMS',
@@ -90,8 +116,9 @@
       signupBtn: 'ସାଇନ୍ ଅପ୍',
       adminBtn: 'ଆଡମିନ୍ ଷ୍ଟୁଡିଓ',
       dashBtn: 'ଛାତ୍ର ଡ୍ୟାସବୋର୍ଡ',
+      accountSettingsBtn: 'ଆକାଉଣ୍ଟ ସେଟିଂସ୍',
       saveBtn: 'ସଂରକ୍ଷଣ କରନ୍ତୁ',
-      savedMsg: 'ସଂରକ୍ଷିତ ହେଲା।'
+      savedMsg: 'ସଫଳତାର ସହ ସଂରକ୍ଷିତ ହେଲା।'
     }
   };
 
@@ -248,6 +275,11 @@
       dashBtn.addEventListener('click', () => { pop.hidden = true; setView('overview'); });
       frag.appendChild(dashBtn);
 
+      const acctSettingsBtn = el('button', 'lms-pop-item', t('accountSettingsBtn'));
+      acctSettingsBtn.type = 'button';
+      acctSettingsBtn.addEventListener('click', () => { pop.hidden = true; setView('account-settings'); });
+      frag.appendChild(acctSettingsBtn);
+
       if (state.user.role === 'admin' || state.user.role === 'superadmin') {
         const adm = el('a', 'lms-pop-item', t('adminBtn'));
         adm.href = '/admin/';
@@ -265,6 +297,10 @@
       const signup = el('a', 'lms-pop-item', t('signupBtn'));
       signup.href = '/?auth=signup';
       frag.appendChild(signup);
+      const acctSettingsBtn = el('button', 'lms-pop-item', t('accountSettingsBtn'));
+      acctSettingsBtn.type = 'button';
+      acctSettingsBtn.addEventListener('click', () => { pop.hidden = true; setView('account-settings'); });
+      frag.appendChild(acctSettingsBtn);
     }
     pop.replaceChildren(frag);
   }
@@ -676,34 +712,198 @@
   function renderProfile(frag) {
     const card = el('section', 'lms-card');
     card.appendChild(el('h1', 'lms-sec-title', t('navProfile')));
-    const prefs = safeGetJson(STORAGE_PREFS, {});
+
+    const saved = safeGetJson(STORAGE_PREFS, {});
+    const profile = {
+      district: saved.district || (state.user && state.user.district) || 'Khordha',
+      category: saved.category || 'UR',
+      examTrack: saved.examTrack || 'OSSC / OSSSC',
+      qualification: saved.qualification || 'Graduate',
+      subjects: Array.isArray(saved.subjects) && saved.subjects.length ? saved.subjects : ['Odisha GK & Current Affairs', 'Odia Grammar']
+    };
+
+    // Profile Summary Header
+    const summary = el('div', 'lms-profile-summary');
+    summary.appendChild(el('div', 'lms-row__title', `${profile.examTrack} · ${profile.district}`));
+    const metaRow = el('div', 'lms-profile-meta-row');
+    metaRow.appendChild(el('span', 'lms-tag', profile.category));
+    metaRow.appendChild(el('span', 'lms-tag lms-tag--ok', profile.qualification));
+    profile.subjects.forEach((s) => metaRow.appendChild(el('span', 'lms-tag lms-tag--warn', s)));
+    summary.appendChild(metaRow);
+    card.appendChild(summary);
+
     const form = el('form', 'lms-form');
 
-    const f1 = el('div', 'lms-field');
-    f1.appendChild(el('label', '', 'Full Name'));
-    const nameIn = el('input', 'lms-input');
-    nameIn.type = 'text';
-    nameIn.value = (state.user && state.user.name) || prefs.name || '';
-    f1.appendChild(nameIn);
-    form.appendChild(f1);
+    // Subject Preferences (multi-select chips)
+    const fSub = el('div', 'lms-field');
+    fSub.appendChild(el('label', '', 'Subject Preferences'));
+    const chipGroup = el('div', 'lms-chip-group');
+    const selectedSet = new Set(profile.subjects);
+    SUBJECT_CHIPS.forEach((subj) => {
+      const chip = el('button', `lms-chip${selectedSet.has(subj) ? ' is-selected' : ''}`, subj);
+      chip.type = 'button';
+      chip.setAttribute('aria-pressed', String(selectedSet.has(subj)));
+      chip.addEventListener('click', () => {
+        if (selectedSet.has(subj)) selectedSet.delete(subj);
+        else selectedSet.add(subj);
+        chip.classList.toggle('is-selected', selectedSet.has(subj));
+        chip.setAttribute('aria-pressed', String(selectedSet.has(subj)));
+      });
+      chipGroup.appendChild(chip);
+    });
+    fSub.appendChild(chipGroup);
+    form.appendChild(fSub);
 
-    const f2 = el('div', 'lms-field');
-    f2.appendChild(el('label', '', 'District'));
-    const distIn = el('input', 'lms-input');
-    distIn.type = 'text';
-    distIn.value = (state.user && state.user.district) || prefs.district || 'Khordha';
-    f2.appendChild(distIn);
-    form.appendChild(f2);
+    function makeSelect(labelText, options, current) {
+      const f = el('div', 'lms-field');
+      f.appendChild(el('label', '', labelText));
+      const sel = el('select', 'lms-input');
+      options.forEach((opt) => {
+        const o = document.createElement('option');
+        o.value = opt;
+        o.textContent = opt;
+        if (opt === current) o.selected = true;
+        sel.appendChild(o);
+      });
+      f.appendChild(sel);
+      return { f, sel };
+    }
 
-    const msg = el('div', 'lms-row__meta', '');
+    const dist = makeSelect('Region / District (30 Odisha Districts)', ODISHA_DISTRICTS, profile.district);
+    const cat = makeSelect('Community / Category', CATEGORIES, profile.category);
+    const track = makeSelect('Target Exam Track', EXAM_TRACKS, profile.examTrack);
+    const qual = makeSelect('Highest Qualification', QUALIFICATIONS, profile.qualification);
+    form.append(dist.f, cat.f, track.f, qual.f);
+
+    const toast = el('div', 'lms-toast', '');
+    toast.hidden = true;
     const btn = el('button', 'lms-btn lms-btn--primary', t('saveBtn'));
     btn.type = 'submit';
-    form.append(btn, msg);
-    form.addEventListener('submit', (e) => {
+    form.append(btn, toast);
+
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      safeSetJson(STORAGE_PREFS, { name: nameIn.value.trim(), district: distIn.value.trim() });
-      msg.textContent = t('savedMsg');
+      const updated = {
+        district: dist.sel.value,
+        category: cat.sel.value,
+        examTrack: track.sel.value,
+        qualification: qual.sel.value,
+        subjects: Array.from(selectedSet)
+      };
+      safeSetJson(STORAGE_PREFS, updated);
+      if (state.user) {
+        try {
+          await fetch('/api/candidate/account', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ district: updated.district, targetStreams: updated.subjects })
+          });
+        } catch {}
+      }
+      renderCenter();
+      const liveToast = document.querySelector('#lms-center .lms-toast');
+      if (liveToast) {
+        liveToast.textContent = t('savedMsg');
+        liveToast.hidden = false;
+      }
     });
+
+    card.appendChild(form);
+    frag.appendChild(card);
+  }
+
+  function renderAccountSettings(frag) {
+    const card = el('section', 'lms-card');
+    card.appendChild(el('h1', 'lms-sec-title', t('accountSettingsBtn')));
+    const saved = safeGetJson(STORAGE_ACCOUNT, {});
+    const form = el('form', 'lms-form');
+
+    const fName = el('div', 'lms-field');
+    fName.appendChild(el('label', '', 'Full Name'));
+    const nameIn = el('input', 'lms-input');
+    nameIn.type = 'text';
+    nameIn.value = saved.fullName || (state.user && state.user.name) || '';
+    fName.appendChild(nameIn);
+
+    const fEmail = el('div', 'lms-field');
+    fEmail.appendChild(el('label', '', 'Email Address'));
+    const emailIn = el('input', 'lms-input');
+    emailIn.type = 'email';
+    emailIn.value = saved.email || (state.user && state.user.email) || '';
+    fEmail.appendChild(emailIn);
+
+    const fPhone = el('div', 'lms-field');
+    fPhone.appendChild(el('label', '', 'Phone Number (10-digit Indian Mobile)'));
+    const phoneIn = el('input', 'lms-input');
+    phoneIn.type = 'tel';
+    phoneIn.maxLength = 10;
+    phoneIn.placeholder = '9876543210';
+    phoneIn.value = saved.phone || (state.user && state.user.phone) || '';
+    fPhone.appendChild(phoneIn);
+
+    const fLang = el('div', 'lms-field');
+    fLang.appendChild(el('label', '', 'Preferred Language'));
+    const langSel = el('select', 'lms-input');
+    [['en', 'English'], ['or', 'ଓଡ଼ିଆ']].forEach(([val, lbl]) => {
+      const o = document.createElement('option');
+      o.value = val;
+      o.textContent = lbl;
+      if (val === state.lang) o.selected = true;
+      langSel.appendChild(o);
+    });
+    fLang.appendChild(langSel);
+
+    const notifLabel = el('label', 'lms-check-row');
+    const notifChk = document.createElement('input');
+    notifChk.type = 'checkbox';
+    notifChk.checked = saved.examAlerts !== false;
+    notifLabel.append(notifChk, el('span', '', 'Enable Exam & Deadline Notifications'));
+
+    const toast = el('div', 'lms-toast', '');
+    toast.hidden = true;
+    const btn = el('button', 'lms-btn lms-btn--primary', t('saveBtn'));
+    btn.type = 'submit';
+    form.append(fName, fEmail, fPhone, fLang, notifLabel, btn, toast);
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const phone = phoneIn.value.replace(/\D/g, '');
+      if (phone && !/^[6-9]\d{9}$/.test(phone)) {
+        toast.className = 'lms-toast lms-toast--err';
+        toast.textContent = 'Please enter a valid 10-digit Indian mobile number.';
+        toast.hidden = false;
+        return;
+      }
+      const payload = {
+        fullName: nameIn.value.trim(),
+        email: emailIn.value.trim(),
+        phone,
+        lang: langSel.value,
+        examAlerts: notifChk.checked
+      };
+      safeSetJson(STORAGE_ACCOUNT, payload);
+      if (payload.lang !== state.lang) {
+        state.lang = payload.lang === 'or' ? 'or' : 'en';
+        syncLangUI();
+      }
+      if (state.user) {
+        if (payload.fullName) state.user.name = payload.fullName;
+        try {
+          await fetch('/api/candidate/account', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+        } catch {}
+      }
+      toast.className = 'lms-toast';
+      toast.textContent = t('savedMsg');
+      toast.hidden = false;
+      renderAccountPopover();
+    });
+
     card.appendChild(form);
     frag.appendChild(card);
   }
@@ -746,6 +946,7 @@
     else if (state.view === 'community') renderCommunity(frag);
     else if (state.view === 'tests') renderTests(frag);
     else if (state.view === 'profile') renderProfile(frag);
+    else if (state.view === 'account-settings') renderAccountSettings(frag);
     else if (state.view === 'settings') renderSettings(frag);
     center.replaceChildren(frag);
   }
@@ -903,6 +1104,30 @@
         renderCenter();
       });
     }
+
+    // Collapsible Left Sidebar & Right Rail (v504)
+    const shell = document.getElementById('lms-shell');
+    const leftBtn = document.getElementById('lms-left-toggle');
+    const rightBtn = document.getElementById('lms-right-toggle');
+    const layout = safeGetJson(STORAGE_LAYOUT, { leftHidden: false, rightHidden: false });
+    function applyLayout() {
+      if (!shell) return;
+      shell.classList.toggle('c503-shell--left-hidden', Boolean(layout.leftHidden));
+      shell.classList.toggle('c503-shell--right-hidden', Boolean(layout.rightHidden));
+      if (leftBtn) leftBtn.setAttribute('aria-expanded', String(!layout.leftHidden));
+      if (rightBtn) rightBtn.setAttribute('aria-expanded', String(!layout.rightHidden));
+      safeSetJson(STORAGE_LAYOUT, layout);
+    }
+    if (leftBtn) leftBtn.addEventListener('click', () => { layout.leftHidden = !layout.leftHidden; applyLayout(); });
+    if (rightBtn) rightBtn.addEventListener('click', () => { layout.rightHidden = !layout.rightHidden; applyLayout(); });
+    applyLayout();
+
+    if (window.location.hash === '#account-settings') {
+      state.view = 'account-settings';
+    }
+    window.addEventListener('hashchange', () => {
+      if (window.location.hash === '#account-settings') setView('account-settings');
+    });
   }
 
   function init() {

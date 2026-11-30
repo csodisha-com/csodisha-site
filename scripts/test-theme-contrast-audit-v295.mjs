@@ -431,8 +431,8 @@ check('8. v303 Candidate Hub sidebar nav container, items & mobile drawer bind t
   // Verify candidate-hub/index.html & student-dashboard/index.html load v503 LMS assets
   for (const rel of ['candidate-hub/index.html', 'student-dashboard/index.html']) {
     const hubHtml = read(rel);
-    assert.match(hubHtml, /candidate-v503\.css\?v=20261130v503/);
-    assert.match(hubHtml, /candidate-v503\.js\?v=20261130v503/);
+    assert.match(hubHtml, /candidate-v503\.css\?v=20261130v504/);
+    assert.match(hubHtml, /candidate-v503\.js\?v=20261130v504/);
   }
 });
 
