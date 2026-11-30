@@ -769,6 +769,15 @@
     showWorkspacePanel();
     clearNode(dom.workspaceRoot);
     clearNode(dom.moduleHeaderActions);
+    if (sectionKey === 'analytics') {
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v512 · Live D1';
+      if (window.CSOAnalyticsInsightsV512 && typeof window.CSOAnalyticsInsightsV512.render === 'function') {
+        window.CSOAnalyticsInsightsV512.render(dom.workspaceRoot, dom.moduleHeaderActions, function (_queryText) {
+          openNeuralSection('jobs', 'Website Hubs', 'Jobs', 'new');
+        });
+      }
+      return;
+    }
     if (sectionKey === 'student-lms') {
       if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v507 · Live D1';
       if (window.CSOStudentLmsStudio && typeof window.CSOStudentLmsStudio.render === 'function') {
