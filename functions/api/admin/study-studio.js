@@ -7,6 +7,7 @@
  * `cso_current_affairs`, `study_presets`, and `study_submissions` rows.
  */
 import { requireAdmin } from './ai-providers.js';
+import { invalidateAllPublicCaches } from '../../_lib/edge-cache-invalidator.js';
 import {
   ensureStudyLibrarySchema,
   sanitizeStudySlug,
@@ -688,7 +689,8 @@ export async function handleAdminStudyStudioApi(request, env) {
       portalConfig,
       revisions,
       lmsCourses,
-      liveJobs
+      liveJobs,
+      examCountRow
     ] = await Promise.all([
       loadHydratedStudyLibrary(env.DB),
       safeAll(env.DB, `SELECT * FROM study_presets WHERE deleted_at IS NULL ORDER BY sort_order ASC, id ASC LIMIT 80`),
@@ -698,7 +700,8 @@ export async function handleAdminStudyStudioApi(request, env) {
         ? safeAll(env.DB, `SELECT id, resource_key, label, created_at FROM study_revisions WHERE resource_key = ? ORDER BY created_at DESC LIMIT 5`, [reqResourceKey])
         : Promise.resolve([]),
       safeAll(env.DB, `SELECT id, title AS title_en, exam_track FROM lms_courses WHERE status = 'published' ORDER BY updated_at DESC LIMIT 40`),
-      safeAll(env.DB, `SELECT slug, title_en, organisation_en FROM job_articles WHERE is_published = 1 ORDER BY updated_at DESC LIMIT 40`)
+      safeAll(env.DB, `SELECT slug, title_en, organisation_en FROM job_articles WHERE is_published = 1 ORDER BY updated_at DESC LIMIT 40`),
+      safeFirst(env.DB, `SELECT COUNT(*) AS n FROM exam_updates WHERE deleted_at IS NULL`)
     ]);
 
     const kpis = {
@@ -710,7 +713,8 @@ export async function handleAdminStudyStudioApi(request, env) {
       missingOdia: active.filter((x) => x.enOrParity !== 'bilingual').length,
       misfiledExamCount: active.filter((x) => x.isMisfiledExam).length,
       publishedCount: active.filter((x) => x.status === 'published').length,
-      draftCount: active.filter((x) => x.status !== 'published').length
+      draftCount: active.filter((x) => x.status !== 'published').length,
+      examUpdatesCount: Number(examCountRow?.n || 0)
     };
 
     const sectionCounts = { all: active.length };
@@ -970,9 +974,8 @@ export async function handleAdminStudyStudioApi(request, env) {
       }
     }
 
-    // 3. DUPLICATE-SAFE MOVE TO EXAM UPDATES (OSSTET Result / CTET Admit Card / UGC NET Schedule)
-    if (action === 'move_to_exam_updates' && body.resource_key) {
-      const rk = String(body.resource_key);
+    // Helper: idempotent single misfiled resource -> exam_updates migration + archive
+    async function moveSingleResourceToExamUpdates(rk) {
       const isCa = rk.startsWith('ca_');
       const curMeta = await safeFirst(env.DB, 'SELECT * FROM study_studio_meta WHERE resource_key = ?', [rk]);
       let curTitleEn = '';
@@ -985,7 +988,7 @@ export async function handleAdminStudyStudioApi(request, env) {
 
       if (isCa) {
         const ca = await safeFirst(env.DB, 'SELECT * FROM cso_current_affairs WHERE id = ?', [rk.slice(3)]);
-        if (!ca) return json({ ok: false, error: 'Resource not found' }, 404);
+        if (!ca) return { found: false };
         await saveStudyStudioRevision(env.DB, rk, 'Moved to Exam Updates', { source: 'cso_current_affairs', ca, meta: curMeta });
         curTitleEn = String(ca.title_en || '');
         curTitleOr = String(ca.title_or || '');
@@ -993,7 +996,7 @@ export async function handleAdminStudyStudioApi(request, env) {
         curBoard = (curMeta && curMeta.board_exam) || 'Odisha / National Board';
       } else {
         const guide = await safeFirst(env.DB, 'SELECT * FROM informative_guides WHERE id = ?', [rk]);
-        if (!guide) return json({ ok: false, error: 'Resource not found' }, 404);
+        if (!guide) return { found: false };
         await saveStudyStudioRevision(env.DB, rk, 'Moved to Exam Updates', { source: 'informative_guides', guide, meta: curMeta });
         curTitleEn = String(guide.title_en || '');
         curTitleOr = String(guide.title_or || '');
@@ -1006,7 +1009,7 @@ export async function handleAdminStudyStudioApi(request, env) {
       }
 
       const normTitle = curTitleEn.trim().toLowerCase();
-      // Duplicate check in exam_updates by slug, slug-exam, normalized title, or advt_notice_no
+      const baseSlug = curSlug.replace(/^(?:ca-)+20\d{2}-\d{2}-\d{2}-/, '').replace(/-exam$/, '');
       const existingExam = await safeFirst(
         env.DB,
         `SELECT id, slug, title_en, title_or, official_url, pdf_url FROM exam_updates
@@ -1014,11 +1017,13 @@ export async function handleAdminStudyStudioApi(request, env) {
            AND (
              LOWER(slug) = LOWER(?)
              OR LOWER(slug) = LOWER(?)
+             OR LOWER(slug) = LOWER(?)
+             OR LOWER(slug) = LOWER(?)
              OR LOWER(TRIM(title_en)) = ?
              OR (? != '' AND LOWER(TRIM(COALESCE(advt_notice_no, ''))) = LOWER(TRIM(?)))
            )
          LIMIT 1`,
-        [curSlug, `${curSlug}-exam`, normTitle, curAdvt, curAdvt]
+        [curSlug, `${curSlug}-exam`, baseSlug, `${baseSlug}-exam`, normTitle, curAdvt, curAdvt]
       );
 
       let targetExamId = '';
@@ -1036,7 +1041,7 @@ export async function handleAdminStudyStudioApi(request, env) {
         `).bind(curTitleOr, curOfficialUrl, curPdfUrl, nowIso, existingExam.id).run().catch(() => {});
       } else {
         const examCat = inferExamCategoryFromTitle(curTitleEn);
-        const examSlug = `${slugify(curSlug, 'exam').slice(0, 75)}-exam`;
+        const examSlug = `${slugify(baseSlug || curSlug, 'exam').slice(0, 75)}-exam`;
         const ins = await env.DB.prepare(`
           INSERT INTO exam_updates (slug, category, title_en, title_or, conducting_body, advt_notice_no, official_url, pdf_url, status, created_at, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'published', ?, ?)
@@ -1058,13 +1063,57 @@ export async function handleAdminStudyStudioApi(request, env) {
         ON CONFLICT(resource_key) DO UPDATE SET is_enabled = 0, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at
       `).bind(rk, nowIso, nowIso).run();
 
+      return { found: true, targetExamId, deduplicated };
+    }
+
+    // 3. DUPLICATE-SAFE MOVE TO EXAM UPDATES (Single or Bulk Misfiled Sweep)
+    if (action === 'move_to_exam_updates' && body.resource_key) {
+      const res = await moveSingleResourceToExamUpdates(String(body.resource_key));
+      if (!res.found) return json({ ok: false, error: 'Resource not found' }, 404);
+      await invalidateAllPublicCaches(request, ['/study-library/', '/exam-updates/', '/api/public/study-live', '/api/public/study-library/list', '/api/public/exam-updates-live']).catch(() => {});
+      const [{ active }, examCntRow] = await Promise.all([
+        loadHydratedStudyLibrary(env.DB),
+        safeFirst(env.DB, `SELECT COUNT(*) AS n FROM exam_updates WHERE deleted_at IS NULL`)
+      ]);
       return json({
         ok: true,
-        movedToExamId: targetExamId,
-        deduplicated,
-        message: deduplicated
+        movedToExamId: res.targetExamId,
+        deduplicated: res.deduplicated,
+        studyCount: active.length,
+        examUpdatesCount: Number(examCntRow?.n || 0),
+        syncedAt: nowIso,
+        message: res.deduplicated
           ? 'Already present in Exam Updates — merged missing fields without duplicating, and cleanly archived misfiled copy from Study Library.'
           : 'Moved cleanly to Exam Updates and archived misfiled copy from Study Library.'
+      });
+    }
+
+    if (action === 'move_all_misfiled_to_exam_updates') {
+      const { active } = await loadHydratedStudyLibrary(env.DB);
+      const misfiled = active.filter((it) => it.isMisfiledExam);
+      let processed = 0;
+      let created = 0;
+      let deduplicated = 0;
+      for (const item of misfiled) {
+        const res = await moveSingleResourceToExamUpdates(String(item.resource_key));
+        if (!res.found) continue;
+        processed += 1;
+        if (res.deduplicated) deduplicated += 1;
+        else created += 1;
+      }
+      await invalidateAllPublicCaches(request, ['/study-library/', '/exam-updates/', '/api/public/study-live', '/api/public/study-library/list', '/api/public/exam-updates-live']).catch(() => {});
+      const [{ active: afterActive }, examCntRow] = await Promise.all([
+        loadHydratedStudyLibrary(env.DB),
+        safeFirst(env.DB, `SELECT COUNT(*) AS n FROM exam_updates WHERE deleted_at IS NULL`)
+      ]);
+      return json({
+        ok: true,
+        processed,
+        created,
+        deduplicated,
+        studyCount: afterActive.length,
+        examUpdatesCount: Number(examCntRow?.n || 0),
+        syncedAt: nowIso
       });
     }
 

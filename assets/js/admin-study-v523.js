@@ -246,6 +246,9 @@
         if (win.CSOStudio && typeof win.CSOStudio.setStudyCount === 'function') {
           win.CSOStudio.setStudyCount(Number((d.kpis && d.kpis.totalResources) || 0));
         }
+        if (win.CSOStudio && typeof win.CSOStudio.setExamUpdatesCount === 'function' && d.kpis && d.kpis.examUpdatesCount !== undefined) {
+          win.CSOStudio.setExamUpdatesCount(Number(d.kpis.examUpdatesCount || 0));
+        }
         if (initialMode === 'new' && !state._handledInitialNew) {
           state._handledInitialNew = true;
           state.activeKey = '';
@@ -415,19 +418,56 @@
       });
     }
 
-    async function saveCurrentDraft() {
+    async function saveCurrentDraft(overrideStatus) {
       const d = state.draft;
       if (!String(d.title_en || '').trim()) {
         showToast('Enter an English title before saving.', 'err');
         return;
       }
+      if (overrideStatus === 'draft' || overrideStatus === 'published') {
+        d.status = overrideStatus;
+      }
       try {
         const res = await apiPost({ action: 'save_resource', resource: d });
         state.dirty = false;
-        showToast(`Saved "${d.title_en}" (${res.verified_official ? 'Verified Official' : 'Editorial'}) & purged live caches.`, 'ok');
+        showToast(
+          (d.status === 'draft' ? 'Saved as Draft: "' : 'Saved Live: "') +
+          d.title_en + '" (' + (res.verified_official ? 'Verified Official' : 'Editorial') + ') & purged caches.',
+          'ok'
+        );
         await loadStudio(res.resource_key);
       } catch (err) {
         showToast('Save failed: ' + err.message, 'err');
+      }
+    }
+
+    async function runBulkMisfiledSweep(misfiledCount) {
+      if (!misfiledCount) return;
+      const ok = win.confirm(
+        `Move & deduplicate all ${misfiledCount} misfiled exam notice(s) from Study Library into Exam Updates?\n\nExisting Exam Updates will NEVER be duplicated (missing metadata will be merged) and snapshots are saved in Revision History.`
+      );
+      if (!ok) return;
+      try {
+        const res = await apiPost({ action: 'move_all_misfiled_to_exam_updates' });
+        if (win.CSOStudio && typeof win.CSOStudio.setStudyCount === 'function' && res.studyCount !== undefined) {
+          win.CSOStudio.setStudyCount(Number(res.studyCount));
+        }
+        if (win.CSOStudio && typeof win.CSOStudio.setExamUpdatesCount === 'function' && res.examUpdatesCount !== undefined) {
+          win.CSOStudio.setExamUpdatesCount(Number(res.examUpdatesCount));
+        }
+        if (win.CSOStudio && typeof win.CSOStudio.refreshBrandSummary === 'function') {
+          win.CSOStudio.refreshBrandSummary();
+        }
+        state.selectedKeys.clear();
+        state.activeKey = '';
+        if (state.pillarFilter === 'misfiled') state.pillarFilter = 'all';
+        showToast(
+          `Swept ${res.processed} misfiled exam notice(s): ${res.created} moved to Exam Updates, ${res.deduplicated} deduplicated (already existed).`,
+          'ok'
+        );
+        await loadStudio();
+      } catch (err) {
+        showToast('Bulk misfiled sweep failed: ' + err.message, 'err');
       }
     }
 
@@ -834,15 +874,31 @@
       grid.appendChild(flagsField);
 
       const foot = el('div', 'st523-composer-foot');
-      foot.appendChild(el('span', 'st523-muted', 'Shortcut: Ctrl+S saves immediately & purges public edge caches.'));
-      const footBtns = el('div', 'st523-group');
-      const resetBtn = el('button', 'st523-btn', 'Reset New');
+      const footLeft = el('div', 'st523-group');
+      const saveBtn = el('button', 'st523-btn st523-btn--primary', d.resource_key ? '💾 Save Resource' : '🚀 Publish Resource');
+      saveBtn.type = 'submit';
+      const draftBtn = el('button', 'st523-btn', '📝 Save as Draft');
+      draftBtn.type = 'button';
+      draftBtn.addEventListener('click', async () => {
+        draftBtn.disabled = true;
+        await saveCurrentDraft('draft');
+        draftBtn.disabled = false;
+      });
+      footLeft.append(saveBtn, draftBtn);
+
+      const footRight = el('div', 'st523-group');
+      if (d.slug) {
+        const liveBtnFoot = el('a', 'st523-btn st523-btn--sm', 'View Live ↗');
+        liveBtnFoot.href = '/study-library/' + encodeURIComponent(d.slug);
+        liveBtnFoot.target = '_blank';
+        liveBtnFoot.rel = 'noopener noreferrer';
+        footRight.appendChild(liveBtnFoot);
+      }
+      const resetBtn = el('button', 'st523-btn st523-btn--sm', 'Reset');
       resetBtn.type = 'button';
       resetBtn.addEventListener('click', () => selectResourceForEdit(null));
-      const saveBtn = el('button', 'st523-btn st523-btn--primary', d.resource_key ? '💾 Save & Sync Live' : '🚀 Publish Resource');
-      saveBtn.type = 'submit';
-      footBtns.append(resetBtn, saveBtn);
-      foot.appendChild(footBtns);
+      footRight.appendChild(resetBtn);
+      foot.append(footLeft, footRight);
 
       form.append(grid, foot);
       form.addEventListener('submit', async (ev) => {
@@ -937,9 +993,27 @@
       box.appendChild(fCard);
 
       const filtered = getFilteredResources();
+      const misfiledCount = Number(k.misfiledExamCount || 0);
 
-      // Bulk Action Bar
-      const bulkBar = el('div', 'st523-bulk-bar');
+      // 1-Click Misfiled Exam Sweep Alert Banner (shown whenever misfiled exam notices exist in All or Misfiled view)
+      if (misfiledCount > 0 && (state.pillarFilter === 'misfiled' || state.pillarFilter === 'all')) {
+        const mBanner = el('div', 'st523-misfiled-banner');
+        const mCopy = el('div', 'st523-misfiled-banner__copy');
+        mCopy.appendChild(el('span', '', `⚠️ ${misfiledCount} misfiled exam notice${misfiledCount === 1 ? '' : 's'} (Results / Admit Cards / Exam Schedules) detected inside Study Library.`));
+        const mSweepBtn = el('button', 'st523-btn st523-btn--primary st523-btn--sm', `↪ Move & Deduplicate All Misfiled (${misfiledCount})`);
+        mSweepBtn.type = 'button';
+        mSweepBtn.addEventListener('click', async () => {
+          mSweepBtn.disabled = true;
+          await runBulkMisfiledSweep(misfiledCount);
+          mSweepBtn.disabled = false;
+        });
+        mBanner.append(mCopy, mSweepBtn);
+        box.appendChild(mBanner);
+      }
+
+      // Collapsible 1-Line Bulk Action Bar
+      const selCount = state.selectedKeys.size;
+      const bulkBar = el('div', 'st523-bulk-bar ' + (selCount > 0 ? 'is-expanded' : 'is-compact'));
       const bLeft = el('div', 'st523-group');
       const selAllLbl = el('label', 'st523-check-inline');
       const selAllCb = el('input', '');
@@ -950,33 +1024,47 @@
         else state.selectedKeys.clear();
         paint();
       });
-      selAllLbl.append(selAllCb, el('span', '', `${state.selectedKeys.size} selected of ${filtered.length}`));
+      selAllLbl.append(
+        selAllCb,
+        el('span', '', selCount > 0 ? `${selCount} selected of ${filtered.length}` : `Select All (${filtered.length})`)
+      );
       bLeft.appendChild(selAllLbl);
+      if (selCount === 0) {
+        bLeft.appendChild(el('span', 'st523-muted', `Showing ${filtered.length} resource${filtered.length === 1 ? '' : 's'}`));
+      }
 
       const bRight = el('div', 'st523-group');
-      async function runBulk(op, extra) {
-        const keys = Array.from(state.selectedKeys);
-        if (!keys.length) { showToast('Select at least 1 resource first.', 'err'); return; }
-        try {
-          const out = await apiPost({ action: 'bulk_action', bulkOp: op, keys, ...(extra || {}) });
-          state.selectedKeys.clear();
-          showToast(`Bulk "${op}" completed on ${out.affected} resource(s).`, 'ok');
-          await loadStudio(state.activeKey);
-        } catch (err) {
-          showToast(err.message, 'err');
+      const bCsv = el('button', 'st523-btn st523-btn--sm', '⬇ Export CSV');
+      bCsv.type = 'button';
+      bCsv.addEventListener('click', () => exportCsv(filtered));
+
+      if (selCount > 0) {
+        async function runBulk(op, extra) {
+          const keys = Array.from(state.selectedKeys);
+          if (!keys.length) { showToast('Select at least 1 resource first.', 'err'); return; }
+          try {
+            const out = await apiPost({ action: 'bulk_action', bulkOp: op, keys, ...(extra || {}) });
+            state.selectedKeys.clear();
+            showToast(`Bulk "${op}" completed on ${out.affected} resource(s).`, 'ok');
+            await loadStudio(state.activeKey);
+          } catch (err) {
+            showToast(err.message, 'err');
+          }
         }
+        const bPub = el('button', 'st523-btn st523-btn--sm', 'Publish'); bPub.type = 'button'; bPub.addEventListener('click', () => runBulk('publish'));
+        const bDrf = el('button', 'st523-btn st523-btn--sm', 'Draft'); bDrf.type = 'button'; bDrf.addEventListener('click', () => runBulk('draft'));
+        const bPilSel = el('select', 'st523-select st523-select--compact');
+        PILLARS.filter((p) => p.key !== 'all').forEach((p) => bPilSel.appendChild(new Option(p.label, p.key)));
+        bPilSel.value = state.bulkPillar;
+        bPilSel.addEventListener('change', () => { state.bulkPillar = bPilSel.value; });
+        const bPilBtn = el('button', 'st523-btn st523-btn--sm', 'Assign Pillar'); bPilBtn.type = 'button'; bPilBtn.addEventListener('click', () => runBulk('assign_pillar', { pillar_slug: state.bulkPillar }));
+        const bEd = el('button', 'st523-btn st523-btn--sm', 'Stamp 2026–27 Verified'); bEd.type = 'button'; bEd.addEventListener('click', () => runBulk('mark_edition_2026_27'));
+        const bTr = el('button', 'st523-btn st523-btn--sm st523-btn--danger', 'Trash'); bTr.type = 'button'; bTr.addEventListener('click', () => runBulk('trash'));
+        const bClr = el('button', 'st523-btn st523-btn--sm', 'Clear Selection'); bClr.type = 'button'; bClr.addEventListener('click', () => { state.selectedKeys.clear(); paint(); });
+        bRight.append(bPub, bDrf, bPilSel, bPilBtn, bEd, bTr, bClr, bCsv);
+      } else {
+        bRight.appendChild(bCsv);
       }
-      const bPub = el('button', 'st523-btn st523-btn--sm', 'Publish'); bPub.type = 'button'; bPub.addEventListener('click', () => runBulk('publish'));
-      const bDrf = el('button', 'st523-btn st523-btn--sm', 'Draft'); bDrf.type = 'button'; bDrf.addEventListener('click', () => runBulk('draft'));
-      const bPilSel = el('select', 'st523-select');
-      PILLARS.filter((p) => p.key !== 'all').forEach((p) => bPilSel.appendChild(new Option(p.label, p.key)));
-      bPilSel.value = state.bulkPillar;
-      bPilSel.addEventListener('change', () => { state.bulkPillar = bPilSel.value; });
-      const bPilBtn = el('button', 'st523-btn st523-btn--sm', 'Assign Pillar'); bPilBtn.type = 'button'; bPilBtn.addEventListener('click', () => runBulk('assign_pillar', { pillar_slug: state.bulkPillar }));
-      const bEd = el('button', 'st523-btn st523-btn--sm', 'Stamp 2026–27 Verified'); bEd.type = 'button'; bEd.addEventListener('click', () => runBulk('mark_edition_2026_27'));
-      const bTr = el('button', 'st523-btn st523-btn--sm st523-btn--danger', 'Trash'); bTr.type = 'button'; bTr.addEventListener('click', () => runBulk('trash'));
-      const bCsv = el('button', 'st523-btn st523-btn--sm', '⬇ Export CSV'); bCsv.type = 'button'; bCsv.addEventListener('click', () => exportCsv(filtered));
-      bRight.append(bPub, bDrf, bPilSel, bPilBtn, bEd, bTr, bCsv);
       bulkBar.append(bLeft, bRight);
       box.appendChild(bulkBar);
 
@@ -1032,7 +1120,7 @@
 
           const acts = el('div', 'st523-row__acts');
           if (isTrash) {
-            const restBtn = el('button', 'st523-btn st523-btn--sm st523-btn--ok', '↺ Restore');
+            const restBtn = el('button', 'st523-btn st523-btn--act st523-btn--ok', '↺ Restore');
             restBtn.type = 'button';
             restBtn.addEventListener('click', async () => {
               try {
@@ -1041,7 +1129,7 @@
                 await loadStudio();
               } catch (err) { showToast(err.message, 'err'); }
             });
-            const delBtn = el('button', 'st523-btn st523-btn--sm st523-btn--danger', '🔥 Delete Permanently');
+            const delBtn = el('button', 'st523-btn st523-btn--act st523-btn--danger', '🔥 Delete Permanently');
             delBtn.type = 'button';
             delBtn.addEventListener('click', async () => {
               if (!win.confirm(`Permanently delete "${it.title_en}" from D1? This cannot be undone.`)) return;
@@ -1053,7 +1141,7 @@
             });
             acts.append(restBtn, delBtn);
           } else {
-            const liveBtn = el('button', 'st523-btn st523-btn--sm ' + (it.status === 'published' ? 'st523-btn--ok' : ''), it.status === 'published' ? '● Live ON' : '○ Draft OFF');
+            const liveBtn = el('button', 'st523-btn st523-btn--act ' + (it.status === 'published' ? 'st523-btn--ok' : ''), it.status === 'published' ? '● Live ON' : '○ Draft OFF');
             liveBtn.type = 'button';
             liveBtn.addEventListener('click', async () => {
               try {
@@ -1063,7 +1151,7 @@
               } catch (err) { showToast(err.message, 'err'); }
             });
 
-            const pinBtn = el('button', 'st523-btn st523-btn--sm' + (it.is_pinned ? ' is-active' : ''), it.is_pinned ? '📌 Pinned' : 'Pin');
+            const pinBtn = el('button', 'st523-btn st523-btn--act' + (it.is_pinned ? ' is-active' : ''), it.is_pinned ? '📌 Pinned' : 'Pin');
             pinBtn.type = 'button';
             pinBtn.addEventListener('click', async () => {
               try {
@@ -1072,27 +1160,15 @@
               } catch (err) { showToast(err.message, 'err'); }
             });
 
-            const editBtn = el('button', 'st523-btn st523-btn--sm st523-btn--primary', 'Edit');
+            const editBtn = el('button', 'st523-btn st523-btn--act st523-btn--primary', 'Edit');
             editBtn.type = 'button';
             editBtn.addEventListener('click', () => selectResourceForEdit(it));
 
-            const moveExamBtn = el('button', 'st523-btn st523-btn--sm' + (it.isMisfiledExam ? ' st523-btn--warn' : ''), '↪ Move to Exam Updates');
-            moveExamBtn.type = 'button';
-            moveExamBtn.addEventListener('click', async () => {
-              if (!win.confirm(`Move "${it.title_en}" to Exam Updates (duplicate-safe) and cleanly remove from Study Library?`)) return;
-              try {
-                const res = await apiPost({ action: 'move_to_exam_updates', resource_key: it.resource_key });
-                showToast(res.message || 'Moved to Exam Updates.', 'ok');
-                if (state.activeKey === it.resource_key) state.activeKey = '';
-                await loadStudio();
-              } catch (err) { showToast(err.message, 'err'); }
-            });
-
-            const bcBtn = el('button', 'st523-btn st523-btn--sm', '📢 Broadcast');
+            const bcBtn = el('button', 'st523-btn st523-btn--act', '📢 Broadcast');
             bcBtn.type = 'button';
             bcBtn.addEventListener('click', () => copyBroadcast(it));
 
-            const dupBtn = el('button', 'st523-btn st523-btn--sm', 'Duplicate');
+            const dupBtn = el('button', 'st523-btn st523-btn--act', 'Duplicate');
             dupBtn.type = 'button';
             dupBtn.addEventListener('click', async () => {
               try {
@@ -1102,7 +1178,7 @@
               } catch (err) { showToast(err.message, 'err'); }
             });
 
-            const trashBtn = el('button', 'st523-btn st523-btn--sm st523-btn--danger', 'Trash');
+            const trashBtn = el('button', 'st523-btn st523-btn--act st523-btn--danger', 'Trash');
             trashBtn.type = 'button';
             trashBtn.addEventListener('click', async () => {
               if (!win.confirm(`Move "${it.title_en}" to Trash Bin?`)) return;
@@ -1114,10 +1190,38 @@
               } catch (err) { showToast(err.message, 'err'); }
             });
 
-            acts.append(liveBtn, pinBtn, editBtn, moveExamBtn, bcBtn, dupBtn, trashBtn);
+            acts.append(liveBtn, pinBtn, editBtn, bcBtn, dupBtn, trashBtn);
           }
 
-          row.append(top, acts);
+          row.appendChild(top);
+          // Render "Move to Exam Updates" STRICTLY on misfiled exam cards — zero clutter on pure GK/School/Syllabus/PYQ/Notes cards
+          if (!isTrash && it.isMisfiledExam) {
+            const mfStrip = el('div', 'st523-misfiled-row');
+            mfStrip.appendChild(el('span', '', '⚠️ Misfiled Exam Notice — belongs in Exam Updates'));
+            const moveExamBtn = el('button', 'st523-btn st523-btn--act st523-btn--warn', '→ Move to Exam Updates');
+            moveExamBtn.type = 'button';
+            moveExamBtn.addEventListener('click', async () => {
+              if (!win.confirm(`Move "${it.title_en}" to Exam Updates (duplicate-safe) and cleanly remove from Study Library?`)) return;
+              try {
+                const res = await apiPost({ action: 'move_to_exam_updates', resource_key: it.resource_key });
+                if (win.CSOStudio && typeof win.CSOStudio.setStudyCount === 'function' && res.studyCount !== undefined) {
+                  win.CSOStudio.setStudyCount(Number(res.studyCount));
+                }
+                if (win.CSOStudio && typeof win.CSOStudio.setExamUpdatesCount === 'function' && res.examUpdatesCount !== undefined) {
+                  win.CSOStudio.setExamUpdatesCount(Number(res.examUpdatesCount));
+                }
+                if (win.CSOStudio && typeof win.CSOStudio.refreshBrandSummary === 'function') {
+                  win.CSOStudio.refreshBrandSummary();
+                }
+                showToast(res.message || 'Moved to Exam Updates.', 'ok');
+                if (state.activeKey === it.resource_key) state.activeKey = '';
+                await loadStudio();
+              } catch (err) { showToast(err.message, 'err'); }
+            });
+            mfStrip.appendChild(moveExamBtn);
+            row.appendChild(mfStrip);
+          }
+          row.appendChild(acts);
           leftPane.appendChild(row);
         });
       }

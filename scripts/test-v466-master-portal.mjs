@@ -199,8 +199,8 @@ for (const sec of ['id="aim"', 'id="creator"', 'id="editorial-policy"', 'id="pri
 // 7. SW & ops-sentinel v468 parity + zero deleted JS in sw.js + strict CSP on new JS + v468 footer/jobs polish
 const swSrc = read('sw.js');
 const sentinelSrc = read('functions/_lib/ops-sentinel.js');
-assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v523'"), 'sw.js must use cso-candidate-cache-v523');
-assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v523'"), 'ops-sentinel.js must use cso-candidate-cache-v523');
+assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v524'"), 'sw.js must use cso-candidate-cache-v524');
+assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v524'"), 'ops-sentinel.js must use cso-candidate-cache-v524');
 for (const bad of DELETED_WIDGET_PATTERNS) {
   assert.equal(swSrc.includes(bad), false, `sw.js must not precache deleted asset ${bad}`);
 }
@@ -316,9 +316,9 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const rel of ['careers/index.html', 'careers/by-qualification/index.html']) {
     const h = read(rel);
     assert.equal(/\sstyle="|\son[a-z]+="/i.test(h), false, `${rel} must have zero inline style / on* attributes`);
-    assert.ok(h.includes('?v=20261130v523'), `${rel} must use ?v=20261130v523`);
+    assert.ok(h.includes('?v=20261130v524'), `${rel} must use ?v=20261130v524`);
   }
-  assert.ok(read('sw.js').includes('cso-candidate-cache-v523') && read('functions/_lib/ops-sentinel.js').includes('cso-candidate-cache-v523'), 'SW + ops-sentinel must be v483');
+  assert.ok(read('sw.js').includes('cso-candidate-cache-v524') && read('functions/_lib/ops-sentinel.js').includes('cso-candidate-cache-v524'), 'SW + ops-sentinel must be v483');
 }
 
 // v476: Two-section Schemes & Benefits dropdown + Unstacked /schemes/ + Dedicated Finders (/schemes/eligibility-checker/ & /schemes/scholarship-finder/) + SSR Reader
@@ -368,7 +368,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const rel of ['schemes/index.html', 'schemes/eligibility-checker/index.html', 'schemes/scholarship-finder/index.html']) {
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must have zero inline style / on* attributes`);
-    assert.ok(h.includes('?v=20261130v523'), `${rel} must use ?v=20261130v523`);
+    assert.ok(h.includes('?v=20261130v524'), `${rel} must use ?v=20261130v524`);
   }
 
   const schCss = read('assets/css/schemes-v476.css');
@@ -436,7 +436,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const rel of studyRoutes) {
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must comply with strict CSP (zero inline style / on*)`);
-    assert.ok(h.includes('?v=20261130v523') && h.includes('csoAskBarSlot'), `${rel} must use v483 assets and host Ask CSOdisha slot`);
+    assert.ok(h.includes('?v=20261130v524') && h.includes('csoAskBarSlot'), `${rel} must use v483 assets and host Ask CSOdisha slot`);
   }
   assert.ok(read('study-library/share/index.html').includes('study-vidya-daan-v477.js'), '/study-library/share/ must load study-vidya-daan-v477.js');
   assert.ok(read('study-library/school/index.html').includes('CSO School Desk (Nursery–12)'), '/study-library/school/ must render CSO School Desk');
@@ -478,7 +478,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must comply with strict CSP (zero inline style / on*)`);
     assert.ok(h.includes(`https://csodisha.com/utilities/${slug}`), `${rel} must declare canonical extensionless URL`);
-    assert.ok(h.includes('?v=20261130v523') && h.includes('csoAskBarSlot') && h.includes('ut-sibling-strip'), `${rel} must include v483 assets, Ask CSOdisha & sibling pill strip`);
+    assert.ok(h.includes('?v=20261130v524') && h.includes('csoAskBarSlot') && h.includes('ut-sibling-strip'), `${rel} must include v483 assets, Ask CSOdisha & sibling pill strip`);
     assert.ok(/"@type"\s*:\s*"WebApplication"/.test(h) && /"@type"\s*:\s*"FAQPage"/.test(h), `${rel} must emit WebApplication + FAQPage JSON-LD`);
   }
 
@@ -524,11 +524,11 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must comply with strict CSP`);
     assert.ok(h.includes(`https://csodisha.com/community/${slug}`), `${rel} must declare canonical extensionless URL`);
-    assert.ok(h.includes('?v=20261130v523') && h.includes('csoAskBarSlot') && h.includes('cso-comm-v480-host'), `${rel} must include v483 assets, Ask CSOdisha & community host`);
+    assert.ok(h.includes('?v=20261130v524') && h.includes('csoAskBarSlot') && h.includes('cso-comm-v480-host'), `${rel} must include v483 assets, Ask CSOdisha & community host`);
   }
   const commHubHtml = read('community/index.html');
   assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(commHubHtml), false, 'community/index.html must comply with strict CSP');
-  assert.ok(commHubHtml.includes('?v=20261130v523') && commHubHtml.includes('data-comm-page="hub"'), 'community/index.html must render v480 hub');
+  assert.ok(commHubHtml.includes('?v=20261130v524') && commHubHtml.includes('data-comm-page="hub"'), 'community/index.html must render v480 hub');
 
   let checkedCommNav = 0;
   for (const rel of publicHtmlFiles) {
@@ -566,7 +566,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     const rel = `about/${slug}.html`;
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must comply with strict CSP`);
-    assert.ok(h.includes(`https://csodisha.com/about/${slug}`) && h.includes('?v=20261130v523') && h.includes('csoAskBarSlot'), `${rel} must include canonical extensionless URL, v483 assets & Ask CSOdisha`);
+    assert.ok(h.includes(`https://csodisha.com/about/${slug}`) && h.includes('?v=20261130v524') && h.includes('csoAskBarSlot'), `${rel} must include canonical extensionless URL, v483 assets & Ask CSOdisha`);
   }
   const abHome = read('about/index.html');
   assert.ok(abHome.includes('cso-about-stats-host') && abHome.includes('"Organization"') && abHome.includes('"AboutPage"'), 'about/index.html must include live D1 stats strip and Organization+AboutPage JSON-LD');
@@ -597,7 +597,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
 
   // v483: Simplified High-Contrast Symbol-Driven Homepage Command Center (5 Zones, 4-row Latest Updates, 6 Standalone /utilities/* Tiles, Synced v482 /about/* Footer, SSR Hydration & Strict CSP)
   const homeHtml = read('index.html');
-  assert.ok(homeHtml.includes('cso-home-v483') && homeHtml.includes('/assets/css/home-v483.css?v=20261130v523') && homeHtml.includes('/assets/js/home-v483.js?v=20261130v523'), 'index.html must mount v483 homepage class, CSS & JS');
+  assert.ok(homeHtml.includes('cso-home-v483') && homeHtml.includes('/assets/css/home-v483.css?v=20261130v524') && homeHtml.includes('/assets/js/home-v483.js?v=20261130v524'), 'index.html must mount v483 homepage class, CSS & JS');
   assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(homeHtml), false, 'index.html must comply with strict CSP (zero inline style or on* attributes)');
   assert.equal(homeHtml.includes('cso-hero-subtagline') || homeHtml.includes('Popular Searches:'), false, 'index.html must remove legacy hero sub-tagline & popular search chip wall');
 
@@ -673,7 +673,12 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   assert.equal(stLibSsr.includes("'@type': 'FAQPage'"), false, 'study-library-v477.js must not emit retired FAQPage JSON-LD');
   assert.ok(stLibSsr.includes("'@type': 'BreadcrumbList'") && stLibSsr.includes("'@type': 'ItemList'") && stLibSsr.includes("'@type': 'Article'"), 'study-library-v477.js must emit active 2026 Article + BreadcrumbList + ItemList JSON-LD');
   assert.ok(wk.includes("pathname === '/api/admin/study-studio'") && wk.includes("pathname === '/api/public/study-live'"), '_worker.js must mount /api/admin/study-studio and /api/public/study-live explicitly');
-  assert.ok(read('admin/index.html').includes('/assets/js/admin-study-v523.js?v=20261130v523') && read('admin/index.html').includes('/assets/css/admin-study-v523.css?v=20261130v523'), 'admin/index.html must load admin-study-v523 JS & CSS');
+  assert.ok(read('admin/index.html').includes('/assets/js/admin-study-v523.js?v=20261130v524') && read('admin/index.html').includes('/assets/css/admin-study-v523.css?v=20261130v524'), 'admin/index.html must load admin-study-v523 JS & CSS');
   assert.ok(read('assets/js/study-library-v477.js').includes('/api/public/study-live'), 'study-library-v477.js must hydrate live from /api/public/study-live');
+
+  // v524: Study Library Studio polish (bulk misfiled sweep, collapsible 1-line bulk bar, single-line card actions, true sticky composer)
+  assert.ok(stApi.includes('move_all_misfiled_to_exam_updates') && stApi.includes('invalidateAllPublicCaches'), 'study-studio.js must support idempotent move_all_misfiled_to_exam_updates sweep with cache invalidation');
+  assert.ok(stJs.includes('move_all_misfiled_to_exam_updates') && stJs.includes('is-compact') && stJs.includes('Clear Selection') && stJs.includes('Save as Draft'), 'admin-study-v523.js must wire 1-click bulk misfiled sweep, collapsible bulk bar, and sticky composer Save/Draft controls');
+  assert.ok(stCss.includes('max-height: calc(100vh - 2rem)') && stCss.includes('overscroll-behavior: contain') && stCss.includes('.st523-btn--act'), 'admin-study-v523.css must enforce sticky desktop composer and compact single-line card action buttons');
 }
 console.log('✅ test-v466-master-portal.mjs: all assertions passed!');
