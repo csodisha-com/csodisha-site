@@ -89,6 +89,41 @@
         });
         if (countEl) countEl.textContent = visible + ' / ' + links.length + ' tools';
       });
+
+      // Live D1 sync via /api/public/utilities-live (+ ?preview=draft for admins)
+      var wantDraft = false;
+      try { wantDraft = new URLSearchParams(root && root.location ? root.location.search : '').get('preview') === 'draft'; } catch (_) {}
+      fetch('/api/public/utilities-live' + (wantDraft ? '?preview=draft' : ''), { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; })
+        .then(function (d) {
+          if (!d || !Array.isArray(d.utilities) || !d.utilities.length) return;
+          var byRoute = {};
+          d.utilities.forEach(function (u) { byRoute[u.route_path] = u; });
+          var activeCount = 0;
+          links.forEach(function (a) {
+            var href = a.getAttribute('href') || '';
+            var u = byRoute[href];
+            if (!u) return;
+            if (!wantDraft && Number(u.is_enabled) === 0) {
+              a.hidden = true;
+              return;
+            }
+            activeCount += 1;
+            var kw = [u.title_en, u.title_or, u.summary_en, u.badge_label].filter(Boolean).join(' ');
+            if (kw) a.setAttribute('data-keywords', (a.getAttribute('data-keywords') || '') + ' ' + kw);
+          });
+          if (countEl && activeCount > 0) countEl.textContent = activeCount + ' / ' + activeCount + ' tools';
+          if (wantDraft && d.previewMode === 'draft') {
+            var launcher = document.getElementById('cso-utilities-launcher');
+            if (launcher) {
+              var banner = document.createElement('div');
+              banner.className = 'ut-status ut-status--ok';
+              banner.textContent = '👁️ Admin Draft Preview Mode active — synced live from Utilities & Atlas Studio (D1).';
+              launcher.insertBefore(banner, launcher.firstChild);
+            }
+          }
+        });
     }
   }
 

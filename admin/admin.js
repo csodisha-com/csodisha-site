@@ -39,6 +39,7 @@
     careersCount: null,
     schemesCount: null,
     studyCount: null,
+    utilitiesCount: 24,
     communityCount: null,
     aboutCount: null,
     webStudioCount: null,
@@ -346,6 +347,8 @@
         if (crHub) CSOState.careersCount = Number(crHub.published || 0) + Number(crHub.draft ?? crHub.drafts ?? 0);
         var stHub = liveOv.hubs.find(function (h) { return h.key === 'study-library'; });
         if (stHub) CSOState.studyCount = Number(stHub.published || 0) + Number(stHub.draft ?? stHub.drafts ?? 0);
+        var utHub = liveOv.hubs.find(function (h) { return h.key === 'utilities'; });
+        if (utHub) CSOState.utilitiesCount = Number(utHub.published || 0) + Number(utHub.draft ?? utHub.drafts ?? 0);
         var hpHub = liveOv.hubs.find(function (h) { return h.key === 'homepage'; });
         if (hpHub && CSOState.homepageCount === null) CSOState.homepageCount = Number(hpHub.published || 0) + Number(hpHub.draft ?? hpHub.drafts ?? 0);
       }
@@ -537,7 +540,7 @@
       icon: "\uD83D\uDEE0\uFE0F",
       title: "Utilities",
       keywords: "utilities atlas 30 districts 314 blocks portals helplines holidays calendar age calculator photo resizer",
-      badge: 24,
+      badge: CSOState.utilitiesCount === null ? 24 : CSOState.utilitiesCount,
       isActive: CSOState.activeNeuralSection === "utilities" || ((CSOState.activeFolderId === UT_FOLDER_ID || CSOState.activeModuleId === UT_MODULE_ID) && !CSOState.activeNeuralSection),
       onClick: function () { openNeuralSection("utilities", "Website Hubs", "Utilities & Atlas"); }
     })) g2Count++;
@@ -820,6 +823,14 @@
       if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v523 · Live D1 / R2';
       if (window.CSOStudyStudioV523 && typeof window.CSOStudyStudioV523.render === 'function') {
         window.CSOStudyStudioV523.render(dom.workspaceRoot, dom.moduleHeaderActions, extraId);
+        return;
+      }
+    }
+    if (sectionKey === 'utilities') {
+      if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Utilities & Atlas Studio';
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v525 · 24 Tools · 30 Districts';
+      if (window.CSOUtilitiesStudioV525 && typeof window.CSOUtilitiesStudioV525.render === 'function') {
+        window.CSOUtilitiesStudioV525.render(dom.workspaceRoot, dom.moduleHeaderActions, extraId);
         return;
       }
     }
@@ -1151,6 +1162,9 @@
   }
 
   function openUtilitiesStudio() {
+    openNeuralSection('utilities', 'Website Hubs', 'Utilities & Atlas');
+  }
+  function _legacyUtilitiesStudioPlaceholder() {
     CSOState.activeFolderId = UT_FOLDER_ID;
     CSOState.activeModuleId = UT_MODULE_ID;
     try { localStorage.setItem('cso_active_module_id', UT_MODULE_ID); } catch (_e) {}
@@ -2096,6 +2110,9 @@
     },
     setStudyCount: function (n) {
       if (CSOState.studyCount !== n) { CSOState.studyCount = n; renderNavigationTree(); }
+    },
+    setUtilitiesCount: function (n) {
+      if (CSOState.utilitiesCount !== n) { CSOState.utilitiesCount = n; renderNavigationTree(); }
     },
     setCommunityCount: function (n) {
       if (CSOState.communityCount !== n) { CSOState.communityCount = n; renderNavigationTree(); }

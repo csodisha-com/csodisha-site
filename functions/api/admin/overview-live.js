@@ -124,9 +124,9 @@ const HUB_SPECS = [
   {
     key: 'utilities',
     name: 'Utilities',
-    pubSql: "SELECT 24 AS n",
-    draftSql: "SELECT 0 AS n",
-    lastSql: "SELECT date('now') AS ts"
+    pubSql: "SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name='utility_tools_meta') THEN (SELECT COUNT(*) FROM utility_tools_meta WHERE deleted_at = '' AND is_enabled = 1) ELSE 24 END AS n",
+    draftSql: "SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name='utility_tools_meta') THEN (SELECT COUNT(*) FROM utility_tools_meta WHERE deleted_at = '' AND is_enabled = 0) ELSE 0 END AS n",
+    lastSql: "SELECT CASE WHEN EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name='utility_tools_meta') THEN (SELECT COALESCE(MAX(updated_at), date('now')) FROM utility_tools_meta) ELSE date('now') END AS ts"
   },
   {
     key: 'community',

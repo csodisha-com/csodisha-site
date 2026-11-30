@@ -8,9 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const V = '20261130v524';
+const V = '20261130v525';
 const header = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-header.part'), 'utf8');
-const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v524');
+const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v525');
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
@@ -356,8 +356,15 @@ ${rulesHtml}
     const jsonLdDual = {
       '@context': 'https://schema.org',
       '@graph': [
-        { '@type': 'WebApplication', name: `${t.h1} — Common Sense Odisha`, url: canonical, description: t.desc, applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any' },
-        { '@type': 'FAQPage', mainEntity: [{ '@type': 'Question', name: t.faqQ, acceptedAnswer: { '@type': 'Answer', text: t.faqA } }] }
+        { '@type': 'WebApplication', name: `${t.h1} — Common Sense Odisha`, url: canonical, description: t.desc, applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any', dateModified: '2026-11-30' },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://csodisha.com/' },
+            { '@type': 'ListItem', position: 2, name: 'Utilities', item: 'https://csodisha.com/utilities/' },
+            { '@type': 'ListItem', position: 3, name: t.h1, item: canonical }
+          ]
+        }
       ]
     };
 

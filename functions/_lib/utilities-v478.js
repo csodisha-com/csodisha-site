@@ -114,6 +114,29 @@ async function purgeUtilitiesCaches(request, ctx = null) {
   await task;
 }
 
+function dedupeDistrictRows(rows) {
+  const map = new Map();
+  for (const r of (rows || [])) {
+    const key = String(r.slug || r.name_en || '').trim().toLowerCase().replace(/^nabrangpur$/, 'nabarangpur');
+    if (!key) continue;
+    const prev = map.get(key);
+    const curBlocks = parseArr(r.blocks_json);
+    if (!prev || curBlocks.length > prev.blocks.length) {
+      map.set(key, {
+        ...r,
+        slug: key,
+        subdivisions: parseArr(r.subdivisions_json),
+        blocks: curBlocks,
+        tehsils: parseArr(r.tehsils_json)
+      });
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => {
+    const dc = String(a.division || '').localeCompare(String(b.division || ''));
+    return dc !== 0 ? dc : String(a.name_en || '').localeCompare(String(b.name_en || ''));
+  });
+}
+
 // ============================================================================
 // PUBLIC READ ENDPOINTS
 // ============================================================================
@@ -126,13 +149,8 @@ export async function handlePublicUtilitiesApi(request, env, sub) {
   if (sub === 'districts') {
     const division = String(url.searchParams.get('division') || '').trim().toLowerCase();
     const slug = String(url.searchParams.get('slug') || '').trim().toLowerCase();
-    let rows = await safeAll(env.DB, `SELECT * FROM odisha_districts WHERE deleted_at IS NULL ORDER BY division ASC, name_en ASC`);
-    rows = rows.map((r) => ({
-      ...r,
-      subdivisions: parseArr(r.subdivisions_json),
-      blocks: parseArr(r.blocks_json),
-      tehsils: parseArr(r.tehsils_json)
-    })).filter((r) => {
+    const rawRows = await safeAll(env.DB, `SELECT * FROM odisha_districts WHERE deleted_at IS NULL ORDER BY division ASC, name_en ASC`);
+    const rows = dedupeDistrictRows(rawRows).filter((r) => {
       if (slug && r.slug !== slug) return false;
       if (division && division !== 'all' && r.division.toLowerCase() !== division) return false;
       if (q) {
@@ -190,12 +208,9 @@ export async function handleAdminUtilitiesApi(request, env, ctx = null, subPath 
   // --- TAB 1: 30-DISTRICT ODISHA ATLAS & BLOCKS ---
   if (area === 'districts') {
     if (!id && method === 'GET') {
-      const rows = await safeAll(env.DB, `SELECT * FROM odisha_districts WHERE deleted_at IS NULL ORDER BY division ASC, name_en ASC`);
-      return json({
-        ok: true,
-        count: rows.length,
-        items: rows.map((r) => ({ ...r, subdivisions: parseArr(r.subdivisions_json), blocks: parseArr(r.blocks_json), tehsils: parseArr(r.tehsils_json) }))
-      });
+      const rawRows = await safeAll(env.DB, `SELECT * FROM odisha_districts WHERE deleted_at IS NULL ORDER BY division ASC, name_en ASC`);
+      const items = dedupeDistrictRows(rawRows);
+      return json({ ok: true, count: items.length, items });
     }
     if (id && (method === 'PUT' || method === 'PATCH')) {
       const prev = await safeFirst(env.DB, `SELECT * FROM odisha_districts WHERE slug = ?`, [id]);
