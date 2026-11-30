@@ -370,7 +370,7 @@
     var invBox = el('div', 'cm-invite-box');
     var invUrlEl = el('span', 'cm-invite-url', '');
     var invCopy = el('button', 'jv-btn', '📋 Copy Link'); invCopy.type = 'button';
-    var invOpen = el('a', 'jv-btn jv-btn--primary', 'Open Channel ↗'); invOpen.target = '_blank'; invOpen.rel = 'noopener noreferrer';
+    var invOpen = el('a', 'jv-btn jv-btn--primary', 'Open Channel ↗'); invOpen.target = '_blank'; invOpen.rel = 'ugc nofollow noopener noreferrer';
     invBox.append(invUrlEl, invCopy, invOpen);
     invCard.appendChild(invBox);
 
@@ -833,7 +833,7 @@
         if (c.title_or) card.appendChild(el('p', '', c.title_or));
         var acts = el('div', 'cm-post-actions');
         var openA = el('a', 'jv-btn jv-btn--primary', 'Join / Open ↗');
-        openA.href = c.handle_or_url; openA.target = '_blank'; openA.rel = 'noopener noreferrer';
+        openA.href = c.handle_or_url; openA.target = '_blank'; openA.rel = 'ugc nofollow noopener noreferrer';
         var cpBtn = el('button', 'jv-btn', '📋 Copy'); cpBtn.type = 'button';
         cpBtn.addEventListener('click', function () { copyText(c.handle_or_url, cpBtn); });
         acts.append(openA, cpBtn);
@@ -859,6 +859,16 @@
   function init() {
     var host = document.getElementById('cso-comm-v480-host');
     if (!host) return;
+    var wantDraft = qp('preview') === 'draft';
+    fetch('/api/public/community-live' + (wantDraft ? '?preview=draft' : ''), { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (live) {
+        if (wantDraft && live && live.previewMode === 'draft') {
+          var pv = el('div', 'cm-card', '👁️ Admin Draft Preview Mode — live synced from Community & Inbox Studio (D1).');
+          host.parentNode.insertBefore(pv, host);
+        }
+      });
     var mode = host.getAttribute('data-comm-page') || 'hub';
     if (mode === 'hub') mountHub(host);
     else if (mode === 'join') mountJoin(host);

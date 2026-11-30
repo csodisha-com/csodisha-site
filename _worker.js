@@ -215,6 +215,7 @@ import { handleAdminCareersStudioApi, handlePublicCareersLiveApi } from './funct
 import { handleAdminSchemesStudioApi, handlePublicSchemesLiveApi } from './functions/api/admin/schemes-studio.js';
 import { handleAdminStudyStudioApi, handlePublicStudyLiveApi } from './functions/api/admin/study-studio.js';
 import { handleAdminUtilitiesStudioApi, handlePublicUtilitiesLiveApi } from './functions/api/admin/utilities-studio.js';
+import { handleAdminCommunityStudioApi, handlePublicCommunityLiveApi } from './functions/api/admin/community-studio.js';
 import { handleCandidateAiAssistant } from './functions/api/candidate/ai-assistant.js';
 import { handlePublicSemanticSearch } from './functions/api/search/semantic.js';
 import { reindexPublishedContent } from './functions/_lib/semantic-search.js';
@@ -662,7 +663,7 @@ async function invalidatePublicEdgeCache(edgeCache, origin) {
     '/api/public/schemes', '/api/public/schemes/list', '/api/public/schemes/tree', '/api/public/schemes/bootstrap', '/api/public/schemes/article', '/api/public/schemes-hub/list', '/api/public/schemes-hub/finder-rules', '/api/public/schemes-live', '/schemes/', '/schemes/eligibility-checker/', '/schemes/scholarship-finder/',
     '/api/public/study', '/api/public/study/tree', '/api/public/study/bootstrap', '/api/public/study/article', '/api/public/study-library/bootstrap', '/api/public/study-library/list', '/api/public/study-library/requests', '/api/public/study-live', '/study-library/', '/study-library/school/', '/study-library/notes/', '/study-library/gk/', '/study-library/current-affairs/', '/study-library/syllabus/', '/study-library/pyqs/', '/study-library/share/',
     '/api/public/utilities/districts', '/api/public/utilities/portals', '/api/public/utilities/holidays', '/api/public/utilities-live', '/utilities/',
-    '/api/public/community/tree', '/api/public/community/posts', '/api/public/community/list', '/api/public/community/bootstrap', '/api/public/community/post', '/api/public/community/channels', '/api/public/community/tickets', '/community/', '/student-dashboard/',
+    '/api/public/community/tree', '/api/public/community/posts', '/api/public/community/list', '/api/public/community/bootstrap', '/api/public/community/post', '/api/public/community/channels', '/api/public/community/tickets', '/api/public/community-live', '/community/', '/student-dashboard/',
     '/api/public/guides', '/guides/',
     '/api/public/about/tree', '/api/public/about/pages', '/api/public/about/bootstrap', '/api/public/about/article', '/api/public/about/sources', '/api/public/about/stats', '/about/',
     '/api/public/mock-tests', '/mock-tests/', '/api/public/ads',
@@ -766,6 +767,8 @@ export default {
         adminRes = await handleAdminStudyStudioApi(request, env);
       } else if (pathname === '/api/admin/utilities-studio' || pathname === '/api/admin/utilities-studio/') {
         adminRes = await handleAdminUtilitiesStudioApi(request, env);
+      } else if (pathname === '/api/admin/community-studio' || pathname === '/api/admin/community-studio/') {
+        adminRes = await handleAdminCommunityStudioApi(request, env);
       } else if (pathname === '/api/admin/neural' || pathname.startsWith('/api/admin/neural/')) {
         adminRes = await handleNeuralStudioAdminApi(request, env, ctx);
       } else if (pathname === '/api/admin/careers-hub' || pathname.startsWith('/api/admin/careers-hub/')) {
@@ -1789,6 +1792,9 @@ export default {
     }
     if (pathname === '/api/public/utilities-live' || pathname === '/api/public/utilities-live/') {
       return handlePublicUtilitiesLiveApi(request, env);
+    }
+    if (pathname === '/api/public/community-live' || pathname === '/api/public/community-live/') {
+      return handlePublicCommunityLiveApi(request, env);
     }
 
     // 9a. /api/candidate/ai-assistant (v319 Free-Tier Candidate Study & Eligibility AI)

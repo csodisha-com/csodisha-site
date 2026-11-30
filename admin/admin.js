@@ -298,6 +298,10 @@
     if (searchLabel) searchLabel.textContent = 'Filter 13 studio hubs & tools';
     if (dom.moduleSearchInput) dom.moduleSearchInput.placeholder = 'Filter 13 studio hubs & tools...';
     if (dom.accordionNav) dom.accordionNav.setAttribute('aria-label', 'Neural Studio Navigation');
+    var footers = document.querySelectorAll('.cso-sidebar-footer');
+    for (var fi = 1; fi < footers.length; fi++) {
+      if (footers[fi].parentNode) footers[fi].parentNode.removeChild(footers[fi]);
+    }
     var coverageStrong = document.querySelector('.cso-sidebar-footer .cso-text-accent');
     if (coverageStrong) coverageStrong.textContent = '13 Items';
   }
@@ -349,6 +353,8 @@
         if (stHub) CSOState.studyCount = Number(stHub.published || 0) + Number(stHub.draft ?? stHub.drafts ?? 0);
         var utHub = liveOv.hubs.find(function (h) { return h.key === 'utilities'; });
         if (utHub) CSOState.utilitiesCount = Number(utHub.published || 0) + Number(utHub.draft ?? utHub.drafts ?? 0);
+        var cmHub = liveOv.hubs.find(function (h) { return h.key === 'community'; });
+        if (cmHub) CSOState.communityCount = Number(cmHub.published || 0) + Number(cmHub.draft ?? cmHub.drafts ?? 0);
         var hpHub = liveOv.hubs.find(function (h) { return h.key === 'homepage'; });
         if (hpHub && CSOState.homepageCount === null) CSOState.homepageCount = Number(hpHub.published || 0) + Number(hpHub.draft ?? hpHub.drafts ?? 0);
       }
@@ -831,6 +837,14 @@
       if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v525 · 24 Tools · 30 Districts';
       if (window.CSOUtilitiesStudioV525 && typeof window.CSOUtilitiesStudioV525.render === 'function') {
         window.CSOUtilitiesStudioV525.render(dom.workspaceRoot, dom.moduleHeaderActions, extraId);
+        return;
+      }
+    }
+    if (sectionKey === 'community') {
+      if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Community & Inbox Studio';
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v526 · Live D1 / R2';
+      if (window.CSOCommunityStudioV526 && typeof window.CSOCommunityStudioV526.render === 'function') {
+        window.CSOCommunityStudioV526.render(dom.workspaceRoot, dom.moduleHeaderActions, extraId);
         return;
       }
     }
@@ -1383,13 +1397,15 @@
       window.history.replaceState(null, '', '#folder-community');
     }
     if (dom.breadcrumbFolder) dom.breadcrumbFolder.textContent = 'Community';
-    if (dom.breadcrumbModule) dom.breadcrumbModule.textContent = 'Community Moderation & Publishing Studio';
-    if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Community Moderation & Publishing Studio';
-    if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = '4-Channel Live Sync';
+    if (dom.breadcrumbModule) dom.breadcrumbModule.textContent = 'Community & Inbox Studio';
+    if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Community & Inbox Studio';
+    if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v526 · Live D1 / R2';
     renderNavigationTree();
     clearNode(dom.workspaceRoot);
     clearNode(dom.moduleHeaderActions);
-    if (window.CSOCommunityPublishingStudio) {
+    if (window.CSOCommunityStudioV526 && typeof window.CSOCommunityStudioV526.render === 'function') {
+      window.CSOCommunityStudioV526.render(dom.workspaceRoot, dom.moduleHeaderActions, tabKey === 'feed' ? 'moderation' : tabKey);
+    } else if (window.CSOCommunityPublishingStudio) {
       window.CSOCommunityPublishingStudio.render(dom.workspaceRoot, dom.moduleHeaderActions, tabKey, CSOState.activeCommunityChannelId);
     }
   }
@@ -1433,14 +1449,18 @@
       }
       return;
     }
-    if (folderId === 'folder-community' && window.CSOCommunityPublishingStudio) {
+    if (folderId === 'folder-community' && (window.CSOCommunityStudioV526 || window.CSOCommunityPublishingStudio)) {
       if (dom.breadcrumbFolder) dom.breadcrumbFolder.textContent = 'Community';
-      if (dom.breadcrumbModule) dom.breadcrumbModule.textContent = 'Community, Interest Circles & Pro Rewards';
-      if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Community & Pro Rewards Studio';
-      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'Live Instant Sync';
+      if (dom.breadcrumbModule) dom.breadcrumbModule.textContent = 'Community & Inbox Studio';
+      if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Community & Inbox Studio';
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v526 · Live D1 / R2';
       clearNode(dom.workspaceRoot);
       clearNode(dom.moduleHeaderActions);
-      window.CSOCommunityPublishingStudio.render(dom.workspaceRoot, dom.moduleHeaderActions, 'feed');
+      if (window.CSOCommunityStudioV526 && typeof window.CSOCommunityStudioV526.render === 'function') {
+        window.CSOCommunityStudioV526.render(dom.workspaceRoot, dom.moduleHeaderActions, 'moderation');
+      } else {
+        window.CSOCommunityPublishingStudio.render(dom.workspaceRoot, dom.moduleHeaderActions, 'feed');
+      }
       return;
     }
     if (folderId === 'folder-about' && window.CSOAboutPublishingStudio) {

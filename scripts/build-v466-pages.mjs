@@ -8,9 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const V = '20261130v525';
+const V = '20261130v526';
 const header = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-header.part'), 'utf8');
-const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v525');
+const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v526');
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
@@ -651,10 +651,28 @@ ${navPills}
     main: commMain,
     jsonLd: {
       '@context': 'https://schema.org',
-      '@type': 'WebPage',
-      name: cp.title,
-      url: `https://csodisha.com${cp.href}`,
-      description: cp.desc
+      '@graph': [
+        {
+          '@type': cp.key === 'hub' ? 'CollectionPage' : 'WebPage',
+          name: cp.title,
+          url: `https://csodisha.com${cp.href}`,
+          description: cp.desc,
+          dateModified: '2026-11-30'
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: cp.key === 'hub'
+            ? [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://csodisha.com/' },
+                { '@type': 'ListItem', position: 2, name: 'Community & Aspirant Forum', item: 'https://csodisha.com/community/' }
+              ]
+            : [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://csodisha.com/' },
+                { '@type': 'ListItem', position: 2, name: 'Community', item: 'https://csodisha.com/community/' },
+                { '@type': 'ListItem', position: 3, name: cp.h1, item: `https://csodisha.com${cp.href}` }
+              ]
+        }
+      ]
     }
   }));
 }

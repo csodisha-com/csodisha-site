@@ -131,9 +131,9 @@ const HUB_SPECS = [
   {
     key: 'community',
     name: 'Community & Inbox',
-    pubSql: "SELECT COUNT(*) AS n FROM community_posts WHERE status = 'published'",
-    draftSql: "SELECT COUNT(*) AS n FROM community_posts WHERE status != 'published'",
-    lastSql: "SELECT MAX(updated_at) AS ts FROM community_posts"
+    pubSql: "SELECT COUNT(*) AS n FROM community_posts WHERE status IN ('approved', 'published') AND deleted_at IS NULL",
+    draftSql: "SELECT COUNT(*) AS n FROM community_posts WHERE status NOT IN ('approved', 'published') AND deleted_at IS NULL",
+    lastSql: "SELECT MAX(updated_at) AS ts FROM community_posts WHERE deleted_at IS NULL"
   },
   {
     key: 'about',
