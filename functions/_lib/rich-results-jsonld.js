@@ -191,7 +191,13 @@ export function buildJobDetailJsonLdBlocks(row, origin = SITE_ORIGIN) {
     newsArticleLd.citation = pdfOrResultUrl;
   }
 
-  if (!isVacancyJobPosting(row)) {
+  // v517: Auto-strip JobPosting JSON-LD once a drive is expired or closed (Google Search Central compliance)
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const rowLastDate = String(row.final_last_date || row.last_date || '').trim().slice(0, 10);
+  const rowStage = String(row.lifecycle_stage || '').trim().toLowerCase();
+  const isExpiredOrClosed = rowStage === 'closed' || (rowLastDate && /^\d{4}-\d{2}-\d{2}$/.test(rowLastDate) && rowLastDate < todayIso);
+
+  if (!isVacancyJobPosting(row) || isExpiredOrClosed) {
     return [newsArticleLd, breadcrumbLd];
   }
 

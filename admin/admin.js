@@ -1241,8 +1241,14 @@
     if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Jobs Publishing House';
     if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'Live Synced · Public Jobs ▾';
     renderNavigationTree();
+    showWorkspacePanel();
     clearNode(dom.workspaceRoot);
     clearNode(dom.moduleHeaderActions);
+    if (window.CSOJobsStudioV517 && typeof window.CSOJobsStudioV517.render === 'function') {
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'Live D1 · Google Jobs';
+      window.CSOJobsStudioV517.render(dom.workspaceRoot, dom.moduleHeaderActions, tabKey, CSOState.activeJobsSectorId);
+      return;
+    }
     if (window.CSOJobsPublishingStudio) {
       window.CSOJobsPublishingStudio.render(dom.workspaceRoot, dom.moduleHeaderActions, tabKey, CSOState.activeJobsSectorId);
     }

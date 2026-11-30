@@ -413,6 +413,12 @@
       if (/"@type"\s*:\s*"JobPosting"/.test(existing[ei].textContent || '')) return;
     }
     if (!document.body || document.body.getAttribute('data-cso-job-detail') !== '1') return;
+    // v517: Auto-strip JobPosting JSON-LD on expired or closed recruitment drives
+    var todayStr = new Date().toISOString().slice(0, 10);
+    var effLast = String(article.final_last_date || article.last_date || '').trim().slice(0, 10);
+    if (String(article.lifecycle_stage || '').toLowerCase() === 'closed' || (effLast && /^\d{4}-\d{2}-\d{2}$/.test(effLast) && effLast < todayStr)) {
+      return;
+    }
     var ld = {
       '@context': 'https://schema.org',
       '@type': 'JobPosting',
