@@ -263,6 +263,7 @@
         const totalHub = Number(h.published || 0) + Number(h.draft || 0);
         if (h.key === 'study-library' && typeof window.CSOStudio.setStudyCount === 'function') window.CSOStudio.setStudyCount(totalHub);
         if (h.key === 'about' && typeof window.CSOStudio.setAboutCount === 'function') window.CSOStudio.setAboutCount(totalHub);
+        if (h.key === 'student-lms' && typeof window.CSOStudio.setStudentLmsCount === 'function') window.CSOStudio.setStudentLmsCount(Number(h.published || 0));
       }
       const tr = el('tr', 'ov509-hub-row');
       tr.append(

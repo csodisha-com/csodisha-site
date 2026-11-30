@@ -433,9 +433,52 @@
     card.replaceChildren(frag);
   }
 
+  function sanitizeAssignments(list) {
+    const seen = new Set();
+    const out = [];
+    (Array.isArray(list) ? list : []).forEach((a) => {
+      const title = String((a && a.title) || '').trim();
+      if (!title) return;
+      const key = title.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({
+        id: String((a && a.id) || ('asg_' + out.length)),
+        title,
+        title_or: String((a && a.title_or) || ''),
+        due: String((a && a.due) || addDaysIso(1)).slice(0, 10),
+        dotType: String((a && a.dotType) || 'assignment'),
+        done: Boolean(a && a.done)
+      });
+    });
+    return out;
+  }
+
+  function sanitizeNotices(list) {
+    const seen = new Set();
+    const out = [];
+    (Array.isArray(list) ? list : []).forEach((n) => {
+      const title = String((n && n.title) || '').trim();
+      if (!title) return;
+      const key = title.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({
+        id: String((n && n.id) || ('ntc_' + out.length)),
+        title,
+        title_or: String((n && n.title_or) || ''),
+        date: String((n && n.date) || addDaysIso(1)).slice(0, 10),
+        tag: String((n && n.tag) || 'Exam'),
+        href: String((n && n.href) || '/exam-updates/')
+      });
+    });
+    return out;
+  }
+
   function renderAssignments() {
     const card = document.getElementById('lms-assignments-card');
     if (!card) return;
+    state.assignments = sanitizeAssignments(state.assignments);
     const frag = document.createDocumentFragment();
     const head = el('div', 'lms-sec-head');
     head.appendChild(el('h2', 'lms-sec-title', t('assignTitle')));
@@ -451,15 +494,16 @@
     if (!items.length) {
       frag.appendChild(el('div', 'lms-empty', t('noResults')));
     } else {
-      const ul = el('ol', 'lms-assign-list');
+      const ul = el('ul', 'lms-assign-list');
       items.forEach((a, idx) => {
+        const displayTitle = (state.lang === 'or' && a.title_or) ? a.title_or : a.title;
         const li = el('li', `lms-assign-item${a.done ? ' is-done' : ''}`);
         li.appendChild(el('span', 'lms-assign-num', `${idx + 1}.`));
         const chk = document.createElement('input');
         chk.type = 'checkbox';
         chk.className = 'lms-assign-check';
         chk.checked = Boolean(a.done);
-        chk.setAttribute('aria-label', a.title);
+        chk.setAttribute('aria-label', displayTitle);
         chk.addEventListener('change', () => {
           a.done = chk.checked;
           persistAssignmentsToD1();
@@ -470,7 +514,7 @@
         li.appendChild(chk);
 
         const body = el('div', 'lms-assign-body');
-        body.appendChild(el('div', 'lms-assign-title', a.title));
+        body.appendChild(el('div', 'lms-assign-title', displayTitle));
         body.appendChild(el('div', 'lms-assign-due', `Due: ${a.due}`));
         li.appendChild(body);
         ul.appendChild(li);
@@ -544,7 +588,7 @@
     nHead.appendChild(allBtn);
     nCard.appendChild(nHead);
 
-    const filteredNotices = state.notices.filter((n) => matchesSearch(`${n.title} ${n.tag}`)).slice(0, 4);
+    const filteredNotices = sanitizeNotices(state.notices).filter((n) => matchesSearch(`${n.title} ${n.tag}`)).slice(0, 4);
     if (!filteredNotices.length) {
       nCard.appendChild(el('div', 'lms-empty', t('noResults')));
     } else {
@@ -552,7 +596,8 @@
       filteredNotices.forEach((n) => {
         const row = el('div', 'lms-row');
         const main = el('div', 'lms-row__main');
-        const link = el('a', 'lms-row__title', n.title);
+        const dispTitle = (state.lang === 'or' && n.title_or) ? n.title_or : n.title;
+        const link = el('a', 'lms-row__title', dispTitle);
         link.href = n.href || '/exam-updates/';
         main.appendChild(link);
         main.appendChild(el('div', 'lms-row__meta', n.date));
@@ -1041,41 +1086,59 @@
       }
     } catch {}
 
-    // Hydrate from Admin-published D1 LMS Feed (/api/candidate/lms-feed) with graceful fallback
+    // Hydrate from Admin-published D1 LMS Live Feed (/api/public/lms-live) with graceful fallback
     try {
-      const lmsRes = await fetch('/api/candidate/lms-feed');
+      const wantDraft = new URLSearchParams(window.location.search).get('preview') === 'draft';
+      const lmsUrl = '/api/public/lms-live' + (wantDraft ? '?preview=draft' : '');
+      const lmsRes = await fetch(lmsUrl, wantDraft ? { credentials: 'include' } : undefined);
       if (lmsRes.ok) {
         const feed = await lmsRes.json();
         if (feed && feed.ok) {
+          if (feed.previewMode === 'draft') {
+            const center = document.getElementById('lms-center');
+            if (center && !document.getElementById('lms-draft-preview-banner')) {
+              const bn = el('div', 'lms-card', 'Admin Draft Preview Mode — Viewing live + draft courses, notices, assignments & tests from Student LMS Studio.');
+              bn.id = 'lms-draft-preview-banner';
+              center.insertBefore(bn, center.firstChild);
+            }
+          }
           if (Array.isArray(feed.courses) && feed.courses.length) {
-            state.courses = feed.courses.map((c) => ({
-              id: c.id,
-              title: (state.lang === 'or' && c.title_or) ? c.title_or : c.title,
-              track: c.exam_track || 'OSSC / OSSSC',
-              pct: 50,
-              cls: 'lms-w-50',
-              nextLesson: c.module_label || 'Continue module',
-              href: c.url || '/study-library/'
-            }));
+            const pctSteps = [68, 82, 40, 90, 50, 60];
+            state.courses = feed.courses.map((c, idx) => {
+              const pct = pctSteps[idx % pctSteps.length];
+              return {
+                id: c.id,
+                title: (state.lang === 'or' && c.title_or) ? c.title_or : c.title,
+                track: c.exam_track || 'OPSC · OSSC · OSSSC',
+                pct,
+                cls: `lms-w-${pct}`,
+                nextLesson: c.module_label || 'Continue module',
+                href: c.url || '/study-library/'
+              };
+            });
           }
           if (Array.isArray(feed.notices) && feed.notices.length) {
-            const adminNotices = feed.notices.map((n) => ({
+            state.notices = sanitizeNotices(feed.notices.map((n) => ({
               id: n.id,
-              title: (state.lang === 'or' && n.title_or) ? n.title_or : n.title,
+              title: String(n.title || '').trim(),
+              title_or: String(n.title_or || '').trim(),
               date: (n.publish_date || addDaysIso(1)).slice(0, 10),
-              tag: n.category || 'General',
+              tag: n.category || 'Exam',
               href: n.link_url || '/exam-updates/'
-            }));
-            state.notices = adminNotices.concat(state.notices).slice(0, 15);
+            })));
           }
           if (Array.isArray(feed.assignments) && feed.assignments.length) {
-            const savedDone = new Set(state.assignments.filter((a) => a.done).map((a) => a.id));
-            state.assignments = feed.assignments.map((a) => ({
+            const savedDone = new Set(sanitizeAssignments(state.assignments).filter((a) => a.done).map((a) => a.title.toLowerCase()));
+            const savedIds = new Set(sanitizeAssignments(state.assignments).filter((a) => a.done).map((a) => a.id));
+            state.assignments = sanitizeAssignments(feed.assignments.map((a) => ({
               id: a.id,
-              title: (state.lang === 'or' && a.title_or) ? a.title_or : a.title,
+              title: String(a.title || '').trim(),
+              title_or: String(a.title_or || '').trim(),
               due: (a.due_date || addDaysIso(2)).slice(0, 10),
-              done: savedDone.has(a.id)
-            }));
+              dotType: a.calendar_dot_type || a.event_type || 'assignment',
+              done: savedIds.has(a.id) || savedDone.has(String(a.title || '').trim().toLowerCase())
+            })));
+            safeSetJson(STORAGE_ASSIGN, state.assignments);
           }
           if (Array.isArray(feed.resources) && feed.resources.length) {
             const mats = feed.resources.filter((r) => r.resource_type !== 'test');
@@ -1084,7 +1147,7 @@
               state.materials = mats.map((m) => ({
                 title: (state.lang === 'or' && m.title_or) ? m.title_or : m.title,
                 category: m.subject || m.resource_type || 'Material',
-                href: m.url || '/study-library/'
+                href: m.pdf_url || m.url || '/study-library/'
               }));
             }
             if (tsts.length) {
@@ -1092,7 +1155,7 @@
                 id: x.id,
                 title: (state.lang === 'or' && x.title_or) ? x.title_or : x.title,
                 date: addDaysIso(3),
-                duration: x.duration_marks || '60 min',
+                duration: x.duration_marks || `${x.duration_minutes || 60} min`,
                 status: 'Upcoming',
                 href: x.url || '/study-library/'
               }));
@@ -1105,40 +1168,6 @@
         }
       }
     } catch {}
-
-    // Hydrate live notices from D1 feeds (graceful fallback)
-    const feeds = [
-      ['/api/exam-updates', 'Exam', '/exam-updates/'],
-      ['/api/jobs', 'Job', '/jobs/'],
-      ['/api/schemes', 'Scheme', '/schemes/']
-    ];
-    const liveNotices = [];
-    await Promise.all(feeds.map(async ([url, tag, fallbackHref]) => {
-      try {
-        const r = await fetch(url);
-        if (!r.ok) return;
-        const data = await r.json();
-        const rows = Array.isArray(data) ? data : (data.items || data.articles || data.data || []);
-        rows.slice(0, 3).forEach((item, i) => {
-          const title = item.title || item.name || item.headline;
-          if (title) {
-            liveNotices.push({
-              id: `d1-${tag}-${item.id || item.slug || i}`,
-              title,
-              date: (item.last_date || item.updated_at || addDaysIso(i + 1)).slice(0, 10),
-              tag,
-              href: item.slug ? `${fallbackHref}?slug=${encodeURIComponent(item.slug)}` : fallbackHref
-            });
-          }
-        });
-      } catch {}
-    }));
-    if (liveNotices.length) {
-      state.notices = liveNotices.concat(state.notices).slice(0, 12);
-      updateBadges();
-      renderCalendar();
-      if (state.view === 'overview' || state.view === 'notices') renderCenter();
-    }
   }
 
   function bindEvents() {

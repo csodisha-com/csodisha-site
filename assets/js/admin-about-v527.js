@@ -585,9 +585,11 @@
           top.appendChild(cb);
 
           var body = el('div', 'ab527-row__body');
-          body.appendChild(el('h4', 'ab527-row__title', item.title_en));
-          if (item.title_or) body.appendChild(el('p', 'ab527-row__sub', item.title_or + ' · ' + item.public_href));
-          else body.appendChild(el('p', 'ab527-row__sub', item.public_href));
+          var cleanEn = String(item.title_en || '').trim();
+          var cleanOr = String(item.title_or || '').trim();
+          body.appendChild(el('h4', 'ab527-row__title', cleanEn));
+          var showOrSub = cleanOr && cleanOr.toLowerCase() !== cleanEn.toLowerCase() && /[\u0B00-\u0B7F]/.test(cleanOr);
+          body.appendChild(el('p', 'ab527-row__sub', showOrSub ? (cleanOr + ' · ' + item.public_href) : item.public_href));
 
           var pills = el('div', 'ab527-meta-pills');
           pills.appendChild(el('span', 'ab527-pill ' + (item.status === 'published' ? 'ab527-pill--ok' : 'ab527-pill--warn'), item.status.toUpperCase()));

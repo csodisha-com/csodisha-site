@@ -10,6 +10,7 @@ import { requireAdmin } from './ai-providers.js';
 import { ACTIVE_SW_CACHE_VERSION } from '../../_lib/ops-sentinel.js';
 import { loadHydratedStudyLibrary } from './study-studio.js';
 import { loadHydratedAbout } from './about-studio.js';
+import { loadHydratedLms } from './lms-studio.js';
 
 const JSON_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -165,10 +166,11 @@ export async function handleAdminOverviewLiveApi(request, env) {
 
   if (request.method === 'GET') {
     const t0 = Date.now();
-    const [hubsRaw, hydratedStudy, hydratedAbout] = await Promise.all([
-      Promise.all(HUB_SPECS.map((s) => (s.key === 'study-library' || s.key === 'about' ? Promise.resolve(null) : getHubStats(env.DB, s)))),
+    const [hubsRaw, hydratedStudy, hydratedAbout, hydratedLms] = await Promise.all([
+      Promise.all(HUB_SPECS.map((s) => (s.key === 'study-library' || s.key === 'about' || s.key === 'student-lms' ? Promise.resolve(null) : getHubStats(env.DB, s)))),
       loadHydratedStudyLibrary(env.DB).catch(() => ({ active: [], trashed: [] })),
-      loadHydratedAbout(env.DB).catch(() => ({ pages: [], trashedItems: [] }))
+      loadHydratedAbout(env.DB).catch(() => ({ pages: [], trashedItems: [] })),
+      loadHydratedLms(env.DB).catch(() => ({ courses: [], notices: [], assignments: [], resources: [] }))
     ]);
     const studyActive = Array.isArray(hydratedStudy?.active) ? hydratedStudy.active : [];
     const studyHubStat = {
@@ -188,9 +190,19 @@ export async function handleAdminOverviewLiveApi(request, env) {
       expiring: 0,
       lastUpdated: aboutActive.length ? (aboutActive[0].updated_at || null) : null
     };
+    const lmsAll = [].concat(hydratedLms?.courses || [], hydratedLms?.notices || [], hydratedLms?.assignments || [], hydratedLms?.resources || []);
+    const lmsHubStat = {
+      key: 'student-lms',
+      name: 'Student LMS',
+      published: lmsAll.filter((x) => x.status === 'published').length,
+      draft: lmsAll.filter((x) => x.status !== 'published').length,
+      expiring: 0,
+      lastUpdated: lmsAll.length ? (lmsAll[0].updated_at || null) : null
+    };
     const hubs = hubsRaw.map((h, i) => {
       if (HUB_SPECS[i].key === 'study-library') return studyHubStat;
       if (HUB_SPECS[i].key === 'about') return aboutHubStat;
+      if (HUB_SPECS[i].key === 'student-lms') return lmsHubStat;
       return h;
     });
     const d1LatencyMs = Math.max(1, Date.now() - t0);

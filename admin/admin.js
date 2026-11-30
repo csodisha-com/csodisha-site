@@ -357,6 +357,8 @@
         if (cmHub) CSOState.communityCount = Number(cmHub.published || 0) + Number(cmHub.draft ?? cmHub.drafts ?? 0);
         var abHub = liveOv.hubs.find(function (h) { return h.key === 'about'; });
         if (abHub) CSOState.aboutCount = Number(abHub.published || 0) + Number(abHub.draft ?? abHub.drafts ?? 0);
+        var lmsHub = liveOv.hubs.find(function (h) { return h.key === 'student-lms'; });
+        if (lmsHub) CSOState.studentLmsCount = Number(lmsHub.published || 0);
         var hpHub = liveOv.hubs.find(function (h) { return h.key === 'homepage'; });
         if (hpHub && CSOState.homepageCount === null) CSOState.homepageCount = Number(hpHub.published || 0) + Number(hpHub.draft ?? hpHub.drafts ?? 0);
       }
@@ -868,12 +870,15 @@
       return;
     }
     if (sectionKey === 'student-lms') {
-      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v507 · Live D1';
-      if (window.CSOStudentLmsStudio && typeof window.CSOStudentLmsStudio.render === 'function') {
+      if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Student LMS Studio';
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v528 · Live D1 / R2';
+      if (window.CSOStudentLmsStudioV528 && typeof window.CSOStudentLmsStudioV528.render === 'function') {
+        window.CSOStudentLmsStudioV528.render(dom.workspaceRoot, dom.moduleHeaderActions, extraId);
+      } else if (window.CSOStudentLmsStudio && typeof window.CSOStudentLmsStudio.render === 'function') {
         window.CSOStudentLmsStudio.render(dom.workspaceRoot, dom.moduleHeaderActions);
       } else {
         var lmsErr = el('div', 'cso-empty-state');
-        lmsErr.appendChild(el('h2', '', 'Student LMS Manager'));
+        lmsErr.appendChild(el('h2', '', 'Student LMS Studio'));
         lmsErr.appendChild(el('p', '', 'Student LMS script failed to load. Please refresh.'));
         dom.workspaceRoot.appendChild(lmsErr);
       }
@@ -2153,6 +2158,9 @@
     },
     setAboutCount: function (n) {
       if (CSOState.aboutCount !== n) { CSOState.aboutCount = n; renderNavigationTree(); }
+    },
+    setStudentLmsCount: function (n) {
+      if (CSOState.studentLmsCount !== n) { CSOState.studentLmsCount = n; renderNavigationTree(); }
     },
     setCareersCount: function (n) {
       if (CSOState.careersCount !== n) { CSOState.careersCount = n; renderNavigationTree(); }
