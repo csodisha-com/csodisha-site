@@ -207,6 +207,8 @@
   .ut525-sticky {
     position: sticky;
     top: 1rem;
+    align-self: start;
+    min-height: 0;
     max-height: calc(100vh - 2rem);
     overflow-y: auto;
     overscroll-behavior: contain;

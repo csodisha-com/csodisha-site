@@ -337,13 +337,13 @@
       var schemesPillar = ov && Array.isArray(ov.pillars) ? ov.pillars.find(function (p) { return p.key === 'schemes'; }) : null;
       if (schemesPillar) { CSOState.schemesCount = schemesPillar.total; }
       var studyPillar = ov && Array.isArray(ov.pillars) ? ov.pillars.find(function (p) { return p.key === 'study'; }) : null;
-      if (studyPillar) { CSOState.studyCount = studyPillar.total; }
+      if (studyPillar && CSOState.studyCount === null) { CSOState.studyCount = studyPillar.total; }
       var guidesPillar = ov && Array.isArray(ov.pillars) ? ov.pillars.find(function (p) { return p.key === 'guides'; }) : null;
       if (guidesPillar && CSOState.guidesCount === null) { CSOState.guidesCount = guidesPillar.total; }
       var commPillar = ov && Array.isArray(ov.pillars) ? ov.pillars.find(function (p) { return p.key === 'community'; }) : null;
-      if (commPillar) { CSOState.communityCount = commPillar.total; }
+      if (commPillar && CSOState.communityCount === null) { CSOState.communityCount = commPillar.total; }
       var aboutPillar = ov && Array.isArray(ov.pillars) ? ov.pillars.find(function (p) { return p.key === 'about'; }) : null;
-      if (aboutPillar) { CSOState.aboutCount = aboutPillar.total; }
+      if (aboutPillar && CSOState.aboutCount === null) { CSOState.aboutCount = aboutPillar.total; }
       if (liveOv && Array.isArray(liveOv.hubs)) {
         var exHub = liveOv.hubs.find(function (h) { return h.key === 'exam-updates'; });
         if (exHub) CSOState.examUpdatesCount = Number(exHub.published || 0) + Number(exHub.draft ?? exHub.drafts ?? 0);
@@ -355,6 +355,8 @@
         if (utHub) CSOState.utilitiesCount = Number(utHub.published || 0) + Number(utHub.draft ?? utHub.drafts ?? 0);
         var cmHub = liveOv.hubs.find(function (h) { return h.key === 'community'; });
         if (cmHub) CSOState.communityCount = Number(cmHub.published || 0) + Number(cmHub.draft ?? cmHub.drafts ?? 0);
+        var abHub = liveOv.hubs.find(function (h) { return h.key === 'about'; });
+        if (abHub) CSOState.aboutCount = Number(abHub.published || 0) + Number(abHub.draft ?? abHub.drafts ?? 0);
         var hpHub = liveOv.hubs.find(function (h) { return h.key === 'homepage'; });
         if (hpHub && CSOState.homepageCount === null) CSOState.homepageCount = Number(hpHub.published || 0) + Number(hpHub.draft ?? hpHub.drafts ?? 0);
       }
@@ -563,10 +565,10 @@
       btnId: "navTabAboutLegal",
       icon: "\u2139\uFE0F",
       title: "About & Legal",
-      keywords: "about legal aim creator editorial policy privacy terms disclaimer contact",
+      keywords: "about legal aim creator editorial policy privacy terms disclaimer contact grievance officer hierarchy portals",
       badge: CSOState.aboutCount === null ? "\u2026" : CSOState.aboutCount,
-      isActive: CSOState.activeFolderId === WS_FOLDER_ID && CSOState.activeWebStudioSubTab === "legal" && !CSOState.activeNeuralSection,
-      onClick: function () { CSOState.activeNeuralSection = ""; openWebStudio("legal", "about_studio"); }
+      isActive: CSOState.activeNeuralSection === "about" || (CSOState.activeFolderId === "folder-about" && !CSOState.activeNeuralSection) || (CSOState.activeFolderId === WS_FOLDER_ID && CSOState.activeWebStudioSubTab === "legal" && !CSOState.activeNeuralSection),
+      onClick: function () { openNeuralSection("about", "Website Hubs", "About & Legal"); }
     })) g2Count++;
     if (addNavItem(g2, {
       btnId: "navTabStudentLms",
@@ -734,7 +736,7 @@
     if (window.CSOOverviewLiveV509 && typeof window.CSOOverviewLiveV509.render === 'function') {
       window.CSOOverviewLiveV509.render(dom.workspaceRoot, dom.moduleHeaderActions, function (hubKey) {
         if (hubKey === 'homepage') openWebStudio('homepage');
-        else if (hubKey === 'about') openWebStudio('legal', 'about_studio');
+        else if (hubKey === 'about') openNeuralSection('about', 'Website Hubs', 'About & Legal');
         else if (hubKey) openNeuralSection(hubKey, 'Website Hubs', hubKey);
       });
     } else if (window.CSOCommandSuite) {
@@ -845,6 +847,14 @@
       if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v526 · Live D1 / R2';
       if (window.CSOCommunityStudioV526 && typeof window.CSOCommunityStudioV526.render === 'function') {
         window.CSOCommunityStudioV526.render(dom.workspaceRoot, dom.moduleHeaderActions, extraId);
+        return;
+      }
+    }
+    if (sectionKey === 'about') {
+      if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'About & Legal Studio';
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v527 · Live D1 / R2';
+      if (window.CSOAboutStudioV527 && typeof window.CSOAboutStudioV527.render === 'function') {
+        window.CSOAboutStudioV527.render(dom.workspaceRoot, dom.moduleHeaderActions, extraId);
         return;
       }
     }
@@ -1411,7 +1421,7 @@
   }
 
   function openAboutPublishingStudio(initialTab) {
-    openWebStudio('legal', 'about_studio');
+    openNeuralSection('about', 'Website Hubs', 'About & Legal', initialTab || 'pages');
   }
 
   function renderWorkspaceView(folderId, moduleId) {
@@ -1463,14 +1473,18 @@
       }
       return;
     }
-    if (folderId === 'folder-about' && window.CSOAboutPublishingStudio) {
-      if (dom.breadcrumbFolder) dom.breadcrumbFolder.textContent = 'About';
-      if (dom.breadcrumbModule) dom.breadcrumbModule.textContent = 'Institutional Transparency & Governance Studio';
-      if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'About & Institutional Transparency Studio';
-      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'Live Instant Sync';
+    if (folderId === 'folder-about' && (window.CSOAboutStudioV527 || window.CSOAboutPublishingStudio)) {
+      if (dom.breadcrumbFolder) dom.breadcrumbFolder.textContent = 'About & Legal';
+      if (dom.breadcrumbModule) dom.breadcrumbModule.textContent = 'About & Legal Studio';
+      if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'About & Legal Studio';
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v527 · Live D1 / R2';
       clearNode(dom.workspaceRoot);
       clearNode(dom.moduleHeaderActions);
-      window.CSOAboutPublishingStudio.render(dom.workspaceRoot, dom.moduleHeaderActions, 'pages');
+      if (window.CSOAboutStudioV527 && typeof window.CSOAboutStudioV527.render === 'function') {
+        window.CSOAboutStudioV527.render(dom.workspaceRoot, dom.moduleHeaderActions, 'pages');
+      } else {
+        window.CSOAboutPublishingStudio.render(dom.workspaceRoot, dom.moduleHeaderActions, 'pages');
+      }
       return;
     }
     var caCard = document.getElementById('cso-ca-publisher-card');

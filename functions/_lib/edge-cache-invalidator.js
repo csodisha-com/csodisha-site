@@ -108,6 +108,7 @@ export const CONTENT_PUBLIC_PATHS = [
   '/api/content/platform-stats',
   '/api/content/changelog',
   '/api/public/about-overview',
+  '/api/public/about-live',
   '/api/public/current-affairs',
   '/api/public/jobs-directory/overview',
   '/api/public/jobs-directory/items',

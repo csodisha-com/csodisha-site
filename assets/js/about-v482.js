@@ -338,7 +338,26 @@
     });
   }
 
+  function mountLiveAboutSync() {
+    var shell = document.getElementById('about-v482-shell');
+    if (!shell) return;
+    var preview = qp('preview') === 'draft';
+    var slug = qp('slug') || (document.body && document.body.getAttribute('data-about-page')) || 'about';
+    var url = '/api/public/about-live?slug=' + encodeURIComponent(slug) + (preview ? '&preview=draft' : '');
+    fetch(url, preview ? { credentials: 'same-origin' } : undefined)
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.ok) return;
+        if (d.previewMode === 'draft') {
+          var banner = el('div', 'ab-verdict ab-verdict--warn', 'Admin Draft Preview Mode — Viewing live + draft institutional/legal configuration from About & Legal Studio.');
+          shell.insertBefore(banner, shell.firstChild);
+        }
+      })
+      .catch(function () {});
+  }
+
   function init() {
+    mountLiveAboutSync();
     mountStats();
     mountUrlChecker();
     mountStorageInspector();

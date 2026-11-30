@@ -9,6 +9,7 @@
 import { requireAdmin } from './ai-providers.js';
 import { ACTIVE_SW_CACHE_VERSION } from '../../_lib/ops-sentinel.js';
 import { loadHydratedStudyLibrary } from './study-studio.js';
+import { loadHydratedAbout } from './about-studio.js';
 
 const JSON_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -164,9 +165,10 @@ export async function handleAdminOverviewLiveApi(request, env) {
 
   if (request.method === 'GET') {
     const t0 = Date.now();
-    const [hubsRaw, hydratedStudy] = await Promise.all([
-      Promise.all(HUB_SPECS.map((s) => (s.key === 'study-library' ? Promise.resolve(null) : getHubStats(env.DB, s)))),
-      loadHydratedStudyLibrary(env.DB).catch(() => ({ active: [], trashed: [] }))
+    const [hubsRaw, hydratedStudy, hydratedAbout] = await Promise.all([
+      Promise.all(HUB_SPECS.map((s) => (s.key === 'study-library' || s.key === 'about' ? Promise.resolve(null) : getHubStats(env.DB, s)))),
+      loadHydratedStudyLibrary(env.DB).catch(() => ({ active: [], trashed: [] })),
+      loadHydratedAbout(env.DB).catch(() => ({ pages: [], trashedItems: [] }))
     ]);
     const studyActive = Array.isArray(hydratedStudy?.active) ? hydratedStudy.active : [];
     const studyHubStat = {
@@ -177,7 +179,20 @@ export async function handleAdminOverviewLiveApi(request, env) {
       expiring: 0,
       lastUpdated: studyActive.length ? (studyActive[0].updated_at || null) : null
     };
-    const hubs = hubsRaw.map((h, i) => (HUB_SPECS[i].key === 'study-library' ? studyHubStat : h));
+    const aboutActive = Array.isArray(hydratedAbout?.pages) ? hydratedAbout.pages : [];
+    const aboutHubStat = {
+      key: 'about',
+      name: 'About & Legal',
+      published: aboutActive.filter((x) => x.status === 'published').length,
+      draft: aboutActive.filter((x) => x.status !== 'published').length,
+      expiring: 0,
+      lastUpdated: aboutActive.length ? (aboutActive[0].updated_at || null) : null
+    };
+    const hubs = hubsRaw.map((h, i) => {
+      if (HUB_SPECS[i].key === 'study-library') return studyHubStat;
+      if (HUB_SPECS[i].key === 'about') return aboutHubStat;
+      return h;
+    });
     const d1LatencyMs = Math.max(1, Date.now() - t0);
 
     const draftStudy = studyActive

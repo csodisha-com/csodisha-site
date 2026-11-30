@@ -216,6 +216,7 @@ import { handleAdminSchemesStudioApi, handlePublicSchemesLiveApi } from './funct
 import { handleAdminStudyStudioApi, handlePublicStudyLiveApi } from './functions/api/admin/study-studio.js';
 import { handleAdminUtilitiesStudioApi, handlePublicUtilitiesLiveApi } from './functions/api/admin/utilities-studio.js';
 import { handleAdminCommunityStudioApi, handlePublicCommunityLiveApi } from './functions/api/admin/community-studio.js';
+import { handleAdminAboutStudioApi, handlePublicAboutLiveApi } from './functions/api/admin/about-studio.js';
 import { handleCandidateAiAssistant } from './functions/api/candidate/ai-assistant.js';
 import { handlePublicSemanticSearch } from './functions/api/search/semantic.js';
 import { reindexPublishedContent } from './functions/_lib/semantic-search.js';
@@ -665,7 +666,7 @@ async function invalidatePublicEdgeCache(edgeCache, origin) {
     '/api/public/utilities/districts', '/api/public/utilities/portals', '/api/public/utilities/holidays', '/api/public/utilities-live', '/utilities/',
     '/api/public/community/tree', '/api/public/community/posts', '/api/public/community/list', '/api/public/community/bootstrap', '/api/public/community/post', '/api/public/community/channels', '/api/public/community/tickets', '/api/public/community-live', '/community/', '/student-dashboard/',
     '/api/public/guides', '/guides/',
-    '/api/public/about/tree', '/api/public/about/pages', '/api/public/about/bootstrap', '/api/public/about/article', '/api/public/about/sources', '/api/public/about/stats', '/about/',
+    '/api/public/about/tree', '/api/public/about/pages', '/api/public/about/bootstrap', '/api/public/about/article', '/api/public/about/sources', '/api/public/about/stats', '/api/public/about-live', '/about/',
     '/api/public/mock-tests', '/mock-tests/', '/api/public/ads',
     '/api/public/home-feed', '/api/home/feed', '/api/public/homepage-blocks', '/api/homepage/blocks', '/', '/index.html', '/api/content/exam-taxonomy', '/api/content/banner', '/api/content/search', '/api/content/leaderboard'
   ];
@@ -769,6 +770,8 @@ export default {
         adminRes = await handleAdminUtilitiesStudioApi(request, env);
       } else if (pathname === '/api/admin/community-studio' || pathname === '/api/admin/community-studio/') {
         adminRes = await handleAdminCommunityStudioApi(request, env);
+      } else if (pathname === '/api/admin/about-studio' || pathname === '/api/admin/about-studio/') {
+        adminRes = await handleAdminAboutStudioApi(request, env);
       } else if (pathname === '/api/admin/neural' || pathname.startsWith('/api/admin/neural/')) {
         adminRes = await handleNeuralStudioAdminApi(request, env, ctx);
       } else if (pathname === '/api/admin/careers-hub' || pathname.startsWith('/api/admin/careers-hub/')) {
@@ -1534,6 +1537,9 @@ export default {
     }
     if (pathname === '/api/public/community-directory/suggest' && request.method === 'POST') {
       return handlePublicCommunitySuggestApi(request, env);
+    }
+    if (pathname === '/api/public/about-live' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return handlePublicAboutLiveApi(request, env);
     }
     if (/^\/api\/public\/about\/(stats|contact|tickets)\/?$/i.test(pathname)) {
       const abSub = pathname.replace(/^\/api\/public\/about\/?/, '');

@@ -8,9 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const V = '20261130v526';
+const V = '20261130v527';
 const header = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-header.part'), 'utf8');
-const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v526');
+const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v527');
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
@@ -772,8 +772,21 @@ write('about/index.html', page({
   jsonLd: {
     '@context': 'https://schema.org',
     '@graph': [
-      { '@type': 'Organization', name: 'Common Sense Odisha', alternateName: 'CSOdisha', url: 'https://csodisha.com', logo: 'https://csodisha.com/assets/img/cso-logo-96.webp', email: 'contact@csodisha.com', sameAs: ['https://t.me/csodisha', 'https://x.com/csodisha', 'https://www.youtube.com/@CSOdisha', 'https://www.instagram.com/csodisha.official/'] },
-      { '@type': 'AboutPage', name: 'About Common Sense Odisha', url: 'https://csodisha.com/about/', description: 'Independent bilingual public-interest portal for Odisha jobs, schemes, study library and citizen utilities.' }
+      {
+        '@type': 'Organization',
+        name: 'Common Sense Odisha',
+        alternateName: 'CSOdisha',
+        url: 'https://csodisha.com',
+        logo: 'https://csodisha.com/assets/img/cso-logo-96.webp',
+        email: 'contact@csodisha.com',
+        publishingPrinciples: 'https://csodisha.com/about/editorial-policy',
+        correctionsPolicy: 'https://csodisha.com/community/report-correction',
+        verificationFactCheckingPolicy: 'https://csodisha.com/about/editorial-policy',
+        contactPoint: { '@type': 'ContactPoint', contactType: 'Grievance & Privacy Officer', email: 'contact@csodisha.com', url: 'https://csodisha.com/about/contact', areaServed: 'IN-OR', availableLanguage: ['en', 'or'] },
+        sameAs: ['https://t.me/csodisha', 'https://x.com/csodisha', 'https://www.youtube.com/@CSOdisha', 'https://www.instagram.com/csodisha.official/']
+      },
+      { '@type': 'AboutPage', name: 'About Common Sense Odisha', url: 'https://csodisha.com/about/', dateModified: '2026-11-30', description: 'Independent bilingual public-interest portal for Odisha jobs, schemes, study library and citizen utilities.' },
+      { '@type': 'BreadcrumbList', itemListElement: [{ '@type': 'ListItem', position: 1, name: 'Home', item: 'https://csodisha.com/' }, { '@type': 'ListItem', position: 2, name: 'About & Legal', item: 'https://csodisha.com/about/' }] }
     ]
   }
 }));
