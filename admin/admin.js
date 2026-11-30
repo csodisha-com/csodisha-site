@@ -341,11 +341,13 @@
       if (aboutPillar) { CSOState.aboutCount = aboutPillar.total; }
       if (liveOv && Array.isArray(liveOv.hubs)) {
         var exHub = liveOv.hubs.find(function (h) { return h.key === 'exam-updates'; });
-        if (exHub) CSOState.examUpdatesCount = Number(exHub.published || 0) + Number(exHub.drafts || 0);
+        if (exHub) CSOState.examUpdatesCount = Number(exHub.published || 0) + Number(exHub.draft ?? exHub.drafts ?? 0);
         var crHub = liveOv.hubs.find(function (h) { return h.key === 'careers'; });
-        if (crHub) CSOState.careersCount = Number(crHub.published || 0) + Number(crHub.drafts || 0);
+        if (crHub) CSOState.careersCount = Number(crHub.published || 0) + Number(crHub.draft ?? crHub.drafts ?? 0);
+        var stHub = liveOv.hubs.find(function (h) { return h.key === 'study-library'; });
+        if (stHub) CSOState.studyCount = Number(stHub.published || 0) + Number(stHub.draft ?? stHub.drafts ?? 0);
         var hpHub = liveOv.hubs.find(function (h) { return h.key === 'homepage'; });
-        if (hpHub && CSOState.homepageCount === null) CSOState.homepageCount = Number(hpHub.published || 0) + Number(hpHub.drafts || 0);
+        if (hpHub && CSOState.homepageCount === null) CSOState.homepageCount = Number(hpHub.published || 0) + Number(hpHub.draft ?? hpHub.drafts ?? 0);
       }
       if (CSOState.examUpdatesCount === undefined || CSOState.examUpdatesCount === null) CSOState.examUpdatesCount = 0;
       if (ov && ov.web_studio) {
@@ -812,6 +814,14 @@
         window.CSOSchemesStudioV521.render(dom.workspaceRoot, dom.moduleHeaderActions, extraId);
       }
       return;
+    }
+    if (sectionKey === 'study-library') {
+      if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Study Library Studio';
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v523 · Live D1 / R2';
+      if (window.CSOStudyStudioV523 && typeof window.CSOStudyStudioV523.render === 'function') {
+        window.CSOStudyStudioV523.render(dom.workspaceRoot, dom.moduleHeaderActions, extraId);
+        return;
+      }
     }
     if (sectionKey === 'analytics') {
       if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v512 · Live D1';
@@ -1333,13 +1343,15 @@
       window.history.replaceState(null, '', '#folder-study-library');
     }
     if (dom.breadcrumbFolder) dom.breadcrumbFolder.textContent = 'Study Library';
-    if (dom.breadcrumbModule) dom.breadcrumbModule.textContent = 'Study Library Publishing House';
-    if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Study Library & Curriculum Studio';
-    if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = '4-Track D1 · R2';
+    if (dom.breadcrumbModule) dom.breadcrumbModule.textContent = 'Study Library Studio';
+    if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Study Library Studio';
+    if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v523 · Live D1 / R2';
     renderNavigationTree();
     clearNode(dom.workspaceRoot);
     clearNode(dom.moduleHeaderActions);
-    if (window.CSOStudyPublishingStudio) {
+    if (window.CSOStudyStudioV523 && typeof window.CSOStudyStudioV523.render === 'function') {
+      window.CSOStudyStudioV523.render(dom.workspaceRoot, dom.moduleHeaderActions, tabKey === 'new' ? 'new' : '');
+    } else if (window.CSOStudyPublishingStudio) {
       window.CSOStudyPublishingStudio.render(dom.workspaceRoot, dom.moduleHeaderActions, tabKey, CSOState.activeStudyTrackId);
     }
   }
@@ -1393,14 +1405,18 @@
       window.CSOSchemesPublishingStudio.render(dom.workspaceRoot, dom.moduleHeaderActions, 'articles');
       return;
     }
-    if (folderId === 'folder-study-library' && window.CSOStudyPublishingStudio) {
+    if (folderId === 'folder-study-library' && (window.CSOStudyStudioV523 || window.CSOStudyPublishingStudio)) {
       if (dom.breadcrumbFolder) dom.breadcrumbFolder.textContent = 'Study Library';
-      if (dom.breadcrumbModule) dom.breadcrumbModule.textContent = 'Study Library Publishing House';
-      if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Study Library & Curriculum Studio';
-      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = '3-Layer D1 · R2';
+      if (dom.breadcrumbModule) dom.breadcrumbModule.textContent = 'Study Library Studio';
+      if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Study Library Studio';
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v523 · Live D1 / R2';
       clearNode(dom.workspaceRoot);
       clearNode(dom.moduleHeaderActions);
-      window.CSOStudyPublishingStudio.render(dom.workspaceRoot, dom.moduleHeaderActions, 'articles');
+      if (window.CSOStudyStudioV523 && typeof window.CSOStudyStudioV523.render === 'function') {
+        window.CSOStudyStudioV523.render(dom.workspaceRoot, dom.moduleHeaderActions, '');
+      } else {
+        window.CSOStudyPublishingStudio.render(dom.workspaceRoot, dom.moduleHeaderActions, 'articles');
+      }
       return;
     }
     if (folderId === 'folder-community' && window.CSOCommunityPublishingStudio) {
@@ -1529,9 +1545,9 @@
       if (window.innerWidth <= 900) closeMobileDrawer();
       return;
     }
-    if (targetRoute === 'study/new' && window.CSOStudyPublishingStudio) {
+    if (targetRoute === 'study/new') {
       closeCreateDropdown();
-      openStudyPublishingStudio('new', '');
+      openNeuralSection('study-library', 'Website Hubs', 'Study Library', 'new');
       if (window.innerWidth <= 900) closeMobileDrawer();
       return;
     }

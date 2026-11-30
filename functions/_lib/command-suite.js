@@ -96,12 +96,42 @@ export async function handleOverviewStats(request, env) {
       }
     }
     if (key === 'study') {
-      const sta = await safeFirst(db, 'SELECT COUNT(*) AS total, COALESCE(SUM(is_published), 0) AS published FROM study_articles');
-      if (sta) {
+      const igStudy = await safeFirst(
+        db,
+        `SELECT COUNT(*) AS total,
+                COALESCE(SUM(CASE WHEN g.status = 'published' AND COALESCE(m.is_enabled, 1) = 1 THEN 1 ELSE 0 END), 0) AS published
+         FROM informative_guides g
+         LEFT JOIN study_studio_meta m ON m.resource_key = g.id
+         WHERE g.deleted_at IS NULL
+           AND COALESCE(m.deleted_at, '') = ''
+           AND (
+             COALESCE(m.pillar_slug, g.study_section, '') IN ('school', 'notes', 'gk', 'current-affairs', 'syllabus', 'pyqs')
+             OR LOWER(COALESCE(g.category, '')) IN ('odisha-gk', 'syllabus', 'pyqs', 'current-affairs', 'school', 'exam-strategy', 'study-notes', 'study-library')
+           )`
+      );
+      const caStudy = await safeFirst(
+        db,
+        `SELECT COUNT(*) AS total,
+                COALESCE(SUM(CASE WHEN c.status = 'published' AND COALESCE(m.is_enabled, 1) = 1 THEN 1 ELSE 0 END), 0) AS published
+         FROM cso_current_affairs c
+         LEFT JOIN study_studio_meta m ON m.resource_key = ('ca_' || c.id)
+         WHERE COALESCE(m.deleted_at, '') = ''`
+      );
+      const totalStudy = Number(igStudy?.total || 0) + Number(caStudy?.total || 0);
+      const pubStudy = Number(igStudy?.published || 0) + Number(caStudy?.published || 0);
+      if (totalStudy > 0) {
         counts.available = true;
-        counts.total += Number(sta.total || 0);
-        counts.published += Number(sta.published || 0);
-        counts.draft = Math.max(0, counts.total - counts.published);
+        counts.total = totalStudy;
+        counts.published = pubStudy;
+        counts.draft = Math.max(0, totalStudy - pubStudy);
+      } else {
+        const sta = await safeFirst(db, 'SELECT COUNT(*) AS total, COALESCE(SUM(is_published), 0) AS published FROM study_articles');
+        if (sta) {
+          counts.available = true;
+          counts.total += Number(sta.total || 0);
+          counts.published += Number(sta.published || 0);
+          counts.draft = Math.max(0, counts.total - counts.published);
+        }
       }
     }
     if (key === 'community') {

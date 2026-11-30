@@ -141,7 +141,7 @@
       var dlBtn = el('a', 'jv-btn', 'Download PDF ↓');
       dlBtn.href = it.pdf_url;
       dlBtn.target = '_blank';
-      dlBtn.rel = 'noopener noreferrer';
+      dlBtn.rel = it.contributor_name ? 'ugc nofollow noopener noreferrer' : 'noopener noreferrer';
       foot.appendChild(dlBtn);
     } else {
       var saved = Boolean(packState[it.slug]);
@@ -413,12 +413,35 @@
       if (state.edition_type !== 'all') q.set('edition_type', state.edition_type);
       if (state.q) q.set('q', state.q);
 
-      fetch('/api/public/study-library/list' + (q.toString() ? '?' + q.toString() : ''), { credentials: 'same-origin' })
-        .then(function (r) { return r.ok ? r.json() : { items: [], presets: [] }; })
-        .catch(function () { return { items: [], presets: [] }; })
+      var isDraftPreview = false;
+      try {
+        var curQp = new URLSearchParams(win.location.search || '');
+        if (curQp.get('preview') === 'draft') {
+          isDraftPreview = true;
+          q.set('preview', 'draft');
+        }
+      } catch (_) {}
+
+      fetch('/api/public/study-live' + (q.toString() ? '?' + q.toString() : ''), { credentials: 'same-origin' })
+        .then(function (r) {
+          if (r.ok) return r.json();
+          return fetch('/api/public/study-library/list' + (q.toString() ? '?' + q.toString() : ''), { credentials: 'same-origin' })
+            .then(function (r2) { return r2.ok ? r2.json() : { items: [], presets: [] }; });
+        })
+        .catch(function () {
+          return fetch('/api/public/study-library/list' + (q.toString() ? '?' + q.toString() : ''), { credentials: 'same-origin' })
+            .then(function (r2) { return r2.ok ? r2.json() : { items: [], presets: [] }; })
+            .catch(function () { return { items: [], presets: [] }; });
+        })
         .then(function (d) {
           state.items = (d && Array.isArray(d.items)) ? d.items : [];
           state.presets = (d && Array.isArray(d.presets)) ? d.presets : [];
+          state.portalConfig = (d && d.portalConfig) ? d.portalConfig : null;
+          if (isDraftPreview && d && d.previewMode === 'draft' && calloutHost) {
+            var pvBar = el('div', 'sl-callout-strip');
+            pvBar.appendChild(el('span', '', '👁️ Admin Draft Preview Mode active — showing both Published and Draft study resources live from D1.'));
+            calloutHost.prepend(pvBar);
+          }
           grid.setAttribute('aria-busy', 'false');
           drawStarterKits();
           drawGrid();

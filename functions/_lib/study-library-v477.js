@@ -381,14 +381,40 @@ export async function handlePublicStudyLibraryListApi(request, env) {
   const editionType = String(url.searchParams.get('edition_type') || '').trim().toLowerCase();
   const q = String(url.searchParams.get('q') || '').trim();
 
-  const [guideRows, caRows, presets] = await Promise.all([
+  const [guideRows, caRows, presets, studioMetaRows] = await Promise.all([
     safeAll(env.DB, `SELECT * FROM informative_guides WHERE status = 'published' AND deleted_at IS NULL ORDER BY is_pinned DESC, updated_at DESC LIMIT 300`),
     safeAll(env.DB, `SELECT * FROM cso_current_affairs WHERE status = 'published' ORDER BY capsule_date DESC, updated_at DESC LIMIT 120`),
-    safeAll(env.DB, `SELECT * FROM study_presets WHERE status = 'published' AND deleted_at IS NULL ORDER BY sort_order ASC, id ASC LIMIT 30`)
+    safeAll(env.DB, `SELECT * FROM study_presets WHERE status = 'published' AND deleted_at IS NULL ORDER BY sort_order ASC, id ASC LIMIT 30`),
+    safeAll(env.DB, `SELECT * FROM study_studio_meta`)
   ]);
 
-  const guidesNorm = guideRows.map(normalizeGuideAsStudyItem).filter(Boolean);
-  const caNorm = caRows.map(normalizeCurrentAffairsRow);
+  const metaMap = new Map();
+  for (const m of studioMetaRows) metaMap.set(String(m.resource_key), m);
+
+  const applyStudioMeta = (it) => {
+    const m = metaMap.get(String(it.id));
+    if (!m) return it;
+    if (String(m.deleted_at || '').trim() || Number(m.is_enabled ?? 1) === 0) return null;
+    return {
+      ...it,
+      study_section: (m.pillar_slug && STUDY_SECTIONS[m.pillar_slug]) ? m.pillar_slug : it.study_section,
+      school_stage: m.school_stage || it.school_stage,
+      school_class_label: m.class_grade || it.school_class_label,
+      exam_board: m.board_exam || it.exam_board,
+      subject_tag: m.subject_name || it.subject_tag,
+      edition_tag: m.academic_edition || it.edition_tag,
+      paper_year: m.pyq_year || it.paper_year,
+      pdf_url: safeUrl(m.pdf_url || '') || it.pdf_url,
+      file_size_label: m.pdf_size_label || it.file_size_label,
+      page_count: Number(m.page_count || 0) || it.page_count,
+      is_pinned: Number(m.is_pinned || 0),
+      is_featured: Number(m.is_featured || 0),
+      verified_official: Number(m.verified_official || 0)
+    };
+  };
+
+  const guidesNorm = guideRows.map(normalizeGuideAsStudyItem).filter(Boolean).map(applyStudioMeta).filter(Boolean);
+  const caNorm = caRows.map(normalizeCurrentAffairsRow).map(applyStudioMeta).filter(Boolean);
   const allItems = [...guidesNorm, ...caNorm];
 
   const sectionCounts = { all: allItems.length };
@@ -928,6 +954,26 @@ export async function renderStudyDetailPage(request, env, slug) {
   }
   if (!item) return null;
 
+  const sMeta = await safeFirst(env.DB, `SELECT * FROM study_studio_meta WHERE resource_key = ? LIMIT 1`, [String(item.id)]);
+  if (sMeta) {
+    if (String(sMeta.deleted_at || '').trim() || Number(sMeta.is_enabled ?? 1) === 0) return null;
+    if (sMeta.pillar_slug && STUDY_SECTIONS[sMeta.pillar_slug]) item.study_section = sMeta.pillar_slug;
+    if (sMeta.school_stage) item.school_stage = sMeta.school_stage;
+    if (sMeta.class_grade) item.school_class_label = sMeta.class_grade;
+    if (sMeta.board_exam) item.exam_board = sMeta.board_exam;
+    if (sMeta.subject_name) item.subject_tag = sMeta.subject_name;
+    if (sMeta.academic_edition) item.edition_tag = sMeta.academic_edition;
+    if (sMeta.pyq_year) item.paper_year = sMeta.pyq_year;
+    if (sMeta.pdf_url) item.pdf_url = safeUrl(sMeta.pdf_url) || item.pdf_url;
+    if (sMeta.pdf_size_label) item.file_size_label = sMeta.pdf_size_label;
+    if (Number(sMeta.page_count || 0) > 0) item.page_count = Number(sMeta.page_count);
+    const metaTopics = parseJsonArr(sMeta.key_topics_en_or_json);
+    if (metaTopics.length) {
+      item.topics = metaTopics.map((t) => (typeof t === 'string' ? t : (t.en || t.or || ''))).filter(Boolean);
+    }
+    if (sMeta.updated_at && String(sMeta.updated_at) > String(item.updated_at || '')) item.updated_at = sMeta.updated_at;
+  }
+
   const secMeta = STUDY_SECTIONS[item.study_section] || STUDY_SECTIONS.notes;
   const canonical = `https://csodisha.com/study-library/${encodeURIComponent(item.slug)}`;
   const corr = item.corrigendum || {};
@@ -960,15 +1006,31 @@ export async function renderStudyDetailPage(request, env, slug) {
     headline: item.title_en,
     description: item.summary_en || item.title_en,
     url: canonical,
-    dateModified: item.updated_at || '2026-11-29',
+    dateModified: item.updated_at || new Date().toISOString().slice(0, 10),
     author: { '@type': 'Organization', name: item.contributor_name ? `${item.contributor_name} (CSO Vidya Daan)` : 'Common Sense Odisha', url: 'https://csodisha.com/' },
     publisher: { '@type': 'Organization', name: 'Common Sense Odisha', url: 'https://csodisha.com/' }
   };
-  const faqLd = faqs.length ? {
+  const breadcrumbLd = {
     '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: faqs.map((f) => ({ '@type': 'Question', name: String(f.q || f.question), acceptedAnswer: { '@type': 'Answer', text: String(f.a || f.answer) } }))
-  } : null;
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://csodisha.com/' },
+      { '@type': 'ListItem', position: 2, name: 'Study Library', item: 'https://csodisha.com/study-library/' },
+      { '@type': 'ListItem', position: 3, name: secMeta.en, item: `https://csodisha.com/study-library/${encodeURIComponent(item.study_section)}/` },
+      { '@type': 'ListItem', position: 4, name: item.title_en, item: canonical }
+    ]
+  };
+  const itemListLd = {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: `${item.title_en} — Key Topics & Syllabus Checklist`,
+    numberOfItems: topics.length,
+    itemListElement: topics.slice(0, 20).map((tp, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: String(tp)
+    }))
+  };
 
   const waHref = `https://wa.me/?text=${encodeURIComponent(`${item.title_en}\nStudy Notes & PDF: ${canonical}`)}`;
   const flagHref = `/community/?channel=study-groups-notes&flag=${encodeURIComponent(item.slug)}`;
@@ -981,6 +1043,7 @@ export async function renderStudyDetailPage(request, env, slug) {
     ? `<section id="sec-flashcards" class="slr-section"><h2>Key Terms &amp; Formula Flip Cards</h2><div class="slr-flip-grid">${flashcards.map((fc) => `<details class="slr-flip-card"><summary>${escHtml(fc.front || fc.term)}</summary><p>${escHtml(fc.back || fc.answer)}</p></details>`).join('')}</div></section>`
     : '';
 
+  const pdfRel = item.contributor_name ? 'ugc nofollow noopener noreferrer' : 'noopener noreferrer';
   const pdfHtml = item.pdf_url
     ? `<section id="sec-pdf" class="slr-section slr-pdf-box">
         <div class="slr-pdf-head">
@@ -988,7 +1051,7 @@ export async function renderStudyDetailPage(request, env, slug) {
           <div class="slr-pdf-acts">
             <button type="button" class="jv-btn jv-btn--primary" id="csoStudyPdfToggle" data-pdf-url="${escHtml(item.pdf_url)}">📖 Open Inline PDF Viewer</button>
             <button type="button" class="jv-btn" id="csoStudyPdfFull" hidden>⤢ Full Screen</button>
-            <a class="jv-btn" href="${escHtml(item.pdf_url)}" target="_blank" rel="noopener noreferrer" download>Download PDF ↓</a>
+            <a class="jv-btn" href="${escHtml(item.pdf_url)}" target="_blank" rel="${pdfRel}" download>Download PDF ↓</a>
           </div>
         </div>
         <div id="csoStudyPdfMount" class="slr-pdf-mount" hidden></div>
@@ -1025,10 +1088,11 @@ export async function renderStudyDetailPage(request, env, slug) {
   <link rel="icon" href="/assets/img/favicon-32x32.png?v=20261126v330" type="image/png" sizes="32x32">
   <link rel="icon" href="/favicon.ico?v=20261126v330" sizes="any">
   ${CSO_SHELL_HEAD_LINKS}
-  <link rel="stylesheet" href="/assets/css/study-library-v477.css?v=20261129v482">
-  <script src="/assets/js/study-reader-v477.js?v=20261129v482" defer></script>
+  <link rel="stylesheet" href="/assets/css/study-library-v477.css?v=20261130v523">
+  <script src="/assets/js/study-reader-v477.js?v=20261130v523" defer></script>
   <script type="application/ld+json">${JSON.stringify(articleLd)}</script>
-  ${faqLd ? `<script type="application/ld+json">${JSON.stringify(faqLd)}</script>` : ''}
+  <script type="application/ld+json">${JSON.stringify(breadcrumbLd)}</script>
+  <script type="application/ld+json">${JSON.stringify(itemListLd)}</script>
 </head>
 <body class="cso-portal-page" data-cso-portal="study-library" data-cso-study-slug="${escHtml(item.slug)}">
 ${CSO_SHELL_HEADER}
@@ -1050,7 +1114,7 @@ ${CSO_SHELL_HEADER}
       <h1>${escHtml(item.title_en)}</h1>
       ${item.title_or ? `<p class="slr-title-or">${escHtml(item.title_or)}</p>` : ''}
       <div class="slr-actions-bar">
-        ${item.pdf_url ? `<a class="jv-btn jv-btn--primary" href="${escHtml(item.pdf_url)}" target="_blank" rel="noopener noreferrer">Download PDF ↓</a>` : ''}
+        ${item.pdf_url ? `<a class="jv-btn jv-btn--primary" href="${escHtml(item.pdf_url)}" target="_blank" rel="${pdfRel}">Download PDF ↓</a>` : ''}
         <button type="button" class="jv-btn" id="csoStudySavePackBtn" data-slug="${escHtml(item.slug)}" data-title="${escHtml(item.title_en)}">★ Save to My Study Pack</button>
         <button type="button" class="jv-btn" id="csoStudyPrintBtn">🖨 Clean Print</button>
         <a class="jv-btn jv-btn--wa" href="${escHtml(waHref)}" target="_blank" rel="noopener noreferrer">🟢 WhatsApp Share</a>
