@@ -1,7 +1,7 @@
 /**
- * Admin Studio — Live Home Page Control Center (v514)
- * Controls all 8 real live homepage sections & cards on https://csodisha.com/
- * Strict CSP: safe DOM APIs only. 100% Real D1. Zero legacy blocks.
+ * Admin Studio — 11-Zone Live Home Page Control Center (v516)
+ * Controls all 11 real homepage zones & cards on https://csodisha.com/
+ * Strict CSP: safe DOM APIs only. 100% Real D1. X-CSO-CSRF: 1 on all POSTs.
  */
 (function () {
   'use strict';
@@ -14,33 +14,42 @@
   }
 
   const SECTION_FILTERS = [
-    ['all', 'All 8 Sections'],
+    ['all', 'All 11 Zones'],
+    ['breaking_ribbon', 'Breaking Ribbon'],
+    ['header_nav', 'Header & Nav'],
     ['hero_command', 'Hero Command'],
     ['latest_updates', 'Latest Updates'],
-    ['on_device_utilities', 'On-Device Utilities'],
-    ['flagship_schemes', 'Flagship Schemes'],
+    ['on_device_utilities', 'Utilities'],
+    ['flagship_schemes', 'Schemes & Pills'],
     ['latest_jobs', 'Latest Jobs'],
-    ['admit_keys_results', 'Admit, Keys & Results'],
+    ['admit_keys_results', 'Admit/Keys/Results'],
     ['aspirant_desk', 'Aspirant Desk'],
     ['trust_rail', 'Trust Rail'],
+    ['global_footer', 'Global Footer'],
     ['trash', 'Trash Bin']
   ];
 
   const state = {
     mountEl: null,
     filter: 'all',
-    search: '',
-    editMode: 'item', // 'section' | 'item'
+    editMode: 'item',
     selectedKey: null,
     checkedIds: new Set(),
     linkStatus: {},
     previewLang: 'en',
     previewTheme: 'light',
+    previewViewport: 'desktop',
+    dirty: false,
     data: null,
     error: '',
     toast: '',
     toastKind: 'ok'
   };
+
+  function confirmLeaveIfDirty() {
+    if (!state.dirty) return true;
+    return window.confirm('You have unsaved changes. Discard them?');
+  }
 
   async function loadStudio() {
     state.error = '';
@@ -52,6 +61,7 @@
         const d = await r.json();
         if (d && d.ok) {
           state.data = d;
+          state.dirty = false;
           if (!state.selectedKey && d.items && d.items.length) {
             state.editMode = 'item';
             state.selectedKey = d.items[0].id;
@@ -83,11 +93,27 @@
           render();
           return;
         }
+        if (payload.action === 'export_config') {
+          const blob = new Blob([JSON.stringify(res, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `cso-homepage-config-${new Date().toISOString().slice(0, 10)}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          state.toastKind = 'ok';
+          state.toast = 'Exported 11-zone JSON backup.';
+          render();
+          return;
+        }
         if (res && res.id) {
           state.editMode = 'item';
           state.selectedKey = res.id;
         }
         state.checkedIds.clear();
+        state.dirty = false;
         state.toastKind = 'ok';
         state.toast = msg || 'Saved & synced live.';
         await loadStudio();
@@ -122,6 +148,8 @@
       inp.type = type || 'text';
       inp.value = val || '';
     }
+    inp.addEventListener('input', () => { state.dirty = true; });
+    inp.addEventListener('change', () => { state.dirty = true; });
     f.appendChild(inp);
     return { f, inp };
   }
@@ -135,9 +163,15 @@
     // Top Action Bar
     const bar = el('section', 'hp513-bar');
     const barL = el('div', 'hp513-group');
-    const addBtn = el('button', 'hp513-btn hp513-btn--primary', '+ Add Homepage Card');
+    const addBtn = el('button', 'hp513-btn hp513-btn--primary', '+ Add Feature Item');
     addBtn.type = 'button';
-    addBtn.addEventListener('click', () => { state.editMode = 'item'; state.selectedKey = '__new__'; render(); });
+    addBtn.addEventListener('click', () => {
+      if (!confirmLeaveIfDirty()) return;
+      state.editMode = 'item';
+      state.selectedKey = '__new__';
+      state.dirty = false;
+      render();
+    });
     const prevDraft = el('a', 'hp513-btn', 'Preview Draft Site ↗');
     prevDraft.href = 'https://csodisha.com/?preview=draft';
     prevDraft.target = '_blank';
@@ -149,9 +183,34 @@
     const verifyBtn = el('button', 'hp513-btn', 'Verify All Links');
     verifyBtn.type = 'button';
     verifyBtn.addEventListener('click', () => postStudio({ action: 'verify_links' }));
-    barL.append(addBtn, prevDraft, liveBtn, verifyBtn);
+    const exportBtn = el('button', 'hp513-btn', 'Export JSON');
+    exportBtn.type = 'button';
+    exportBtn.addEventListener('click', () => postStudio({ action: 'export_config' }));
+
+    const fileIn = el('input', 'hp513-file-hidden');
+    fileIn.type = 'file';
+    fileIn.accept = 'application/json';
+    fileIn.addEventListener('change', async () => {
+      const f = fileIn.files && fileIn.files[0];
+      if (!f) return;
+      try {
+        const parsed = JSON.parse(await f.text());
+        if (parsed && Array.isArray(parsed.sections)) {
+          await postStudio({ action: 'import_config', sections: parsed.sections, items: parsed.items || [] }, 'Imported JSON config live.');
+        }
+      } catch {
+        state.toastKind = 'err';
+        state.toast = 'Invalid JSON backup file.';
+        render();
+      }
+    });
+    const importBtn = el('button', 'hp513-btn', 'Import JSON');
+    importBtn.type = 'button';
+    importBtn.addEventListener('click', () => fileIn.click());
+    barL.append(addBtn, prevDraft, liveBtn, verifyBtn, exportBtn, importBtn, fileIn);
 
     const barR = el('div', 'hp513-group');
+    if (state.dirty) barR.appendChild(el('span', 'hp513-pill hp513-pill--warn', 'Unsaved changes · Ctrl+S'));
     if (d && d.syncedAt) barR.appendChild(el('span', 'hp513-pill', `Synced ${d.syncedAt.slice(11, 19)} UTC`));
     const refBtn = el('button', 'hp513-btn', '↻ Refresh');
     refBtn.type = 'button';
@@ -165,7 +224,7 @@
     }
 
     if (!d) {
-      const box = el('div', 'hp513-empty', state.error || 'Loading Live Home Page Studio...');
+      const box = el('div', 'hp513-empty', state.error || 'Loading 11-Zone Home Page Studio...');
       if (state.error) {
         const retry = el('button', 'hp513-btn hp513-btn--primary', '↻ Retry');
         retry.type = 'button';
@@ -180,8 +239,8 @@
     // 4 Real KPI Cards
     const kpis = el('section', 'hp513-kpis');
     [
-      ['Live Sections', `${d.kpis.activeSections} / ${d.kpis.totalSections}`, 'all'],
-      ['Live Cards', String(d.kpis.liveCards), 'all'],
+      ['Live Zones', `${d.kpis.activeSections} / ${d.kpis.totalSections}`, 'all'],
+      ['Live Cards & Pills', String(d.kpis.liveCards), 'all'],
       ['Drafts & Scheduled', String(d.kpis.draftsOrScheduled), 'all'],
       ['Trash Bin', `${d.kpis.trashCount} (${d.kpis.missingOdia} missing ଓଡ଼ିଆ)`, 'trash']
     ].forEach(([lbl, val, targetFilter]) => {
@@ -193,7 +252,7 @@
     });
     wrap.appendChild(kpis);
 
-    // Section Filter Pills
+    // 11-Zone Filter Pills
     const pills = el('div', 'hp513-tabs');
     SECTION_FILTERS.forEach(([key, lbl]) => {
       const b = el('button', `hp513-btn${state.filter === key ? ' is-active' : ''}`, lbl);
@@ -210,7 +269,7 @@
     if (state.checkedIds.size > 0 && state.filter !== 'trash') {
       const bulk = el('div', 'hp513-group');
       const ids = Array.from(state.checkedIds);
-      [['publish', 'Publish'], ['draft', 'Draft'], ['enable', 'Enable'], ['disable', 'Disable'], ['trash', 'Move to Trash']].forEach(([op, lbl]) => {
+      [['publish', 'Publish'], ['draft', 'Draft'], ['enable', 'Enable'], ['disable', 'Disable'], ['trash', 'Trash']].forEach(([op, lbl]) => {
         const b = el('button', `hp513-btn${op === 'trash' ? ' hp513-btn--danger' : ''}`, `${lbl} (${ids.length})`);
         b.type = 'button';
         b.addEventListener('click', () => postStudio({ action: 'bulk_action', ids, op }, `Bulk ${op} applied.`));
@@ -233,7 +292,11 @@
           resBtn.addEventListener('click', () => postStudio({ action: 'restore_item', id: it.id }, 'Restored from Trash.'));
           const delBtn = el('button', 'hp513-btn hp513-btn--danger', 'Delete Permanently');
           delBtn.type = 'button';
-          delBtn.addEventListener('click', () => postStudio({ action: 'delete_permanent', id: it.id }, 'Permanently deleted.'));
+          delBtn.addEventListener('click', () => {
+            if (window.confirm(`Permanently delete "${it.title_en}"?`)) {
+              postStudio({ action: 'delete_permanent', id: it.id }, 'Permanently deleted.');
+            }
+          });
           acts.append(resBtn, delBtn);
           row.appendChild(acts);
           list.appendChild(row);
@@ -249,16 +312,23 @@
         const sActs = el('div', 'hp513-group');
         const tog = el('button', `hp513-btn${Number(sec.is_enabled) === 1 ? ' hp513-btn--primary' : ''}`, Number(sec.is_enabled) === 1 ? 'ON' : 'OFF');
         tog.type = 'button';
-        tog.addEventListener('click', (e) => { e.stopPropagation(); postStudio({ action: 'toggle_section', section_key: sec.section_key }, 'Section toggled.'); });
+        tog.addEventListener('click', (e) => { e.stopPropagation(); postStudio({ action: 'toggle_section', section_key: sec.section_key }, 'Zone toggled.'); });
         const up = el('button', 'hp513-btn', '↑');
         up.type = 'button';
-        up.addEventListener('click', (e) => { e.stopPropagation(); postStudio({ action: 'reorder_section', section_key: sec.section_key, direction: 'up' }, 'Section moved up.'); });
+        up.addEventListener('click', (e) => { e.stopPropagation(); postStudio({ action: 'reorder_section', section_key: sec.section_key, direction: 'up' }, 'Zone moved up.'); });
         const dn = el('button', 'hp513-btn', '↓');
         dn.type = 'button';
-        dn.addEventListener('click', (e) => { e.stopPropagation(); postStudio({ action: 'reorder_section', section_key: sec.section_key, direction: 'down' }, 'Section moved down.'); });
-        const ed = el('button', 'hp513-btn', 'Edit Section');
+        dn.addEventListener('click', (e) => { e.stopPropagation(); postStudio({ action: 'reorder_section', section_key: sec.section_key, direction: 'down' }, 'Zone moved down.'); });
+        const ed = el('button', 'hp513-btn', 'Edit Zone');
         ed.type = 'button';
-        ed.addEventListener('click', (e) => { e.stopPropagation(); state.editMode = 'section'; state.selectedKey = sec.section_key; render(); });
+        ed.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (!confirmLeaveIfDirty()) return;
+          state.editMode = 'section';
+          state.selectedKey = sec.section_key;
+          state.dirty = false;
+          render();
+        });
         sActs.append(tog, up, dn, ed);
         sRow.append(sMain, sActs);
         list.appendChild(sRow);
@@ -284,26 +354,39 @@
           );
           if (state.linkStatus[it.id] !== undefined) {
             const st = state.linkStatus[it.id];
-            meta.appendChild(el('span', `hp513-pill ${st >= 200 && st < 400 ? 'hp513-pill--ok' : 'hp513-pill--warn'}`, `HTTP ${st}`));
+            meta.appendChild(el('span', `hp513-pill ${st >= 200 && st < 400 ? 'hp513-pill--ok' : 'hp513-pill--err'}`, `HTTP ${st}`));
           }
           iMain.appendChild(meta);
 
           const iActs = el('div', 'hp513-group');
           const edBtn = el('button', 'hp513-btn', 'Edit');
           edBtn.type = 'button';
-          edBtn.addEventListener('click', (e) => { e.stopPropagation(); state.editMode = 'item'; state.selectedKey = it.id; render(); });
+          edBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (!confirmLeaveIfDirty()) return;
+            state.editMode = 'item';
+            state.selectedKey = it.id;
+            state.dirty = false;
+            render();
+          });
           const pin = el('button', 'hp513-btn', it.is_pinned ? 'Unpin' : 'Pin');
           pin.type = 'button';
           pin.addEventListener('click', (e) => { e.stopPropagation(); postStudio({ action: 'toggle_pin', id: it.id }, 'Pin toggled.'); });
           const onOff = el('button', `hp513-btn${Number(it.is_enabled) === 1 ? ' hp513-btn--primary' : ''}`, Number(it.is_enabled) === 1 ? 'ON' : 'OFF');
           onOff.type = 'button';
-          onOff.addEventListener('click', (e) => { e.stopPropagation(); postStudio({ action: 'toggle_item', id: it.id }, 'Card toggled.'); });
+          onOff.addEventListener('click', (e) => { e.stopPropagation(); postStudio({ action: 'toggle_item', id: it.id }, 'Item toggled.'); });
           const del = el('button', 'hp513-btn hp513-btn--danger', 'Trash');
           del.type = 'button';
           del.addEventListener('click', (e) => { e.stopPropagation(); postStudio({ action: 'trash_item', id: it.id }, 'Moved to Trash.'); });
           iActs.append(edBtn, pin, onOff, del);
 
-          iRow.addEventListener('click', () => { state.editMode = 'item'; state.selectedKey = it.id; render(); });
+          iRow.addEventListener('click', () => {
+            if (!confirmLeaveIfDirty()) return;
+            state.editMode = 'item';
+            state.selectedKey = it.id;
+            state.dirty = false;
+            render();
+          });
           iRow.append(chk, iMain, iActs);
           list.appendChild(iRow);
         });
@@ -312,33 +395,50 @@
     left.appendChild(list);
     split.appendChild(left);
 
-    // Right Pane: Sticky Inspector + Live Preview + Revision History
+    // Right Pane: Sticky Inspector + Responsive Live Preview + Revision Rollback
     const right = el('div', 'hp513-pane hp513-pane--sticky');
     const pHead = el('div', 'hp513-group');
-    pHead.appendChild(el('strong', '', state.editMode === 'section' ? 'Section Inspector' : 'Live Card Inspector'));
+    pHead.appendChild(el('strong', '', state.editMode === 'section' ? 'Zone Feature Editor' : 'Live Card Inspector'));
+    const pView = el('button', 'hp513-btn', state.previewViewport === 'mobile' ? 'Mobile 390px' : 'Desktop');
+    pView.type = 'button';
+    pView.addEventListener('click', () => { state.previewViewport = state.previewViewport === 'mobile' ? 'desktop' : 'mobile'; render(); });
     const pLang = el('button', 'hp513-btn', state.previewLang === 'or' ? 'ଓଡ଼ିଆ' : 'EN');
     pLang.type = 'button';
     pLang.addEventListener('click', () => { state.previewLang = state.previewLang === 'or' ? 'en' : 'or'; render(); });
     const pTheme = el('button', 'hp513-btn', state.previewTheme === 'dark' ? 'Dark' : 'Light');
     pTheme.type = 'button';
     pTheme.addEventListener('click', () => { state.previewTheme = state.previewTheme === 'dark' ? 'light' : 'dark'; render(); });
-    pHead.append(pLang, pTheme);
+    pHead.append(pView, pLang, pTheme);
     right.appendChild(pHead);
+
+    let activeForm = null;
 
     if (state.editMode === 'section') {
       const sec = d.sections.find((s) => s.section_key === state.selectedKey) || d.sections[0];
       if (sec) {
         const form = el('form', 'hp513-form');
-        const fEn = makeField('Section Title (EN)', 'text', sec.title_en);
-        const fOr = makeField('Section Title (ଓଡ଼ିଆ)', 'text', sec.title_or);
+        activeForm = form;
+        const fEn = makeField('Zone Title (EN)', 'text', sec.title_en);
+        const fOr = makeField('Zone Title (ଓଡ଼ିଆ)', 'text', sec.title_or);
         const fMax = makeField('Max Items', 'number', String(sec.max_items || 6));
         const fSort = makeField('Sort Order', 'number', String(sec.sort_order || 0));
         const fEnb = makeField('Live Visibility', 'select', String(sec.is_enabled), [['1', 'Enabled (Live)'], ['0', 'Hidden (OFF)']]);
-        const fCfg = makeField('Config JSON', 'text', sec.config_json || '{}');
+        const fCfg = makeField('Zone Feature Config (JSON)', 'text', sec.config_json || '{}');
         form.append(fEn.f, fOr.f, fMax.f, fSort.f, fEnb.f, fCfg.f);
-        const save = el('button', 'hp513-btn hp513-btn--primary', 'Save & Sync Section');
+
+        const acts = el('div', 'hp513-group');
+        const save = el('button', 'hp513-btn hp513-btn--primary', 'Save & Sync Zone');
         save.type = 'submit';
-        form.appendChild(save);
+        const resetBtn = el('button', 'hp513-btn hp513-btn--danger', 'Reset Zone to Defaults');
+        resetBtn.type = 'button';
+        resetBtn.addEventListener('click', () => {
+          if (window.confirm(`Reset "${sec.title_en}" to clean defaults?`)) {
+            postStudio({ action: 'reset_zone', section_key: sec.section_key }, 'Zone reset to defaults.');
+          }
+        });
+        acts.append(save, resetBtn);
+        form.appendChild(acts);
+
         form.addEventListener('submit', (e) => {
           e.preventDefault();
           postStudio({
@@ -350,7 +450,7 @@
             sort_order: Number(fSort.inp.value || 0),
             is_enabled: Number(fEnb.inp.value),
             config_json: fCfg.inp.value
-          }, 'Section updated live.');
+          }, 'Zone updated live.');
         });
         right.appendChild(form);
       }
@@ -359,18 +459,19 @@
         id: '', section_key: 'on_device_utilities', title_en: '', title_or: '', subtitle_en: '', subtitle_or: '',
         badge_text: '', icon: '✨', target_url: '/', status: 'published', is_enabled: 1, is_pinned: 0, expire_at: '', sort_order: 50
       };
-      const pBox = el('div', `hp513-preview-box${state.previewTheme === 'dark' ? ' is-dark' : ''}`);
+      const pBox = el('div', `hp513-preview-box${state.previewTheme === 'dark' ? ' is-dark' : ''}${state.previewViewport === 'mobile' ? ' is-mobile' : ''}`);
       const pCard = el('div', 'hp513-preview-card');
       pCard.append(
-        el('div', 'hp513-row__title', `${active.icon ? active.icon + ' ' : ''}${(state.previewLang === 'or' && active.title_or) ? active.title_or : (active.title_en || 'New Homepage Card')}`),
+        el('div', 'hp513-row__title', `${active.icon ? active.icon + ' ' : ''}${(state.previewLang === 'or' && active.title_or) ? active.title_or : (active.title_en || 'New Feature Item')}`),
         el('div', 'hp513-row__meta', (state.previewLang === 'or' && active.subtitle_or) ? active.subtitle_or : (active.subtitle_en || active.target_url || '/'))
       );
       pBox.appendChild(pCard);
       right.appendChild(pBox);
 
       const form = el('form', 'hp513-form');
+      activeForm = form;
       const secOpts = d.sections.map((s) => [s.section_key, s.title_en]);
-      const fSec = makeField('Section', 'select', active.section_key, secOpts);
+      const fSec = makeField('Zone', 'select', active.section_key, secOpts);
       const fSt = makeField('Status', 'select', active.status, [['published', 'Published'], ['draft', 'Draft']]);
       const fEn = makeField('Title (EN)', 'text', active.title_en);
       const fOr = makeField('Title (ଓଡ଼ିଆ)', 'text', active.title_or);
@@ -424,6 +525,11 @@
       right.appendChild(form);
     }
 
+    // Bind Ctrl+S / Cmd+S to save active inspector form
+    if (activeForm) {
+      root._hp516Form = activeForm;
+    }
+
     // Revision History (Last 5)
     const entityRevs = (d.revisions || []).filter((r) => r.entity_id === state.selectedKey).slice(0, 5);
     if (entityRevs.length) {
@@ -445,6 +551,15 @@
     wrap.appendChild(split);
     root.replaceChildren(wrap);
   }
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+      if (state.mountEl && state.mountEl._hp516Form && document.body.contains(state.mountEl._hp516Form)) {
+        e.preventDefault();
+        state.mountEl._hp516Form.requestSubmit();
+      }
+    }
+  });
 
   window.CSOHomepageStudioV513 = {
     render(container) {

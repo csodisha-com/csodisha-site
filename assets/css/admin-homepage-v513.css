@@ -207,6 +207,15 @@
   margin-bottom: 1rem;
 }
 
+.hp513-preview-box.is-mobile {
+  max-width: 390px;
+  margin-inline: auto;
+}
+
+.hp513-file-hidden {
+  display: none;
+}
+
 .hp513-preview-box.is-dark {
   background: var(--cso-footer-bg);
   color: var(--cso-footer-ink);

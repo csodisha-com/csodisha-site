@@ -377,10 +377,24 @@
   }
 
   /* 5. Zone 3 — Live Jobs & Exam Board (2-Column Compact Symbol Rows, 4 rows/column) */
+  var NON_JOB_RE = /\b(history\s+milestone|capsule|study\s+notes|syllabus|previous\s+year|pyq|editorial|essay|quiz\s+bank)\b/i;
+
   function renderJobsBoard() {
     var host = document.getElementById('cso-home-jobs-list');
     if (!host || !state.feed) return;
-    var jobs = (Array.isArray(state.feed.jobs) ? state.feed.jobs : []).filter(function (x) { return matchesDistrict(x, state.district); }).slice(0, 4);
+    var cfg = state.liveJobsConfig || { jobs_only_filter: true, max_items: 4 };
+    var jobsOnly = cfg.jobs_only_filter !== false;
+    var maxItems = Math.max(1, Number(cfg.max_items || 4));
+    var jobs = (Array.isArray(state.feed.jobs) ? state.feed.jobs : [])
+      .filter(function (x) {
+        if (!matchesDistrict(x, state.district)) return false;
+        if (jobsOnly) {
+          var txt = String(x.title_en || '') + ' ' + String(x.category || '') + ' ' + String(x.slug || '') + ' ' + String(x.href || x.url || '');
+          if (NON_JOB_RE.test(txt)) return false;
+        }
+        return true;
+      })
+      .slice(0, maxItems);
     var frag = document.createDocumentFragment();
     if (!jobs.length) {
       frag.appendChild(el('p', 'h483-empty-row', isOdia() ? 'ଏହି ଜିଲ୍ଲା ପାଇଁ କୌଣସି ସକ୍ରିୟ ବିଜ୍ଞପ୍ତି ନାହିଁ।' : 'No active jobs for this district yet.'));
@@ -618,7 +632,23 @@
       })
       .catch(function () {});
 
-    // v514: Live Home Page Studio sync (+ Admin ?preview=draft support)
+    // v516: Deduplicate footer links cleanly (zero duplicate Jobs / Current Affairs / About CSO)
+    document.querySelectorAll('footer .cso-footer-col').forEach(function (col) {
+      var seenHrefs = {};
+      var seenLabels = {};
+      col.querySelectorAll('a').forEach(function (a) {
+        var h = (a.getAttribute('href') || '').trim().toLowerCase();
+        var l = (a.textContent || '').trim().toLowerCase();
+        if ((h && seenHrefs[h]) || (l && seenLabels[l])) {
+          a.remove();
+        } else {
+          if (h) seenHrefs[h] = true;
+          if (l) seenLabels[l] = true;
+        }
+      });
+    });
+
+    // v516: Live 11-Zone Home Page Studio sync (+ Admin ?preview=draft support)
     var isDraftPreview = /[?&]preview=draft\b/.test(window.location.search || '');
     fetch(isDraftPreview ? '/api/public/homepage-live?preview=draft' : '/api/public/homepage-live', { credentials: 'include' })
       .then(function (r) { return r.ok ? r.json() : null; })
@@ -626,6 +656,42 @@
         if (!live || !live.ok || !Array.isArray(live.sections)) return;
         var secMap = {};
         live.sections.forEach(function (s) { secMap[s.section_key] = s; });
+
+        // 1. Breaking Alert Ribbon above Hero
+        if (secMap.breaking_ribbon && Number(secMap.breaking_ribbon.is_enabled) === 1) {
+          try {
+            var bCfg = JSON.parse(secMap.breaking_ribbon.config_json || '{}');
+            var notExpired = !bCfg.expire_at || bCfg.expire_at > new Date().toISOString();
+            var msg = pickBi(bCfg.message_en, bCfg.message_or, '');
+            if (notExpired && msg && !document.getElementById('cso-breaking-ribbon')) {
+              var rib = el('div', 'h483-breaking-ribbon');
+              rib.id = 'cso-breaking-ribbon';
+              rib.appendChild(el('span', '', msg));
+              if (bCfg.cta_label && bCfg.cta_url) {
+                var cta = el('a', 'h483-breaking-cta', bCfg.cta_label);
+                cta.href = safeHref(bCfg.cta_url, '/exam-updates/');
+                rib.appendChild(cta);
+              }
+              var mainEl = document.getElementById('main-content');
+              if (mainEl && mainEl.firstChild) mainEl.insertBefore(rib, mainEl.firstChild);
+            }
+          } catch (_) {}
+        }
+
+        // 2. Sync Active Languages across Header & Footer
+        if (secMap.header_nav && secMap.header_nav.config_json) {
+          try {
+            var hCfg = JSON.parse(secMap.header_nav.config_json);
+            if (Array.isArray(hCfg.active_languages) && hCfg.active_languages.length) {
+              document.querySelectorAll('[data-cso-lang]').forEach(function (btn) {
+                var code = btn.getAttribute('data-cso-lang');
+                btn.hidden = hCfg.active_languages.indexOf(code) === -1;
+              });
+            }
+          } catch (_) {}
+        }
+
+        // 3. Apply Section Visibility & Latest Jobs Feed Hygiene Rules
         var domMap = {
           hero_command: 'cso-hero',
           latest_updates: 'cso-latest-updates-card',
@@ -636,17 +702,25 @@
           var node = document.getElementById(domMap[k]);
           if (!node) return;
           var sec = secMap[k];
-          if (!sec || (!live.preview && Number(sec.is_enabled) === 0)) {
-            node.hidden = true;
-          } else {
-            node.hidden = false;
-          }
+          if (sec && !live.preview && Number(sec.is_enabled) === 0) node.hidden = true;
+          else if (sec) node.hidden = false;
         });
+
         if (secMap.hero_command && secMap.hero_command.config_json) {
           try {
             var cfg = JSON.parse(secMap.hero_command.config_json);
             var askIn = document.getElementById('cso-ask-input');
-            if (askIn && cfg.placeholder) askIn.placeholder = cfg.placeholder;
+            var ph = pickBi(cfg.placeholder_en || cfg.placeholder, cfg.placeholder_or, '');
+            if (askIn && ph) askIn.placeholder = ph;
+          } catch (_) {}
+        }
+
+        if (secMap.latest_jobs && secMap.latest_jobs.config_json) {
+          try {
+            var jCfg = JSON.parse(secMap.latest_jobs.config_json);
+            jCfg.max_items = secMap.latest_jobs.max_items || 4;
+            state.liveJobsConfig = jCfg;
+            if (state.feed) renderJobsBoard();
           } catch (_) {}
         }
       })
