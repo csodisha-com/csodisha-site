@@ -69,9 +69,10 @@ for (const f of files) {
   const h = readFileSync(f, 'utf8');
   const bad = (m) => errors.push(`${rel}: ${m}`);
   const isAdmin = rel.startsWith('admin/');
+  const isLms = rel === 'candidate-hub/index.html' || rel === 'student-dashboard/index.html';
   const isRedirect = /http-equiv=["']refresh["']/i.test(h);
   // index.html is the canonical shell and hydrates via assets/app.js; every other page uses shared-header.js
-  const shell = !isAdmin && !isRedirect;
+  const shell = !isAdmin && !isLms && !isRedirect;
   const auto = /data-cso-auto-shell/.test(h);
   const autoF = /data-cso-auto-footer/.test(h);
   if (shell && !/href=["']\/assets\/style\.css/.test(h)) bad('missing /assets/style.css');

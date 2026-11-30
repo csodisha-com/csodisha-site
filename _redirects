@@ -36,8 +36,6 @@
 /dashboard/ /student-dashboard/ 301
 /candidate /student-dashboard/ 301
 /candidate/ /student-dashboard/ 301
-/candidate-hub /student-dashboard/ 301
-/candidate-hub/ /student-dashboard/ 301
 /portal /student-dashboard/ 301
 /portal/ /student-dashboard/ 301
 /jobs-careers /jobs/ 301

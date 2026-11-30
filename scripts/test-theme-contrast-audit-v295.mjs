@@ -428,11 +428,12 @@ check('8. v303 Candidate Hub sidebar nav container, items & mobile drawer bind t
     assert.ok(contrastRatio(t.accentInk, t.accent) >= 4.5, `${name} Candidate Hub active nav pill contrast < 4.5:1`);
   }
 
-  // Verify student-dashboard/index.html loads v303+ assets
-  const hubHtml = read('student-dashboard/index.html');
-  assert.match(hubHtml, /student-dashboard-bp\.css\?v=20261125v3(?:0[3-9]|[1-9]\d)/);
-  assert.match(hubHtml, /candidate-hub-v244\.css\?v=20261125v3(?:0[3-9]|[1-9]\d)/);
-  assert.match(hubHtml, /student-dashboard\.js\?v=2026112[5-9]v3(?:0[3-9]|[1-9]\d)/);
+  // Verify candidate-hub/index.html & student-dashboard/index.html load v503 LMS assets
+  for (const rel of ['candidate-hub/index.html', 'student-dashboard/index.html']) {
+    const hubHtml = read(rel);
+    assert.match(hubHtml, /candidate-v503\.css\?v=20261130v503/);
+    assert.match(hubHtml, /candidate-v503\.js\?v=20261130v503/);
+  }
 });
 
 check('9. v349/v360 Informative Guides edge-to-edge uncropped 16:9 cover containment & high-contrast WCAG AAA tbody td across all 4 themes', () => {

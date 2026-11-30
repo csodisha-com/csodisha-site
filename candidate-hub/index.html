@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <link rel="dns-prefetch" href="https://csodisha.com">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#0f766e">
+  <title>Student Dashboard | Common Sense Odisha</title>
+  <meta name="description" content="Student & Candidate LMS Dashboard on Common Sense Odisha — track courses, mock tests, report card, study materials, notices, calendar, and assignments.">
+  <link rel="canonical" href="https://csodisha.com/candidate-hub/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Student Dashboard | Common Sense Odisha">
+  <meta property="og:description" content="Student & Candidate LMS Dashboard on Common Sense Odisha.">
+  <meta property="og:url" content="https://csodisha.com/candidate-hub/">
+  <link rel="icon" href="/assets/img/favicon-32x32.png?v=20261126v330" type="image/png" sizes="32x32">
+  <link rel="icon" href="/assets/img/favicon-16x16.png?v=20261126v330" type="image/png" sizes="16x16">
+  <link rel="icon" href="/favicon.ico?v=20261126v330" sizes="any">
+  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png?v=20261126v330">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/assets/css/cso-themes.css?v=20261130v503">
+  <link rel="stylesheet" href="/assets/style.css?v=20261130v503">
+  <link rel="stylesheet" href="/assets/css/cso-v466.css?v=20261130v503">
+  <link rel="stylesheet" href="/assets/css/candidate-v503.css?v=20261130v503">
+  <script src="/assets/js/cso-nav-v466.js?v=20261130v503" defer></script>
+  <script src="/assets/js/candidate-v503.js?v=20261130v503" defer></script>
+</head>
+<body class="cso-lms-page" data-cso-lms="v503">
+  <a class="cso-skip-link" href="#lms-center">Skip to main content</a>
+
+  <!-- Top Bar (v503 LMS Shell) -->
+  <header class="lms-topbar" id="lms-topbar" role="banner">
+    <div class="lms-topbar__left">
+      <button type="button" class="lms-icon-btn lms-drawer-toggle" id="lms-drawer-open" aria-label="Open navigation menu" aria-expanded="false" aria-controls="lms-sidebar">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <a href="/" class="lms-brand" aria-label="Common Sense Odisha Home">
+        <img src="/assets/img/cso-logo-96.webp?v=20261126v330" alt="Common Sense Odisha Logo" class="lms-brand__logo cso-brand-emblem" width="42" height="30" fetchpriority="high" decoding="async">
+        <span class="lms-brand__name">Common Sense Odisha</span>
+      </a>
+    </div>
+
+    <div class="lms-topbar__right">
+      <div class="lms-search-wrap" role="search">
+        <svg class="lms-search-ico" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+        <input type="search" id="lms-search-input" class="lms-search-input" placeholder="Search courses, materials, notices, tests..." aria-label="Search dashboard">
+      </div>
+
+      <div class="lms-topbar__actions">
+        <button type="button" class="lms-icon-btn" id="lms-lang-toggle" aria-label="Switch language (English / Odia)" title="English / ଓଡ଼ିଆ">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+        </button>
+
+        <button type="button" class="lms-icon-btn" id="lms-theme-toggle" aria-label="Toggle Light or Dark theme" title="Light / Dark Theme">
+          <svg class="lms-ico-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+          <svg class="lms-ico-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+
+        <div class="lms-acct-wrap">
+          <button type="button" class="lms-icon-btn" id="lms-account-toggle" aria-label="Account menu" aria-haspopup="true" aria-expanded="false" aria-controls="lms-account-popover" title="Account">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg>
+          </button>
+          <div class="lms-account-popover" id="lms-account-popover" role="menu" hidden></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Quick-Switch Strip (< 900px) -->
+  <nav class="lms-mobile-strip" id="lms-mobile-strip" aria-label="Quick switch">
+    <button type="button" class="lms-strip-pill is-active" data-lms-view="overview">Overview</button>
+    <button type="button" class="lms-strip-pill" data-lms-view="courses">Courses</button>
+    <button type="button" class="lms-strip-pill" data-lms-view="tests">Tests</button>
+    <button type="button" class="lms-strip-pill" data-lms-view="materials">Materials</button>
+    <button type="button" class="lms-strip-pill" data-lms-scroll="lms-right-rail">Calendar</button>
+  </nav>
+
+  <!-- 3-Column LMS Shell -->
+  <div class="lms-shell" id="lms-shell">
+    <div class="lms-drawer-backdrop" id="lms-drawer-backdrop" hidden></div>
+
+    <!-- Left Sidebar -->
+    <aside class="lms-sidebar" id="lms-sidebar" aria-label="Student LMS Navigation">
+      <div class="lms-sidebar__head">
+        <span class="lms-sidebar__heading" data-i18n="sidebarTitle">Student LMS</span>
+        <button type="button" class="lms-icon-btn lms-drawer-close" id="lms-drawer-close" aria-label="Close navigation menu">✕</button>
+      </div>
+
+      <nav class="lms-sidebar__nav" id="lms-sidebar-nav" aria-label="Primary modules">
+        <button type="button" class="lms-nav-item is-active" data-lms-view="overview">
+          <span class="lms-nav-ico" aria-hidden="true">🏠</span>
+          <span class="lms-nav-label" data-i18n="navDashboard">Dashboard</span>
+        </button>
+
+        <div class="lms-nav-divider" role="separator"></div>
+
+        <button type="button" class="lms-nav-item" data-lms-view="courses">
+          <span class="lms-nav-ico" aria-hidden="true">📚</span>
+          <span class="lms-nav-label" data-i18n="navCourses">My Courses</span>
+        </button>
+        <button type="button" class="lms-nav-item" data-lms-view="report">
+          <span class="lms-nav-ico" aria-hidden="true">📊</span>
+          <span class="lms-nav-label" data-i18n="navReport">Report Card</span>
+        </button>
+        <button type="button" class="lms-nav-item" data-lms-view="notices">
+          <span class="lms-nav-ico" aria-hidden="true">🔔</span>
+          <span class="lms-nav-label" data-i18n="navNotices">Notice or Inbox</span>
+          <span class="lms-nav-badge" id="lms-badge-notices" hidden>0</span>
+        </button>
+        <button type="button" class="lms-nav-item" data-lms-view="materials">
+          <span class="lms-nav-ico" aria-hidden="true">📖</span>
+          <span class="lms-nav-label" data-i18n="navMaterials">Material &amp; Ebook</span>
+        </button>
+        <button type="button" class="lms-nav-item" data-lms-view="utilities">
+          <span class="lms-nav-ico" aria-hidden="true">🛠️</span>
+          <span class="lms-nav-label" data-i18n="navUtilities">Utilities</span>
+        </button>
+        <button type="button" class="lms-nav-item" data-lms-view="community">
+          <span class="lms-nav-ico" aria-hidden="true">💬</span>
+          <span class="lms-nav-label" data-i18n="navCommunity">Community</span>
+        </button>
+        <button type="button" class="lms-nav-item" data-lms-view="tests">
+          <span class="lms-nav-ico" aria-hidden="true">📝</span>
+          <span class="lms-nav-label" data-i18n="navTests">Test &amp; Exams</span>
+          <span class="lms-nav-badge" id="lms-badge-tests" hidden>0</span>
+        </button>
+      </nav>
+
+      <div class="lms-sidebar__footer">
+        <button type="button" class="lms-nav-item" data-lms-view="profile">
+          <span class="lms-nav-ico" aria-hidden="true">👤</span>
+          <span class="lms-nav-label" data-i18n="navProfile">Profile</span>
+        </button>
+        <button type="button" class="lms-nav-item" data-lms-view="settings">
+          <span class="lms-nav-ico" aria-hidden="true">⚙️</span>
+          <span class="lms-nav-label" data-i18n="navSettings">Settings</span>
+        </button>
+        <button type="button" class="lms-nav-item lms-nav-item--danger" id="lms-sidebar-logout">
+          <span class="lms-nav-ico" aria-hidden="true">🚪</span>
+          <span class="lms-nav-label" data-i18n="navLogout">Logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Center Workspace -->
+    <main class="lms-center" id="lms-center" tabindex="-1" aria-live="polite">
+      <div class="lms-loading" id="lms-loading" role="status">Loading Student Dashboard...</div>
+    </main>
+
+    <!-- Right Rail: Smart Calendar + Assignments -->
+    <aside class="lms-right-rail" id="lms-right-rail" aria-label="Calendar and Assignments">
+      <section class="lms-card lms-cal-card" id="lms-calendar-card" aria-label="Smart Calendar"></section>
+      <section class="lms-card lms-assign-card" id="lms-assignments-card" aria-label="Assignments"></section>
+    </aside>
+  </div>
+
+  <!-- Unified v496 Sitewide Footer -->
+  <footer><div class="w cso-footer-grid">
+    <div class="cso-footer-zone1">
+      <div class="cso-footer-brand-header">
+        <img src="/assets/img/cso-logo-96.webp?v=20261126v330" alt="" aria-hidden="true" class="cso-footer-logo cso-brand-emblem" width="54" height="38" loading="lazy" decoding="async">
+        <div class="cso-footer-title">Common Sense Odisha</div>
+      </div>
+      <p class="cso-footer-desc">Independent, open-access public resource platform.</p>
+      <p class="cso-footer-copy">© 2026 Common Sense Odisha. All rights reserved.</p>
+      <p class="cso-footer-contact">Contact: <a class="cso-footer-contact-link" href="mailto:contact@csodisha.com">contact@csodisha.com</a></p>
+    </div>
+    <div class="cso-footer-zone2">
+      <div class="cso-footer-col">
+        <h4>Explore</h4>
+        <a href="/jobs/">Jobs</a>
+        <a href="/careers/">Careers</a>
+        <a href="/schemes/">Schemes &amp; Benefits</a>
+        <a href="/study-library/">Study Library</a>
+        <a href="/exam-updates/">Exam Updates</a>
+        <a href="/utilities/">24 Utilities</a>
+      </div>
+      <div class="cso-footer-col">
+        <h4>Quick Hubs</h4>
+        <a href="/current-affairs/">Current Affairs</a>
+        <a href="/schemes/scholarship-finder/">Scholarship Finder</a>
+        <a href="/community/">Community Desk</a>
+        <a href="/utilities/odisha-atlas">District Atlas</a>
+        <a href="/sitemap.xml">Sitemap</a>
+      </div>
+      <div class="cso-footer-col">
+        <h4>Legal &amp; Trust</h4>
+        <a href="/about/">About CSO</a>
+        <a href="/about/editorial-policy">Editorial Policy</a>
+        <a href="/about/disclaimer">Disclaimer</a>
+        <a href="/about/privacy-policy">Privacy &amp; DPDP</a>
+        <a href="/about/terms">Terms of Use</a>
+        <a href="/about/contact">Contact &amp; Grievance</a>
+        <a href="/community/report-correction" data-cso-report-link="1">Report Error</a>
+      </div>
+    </div>
+    <div class="cso-footer-zone3">
+      <img class="cso-footer-odisha-map" src="/assets/odisha-footer-map.svg" alt="Odisha vector outline" loading="lazy" decoding="async" width="81" height="64">
+      <div class="cso-footer-motto">Be Self-Reliant · Build a Better Tomorrow</div>
+      <div class="cso-footer-lang-pills">
+        <button type="button" class="cso-footer-lang-pill" data-cso-lang="en">English</button>
+        <span class="cso-footer-lang-sep" aria-hidden="true">·</span>
+        <button type="button" class="cso-footer-lang-pill" data-cso-lang="or">ଓଡ଼ିଆ</button>
+        <span class="cso-footer-lang-sep" aria-hidden="true">·</span>
+        <button type="button" class="cso-footer-lang-pill" data-cso-lang="hi">हिन्दी</button>
+      </div>
+    </div>
+  </div></footer>
+</body>
+</html>

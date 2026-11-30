@@ -1769,7 +1769,7 @@ export default {
     if (pathname === '/api/candidate/study-progress' && (request.method === 'GET' || request.method === 'POST')) {
       return handleCandidateStudyProgressApi(request, env);
     }
-    if (pathname === '/candidate' || pathname === '/candidate/' || pathname === '/candidate-hub' || pathname === '/candidate-hub/' || pathname === '/dashboard' || pathname === '/dashboard/' || pathname === '/portal' || pathname === '/portal/') {
+    if (pathname === '/candidate' || pathname === '/candidate/' || pathname === '/dashboard' || pathname === '/dashboard/' || pathname === '/portal' || pathname === '/portal/') {
       return Response.redirect(new URL('/student-dashboard/', url.origin).toString(), 301);
     }
 
