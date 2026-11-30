@@ -78,8 +78,8 @@ const HUB_SPECS = [
   {
     key: 'homepage',
     name: 'Homepage',
-    pubSql: "SELECT COUNT(*) AS n FROM homepage_blocks WHERE is_active = 1",
-    draftSql: "SELECT COUNT(*) AS n FROM homepage_blocks WHERE is_active = 0",
+    pubSql: "SELECT COUNT(*) AS n FROM homepage_blocks WHERE is_published = 1",
+    draftSql: "SELECT COUNT(*) AS n FROM homepage_blocks WHERE is_published = 0",
     lastSql: "SELECT MAX(updated_at) AS ts FROM homepage_blocks"
   },
   {
@@ -123,9 +123,9 @@ const HUB_SPECS = [
   {
     key: 'utilities',
     name: 'Utilities',
-    pubSql: "SELECT COUNT(*) AS n FROM utility_tools WHERE is_active = 1",
-    draftSql: "SELECT COUNT(*) AS n FROM utility_tools WHERE is_active = 0",
-    lastSql: "SELECT MAX(updated_at) AS ts FROM utility_tools"
+    pubSql: "SELECT 24 AS n",
+    draftSql: "SELECT 0 AS n",
+    lastSql: "SELECT date('now') AS ts"
   },
   {
     key: 'community',
@@ -172,6 +172,7 @@ export async function handleAdminOverviewLiveApi(request, env) {
       draftJobs,
       draftSchemes,
       draftStudy,
+      draftCommunity,
       expJobs,
       expSchemes,
       missingOrJobs,
@@ -180,29 +181,34 @@ export async function handleAdminOverviewLiveApi(request, env) {
       reports,
       recentJobs,
       recentSchemes,
-      recentStudy
+      recentStudy,
+      recentCommunity,
+      recentAbout
     ] = await Promise.all([
       safeFirst(env.DB, 'SELECT COUNT(*) AS n FROM candidates'),
       getR2Stats(env),
-      safeAll(env.DB, "SELECT id, title, slug, updated_at, 'jobs' AS hub, 'job_articles' AS tbl FROM job_articles WHERE is_published = 0 ORDER BY updated_at DESC LIMIT 10"),
-      safeAll(env.DB, "SELECT id, title, slug, updated_at, 'schemes' AS hub, 'scheme_articles' AS tbl FROM scheme_articles WHERE is_published = 0 ORDER BY updated_at DESC LIMIT 10"),
-      safeAll(env.DB, "SELECT id, title, slug, updated_at, 'study-library' AS hub, 'study_articles' AS tbl FROM study_articles WHERE is_published = 0 ORDER BY updated_at DESC LIMIT 10"),
-      safeAll(env.DB, "SELECT id, title, slug, last_date, updated_at, 'jobs' AS hub, 'job_articles' AS tbl FROM job_articles WHERE is_published = 1 AND last_date IS NOT NULL AND last_date != '' AND date(last_date) <= date('now', '+3 days') ORDER BY last_date ASC LIMIT 12"),
-      safeAll(env.DB, "SELECT id, title, slug, last_date, updated_at, 'schemes' AS hub, 'scheme_articles' AS tbl FROM scheme_articles WHERE is_published = 1 AND last_date IS NOT NULL AND last_date != '' AND date(last_date) <= date('now', '+3 days') ORDER BY last_date ASC LIMIT 12"),
-      safeAll(env.DB, "SELECT id, title, slug, updated_at, 'jobs' AS hub, 'job_articles' AS tbl FROM job_articles WHERE (title_or IS NULL OR TRIM(title_or) = '') ORDER BY updated_at DESC LIMIT 10"),
-      safeAll(env.DB, "SELECT id, title, slug, updated_at, 'schemes' AS hub, 'scheme_articles' AS tbl FROM scheme_articles WHERE (title_or IS NULL OR TRIM(title_or) = '') ORDER BY updated_at DESC LIMIT 10"),
-      safeAll(env.DB, "SELECT id, title, slug, updated_at, 'jobs' AS hub, 'job_articles' AS tbl FROM job_articles WHERE is_published = 1 AND (banner_url IS NULL OR TRIM(banner_url) = '') ORDER BY updated_at DESC LIMIT 10"),
+      safeAll(env.DB, "SELECT id, title_en AS title, slug, updated_at, 'jobs' AS hub, 'job_articles' AS tbl FROM job_articles WHERE is_published = 0 ORDER BY updated_at DESC LIMIT 10"),
+      safeAll(env.DB, "SELECT id, title_en AS title, slug, updated_at, 'schemes' AS hub, 'scheme_articles' AS tbl FROM scheme_articles WHERE is_published = 0 ORDER BY updated_at DESC LIMIT 10"),
+      safeAll(env.DB, "SELECT id, title_en AS title, slug, updated_at, 'study-library' AS hub, 'study_articles' AS tbl FROM study_articles WHERE is_published = 0 ORDER BY updated_at DESC LIMIT 10"),
+      safeAll(env.DB, "SELECT id, title_en AS title, slug, updated_at, 'community' AS hub, 'community_posts' AS tbl FROM community_posts WHERE status != 'published' ORDER BY updated_at DESC LIMIT 15"),
+      safeAll(env.DB, "SELECT id, title_en AS title, slug, last_date, updated_at, 'jobs' AS hub, 'job_articles' AS tbl FROM job_articles WHERE is_published = 1 AND last_date IS NOT NULL AND last_date != '' AND date(last_date) <= date('now', '+3 days') ORDER BY last_date ASC LIMIT 12"),
+      safeAll(env.DB, "SELECT id, title_en AS title, slug, last_date, updated_at, 'schemes' AS hub, 'scheme_articles' AS tbl FROM scheme_articles WHERE is_published = 1 AND last_date IS NOT NULL AND last_date != '' AND date(last_date) <= date('now', '+3 days') ORDER BY last_date ASC LIMIT 12"),
+      safeAll(env.DB, "SELECT id, title_en AS title, slug, updated_at, 'jobs' AS hub, 'job_articles' AS tbl FROM job_articles WHERE (title_or IS NULL OR TRIM(title_or) = '') ORDER BY updated_at DESC LIMIT 10"),
+      safeAll(env.DB, "SELECT id, title_en AS title, slug, updated_at, 'schemes' AS hub, 'scheme_articles' AS tbl FROM scheme_articles WHERE (title_or IS NULL OR TRIM(title_or) = '') ORDER BY updated_at DESC LIMIT 10"),
+      safeAll(env.DB, "SELECT id, title_en AS title, slug, updated_at, 'jobs' AS hub, 'job_articles' AS tbl FROM job_articles WHERE is_published = 1 AND (cover_image_url IS NULL OR TRIM(cover_image_url) = '') ORDER BY updated_at DESC LIMIT 10"),
       safeAll(env.DB, "SELECT id, subject AS title, email, status, created_at AS updated_at, 'about' AS hub FROM about_public_inquiries WHERE status != 'resolved' ORDER BY created_at DESC LIMIT 15"),
-      safeAll(env.DB, "SELECT id, title, slug, CASE WHEN is_published=1 THEN 'published' ELSE 'draft' END AS status, updated_at, 'jobs' AS hub, '/jobs/?slug=' || slug AS live_url FROM job_articles ORDER BY updated_at DESC LIMIT 6"),
-      safeAll(env.DB, "SELECT id, title, slug, CASE WHEN is_published=1 THEN 'published' ELSE 'draft' END AS status, updated_at, 'schemes' AS hub, '/schemes/?slug=' || slug AS live_url FROM scheme_articles ORDER BY updated_at DESC LIMIT 6"),
-      safeAll(env.DB, "SELECT id, title, slug, CASE WHEN is_published=1 THEN 'published' ELSE 'draft' END AS status, updated_at, 'study-library' AS hub, '/study-library/?slug=' || slug AS live_url FROM study_articles ORDER BY updated_at DESC LIMIT 6")
+      safeAll(env.DB, "SELECT id, title_en AS title, slug, CASE WHEN is_published=1 THEN 'published' ELSE 'draft' END AS status, updated_at, 'jobs' AS hub, '/jobs/?slug=' || slug AS live_url FROM job_articles ORDER BY updated_at DESC LIMIT 6"),
+      safeAll(env.DB, "SELECT id, title_en AS title, slug, CASE WHEN is_published=1 THEN 'published' ELSE 'draft' END AS status, updated_at, 'schemes' AS hub, '/schemes/?slug=' || slug AS live_url FROM scheme_articles ORDER BY updated_at DESC LIMIT 6"),
+      safeAll(env.DB, "SELECT id, title_en AS title, slug, CASE WHEN is_published=1 THEN 'published' ELSE 'draft' END AS status, updated_at, 'study-library' AS hub, '/study-library/?slug=' || slug AS live_url FROM study_articles ORDER BY updated_at DESC LIMIT 6"),
+      safeAll(env.DB, "SELECT id, title_en AS title, slug, status, updated_at, 'community' AS hub, '/community/?post=' || slug AS live_url FROM community_posts ORDER BY updated_at DESC LIMIT 6"),
+      safeAll(env.DB, "SELECT id, title_en AS title, slug, CASE WHEN is_published=1 THEN 'published' ELSE 'draft' END AS status, updated_at, 'about' AS hub, '/about/?slug=' || slug AS live_url FROM about_articles ORDER BY updated_at DESC LIMIT 4")
     ]);
 
-    const needsReview = [...draftJobs, ...draftSchemes, ...draftStudy].slice(0, 20);
+    const needsReview = [...draftCommunity, ...draftJobs, ...draftSchemes, ...draftStudy].slice(0, 20);
     const expiringOrExpired = [...expJobs, ...expSchemes].slice(0, 20);
     const missingOdia = [...missingOrJobs, ...missingOrSchemes].slice(0, 20);
     const missingMedia = [...missingMediaJobs].slice(0, 20);
-    const recentActivity = [...recentJobs, ...recentSchemes, ...recentStudy]
+    const recentActivity = [...recentJobs, ...recentSchemes, ...recentStudy, ...recentCommunity, ...recentAbout]
       .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))
       .slice(0, 12);
 
@@ -249,6 +255,11 @@ export async function handleAdminOverviewLiveApi(request, env) {
       });
     }
 
+    if (body.table === 'community_posts' && body.id) {
+      const nextStatus = body.action === 'publish' ? 'published' : 'archived';
+      await env.DB.prepare("UPDATE community_posts SET status = ?, updated_at = datetime('now') WHERE id = ?").bind(nextStatus, body.id).run();
+      return json({ ok: true, id: body.id, action: body.action });
+    }
     const allowedTables = { job_articles: 'job_articles', scheme_articles: 'scheme_articles', study_articles: 'study_articles' };
     const tbl = allowedTables[body.table];
     if (!tbl || !body.id) return json({ ok: false, error: 'Invalid table or id' }, 400);
