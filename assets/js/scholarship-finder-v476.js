@@ -250,13 +250,26 @@
 
     renderControls();
     outHost.setAttribute('aria-busy', 'true');
-    fetch('/api/public/schemes-hub/finder-rules?type=scholarship', { credentials: 'same-origin' })
-      .then(function (r) { return r.ok ? r.json() : { rules: [] }; })
-      .catch(function () { return { rules: [] }; })
-      .then(function (d) {
-        state.rules = (d && Array.isArray(d.rules)) ? d.rules : [];
-        outHost.setAttribute('aria-busy', 'false');
-        drawResults();
+    var previewDraft = false;
+    try { previewDraft = new URLSearchParams((win && win.location && win.location.search) || '').get('preview') === 'draft'; } catch (_) {}
+    fetch('/api/public/schemes-live' + (previewDraft ? '?preview=draft' : ''), { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (live) {
+        if (live && live.ok && Array.isArray(live.catalogRules)) {
+          state.rules = live.catalogRules.filter(function (x) { return x.finder_type === 'scholarship'; });
+          outHost.setAttribute('aria-busy', 'false');
+          drawResults();
+          return;
+        }
+        fetch('/api/public/schemes-hub/finder-rules?type=scholarship', { credentials: 'same-origin' })
+          .then(function (r) { return r.ok ? r.json() : { rules: [] }; })
+          .catch(function () { return { rules: [] }; })
+          .then(function (d) {
+            state.rules = (d && Array.isArray(d.rules)) ? d.rules : [];
+            outHost.setAttribute('aria-busy', 'false');
+            drawResults();
+          });
       });
   }
 

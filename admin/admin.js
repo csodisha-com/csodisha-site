@@ -805,6 +805,14 @@
       }
       return;
     }
+    if (sectionKey === 'schemes') {
+      if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Schemes & Benefits Studio';
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v521 · Live D1 / R2';
+      if (window.CSOSchemesStudioV521 && typeof window.CSOSchemesStudioV521.render === 'function') {
+        window.CSOSchemesStudioV521.render(dom.workspaceRoot, dom.moduleHeaderActions, extraId);
+      }
+      return;
+    }
     if (sectionKey === 'analytics') {
       if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v512 · Live D1';
       if (window.CSOAnalyticsInsightsV512 && typeof window.CSOAnalyticsInsightsV512.render === 'function') {
@@ -1305,7 +1313,9 @@
     renderNavigationTree();
     clearNode(dom.workspaceRoot);
     clearNode(dom.moduleHeaderActions);
-    if (window.CSOSchemesPublishingStudio) {
+    if (window.CSOSchemesStudioV521 && typeof window.CSOSchemesStudioV521.render === 'function') {
+      window.CSOSchemesStudioV521.render(dom.workspaceRoot, dom.moduleHeaderActions, tabKey === 'new' ? 'new' : '');
+    } else if (window.CSOSchemesPublishingStudio) {
       window.CSOSchemesPublishingStudio.render(dom.workspaceRoot, dom.moduleHeaderActions, tabKey, CSOState.activeSchemesCategoryId);
     }
   }
@@ -2082,6 +2092,9 @@
     },
     setExamUpdatesCount: function (n) {
       if (CSOState.examUpdatesCount !== n) { CSOState.examUpdatesCount = n; renderNavigationTree(); }
+    },
+    setSchemesCount: function (n) {
+      if (CSOState.schemesCount !== n) { CSOState.schemesCount = n; renderNavigationTree(); }
     },
     setJobsSubTab: function (tab) {
       if (tab && CSOState.activeJobsSubTab !== tab) { CSOState.activeJobsSubTab = tab; renderNavigationTree(); }

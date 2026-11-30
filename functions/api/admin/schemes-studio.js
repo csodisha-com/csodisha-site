@@ -1,0 +1,949 @@
+/**
+ * Admin Studio & Public Sync — Schemes & Benefits Studio API (v521)
+ * Routes:
+ *   GET/POST /api/admin/schemes-studio   (requireAdmin -> clean HTTP 401; CSRF enforced on POST)
+ *   GET      /api/public/schemes-live    (public SWR, or ?preview=draft no-store for admins)
+ * Non-destructive companion tables — preserves 100% of Bucket A `scheme_articles` & `scheme_finder_rules`.
+ */
+import { requireAdmin } from './ai-providers.js';
+import { ensureSchemesHubSchema, sanitizeSchemeSlug } from '../../_lib/schemes-hub-v476.js';
+
+const NO_STORE_HEADERS = {
+  'Content-Type': 'application/json; charset=utf-8',
+  'Cache-Control': 'no-store, max-age=0'
+};
+
+const PUBLIC_SWR_HEADERS = {
+  'Content-Type': 'application/json; charset=utf-8',
+  'Cache-Control': 'public, max-age=30, stale-while-revalidate=300'
+};
+
+function json(data, status = 200, headers = NO_STORE_HEADERS) {
+  return new Response(JSON.stringify(data), { status, headers });
+}
+
+const VERIFIED_GOV_RE = /^https?:\/\/([^/]+\.)?(gov\.in|nic\.in|org\.in|subhadra\.odisha\.gov\.in|scholarship\.odisha\.gov\.in|cmkisan\.odisha\.gov\.in|scholarships\.gov\.in|edistrict\.odisha\.gov\.in)(\/|$)/i;
+
+const DEFAULT_PORTAL_CONFIG = {
+  scholarship_academic_year: 'AY 2026–27',
+  eligibility_finder_enabled: true,
+  scholarship_finder_enabled: true,
+  sync_homepage_flagship: true,
+  show_urgent_deadline_ribbon: true,
+  show_tool_crosslinks: true,
+  audience_pills: [
+    { key: 'women', label_en: 'Women', label_or: 'ମହିଳା', enabled: true },
+    { key: 'students', label_en: 'Students', label_or: 'ଛାତ୍ରଛାତ୍ରୀ', enabled: true },
+    { key: 'farmers', label_en: 'Farmers', label_or: 'କୃଷକ', enabled: true },
+    { key: 'senior-pwbd', label_en: 'Seniors / PwBD', label_or: 'ବରିଷ୍ଠ / ଦିବ୍ୟାଙ୍ଗ', enabled: true },
+    { key: 'workers', label_en: 'Workers / Artisans', label_or: 'ଶ୍ରମିକ / କାରିଗର', enabled: true },
+    { key: 'all-citizens', label_en: 'All Citizens', label_or: 'ସମସ୍ତ ନାଗରିକ', enabled: true }
+  ],
+  welfare_domains: [
+    { key: 'all', label_en: 'All Schemes & Benefits', label_or: 'ସମସ୍ତ ଯୋଜନା ଓ ସୁବିଧା', icon: '🏛️', href: '/schemes/', enabled: true, sort_order: 1 },
+    { key: 'women-welfare', label_en: 'Women, Child & Social Welfare', label_or: 'ମହିଳା, ଶିଶୁ ଓ ସାମାଜିକ କଲ୍ୟାଣ', icon: '👩', href: '/schemes/?domain=women-welfare', enabled: true, sort_order: 2 },
+    { key: 'education-scholarships', label_en: 'Education & Scholarships', label_or: 'ଶିକ୍ଷା ଓ ଛାତ୍ରବୃତ୍ତି', icon: '🎓', href: '/schemes/?domain=education-scholarships', enabled: true, sort_order: 3 },
+    { key: 'agriculture-livelihoods', label_en: 'Agriculture & Farmers', label_or: 'କୃଷି ଓ କୃଷକ', icon: '🌾', href: '/schemes/?domain=agriculture-livelihoods', enabled: true, sort_order: 4 },
+    { key: 'health-housing-protection', label_en: 'Health, Housing & Protection', label_or: 'ସ୍ୱାସ୍ଥ୍ୟ, ଗୃହ ଓ ସୁରକ୍ଷା', icon: '🏥', href: '/schemes/?domain=health-housing-protection', enabled: true, sort_order: 5 },
+    { key: 'skill-startup-msme', label_en: 'Skill, Startup & MSME', label_or: 'ଦକ୍ଷତା, ଷ୍ଟାର୍ଟଅପ୍ ଓ MSME', icon: '🚀', href: '/schemes/?domain=skill-startup-msme', enabled: true, sort_order: 6 },
+    { key: 'citizen-services', label_en: 'Citizen Services & e-District', label_or: 'ନାଗରିକ ସେବା ଓ ଇ-ଡିଷ୍ଟ୍ରିକ୍ଟ', icon: '🪪', href: '/schemes/?domain=citizen-services', enabled: true, sort_order: 7 },
+    { key: 'central-govt', label_en: 'Central & National Schemes', label_or: 'କେନ୍ଦ୍ର ଓ ଜାତୀୟ ଯୋଜନା', icon: '🇮🇳', href: '/schemes/?domain=central-govt', enabled: true, sort_order: 8 }
+  ]
+};
+
+async function safeAll(db, sql, params = []) {
+  try {
+    const stmt = params.length ? db.prepare(sql).bind(...params) : db.prepare(sql);
+    const res = await stmt.all();
+    return Array.isArray(res?.results) ? res.results : [];
+  } catch {
+    return [];
+  }
+}
+
+async function safeFirst(db, sql, params = []) {
+  try {
+    const stmt = params.length ? db.prepare(sql).bind(...params) : db.prepare(sql);
+    return await stmt.first();
+  } catch {
+    return null;
+  }
+}
+
+function parseJson(raw, fallback) {
+  if (raw && typeof raw === 'object') return raw;
+  try {
+    const v = JSON.parse(raw || '');
+    return v != null ? v : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+async function ensureSchemesStudioSchema(db) {
+  await ensureSchemesHubSchema(db);
+  await db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS scheme_studio_meta (
+      scheme_key TEXT PRIMARY KEY,
+      item_kind TEXT DEFAULT 'guide',
+      welfare_domain TEXT DEFAULT 'women-welfare',
+      govt_tier TEXT DEFAULT 'state',
+      audience_tags_json TEXT DEFAULT '[]',
+      benefit_headline TEXT DEFAULT '',
+      disbursement_mode TEXT DEFAULT 'dbt_bank',
+      academic_year TEXT DEFAULT 'AY 2026–27',
+      window_status TEXT DEFAULT 'open',
+      fresh_deadline TEXT DEFAULT '',
+      renewal_deadline TEXT DEFAULT '',
+      next_installment_label TEXT DEFAULT '',
+      last_verified_at TEXT DEFAULT '',
+      official_apply_url TEXT DEFAULT '',
+      status_check_url TEXT DEFAULT '',
+      guideline_pdf_url TEXT DEFAULT '',
+      helpline_number TEXT DEFAULT '',
+      offline_touchpoints_json TEXT DEFAULT '[]',
+      prerequisites_json TEXT DEFAULT '[]',
+      documents_en_or_json TEXT DEFAULT '[]',
+      exclusions_en_or_json TEXT DEFAULT '[]',
+      eligibility_rules_json TEXT DEFAULT '{}',
+      is_flagship INTEGER DEFAULT 0,
+      is_pinned INTEGER DEFAULT 0,
+      is_enabled INTEGER DEFAULT 1,
+      publish_at TEXT DEFAULT '',
+      expire_at TEXT DEFAULT '',
+      verified_gov INTEGER DEFAULT 0,
+      deleted_at TEXT DEFAULT '',
+      updated_at TEXT
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS scheme_installment_logs (
+      id TEXT PRIMARY KEY,
+      scheme_key TEXT NOT NULL,
+      cycle_label TEXT NOT NULL,
+      release_date TEXT DEFAULT '',
+      amount_note TEXT DEFAULT '',
+      beneficiaries_note TEXT DEFAULT '',
+      notice_pdf_url TEXT DEFAULT '',
+      created_at TEXT NOT NULL
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS scheme_revisions (
+      id TEXT PRIMARY KEY,
+      scheme_key TEXT NOT NULL,
+      label TEXT NOT NULL,
+      snapshot_json TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS schemes_portal_config (
+      config_key TEXT PRIMARY KEY,
+      config_json TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`)
+  ]);
+}
+
+async function saveSchemeRevision(db, schemeKey, label, snapshot) {
+  const revId = `srev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const nowIso = new Date().toISOString();
+  await db.prepare('INSERT INTO scheme_revisions (id, scheme_key, label, snapshot_json, created_at) VALUES (?, ?, ?, ?, ?)')
+    .bind(revId, String(schemeKey), label, JSON.stringify(snapshot || {}), nowIso).run().catch(() => {});
+  await db.prepare(`
+    DELETE FROM scheme_revisions
+    WHERE scheme_key = ? AND id NOT IN (
+      SELECT id FROM scheme_revisions WHERE scheme_key = ? ORDER BY created_at DESC LIMIT 5
+    )
+  `).bind(String(schemeKey), String(schemeKey)).run().catch(() => {});
+}
+
+function computeSeoScore(item) {
+  let pts = 0;
+  if (String(item.title_en || '').trim().length >= 6) pts += 20;
+  if (String(item.title_or || '').trim().length >= 3) pts += 15;
+  if (String(item.summary_en || item.eligibility_en || '').trim().length >= 30) pts += 15;
+  if (String(item.benefit_headline || item.benefit_summary_en || '').trim().length >= 6) pts += 15;
+  if (String(item.official_apply_url || '').trim()) pts += 15;
+  if ((item.documents_en_or && item.documents_en_or.length > 0) || (item.prerequisites && item.prerequisites.length > 0)) pts += 10;
+  if (String(item.helpline_number || '').trim() || String(item.guideline_pdf_url || '').trim() || String(item.last_verified_at || '').trim()) pts += 10;
+  return Math.min(100, pts);
+}
+
+async function loadPortalConfig(db) {
+  const row = await safeFirst(db, "SELECT config_json FROM schemes_portal_config WHERE config_key = 'portal_settings'");
+  const parsed = row ? parseJson(row.config_json, {}) : {};
+  return {
+    ...DEFAULT_PORTAL_CONFIG,
+    ...parsed,
+    audience_pills: Array.isArray(parsed.audience_pills) && parsed.audience_pills.length ? parsed.audience_pills : DEFAULT_PORTAL_CONFIG.audience_pills,
+    welfare_domains: Array.isArray(parsed.welfare_domains) && parsed.welfare_domains.length ? parsed.welfare_domains : DEFAULT_PORTAL_CONFIG.welfare_domains
+  };
+}
+
+async function loadTelemetryMap(db) {
+  const map = new Map();
+  const clickRows = await safeAll(db, "SELECT target_url, COUNT(*) AS n FROM homepage_click_events WHERE target_url LIKE '/schemes%' GROUP BY target_url");
+  for (const r of clickRows) {
+    const u = String(r.target_url || '');
+    const cur = map.get(u) || { views: 0, applyClicks: 0, finderMatches: 0 };
+    cur.applyClicks += Number(r.n || 0);
+    map.set(u, cur);
+  }
+  const evRows = await safeAll(db, "SELECT path, COUNT(*) AS n FROM analytics_events WHERE path LIKE '/schemes%' GROUP BY path");
+  for (const r of evRows) {
+    const u = String(r.path || '');
+    const cur = map.get(u) || { views: 0, applyClicks: 0, finderMatches: 0 };
+    cur.views += Number(r.n || 0);
+    map.set(u, cur);
+  }
+  return map;
+}
+
+function normalizeDocPairs(rawDocs, fallbackDocs) {
+  const arr = Array.isArray(rawDocs) && rawDocs.length ? rawDocs : (Array.isArray(fallbackDocs) ? fallbackDocs : []);
+  return arr.map((d) => {
+    if (typeof d === 'string') return { en: d.trim(), or: '' };
+    if (d && typeof d === 'object') return { en: String(d.en || d.name || d.label || d.title || '').trim(), or: String(d.or || d.name_or || d.label_or || '').trim() };
+    return null;
+  }).filter((x) => x && (x.en || x.or));
+}
+
+async function loadHydratedSchemes(db) {
+  const [articleRows, ruleRows, metaRows, logRows, telemetryMap] = await Promise.all([
+    safeAll(db, 'SELECT * FROM scheme_articles ORDER BY is_featured DESC, updated_at DESC LIMIT 300'),
+    safeAll(db, 'SELECT * FROM scheme_finder_rules ORDER BY finder_type ASC, sort_order ASC, id ASC LIMIT 400'),
+    safeAll(db, 'SELECT * FROM scheme_studio_meta'),
+    safeAll(db, 'SELECT * FROM scheme_installment_logs ORDER BY created_at DESC LIMIT 200'),
+    loadTelemetryMap(db)
+  ]);
+
+  const metaMap = new Map(metaRows.map((m) => [String(m.scheme_key), m]));
+  const logsByKey = new Map();
+  for (const l of logRows) {
+    const list = logsByKey.get(l.scheme_key) || [];
+    list.push(l);
+    logsByKey.set(l.scheme_key, list);
+  }
+
+  const guides = [];
+  const catalogRules = [];
+  const trashedItems = [];
+
+  for (const r of articleRows) {
+    const schemeKey = `guide:${r.id}`;
+    const m = metaMap.get(schemeKey) || {};
+    const isTrashed = Boolean(r.deleted_at || m.deleted_at);
+    const officialApply = m.official_apply_url || r.official_apply_url || r.official_portal_url || '';
+    const guidelinePdf = m.guideline_pdf_url || r.guidelines_pdf_url || '';
+    const statusCheck = m.status_check_url || '';
+    const audienceTags = parseJson(m.audience_tags_json, []);
+    if (!audienceTags.length && r.beneficiary_group) audienceTags.push(r.beneficiary_group);
+    const fallbackDocs = parseJson(r.docs_checklist_json, []).length ? parseJson(r.docs_checklist_json, []) : parseJson(r.required_documents_json, []);
+    const docsPairs = normalizeDocPairs(parseJson(m.documents_en_or_json, []), fallbackDocs);
+    const exclPairs = normalizeDocPairs(parseJson(m.exclusions_en_or_json, []), []);
+    const tel = telemetryMap.get(`/schemes/${r.slug}`) || { views: 0, applyClicks: 0, finderMatches: 0 };
+
+    const item = {
+      scheme_key: schemeKey,
+      id: r.id,
+      item_kind: 'guide',
+      slug: r.slug || '',
+      title_en: r.title_en || '',
+      title_or: r.title_or || '',
+      summary_en: r.summary_en || '',
+      summary_or: r.summary_or || '',
+      article_body_en: r.article_body_en || '',
+      article_body_or: r.article_body_or || '',
+      welfare_domain: m.welfare_domain || r.scheme_domain || 'women-welfare',
+      scheme_domain: m.welfare_domain || r.scheme_domain || 'women-welfare',
+      govt_tier: m.govt_tier || r.govt_level || 'state',
+      govt_level: m.govt_tier || r.govt_level || 'state',
+      beneficiary_group: audienceTags[0] || r.beneficiary_group || 'all-citizens',
+      audience_tags: audienceTags,
+      benefit_headline: m.benefit_headline || r.benefit_summary_en || r.benefit_amount_summary || '',
+      benefit_summary_en: m.benefit_headline || r.benefit_summary_en || r.benefit_amount_summary || '',
+      benefit_summary_or: r.benefit_summary_or || '',
+      income_ceiling_en: r.income_ceiling_en || '',
+      disbursement_mode: m.disbursement_mode || 'dbt_bank',
+      academic_year: m.academic_year || 'AY 2026–27',
+      window_status: m.window_status || (Number(r.is_ongoing) ? 'always_open' : 'open'),
+      fresh_deadline: m.fresh_deadline || r.last_date || '',
+      renewal_deadline: m.renewal_deadline || '',
+      last_date: m.fresh_deadline || r.last_date || '',
+      next_installment_label: m.next_installment_label || '',
+      last_verified_at: m.last_verified_at || String(r.updated_at || '').slice(0, 10),
+      official_apply_url: officialApply,
+      official_portal_url: officialApply,
+      status_check_url: statusCheck,
+      guideline_pdf_url: guidelinePdf,
+      helpline_number: m.helpline_number || r.helpline_number || '',
+      offline_touchpoints: parseJson(m.offline_touchpoints_json, []),
+      prerequisites: parseJson(m.prerequisites_json, []),
+      documents_en_or: docsPairs,
+      exclusions_en_or: exclPairs,
+      eligibility_rules: parseJson(m.eligibility_rules_json, {}),
+      installment_logs: logsByKey.get(schemeKey) || [],
+      is_flagship: Number(m.is_flagship || r.is_featured || 0),
+      is_featured: Number(m.is_flagship || r.is_featured || 0),
+      is_pinned: Number(m.is_pinned || 0),
+      is_published: Number(r.is_published || 0),
+      is_enabled: m.is_enabled !== undefined ? Number(m.is_enabled) : Number(r.is_published || 0),
+      status: Number(r.is_published) === 1 ? 'published' : 'draft',
+      publish_at: m.publish_at || '',
+      expire_at: m.expire_at || '',
+      verified_gov: Number(m.verified_gov || (VERIFIED_GOV_RE.test(officialApply) || VERIFIED_GOV_RE.test(statusCheck) || VERIFIED_GOV_RE.test(guidelinePdf) ? 1 : 0)),
+      views: Number(tel.views || 0),
+      applyClicks: Number(tel.applyClicks || 0),
+      finderMatches: Number(tel.finderMatches || 0),
+      updated_at: m.updated_at || r.updated_at || ''
+    };
+    item.enOrParity = Boolean(item.title_en.trim() && item.title_or.trim());
+    item.seoScore = computeSeoScore(item);
+    if (isTrashed) trashedItems.push(item);
+    else guides.push(item);
+  }
+
+  for (const r of ruleRows) {
+    const schemeKey = `rule:${r.id}`;
+    const m = metaMap.get(schemeKey) || {};
+    const isTrashed = Boolean(r.deleted_at || m.deleted_at);
+    const officialApply = m.official_apply_url || r.official_url || '';
+    const guidelinePdf = m.guideline_pdf_url || '';
+    const rulesObj = {
+      age_min: r.min_age != null ? Number(r.min_age) : null,
+      age_max: r.max_age != null ? Number(r.max_age) : null,
+      max_income_inr: r.max_income_inr != null ? Number(r.max_income_inr) : null,
+      social_categories: String(r.social_categories || 'all').split(',').map((s) => s.trim()).filter(Boolean),
+      course_levels: String(r.course_levels || 'all').split(',').map((s) => s.trim()).filter(Boolean),
+      beneficiary_group: r.beneficiary_group || 'all-citizens',
+      ...parseJson(m.eligibility_rules_json, {})
+    };
+    const item = {
+      scheme_key: schemeKey,
+      id: r.id,
+      item_kind: 'catalog',
+      finder_type: r.finder_type || 'eligibility',
+      rule_code: r.rule_code || '',
+      scheme_slug: r.scheme_slug || '',
+      welfare_domain: m.welfare_domain || r.domain_key || 'women-welfare',
+      domain_key: m.welfare_domain || r.domain_key || 'women-welfare',
+      govt_tier: m.govt_tier || r.govt_level || 'state',
+      govt_level: m.govt_tier || r.govt_level || 'state',
+      beneficiary_group: r.beneficiary_group || 'all-citizens',
+      social_categories: r.social_categories || 'all',
+      course_levels: r.course_levels || 'all',
+      max_income_inr: r.max_income_inr != null ? Number(r.max_income_inr) : null,
+      min_age: r.min_age != null ? Number(r.min_age) : null,
+      max_age: r.max_age != null ? Number(r.max_age) : null,
+      title_en: r.title_en || '',
+      title_or: r.title_or || '',
+      benefit_headline: m.benefit_headline || r.benefit_en || '',
+      benefit_en: r.benefit_en || '',
+      benefit_or: r.benefit_or || '',
+      eligibility_en: r.eligibility_en || '',
+      eligibility_or: r.eligibility_or || '',
+      fresh_deadline: m.fresh_deadline || r.deadline_iso || '',
+      deadline_iso: m.fresh_deadline || r.deadline_iso || '',
+      window_label_en: r.window_label_en || '',
+      window_label_or: r.window_label_or || '',
+      window_status: m.window_status || 'open',
+      official_apply_url: officialApply,
+      official_url: officialApply,
+      guideline_pdf_url: guidelinePdf,
+      stackable_note: r.stackable_note || '',
+      academic_year: m.academic_year || r.academic_year || 'AY 2026–27',
+      eligibility_rules: rulesObj,
+      sort_order: Number(r.sort_order || 0),
+      status: r.status || 'published',
+      is_pinned: Number(m.is_pinned || 0),
+      is_flagship: Number(m.is_flagship || 0),
+      is_enabled: m.is_enabled !== undefined ? Number(m.is_enabled) : (r.status === 'published' ? 1 : 0),
+      verified_gov: Number(m.verified_gov || (VERIFIED_GOV_RE.test(officialApply) ? 1 : 0)),
+      last_verified_at: m.last_verified_at || String(r.updated_at || '').slice(0, 10),
+      views: 0,
+      applyClicks: 0,
+      finderMatches: 0,
+      updated_at: m.updated_at || r.updated_at || ''
+    };
+    item.enOrParity = Boolean(item.title_en.trim() && item.title_or.trim());
+    item.seoScore = computeSeoScore(item);
+    if (isTrashed) trashedItems.push(item);
+    else catalogRules.push(item);
+  }
+
+  guides.sort((a, b) => (b.is_pinned - a.is_pinned) || (b.is_flagship - a.is_flagship) || String(b.updated_at).localeCompare(String(a.updated_at)));
+  catalogRules.sort((a, b) => (b.is_pinned - a.is_pinned) || (a.sort_order - b.sort_order) || String(a.title_en).localeCompare(String(b.title_en)));
+  return { guides, catalogRules, trashedItems, installmentLogs: logRows };
+}
+
+function buildPublicJsonLd(guides) {
+  const nowIso = new Date().toISOString();
+  return [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://csodisha.com/' },
+        { '@type': 'ListItem', position: 2, name: 'Schemes & Benefits', item: 'https://csodisha.com/schemes/' }
+      ]
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'ItemList',
+      name: 'Odisha Government Welfare Schemes & Scholarships — Common Sense Odisha',
+      numberOfItems: guides.length,
+      itemListElement: guides.slice(0, 25).map((g, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        name: g.title_en,
+        url: `https://csodisha.com/schemes/${encodeURIComponent(g.slug)}`
+      }))
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: 'Odisha Government Schemes, DBT Benefits & Scholarship Guides (AY 2026–27)',
+      dateModified: nowIso,
+      author: { '@type': 'Organization', name: 'CSOdisha Welfare Desk' },
+      publisher: { '@type': 'Organization', name: 'Common Sense Odisha', url: 'https://csodisha.com/' },
+      mainEntityOfPage: 'https://csodisha.com/schemes/'
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'GovernmentService',
+      name: 'Odisha Welfare Schemes & Scholarship Eligibility Directory',
+      serviceType: 'Welfare Information & Citizen Eligibility Assistance',
+      areaServed: { '@type': 'State', name: 'Odisha' },
+      provider: { '@type': 'Organization', name: 'Common Sense Odisha', url: 'https://csodisha.com/' }
+    }
+  ];
+}
+
+// ============================================================================
+// PUBLIC LIVE SYNC ENDPOINT: GET /api/public/schemes-live
+// ============================================================================
+export async function handlePublicSchemesLiveApi(request, env) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return json({ ok: false, error: 'Method not allowed' }, 405);
+  }
+  if (!env || !env.DB) return json({ ok: false, error: 'Database unavailable' }, 500);
+  await ensureSchemesStudioSchema(env.DB);
+
+  const url = new URL(request.url);
+  const wantDraft = url.searchParams.get('preview') === 'draft';
+  let isAdminPreview = false;
+  if (wantDraft) {
+    try {
+      const actor = await requireAdmin(request, env);
+      isAdminPreview = Boolean(actor);
+    } catch {
+      isAdminPreview = false;
+    }
+  }
+
+  const nowIso = new Date().toISOString();
+  const [portalConfig, data] = await Promise.all([
+    loadPortalConfig(env.DB),
+    loadHydratedSchemes(env.DB)
+  ]);
+
+  const filterLive = (list) => list.filter((it) => {
+    if (isAdminPreview) return true;
+    if (it.status !== 'published' || Number(it.is_enabled) !== 1) return false;
+    if (it.publish_at && it.publish_at > nowIso) return false;
+    if (it.expire_at && it.expire_at < nowIso) return false;
+    return true;
+  });
+
+  const liveGuides = filterLive(data.guides);
+  const liveCatalog = filterLive(data.catalogRules);
+  const flagshipSchemes = liveGuides.filter((g) => Number(g.is_flagship) === 1).slice(0, 8);
+
+  return json(
+    {
+      ok: true,
+      preview: isAdminPreview,
+      portalConfig,
+      guides: liveGuides,
+      catalogRules: liveCatalog,
+      flagshipSchemes: flagshipSchemes.length ? flagshipSchemes : liveGuides.slice(0, 6),
+      jsonLd: buildPublicJsonLd(liveGuides),
+      syncedAt: nowIso
+    },
+    200,
+    isAdminPreview ? NO_STORE_HEADERS : PUBLIC_SWR_HEADERS
+  );
+}
+
+// ============================================================================
+// ADMIN SCHEMES STUDIO API: GET & POST /api/admin/schemes-studio
+// ============================================================================
+export async function handleAdminSchemesStudioApi(request, env) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: NO_STORE_HEADERS });
+  if (!env || !env.DB) return json({ ok: false, error: 'Database unavailable' }, 500);
+
+  let actor = null;
+  try {
+    actor = await requireAdmin(request, env);
+  } catch (authErr) {
+    return json({ ok: false, error: authErr?.message || 'Admin authentication required' }, authErr?.status || 401);
+  }
+  if (!actor) return json({ ok: false, error: 'Admin authentication required' }, 401);
+
+  await ensureSchemesStudioSchema(env.DB);
+  const url = new URL(request.url);
+  const nowIso = new Date().toISOString();
+  const todayStr = nowIso.slice(0, 10);
+  const plus7Str = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+  const minus60Str = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10);
+
+  if (request.method === 'GET') {
+    const schemeKey = String(url.searchParams.get('schemeKey') || '').trim();
+    const [data, portalConfig, revisions] = await Promise.all([
+      loadHydratedSchemes(env.DB),
+      loadPortalConfig(env.DB),
+      schemeKey
+        ? safeAll(env.DB, 'SELECT id, scheme_key, label, created_at FROM scheme_revisions WHERE scheme_key = ? ORDER BY created_at DESC LIMIT 5', [schemeKey])
+        : safeAll(env.DB, 'SELECT id, scheme_key, label, created_at FROM scheme_revisions ORDER BY created_at DESC LIMIT 25')
+    ]);
+
+    const allActive = [...data.guides, ...data.catalogRules];
+    const closingSoon7d = allActive.filter((x) => x.fresh_deadline && x.fresh_deadline >= todayStr && x.fresh_deadline <= plus7Str && x.window_status !== 'closed');
+    const needsVerification60d = data.guides.filter((x) => !x.last_verified_at || x.last_verified_at.slice(0, 10) < minus60Str);
+    const openScholarships = allActive.filter((x) => (x.welfare_domain === 'education-scholarships' || x.finder_type === 'scholarship') && x.window_status !== 'closed');
+    const recentInstallments = data.installmentLogs.slice(0, 15);
+
+    const activeWindows = allActive.filter((x) => x.status === 'published' && x.window_status !== 'closed').length;
+    const scholarshipsCount = allActive.filter((x) => x.welfare_domain === 'education-scholarships' || x.finder_type === 'scholarship').length;
+    const draftScheduled = allActive.filter((x) => x.status !== 'published' || Number(x.is_enabled) !== 1 || (x.publish_at && x.publish_at > nowIso)).length;
+    const missingOdia = allActive.filter((x) => !String(x.title_or || '').trim()).length;
+    const totalEngagement = allActive.reduce((s, x) => s + Number(x.views || 0) + Number(x.applyClicks || 0) + Number(x.finderMatches || 0), 0);
+
+    return json({
+      ok: true,
+      guides: data.guides,
+      catalogRules: data.catalogRules,
+      trashedItems: data.trashedItems,
+      installmentLogs: data.installmentLogs,
+      portalConfig,
+      revisions,
+      queues: {
+        closingSoon7d,
+        needsVerification60d,
+        openScholarships,
+        recentInstallments
+      },
+      kpis: {
+        totalSchemes: data.guides.length,
+        totalCatalogRules: data.catalogRules.length,
+        activeWindows,
+        scholarshipsCount,
+        draftScheduled,
+        missingOdia,
+        totalEngagement,
+        trashCount: data.trashedItems.length
+      },
+      syncedAt: nowIso
+    });
+  }
+
+  if (request.method === 'POST') {
+    if (request.headers.get('X-CSO-CSRF') !== '1') {
+      return json({ ok: false, error: 'Missing X-CSO-CSRF header' }, 403);
+    }
+    let body = {};
+    try {
+      body = await request.json();
+    } catch {
+      return json({ ok: false, error: 'Invalid JSON body' }, 400);
+    }
+
+    const action = String(body.action || '');
+
+    if (action === 'save_scheme') {
+      const titleEn = String(body.title_en || '').trim();
+      if (!titleEn) return json({ ok: false, error: 'English scheme title is required.' }, 400);
+      const slug = sanitizeSchemeSlug(body.slug || titleEn, `scheme-${Date.now().toString(36)}`);
+      const domain = String(body.welfare_domain || 'women-welfare').trim().toLowerCase();
+      const tier = String(body.govt_tier || 'state').trim().toLowerCase();
+      const audienceTags = Array.isArray(body.audience_tags) && body.audience_tags.length ? body.audience_tags : ['all-citizens'];
+      const primaryBen = audienceTags[0] || 'all-citizens';
+      const benefit = String(body.benefit_headline || '').trim();
+      const officialApply = String(body.official_apply_url || '').trim();
+      const statusCheck = String(body.status_check_url || '').trim();
+      const guidelinePdf = String(body.guideline_pdf_url || '').trim();
+      const verifiedGov = (VERIFIED_GOV_RE.test(officialApply) || VERIFIED_GOV_RE.test(statusCheck) || VERIFIED_GOV_RE.test(guidelinePdf)) ? 1 : 0;
+      const isPub = body.status === 'draft' ? 0 : 1;
+      const isFlagship = body.is_flagship ? 1 : 0;
+      const isOngoing = body.window_status === 'always_open' ? 1 : 0;
+      const docsArr = Array.isArray(body.documents_en_or) ? body.documents_en_or : [];
+      const docsSimple = docsArr.map((d) => (d && d.en ? (d.or ? `${d.en} · ${d.or}` : d.en) : '')).filter(Boolean);
+
+      let guideId = body.id ? String(body.id) : '';
+      if (guideId) {
+        const prev = await safeFirst(env.DB, 'SELECT * FROM scheme_articles WHERE id = ?', [guideId]);
+        if (prev) await saveSchemeRevision(env.DB, `guide:${guideId}`, 'Before scheme edit', prev);
+        await env.DB.prepare(`
+          UPDATE scheme_articles
+          SET title_en=?, title_or=?, summary_en=?, summary_or=?, scheme_domain=?, govt_level=?, beneficiary_group=?, benefit_summary_en=?, benefit_amount_summary=?, official_apply_url=?, official_portal_url=?, guidelines_pdf_url=?, helpline_number=?, last_date=?, is_ongoing=?, is_featured=?, is_published=?, docs_checklist_json=?, article_body_en=?, article_body_or=?, updated_at=?
+          WHERE id=?
+        `).bind(
+          titleEn.slice(0, 240), String(body.title_or || '').slice(0, 260),
+          String(body.summary_en || '').slice(0, 1200), String(body.summary_or || '').slice(0, 1200),
+          domain, tier, primaryBen, benefit.slice(0, 300), benefit.slice(0, 300),
+          officialApply.slice(0, 500), officialApply.slice(0, 500), guidelinePdf.slice(0, 500),
+          String(body.helpline_number || '').slice(0, 80), String(body.fresh_deadline || '').slice(0, 30),
+          isOngoing, isFlagship, isPub, JSON.stringify(docsSimple),
+          String(body.article_body_en || '').slice(0, 40000), String(body.article_body_or || '').slice(0, 40000),
+          nowIso, guideId
+        ).run();
+      } else {
+        guideId = `sch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+        await env.DB.prepare(`
+          INSERT INTO scheme_articles (id, slug, title_en, title_or, summary_en, summary_or, scheme_domain, govt_level, beneficiary_group, benefit_summary_en, benefit_amount_summary, official_apply_url, official_portal_url, guidelines_pdf_url, helpline_number, last_date, is_ongoing, is_featured, is_published, docs_checklist_json, article_body_en, article_body_or, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(
+          guideId, slug, titleEn.slice(0, 240), String(body.title_or || '').slice(0, 260),
+          String(body.summary_en || '').slice(0, 1200), String(body.summary_or || '').slice(0, 1200),
+          domain, tier, primaryBen, benefit.slice(0, 300), benefit.slice(0, 300),
+          officialApply.slice(0, 500), officialApply.slice(0, 500), guidelinePdf.slice(0, 500),
+          String(body.helpline_number || '').slice(0, 80), String(body.fresh_deadline || '').slice(0, 30),
+          isOngoing, isFlagship, isPub, JSON.stringify(docsSimple),
+          String(body.article_body_en || '').slice(0, 40000), String(body.article_body_or || '').slice(0, 40000),
+          nowIso, nowIso
+        ).run();
+      }
+
+      const schemeKey = `guide:${guideId}`;
+      await env.DB.prepare(`
+        INSERT INTO scheme_studio_meta (
+          scheme_key, item_kind, welfare_domain, govt_tier, audience_tags_json, benefit_headline,
+          disbursement_mode, academic_year, window_status, fresh_deadline, renewal_deadline,
+          next_installment_label, last_verified_at, official_apply_url, status_check_url,
+          guideline_pdf_url, helpline_number, offline_touchpoints_json, prerequisites_json,
+          documents_en_or_json, exclusions_en_or_json, eligibility_rules_json, is_flagship,
+          is_pinned, is_enabled, publish_at, expire_at, verified_gov, deleted_at, updated_at
+        ) VALUES (?, 'guide', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
+        ON CONFLICT(scheme_key) DO UPDATE SET
+          welfare_domain=excluded.welfare_domain, govt_tier=excluded.govt_tier, audience_tags_json=excluded.audience_tags_json,
+          benefit_headline=excluded.benefit_headline, disbursement_mode=excluded.disbursement_mode, academic_year=excluded.academic_year,
+          window_status=excluded.window_status, fresh_deadline=excluded.fresh_deadline, renewal_deadline=excluded.renewal_deadline,
+          next_installment_label=excluded.next_installment_label, last_verified_at=excluded.last_verified_at,
+          official_apply_url=excluded.official_apply_url, status_check_url=excluded.status_check_url,
+          guideline_pdf_url=excluded.guideline_pdf_url, helpline_number=excluded.helpline_number,
+          offline_touchpoints_json=excluded.offline_touchpoints_json, prerequisites_json=excluded.prerequisites_json,
+          documents_en_or_json=excluded.documents_en_or_json, exclusions_en_or_json=excluded.exclusions_en_or_json,
+          eligibility_rules_json=excluded.eligibility_rules_json, is_flagship=excluded.is_flagship,
+          is_pinned=excluded.is_pinned, is_enabled=excluded.is_enabled, publish_at=excluded.publish_at,
+          expire_at=excluded.expire_at, verified_gov=excluded.verified_gov, deleted_at='', updated_at=excluded.updated_at
+      `).bind(
+        schemeKey, domain, tier, JSON.stringify(audienceTags), benefit.slice(0, 300),
+        String(body.disbursement_mode || 'dbt_bank'), String(body.academic_year || 'AY 2026–27'),
+        String(body.window_status || 'open'), String(body.fresh_deadline || ''), String(body.renewal_deadline || ''),
+        String(body.next_installment_label || ''), String(body.last_verified_at || todayStr),
+        officialApply.slice(0, 500), statusCheck.slice(0, 500), guidelinePdf.slice(0, 500),
+        String(body.helpline_number || '').slice(0, 80),
+        JSON.stringify(Array.isArray(body.offline_touchpoints) ? body.offline_touchpoints : []),
+        JSON.stringify(Array.isArray(body.prerequisites) ? body.prerequisites : []),
+        JSON.stringify(docsArr),
+        JSON.stringify(Array.isArray(body.exclusions_en_or) ? body.exclusions_en_or : []),
+        JSON.stringify(body.eligibility_rules && typeof body.eligibility_rules === 'object' ? body.eligibility_rules : {}),
+        isFlagship, body.is_pinned ? 1 : 0, isPub,
+        String(body.publish_at || ''), String(body.expire_at || ''), verifiedGov, nowIso
+      ).run();
+
+      return json({ ok: true, scheme_key: schemeKey, id: guideId });
+    }
+
+    if (action === 'save_directory_item') {
+      const titleEn = String(body.title_en || '').trim();
+      if (!titleEn) return json({ ok: false, error: 'Catalog entry English title is required.' }, 400);
+      const finderType = body.finder_type === 'scholarship' ? 'scholarship' : 'eligibility';
+      const domain = String(body.welfare_domain || body.domain_key || (finderType === 'scholarship' ? 'education-scholarships' : 'women-welfare'));
+      const tier = String(body.govt_tier || body.govt_level || 'state');
+      const status = body.status === 'draft' ? 'draft' : 'published';
+      const officialApply = String(body.official_apply_url || body.official_url || '').trim();
+      const verifiedGov = VERIFIED_GOV_RE.test(officialApply) ? 1 : 0;
+      const rules = body.eligibility_rules && typeof body.eligibility_rules === 'object' ? body.eligibility_rules : {};
+      const socialCats = Array.isArray(rules.social_categories) ? rules.social_categories.join(',') : String(body.social_categories || 'all');
+      const courseLvls = Array.isArray(rules.course_levels) ? rules.course_levels.join(',') : String(body.course_levels || 'all');
+      const maxInc = rules.max_income_inr != null && rules.max_income_inr !== '' ? Number(rules.max_income_inr) : null;
+      const minAge = rules.age_min != null && rules.age_min !== '' ? Number(rules.age_min) : null;
+      const maxAge = rules.age_max != null && rules.age_max !== '' ? Number(rules.age_max) : null;
+
+      let ruleId = body.id ? Number(body.id) : 0;
+      if (ruleId) {
+        const prev = await safeFirst(env.DB, 'SELECT * FROM scheme_finder_rules WHERE id = ?', [ruleId]);
+        if (prev) await saveSchemeRevision(env.DB, `rule:${ruleId}`, 'Before catalog rule edit', prev);
+        await env.DB.prepare(`
+          UPDATE scheme_finder_rules
+          SET finder_type=?, scheme_slug=?, domain_key=?, govt_level=?, beneficiary_group=?, social_categories=?, course_levels=?, max_income_inr=?, min_age=?, max_age=?, title_en=?, title_or=?, benefit_en=?, benefit_or=?, eligibility_en=?, eligibility_or=?, deadline_iso=?, window_label_en=?, official_url=?, academic_year=?, status=?, updated_at=?
+          WHERE id=?
+        `).bind(
+          finderType, String(body.scheme_slug || ''), domain, tier, String(body.beneficiary_group || 'all-citizens'),
+          socialCats || 'all', courseLvls || 'all', maxInc, minAge, maxAge,
+          titleEn.slice(0, 220), String(body.title_or || '').slice(0, 240),
+          String(body.benefit_headline || body.benefit_en || '').slice(0, 300), String(body.benefit_or || '').slice(0, 300),
+          String(body.eligibility_en || '').slice(0, 600), String(body.eligibility_or || '').slice(0, 600),
+          String(body.fresh_deadline || body.deadline_iso || ''), String(body.window_label_en || ''),
+          officialApply.slice(0, 500), String(body.academic_year || 'AY 2026–27'), status, nowIso, ruleId
+        ).run();
+      } else {
+        const ruleCode = String(body.rule_code || `rule_${Date.now().toString(36)}`).slice(0, 60);
+        const ins = await env.DB.prepare(`
+          INSERT INTO scheme_finder_rules (finder_type, rule_code, scheme_slug, domain_key, govt_level, beneficiary_group, social_categories, course_levels, max_income_inr, min_age, max_age, title_en, title_or, benefit_en, benefit_or, eligibility_en, eligibility_or, deadline_iso, window_label_en, official_url, academic_year, status, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(
+          finderType, ruleCode, String(body.scheme_slug || ''), domain, tier, String(body.beneficiary_group || 'all-citizens'),
+          socialCats || 'all', courseLvls || 'all', maxInc, minAge, maxAge,
+          titleEn.slice(0, 220), String(body.title_or || '').slice(0, 240),
+          String(body.benefit_headline || body.benefit_en || '').slice(0, 300), String(body.benefit_or || '').slice(0, 300),
+          String(body.eligibility_en || '').slice(0, 600), String(body.eligibility_or || '').slice(0, 600),
+          String(body.fresh_deadline || body.deadline_iso || ''), String(body.window_label_en || ''),
+          officialApply.slice(0, 500), String(body.academic_year || 'AY 2026–27'), status, nowIso
+        ).run();
+        ruleId = Number(ins?.meta?.last_row_id || 0);
+      }
+
+      const schemeKey = `rule:${ruleId}`;
+      await env.DB.prepare(`
+        INSERT INTO scheme_studio_meta (scheme_key, item_kind, welfare_domain, govt_tier, benefit_headline, academic_year, window_status, fresh_deadline, official_apply_url, eligibility_rules_json, is_enabled, verified_gov, last_verified_at, deleted_at, updated_at)
+        VALUES (?, 'catalog', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
+        ON CONFLICT(scheme_key) DO UPDATE SET
+          welfare_domain=excluded.welfare_domain, govt_tier=excluded.govt_tier, benefit_headline=excluded.benefit_headline,
+          academic_year=excluded.academic_year, window_status=excluded.window_status, fresh_deadline=excluded.fresh_deadline,
+          official_apply_url=excluded.official_apply_url, eligibility_rules_json=excluded.eligibility_rules_json,
+          is_enabled=excluded.is_enabled, verified_gov=excluded.verified_gov, last_verified_at=excluded.last_verified_at,
+          deleted_at='', updated_at=excluded.updated_at
+      `).bind(
+        schemeKey, domain, tier, String(body.benefit_headline || body.benefit_en || ''),
+        String(body.academic_year || 'AY 2026–27'), String(body.window_status || 'open'),
+        String(body.fresh_deadline || body.deadline_iso || ''), officialApply.slice(0, 500),
+        JSON.stringify(rules), status === 'published' ? 1 : 0, verifiedGov, todayStr, nowIso
+      ).run();
+
+      return json({ ok: true, scheme_key: schemeKey, id: ruleId });
+    }
+
+    if (action === 'toggle_live' && body.scheme_key) {
+      const k = String(body.scheme_key);
+      const [kind, rawId] = k.split(':');
+      if (kind === 'guide') {
+        const cur = await safeFirst(env.DB, 'SELECT * FROM scheme_articles WHERE id = ?', [rawId]);
+        if (!cur) return json({ ok: false, error: 'Scheme not found' }, 404);
+        await saveSchemeRevision(env.DB, k, 'Toggle live visibility', cur);
+        const nextPub = Number(cur.is_published) === 1 ? 0 : 1;
+        await env.DB.prepare('UPDATE scheme_articles SET is_published=?, updated_at=? WHERE id=?').bind(nextPub, nowIso, rawId).run();
+        await env.DB.prepare("INSERT INTO scheme_studio_meta (scheme_key, item_kind, is_enabled, updated_at) VALUES (?, 'guide', ?, ?) ON CONFLICT(scheme_key) DO UPDATE SET is_enabled=excluded.is_enabled, updated_at=excluded.updated_at").bind(k, nextPub, nowIso).run();
+        return json({ ok: true, is_published: nextPub });
+      }
+      if (kind === 'rule') {
+        const cur = await safeFirst(env.DB, 'SELECT * FROM scheme_finder_rules WHERE id = ?', [rawId]);
+        if (!cur) return json({ ok: false, error: 'Catalog item not found' }, 404);
+        const nextSt = cur.status === 'published' ? 'draft' : 'published';
+        await env.DB.prepare('UPDATE scheme_finder_rules SET status=?, updated_at=? WHERE id=?').bind(nextSt, nowIso, rawId).run();
+        await env.DB.prepare("INSERT INTO scheme_studio_meta (scheme_key, item_kind, is_enabled, updated_at) VALUES (?, 'catalog', ?, ?) ON CONFLICT(scheme_key) DO UPDATE SET is_enabled=excluded.is_enabled, updated_at=excluded.updated_at").bind(k, nextSt === 'published' ? 1 : 0, nowIso).run();
+        return json({ ok: true, status: nextSt });
+      }
+      return json({ ok: false, error: 'Invalid scheme_key' }, 400);
+    }
+
+    if (action === 'toggle_pin' && body.scheme_key) {
+      const k = String(body.scheme_key);
+      const kind = k.startsWith('rule:') ? 'catalog' : 'guide';
+      const m = await safeFirst(env.DB, 'SELECT is_pinned FROM scheme_studio_meta WHERE scheme_key = ?', [k]);
+      const next = m && Number(m.is_pinned) === 1 ? 0 : 1;
+      await env.DB.prepare('INSERT INTO scheme_studio_meta (scheme_key, item_kind, is_pinned, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(scheme_key) DO UPDATE SET is_pinned=excluded.is_pinned, updated_at=excluded.updated_at').bind(k, kind, next, nowIso).run();
+      return json({ ok: true, is_pinned: next });
+    }
+
+    if (action === 'toggle_flagship' && body.scheme_key) {
+      const k = String(body.scheme_key);
+      const [kind, rawId] = k.split(':');
+      const m = await safeFirst(env.DB, 'SELECT is_flagship FROM scheme_studio_meta WHERE scheme_key = ?', [k]);
+      const next = m && Number(m.is_flagship) === 1 ? 0 : 1;
+      await env.DB.prepare('INSERT INTO scheme_studio_meta (scheme_key, item_kind, is_flagship, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(scheme_key) DO UPDATE SET is_flagship=excluded.is_flagship, updated_at=excluded.updated_at').bind(k, kind === 'rule' ? 'catalog' : 'guide', next, nowIso).run();
+      if (kind === 'guide') await env.DB.prepare('UPDATE scheme_articles SET is_featured=?, updated_at=? WHERE id=?').bind(next, nowIso, rawId).run().catch(() => {});
+      return json({ ok: true, is_flagship: next });
+    }
+
+    if (action === 'extend_window' && body.scheme_key) {
+      const k = String(body.scheme_key);
+      const [kind, rawId] = k.split(':');
+      if (body.mode === 'mark_verified_today') {
+        await env.DB.prepare('INSERT INTO scheme_studio_meta (scheme_key, item_kind, last_verified_at, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(scheme_key) DO UPDATE SET last_verified_at=excluded.last_verified_at, updated_at=excluded.updated_at').bind(k, kind === 'rule' ? 'catalog' : 'guide', todayStr, nowIso).run();
+        return json({ ok: true, last_verified_at: todayStr });
+      }
+      if (body.mode === 'mark_closed') {
+        await env.DB.prepare("INSERT INTO scheme_studio_meta (scheme_key, item_kind, window_status, updated_at) VALUES (?, ?, 'closed', ?) ON CONFLICT(scheme_key) DO UPDATE SET window_status='closed', updated_at=excluded.updated_at").bind(k, kind === 'rule' ? 'catalog' : 'guide', nowIso).run();
+        return json({ ok: true, window_status: 'closed' });
+      }
+      const nextDate = String(body.newDate || plus7Str).slice(0, 10);
+      await env.DB.prepare("INSERT INTO scheme_studio_meta (scheme_key, item_kind, fresh_deadline, window_status, last_verified_at, updated_at) VALUES (?, ?, ?, 'open', ?, ?) ON CONFLICT(scheme_key) DO UPDATE SET fresh_deadline=excluded.fresh_deadline, window_status='open', last_verified_at=excluded.last_verified_at, updated_at=excluded.updated_at").bind(k, kind === 'rule' ? 'catalog' : 'guide', nextDate, todayStr, nowIso).run();
+      if (kind === 'guide') await env.DB.prepare('UPDATE scheme_articles SET last_date=?, updated_at=? WHERE id=?').bind(nextDate, nowIso, rawId).run().catch(() => {});
+      if (kind === 'rule') await env.DB.prepare('UPDATE scheme_finder_rules SET deadline_iso=?, updated_at=? WHERE id=?').bind(nextDate, nowIso, rawId).run().catch(() => {});
+      return json({ ok: true, fresh_deadline: nextDate });
+    }
+
+    if (action === 'log_installment' && body.scheme_key) {
+      const k = String(body.scheme_key);
+      const label = String(body.cycle_label || '').trim();
+      if (!label) return json({ ok: false, error: 'Installment cycle label is required.' }, 400);
+      const logId = `inst_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+      await env.DB.prepare('INSERT INTO scheme_installment_logs (id, scheme_key, cycle_label, release_date, amount_note, beneficiaries_note, notice_pdf_url, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(logId, k, label.slice(0, 140), String(body.release_date || todayStr), String(body.amount_note || '').slice(0, 160), String(body.beneficiaries_note || '').slice(0, 160), String(body.notice_pdf_url || '').slice(0, 500), nowIso).run();
+      await env.DB.prepare('INSERT INTO scheme_studio_meta (scheme_key, item_kind, next_installment_label, last_verified_at, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(scheme_key) DO UPDATE SET next_installment_label=excluded.next_installment_label, last_verified_at=excluded.last_verified_at, updated_at=excluded.updated_at')
+        .bind(k, k.startsWith('rule:') ? 'catalog' : 'guide', label.slice(0, 140), todayStr, nowIso).run();
+      return json({ ok: true, id: logId });
+    }
+
+    if (action === 'duplicate_item' && body.scheme_key) {
+      const k = String(body.scheme_key);
+      const [kind, rawId] = k.split(':');
+      if (kind === 'guide') {
+        const cur = await safeFirst(env.DB, 'SELECT * FROM scheme_articles WHERE id = ?', [rawId]);
+        if (!cur) return json({ ok: false, error: 'Scheme not found' }, 404);
+        const newId = `sch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+        await env.DB.prepare(`
+          INSERT INTO scheme_articles (id, slug, title_en, title_or, summary_en, summary_or, scheme_domain, govt_level, beneficiary_group, benefit_summary_en, benefit_amount_summary, official_apply_url, official_portal_url, helpline_number, is_published, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+        `).bind(newId, `${cur.slug}-copy-${Date.now().toString(36).slice(-4)}`, `${cur.title_en} (Copy)`, cur.title_or || '', cur.summary_en || '', cur.summary_or || '', cur.scheme_domain || 'women-welfare', cur.govt_level || 'state', cur.beneficiary_group || 'all-citizens', cur.benefit_summary_en || '', cur.benefit_amount_summary || '', cur.official_apply_url || '', cur.official_portal_url || '', cur.helpline_number || '', nowIso, nowIso).run();
+        return json({ ok: true, scheme_key: `guide:${newId}` });
+      }
+      if (kind === 'rule') {
+        const cur = await safeFirst(env.DB, 'SELECT * FROM scheme_finder_rules WHERE id = ?', [rawId]);
+        if (!cur) return json({ ok: false, error: 'Rule not found' }, 404);
+        const ins = await env.DB.prepare(`
+          INSERT INTO scheme_finder_rules (finder_type, rule_code, scheme_slug, domain_key, govt_level, beneficiary_group, social_categories, course_levels, max_income_inr, min_age, max_age, title_en, title_or, benefit_en, eligibility_en, deadline_iso, official_url, academic_year, status, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)
+        `).bind(cur.finder_type, `${cur.rule_code}_copy_${Date.now().toString(36).slice(-4)}`, cur.scheme_slug || '', cur.domain_key, cur.govt_level, cur.beneficiary_group, cur.social_categories, cur.course_levels, cur.max_income_inr, cur.min_age, cur.max_age, `${cur.title_en} (Copy)`, cur.title_or || '', cur.benefit_en || '', cur.eligibility_en || '', cur.deadline_iso || '', cur.official_url || '', cur.academic_year || 'AY 2026–27', nowIso).run();
+        return json({ ok: true, scheme_key: `rule:${ins?.meta?.last_row_id || 0}` });
+      }
+      return json({ ok: false, error: 'Cannot duplicate' }, 400);
+    }
+
+    if (action === 'trash_item' && body.scheme_key) {
+      const k = String(body.scheme_key);
+      const [kind, rawId] = k.split(':');
+      if (kind === 'guide') await env.DB.prepare('UPDATE scheme_articles SET is_published=0, deleted_at=?, updated_at=? WHERE id=?').bind(nowIso, nowIso, rawId).run();
+      else if (kind === 'rule') await env.DB.prepare("UPDATE scheme_finder_rules SET status='draft', deleted_at=?, updated_at=? WHERE id=?").bind(nowIso, nowIso, rawId).run();
+      await env.DB.prepare('INSERT INTO scheme_studio_meta (scheme_key, item_kind, is_enabled, deleted_at, updated_at) VALUES (?, ?, 0, ?, ?) ON CONFLICT(scheme_key) DO UPDATE SET is_enabled=0, deleted_at=excluded.deleted_at, updated_at=excluded.updated_at').bind(k, kind === 'rule' ? 'catalog' : 'guide', nowIso, nowIso).run();
+      return json({ ok: true });
+    }
+
+    if (action === 'restore_item' && body.scheme_key) {
+      const k = String(body.scheme_key);
+      const [kind, rawId] = k.split(':');
+      if (kind === 'guide') await env.DB.prepare('UPDATE scheme_articles SET deleted_at=NULL, updated_at=? WHERE id=?').bind(nowIso, rawId).run();
+      else if (kind === 'rule') await env.DB.prepare('UPDATE scheme_finder_rules SET deleted_at=NULL, updated_at=? WHERE id=?').bind(nowIso, rawId).run();
+      await env.DB.prepare("UPDATE scheme_studio_meta SET deleted_at='', updated_at=? WHERE scheme_key=?").bind(nowIso, k).run();
+      return json({ ok: true });
+    }
+
+    if (action === 'delete_permanent' && body.scheme_key) {
+      const k = String(body.scheme_key);
+      const [kind, rawId] = k.split(':');
+      await env.DB.prepare('DELETE FROM scheme_studio_meta WHERE scheme_key=?').bind(k).run();
+      await env.DB.prepare('DELETE FROM scheme_installment_logs WHERE scheme_key=?').bind(k).run();
+      if (kind === 'guide') await env.DB.prepare('DELETE FROM scheme_articles WHERE id=?').bind(rawId).run();
+      else if (kind === 'rule') await env.DB.prepare('DELETE FROM scheme_finder_rules WHERE id=?').bind(rawId).run();
+      return json({ ok: true });
+    }
+
+    if (action === 'bulk_action' && Array.isArray(body.scheme_keys)) {
+      const op = String(body.op || '');
+      for (const k of body.scheme_keys.slice(0, 100)) {
+        const [kind, rawId] = String(k).split(':');
+        if (op === 'publish') {
+          if (kind === 'guide') await env.DB.prepare('UPDATE scheme_articles SET is_published=1, updated_at=? WHERE id=?').bind(nowIso, rawId).run();
+          else if (kind === 'rule') await env.DB.prepare("UPDATE scheme_finder_rules SET status='published', updated_at=? WHERE id=?").bind(nowIso, rawId).run();
+          await env.DB.prepare('INSERT INTO scheme_studio_meta (scheme_key, item_kind, is_enabled, updated_at) VALUES (?, ?, 1, ?) ON CONFLICT(scheme_key) DO UPDATE SET is_enabled=1, updated_at=excluded.updated_at').bind(k, kind === 'rule' ? 'catalog' : 'guide', nowIso).run();
+        } else if (op === 'draft') {
+          if (kind === 'guide') await env.DB.prepare('UPDATE scheme_articles SET is_published=0, updated_at=? WHERE id=?').bind(nowIso, rawId).run();
+          else if (kind === 'rule') await env.DB.prepare("UPDATE scheme_finder_rules SET status='draft', updated_at=? WHERE id=?").bind(nowIso, rawId).run();
+          await env.DB.prepare('INSERT INTO scheme_studio_meta (scheme_key, item_kind, is_enabled, updated_at) VALUES (?, ?, 0, ?) ON CONFLICT(scheme_key) DO UPDATE SET is_enabled=0, updated_at=excluded.updated_at').bind(k, kind === 'rule' ? 'catalog' : 'guide', nowIso).run();
+        } else if (op === 'mark_verified') {
+          await env.DB.prepare('INSERT INTO scheme_studio_meta (scheme_key, item_kind, last_verified_at, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(scheme_key) DO UPDATE SET last_verified_at=excluded.last_verified_at, updated_at=excluded.updated_at').bind(k, kind === 'rule' ? 'catalog' : 'guide', todayStr, nowIso).run();
+        } else if (op === 'pin_flagship') {
+          await env.DB.prepare('INSERT INTO scheme_studio_meta (scheme_key, item_kind, is_flagship, updated_at) VALUES (?, ?, 1, ?) ON CONFLICT(scheme_key) DO UPDATE SET is_flagship=1, updated_at=excluded.updated_at').bind(k, kind === 'rule' ? 'catalog' : 'guide', nowIso).run();
+          if (kind === 'guide') await env.DB.prepare('UPDATE scheme_articles SET is_featured=1, updated_at=? WHERE id=?').bind(nowIso, rawId).run();
+        } else if (op === 'trash') {
+          if (kind === 'guide') await env.DB.prepare('UPDATE scheme_articles SET is_published=0, deleted_at=?, updated_at=? WHERE id=?').bind(nowIso, nowIso, rawId).run();
+          else if (kind === 'rule') await env.DB.prepare("UPDATE scheme_finder_rules SET status='draft', deleted_at=?, updated_at=? WHERE id=?").bind(nowIso, nowIso, rawId).run();
+          await env.DB.prepare('INSERT INTO scheme_studio_meta (scheme_key, item_kind, is_enabled, deleted_at, updated_at) VALUES (?, ?, 0, ?, ?) ON CONFLICT(scheme_key) DO UPDATE SET is_enabled=0, deleted_at=excluded.deleted_at, updated_at=excluded.updated_at').bind(k, kind === 'rule' ? 'catalog' : 'guide', nowIso, nowIso).run();
+        }
+      }
+      return json({ ok: true, count: body.scheme_keys.length });
+    }
+
+    if (action === 'rollback_revision' && body.revision_id) {
+      const rev = await safeFirst(env.DB, 'SELECT * FROM scheme_revisions WHERE id = ?', [body.revision_id]);
+      if (!rev) return json({ ok: false, error: 'Revision not found' }, 404);
+      const s = parseJson(rev.snapshot_json, {});
+      const [kind, rawId] = String(rev.scheme_key).split(':');
+      if (kind === 'guide' && s.title_en) {
+        await env.DB.prepare('UPDATE scheme_articles SET title_en=?, title_or=?, summary_en=?, summary_or=?, scheme_domain=?, benefit_summary_en=?, official_apply_url=?, is_published=?, updated_at=? WHERE id=?')
+          .bind(s.title_en, s.title_or || '', s.summary_en || '', s.summary_or || '', s.scheme_domain || 'women-welfare', s.benefit_summary_en || '', s.official_apply_url || '', Number(s.is_published || 0), nowIso, rawId).run();
+      } else if (kind === 'rule' && s.title_en) {
+        await env.DB.prepare('UPDATE scheme_finder_rules SET title_en=?, title_or=?, benefit_en=?, eligibility_en=?, official_url=?, status=?, updated_at=? WHERE id=?')
+          .bind(s.title_en, s.title_or || '', s.benefit_en || '', s.eligibility_en || '', s.official_url || '', s.status || 'published', nowIso, rawId).run();
+      }
+      return json({ ok: true });
+    }
+
+    if (action === 'verify_links') {
+      const data = await loadHydratedSchemes(env.DB);
+      const targets = [...data.guides, ...data.catalogRules].filter((x) => x.official_apply_url || x.status_check_url || x.guideline_pdf_url).slice(0, 30);
+      const results = {};
+      await Promise.all(targets.map(async (item) => {
+        const u = String(item.official_apply_url || item.status_check_url || item.guideline_pdf_url || '').trim();
+        const checkUrl = u.startsWith('/') ? `https://csodisha.com${u}` : u;
+        if (!/^https?:\/\//i.test(checkUrl)) { results[item.scheme_key] = { status: 0, ms: 0, url: u }; return; }
+        const t0 = Date.now();
+        try {
+          const resp = await fetch(checkUrl, { method: 'HEAD', redirect: 'follow' });
+          results[item.scheme_key] = { status: resp.status, ms: Math.max(1, Date.now() - t0), url: u };
+        } catch {
+          results[item.scheme_key] = { status: 0, ms: Math.max(1, Date.now() - t0), url: u };
+        }
+      }));
+      return json({ ok: true, results, checked: targets.length });
+    }
+
+    if (action === 'save_portal_config' || action === 'import_config') {
+      const cfg = body.config && typeof body.config === 'object' ? body.config : {};
+      await env.DB.prepare("INSERT INTO schemes_portal_config (config_key, config_json, updated_at) VALUES ('portal_settings', ?, ?) ON CONFLICT(config_key) DO UPDATE SET config_json=excluded.config_json, updated_at=excluded.updated_at")
+        .bind(JSON.stringify(cfg), nowIso).run();
+      return json({ ok: true, portalConfig: await loadPortalConfig(env.DB) });
+    }
+
+    if (action === 'export_config') {
+      return json({ ok: true, portalConfig: await loadPortalConfig(env.DB), exportedAt: nowIso });
+    }
+
+    if (action === 'ping_indexing') {
+      const data = await loadHydratedSchemes(env.DB);
+      const urls = [
+        'https://csodisha.com/schemes/',
+        'https://csodisha.com/schemes/eligibility-checker/',
+        'https://csodisha.com/schemes/scholarship-finder/',
+        ...data.guides.filter((g) => g.status === 'published' && g.slug).slice(0, 25).map((g) => `https://csodisha.com/schemes/${encodeURIComponent(g.slug)}`)
+      ];
+      let statusTxt = 'queued';
+      try {
+        const key = String(env.INDEXNOW_KEY || '').trim();
+        if (key) {
+          const r = await fetch('https://api.indexnow.org/indexnow', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ host: 'csodisha.com', key, urlList: urls })
+          });
+          statusTxt = `HTTP ${r.status}`;
+        }
+      } catch {
+        statusTxt = 'queued';
+      }
+      return json({ ok: true, indexNow: { status: statusTxt, count: urls.length, urls } });
+    }
+
+    return json({ ok: false, error: `Unknown action: ${action}` }, 400);
+  }
+
+  return json({ ok: false, error: 'Method not allowed' }, 405);
+}

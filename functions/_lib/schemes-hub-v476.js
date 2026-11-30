@@ -748,15 +748,24 @@ export async function renderSchemeDetailPage(request, env, slug) {
   };
 
   const faqEntries = item.faqs.filter((f) => f && (f.q || f.question) && (f.a || f.answer));
-  const faqLd = faqEntries.length ? {
+  const govServiceLd = {
     '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: faqEntries.map((f) => ({
-      '@type': 'Question',
-      name: String(f.q || f.question),
-      acceptedAnswer: { '@type': 'Answer', text: String(f.a || f.answer) }
-    }))
-  } : null;
+    '@type': 'GovernmentService',
+    name: item.title_en,
+    serviceType: item.benefit_summary_en || 'Odisha Government Welfare Scheme',
+    url: canonical,
+    areaServed: { '@type': 'State', name: 'Odisha' },
+    provider: { '@type': 'Organization', name: item.department_en || 'Government of Odisha' }
+  };
+  const breadcrumbLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://csodisha.com/' },
+      { '@type': 'ListItem', position: 2, name: 'Schemes & Benefits', item: 'https://csodisha.com/schemes/' },
+      { '@type': 'ListItem', position: 3, name: item.title_en, item: canonical }
+    ]
+  };
 
   const docsHtml = docsList.map((docLabel, idx) => (
     `<li class="sr-doc-item"><label class="sr-doc-check"><input type="checkbox" class="sr-doc-cb" data-doc-idx="${idx}" data-doc-label="${escHtml(docLabel)}"><span>${escHtml(docLabel)}</span></label></li>`
@@ -801,7 +810,8 @@ export async function renderSchemeDetailPage(request, env, slug) {
   <script src="/assets/js/ics-calendar-export.js?v=20261129v476" defer></script>
   <script src="/assets/js/scheme-reader-v476.js?v=20261129v476" defer></script>
   <script type="application/ld+json">${JSON.stringify(articleLd)}</script>
-  ${faqLd ? `<script type="application/ld+json">${JSON.stringify(faqLd)}</script>` : ''}
+  <script type="application/ld+json">${JSON.stringify(govServiceLd)}</script>
+  <script type="application/ld+json">${JSON.stringify(breadcrumbLd)}</script>
 </head>
 <body class="cso-portal-page" data-cso-portal="schemes" data-cso-scheme-slug="${escHtml(item.slug)}">
 ${CSO_SHELL_HEADER}

@@ -162,9 +162,25 @@
       } catch (_) {}
     }
 
+    var allGuides = null;
+    var activeDomains = DOMAINS.slice();
+    var previewDraft = false;
+    try { previewDraft = new URLSearchParams(win.location.search || '').get('preview') === 'draft'; } catch (_) {}
+
+    function injectJsonLd(blocks) {
+      if (!Array.isArray(blocks) || !blocks.length) return;
+      var old = document.getElementById('cso-schemes-live-jsonld');
+      if (old) old.remove();
+      var sc = document.createElement('script');
+      sc.id = 'cso-schemes-live-jsonld';
+      sc.type = 'application/ld+json';
+      sc.textContent = JSON.stringify(blocks);
+      document.head.appendChild(sc);
+    }
+
     function drawDomains() {
       domainBar.replaceChildren();
-      DOMAINS.forEach(function (d) {
+      activeDomains.forEach(function (d) {
         var active = state.domain === d.key;
         var b = el('button', 'jv-cat' + (active ? ' is-active' : ''), d.icon + ' ' + d.label);
         b.type = 'button';
@@ -205,21 +221,56 @@
       state.items.forEach(function (it) { grid.appendChild(buildCard(it)); });
     }
 
+    function filterAndDraw() {
+      state.items = (allGuides || []).filter(function (it) {
+        if (state.domain !== 'all' && String(it.scheme_domain || it.welfare_domain || '').toLowerCase() !== state.domain) return false;
+        if (state.beneficiary !== 'all-citizens') {
+          var tags = Array.isArray(it.audience_tags) ? it.audience_tags : [it.beneficiary_group || 'all-citizens'];
+          if (tags.indexOf(state.beneficiary) === -1 && String(it.beneficiary_group || '') !== state.beneficiary) return false;
+        }
+        return true;
+      });
+      grid.setAttribute('aria-busy', 'false');
+      drawGrid();
+    }
+
     function load() {
       drawDomains();
       syncUrl();
+      if (allGuides !== null) {
+        filterAndDraw();
+        return;
+      }
       grid.setAttribute('aria-busy', 'true');
-      var q = new URLSearchParams();
-      if (state.domain !== 'all') q.set('domain', state.domain);
-      if (state.beneficiary !== 'all-citizens') q.set('beneficiary', state.beneficiary);
-      fetch('/api/public/schemes-hub/list' + (q.toString() ? '?' + q.toString() : ''), { credentials: 'same-origin' })
-        .then(function (r) { return r.ok ? r.json() : { items: [] }; })
-        .catch(function () { return { items: [] }; })
+      fetch('/api/public/schemes-live' + (previewDraft ? '?preview=draft' : ''), { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; })
         .then(function (d) {
-          state.items = (d && Array.isArray(d.items)) ? d.items : [];
-          state.counts = (d && d.domain_counts) || {};
-          grid.setAttribute('aria-busy', 'false');
-          drawGrid();
+          if (d && d.ok && Array.isArray(d.guides)) {
+            if (d.portalConfig && Array.isArray(d.portalConfig.welfare_domains)) {
+              activeDomains = d.portalConfig.welfare_domains
+                .filter(function (x) { return x.enabled !== false; })
+                .sort(function (a, b) { return Number(a.sort_order || 0) - Number(b.sort_order || 0); })
+                .map(function (x) { return { key: x.key, label: x.label_en, or: x.label_or || '', icon: x.icon || '🏛️' }; });
+              drawDomains();
+            }
+            if (d.jsonLd) injectJsonLd(d.jsonLd);
+            allGuides = d.guides;
+            filterAndDraw();
+            return;
+          }
+          var q = new URLSearchParams();
+          if (state.domain !== 'all') q.set('domain', state.domain);
+          if (state.beneficiary !== 'all-citizens') q.set('beneficiary', state.beneficiary);
+          fetch('/api/public/schemes-hub/list' + (q.toString() ? '?' + q.toString() : ''), { credentials: 'same-origin' })
+            .then(function (r) { return r.ok ? r.json() : { items: [] }; })
+            .catch(function () { return { items: [] }; })
+            .then(function (fb) {
+              state.items = (fb && Array.isArray(fb.items)) ? fb.items : [];
+              state.counts = (fb && fb.domain_counts) || {};
+              grid.setAttribute('aria-busy', 'false');
+              drawGrid();
+            });
         });
     }
 

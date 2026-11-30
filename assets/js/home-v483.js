@@ -635,6 +635,16 @@
       })
       .catch(function () {});
 
+    fetch(isDraftPreview ? '/api/public/schemes-live?preview=draft' : '/api/public/schemes-live', { credentials: 'include' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data || !Array.isArray(data.flagshipSchemes) || !data.flagshipSchemes.length) return;
+        if (!state.feed) state.feed = {};
+        state.feed.schemes = data.flagshipSchemes;
+        renderLatestUpdates();
+      })
+      .catch(function () {});
+
     fetch('/api/public/community/posts?limit=6', { credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {

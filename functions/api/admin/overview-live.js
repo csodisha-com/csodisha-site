@@ -108,10 +108,10 @@ const HUB_SPECS = [
   {
     key: 'schemes',
     name: 'Schemes & Benefits',
-    pubSql: "SELECT COUNT(*) AS n FROM scheme_articles WHERE is_published = 1",
-    draftSql: "SELECT COUNT(*) AS n FROM scheme_articles WHERE is_published = 0",
-    expSql: "SELECT COUNT(*) AS n FROM scheme_articles WHERE is_published = 1 AND last_date IS NOT NULL AND last_date != '' AND date(last_date) <= date('now', '+3 days')",
-    lastSql: "SELECT MAX(updated_at) AS ts FROM scheme_articles"
+    pubSql: "SELECT COUNT(*) AS n FROM scheme_articles WHERE is_published = 1 AND deleted_at IS NULL",
+    draftSql: "SELECT COUNT(*) AS n FROM scheme_articles WHERE is_published = 0 AND deleted_at IS NULL",
+    expSql: "SELECT COUNT(*) AS n FROM scheme_articles WHERE is_published = 1 AND deleted_at IS NULL AND last_date IS NOT NULL AND last_date != '' AND date(last_date) <= date('now', '+3 days')",
+    lastSql: "SELECT MAX(updated_at) AS ts FROM scheme_articles WHERE deleted_at IS NULL"
   },
   {
     key: 'study-library',

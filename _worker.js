@@ -212,6 +212,7 @@ import { handleAdminHomepageStudioApi, handlePublicHomepageLiveApi } from './fun
 import { handleAdminJobsStudioApi } from './functions/api/admin/jobs-studio.js';
 import { handleAdminExamsStudioApi, handlePublicExamUpdatesLiveApi } from './functions/api/admin/exams-studio.js';
 import { handleAdminCareersStudioApi, handlePublicCareersLiveApi } from './functions/api/admin/careers-studio.js';
+import { handleAdminSchemesStudioApi, handlePublicSchemesLiveApi } from './functions/api/admin/schemes-studio.js';
 import { handleCandidateAiAssistant } from './functions/api/candidate/ai-assistant.js';
 import { handlePublicSemanticSearch } from './functions/api/search/semantic.js';
 import { reindexPublishedContent } from './functions/_lib/semantic-search.js';
@@ -656,7 +657,7 @@ async function invalidatePublicEdgeCache(edgeCache, origin) {
     '/api/events/upcoming', '/api/config/public', '/api/events/calendar/odisha-all-exams.ics', '/api/events/calendar/opsc-ossc-osssc-deadlines.ics', '/api/events/calendar/admit-cards-results.ics', '/api/events/calendar/workshops-webinars.ics',
     '/api/public/jobs', '/api/public/jobs/list', '/api/public/jobs/tree', '/api/public/jobs/bootstrap', '/api/public/jobs/article', '/api/public/jobs-hub', '/api/public/exams-hub', '/api/public/scholarships-hub', '/api/public/study-hub', '/api/public/careers-hub', '/api/public/odisha-hub', '/api/public/search-index',
     '/api/public/careers/bootstrap', '/api/public/careers/list', '/api/public/careers/qualification-paths', '/api/public/careers-live', '/careers/', '/jobs/', '/exams/', '/results/', '/scholarships/', '/study-materials/', '/career-paths/', '/odisha-special/', '/updates/',
-    '/api/public/schemes', '/api/public/schemes/list', '/api/public/schemes/tree', '/api/public/schemes/bootstrap', '/api/public/schemes/article', '/api/public/schemes-hub/list', '/api/public/schemes-hub/finder-rules', '/schemes/', '/schemes/eligibility-checker/', '/schemes/scholarship-finder/',
+    '/api/public/schemes', '/api/public/schemes/list', '/api/public/schemes/tree', '/api/public/schemes/bootstrap', '/api/public/schemes/article', '/api/public/schemes-hub/list', '/api/public/schemes-hub/finder-rules', '/api/public/schemes-live', '/schemes/', '/schemes/eligibility-checker/', '/schemes/scholarship-finder/',
     '/api/public/study', '/api/public/study/tree', '/api/public/study/bootstrap', '/api/public/study/article', '/api/public/study-library/bootstrap', '/api/public/study-library/list', '/api/public/study-library/requests', '/study-library/', '/study-library/school/', '/study-library/notes/', '/study-library/gk/', '/study-library/current-affairs/', '/study-library/syllabus/', '/study-library/pyqs/', '/study-library/share/',
     '/api/public/utilities/districts', '/api/public/utilities/portals', '/api/public/utilities/holidays', '/utilities/',
     '/api/public/community/tree', '/api/public/community/posts', '/api/public/community/list', '/api/public/community/bootstrap', '/api/public/community/post', '/api/public/community/channels', '/api/public/community/tickets', '/community/', '/student-dashboard/',
@@ -757,6 +758,8 @@ export default {
         adminRes = await handleAdminExamsStudioApi(request, env);
       } else if (pathname === '/api/admin/careers-studio' || pathname === '/api/admin/careers-studio/') {
         adminRes = await handleAdminCareersStudioApi(request, env);
+      } else if (pathname === '/api/admin/schemes-studio' || pathname === '/api/admin/schemes-studio/') {
+        adminRes = await handleAdminSchemesStudioApi(request, env);
       } else if (pathname === '/api/admin/neural' || pathname.startsWith('/api/admin/neural/')) {
         adminRes = await handleNeuralStudioAdminApi(request, env, ctx);
       } else if (pathname === '/api/admin/careers-hub' || pathname.startsWith('/api/admin/careers-hub/')) {
@@ -1768,6 +1771,9 @@ export default {
     }
     if (pathname === '/api/public/careers-live') {
       return handlePublicCareersLiveApi(request, env);
+    }
+    if (pathname === '/api/public/schemes-live') {
+      return handlePublicSchemesLiveApi(request, env);
     }
 
     // 9a. /api/candidate/ai-assistant (v319 Free-Tier Candidate Study & Eligibility AI)
