@@ -31,10 +31,16 @@
     timerId: null
   };
 
+  function isOverviewStillActive() {
+    if (!state.mountEl || !document.body.contains(state.mountEl)) return false;
+    return state.mountEl.getAttribute('data-cso-active-view') === 'overview-v509';
+  }
+
   async function loadOverview() {
     state.error = '';
     try {
       const r = await fetch('/api/admin/overview-live', { credentials: 'include' });
+      if (!isOverviewStillActive()) return;
       if (!r.ok) {
         state.error = `Overview API returned HTTP ${r.status}.`;
       } else {
@@ -43,20 +49,22 @@
         else state.error = (d && d.error) || 'Failed to load live overview.';
       }
     } catch {
+      if (!isOverviewStillActive()) return;
       state.error = 'Network error loading /api/admin/overview-live.';
     }
-    render();
+    if (isOverviewStillActive()) render();
   }
 
   async function runProbes() {
     try {
       const r = await fetch('/api/admin/overview-probe', { credentials: 'include' });
+      if (!isOverviewStillActive()) return;
       if (r.ok) {
         const d = await r.json();
         if (d && d.ok) state.probes = d;
       }
     } catch {}
-    render();
+    if (isOverviewStillActive()) render();
   }
 
   async function postAction(payload) {
@@ -74,10 +82,21 @@
     } catch {}
   }
 
+  function stopAutoMonitor() {
+    if (state.timerId) {
+      clearInterval(state.timerId);
+      state.timerId = null;
+    }
+  }
+
   function startAutoMonitor() {
-    if (state.timerId) clearInterval(state.timerId);
+    stopAutoMonitor();
     state.timerId = setInterval(() => {
-      if (state.autoMonitor && !document.hidden && state.mountEl && document.body.contains(state.mountEl)) {
+      if (!isOverviewStillActive()) {
+        stopAutoMonitor();
+        return;
+      }
+      if (state.autoMonitor && !document.hidden) {
         loadOverview();
       }
     }, 60000);
@@ -289,9 +308,16 @@
   window.CSOOverviewLiveV509 = {
     render(container, _headerActions, onNavigateHub) {
       state.mountEl = container;
+      if (container) container.setAttribute('data-cso-active-view', 'overview-v509');
       state.onNavigateHub = onNavigateHub || null;
       startAutoMonitor();
       loadOverview();
+    },
+    stop() {
+      stopAutoMonitor();
+      if (state.mountEl && state.mountEl.getAttribute('data-cso-active-view') === 'overview-v509') {
+        state.mountEl.removeAttribute('data-cso-active-view');
+      }
     }
   };
 })();

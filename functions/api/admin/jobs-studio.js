@@ -450,15 +450,14 @@ export async function handleAdminJobsStudioApi(request, env) {
     if (body.action === 'move_to_exam_updates' && body.id) {
       const cur = await env.DB.prepare('SELECT * FROM job_articles WHERE id = ?').bind(body.id).first();
       if (!cur) return json({ ok: false, error: 'Job not found' }, 404);
-      const exId = `ex_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      const cat = /admit/i.test(cur.title_en) ? 'admit_card' : (/key/i.test(cur.title_en) ? 'answer_key' : 'result');
-      await env.DB.prepare(`
-        INSERT OR IGNORE INTO exam_updates (id, slug, title_en, title_or, category, conducting_body, status, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, 'published', ?)
-      `).bind(exId, `${cur.slug}-exam`, cur.title_en, cur.title_or || '', cat, cur.organisation_en || 'Odisha Board', nowIso).run().catch(() => {});
+      const cat = /admit/i.test(cur.title_en) ? 'admit-cards' : (/key/i.test(cur.title_en) ? 'answer-keys' : 'results');
+      const ins = await env.DB.prepare(`
+        INSERT OR IGNORE INTO exam_updates (slug, category, title_en, title_or, conducting_body, advt_notice_no, official_url, status, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'published', ?, ?)
+      `).bind(`${cur.slug}-exam`, cat, cur.title_en, cur.title_or || '', cur.organisation_en || 'Odisha Board', cur.advt_number || '', cur.official_website_url || '', nowIso, nowIso).run().catch(() => null);
       await env.DB.prepare("UPDATE job_articles SET is_published=0, lifecycle_stage='closed', updated_at=? WHERE id=?").bind(nowIso, body.id).run();
       await env.DB.prepare("INSERT INTO job_studio_meta (job_id, lifecycle_stage, is_enabled, updated_at) VALUES (?, 'closed', 0, ?) ON CONFLICT(job_id) DO UPDATE SET lifecycle_stage='closed', is_enabled=0, updated_at=excluded.updated_at").bind(body.id, nowIso).run();
-      return json({ ok: true, movedToExamId: exId });
+      return json({ ok: true, movedToExamId: String(ins?.meta?.last_row_id || '') });
     }
 
     if (body.action === 'duplicate_job' && body.id) {

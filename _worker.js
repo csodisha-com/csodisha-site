@@ -210,6 +210,7 @@ import { handleAdminOverviewLiveApi, handleAdminOverviewProbeApi } from './funct
 import { handleAdminAnalyticsInsightsApi } from './functions/api/admin/analytics-insights.js';
 import { handleAdminHomepageStudioApi, handlePublicHomepageLiveApi } from './functions/api/admin/homepage-studio.js';
 import { handleAdminJobsStudioApi } from './functions/api/admin/jobs-studio.js';
+import { handleAdminExamsStudioApi, handlePublicExamUpdatesLiveApi } from './functions/api/admin/exams-studio.js';
 import { handleCandidateAiAssistant } from './functions/api/candidate/ai-assistant.js';
 import { handlePublicSemanticSearch } from './functions/api/search/semantic.js';
 import { reindexPublishedContent } from './functions/_lib/semantic-search.js';
@@ -751,6 +752,8 @@ export default {
         adminRes = await handleAdminHomepageStudioApi(request, env);
       } else if (pathname === '/api/admin/jobs-studio' || pathname === '/api/admin/jobs-studio/') {
         adminRes = await handleAdminJobsStudioApi(request, env);
+      } else if (pathname === '/api/admin/exams-studio' || pathname === '/api/admin/exams-studio/') {
+        adminRes = await handleAdminExamsStudioApi(request, env);
       } else if (pathname === '/api/admin/neural' || pathname.startsWith('/api/admin/neural/')) {
         adminRes = await handleNeuralStudioAdminApi(request, env, ctx);
       } else if (pathname === '/api/admin/careers-hub' || pathname.startsWith('/api/admin/careers-hub/')) {
@@ -1756,6 +1759,9 @@ export default {
     }
     if (pathname === '/api/public/homepage-live') {
       return handlePublicHomepageLiveApi(request, env);
+    }
+    if (pathname === '/api/public/exam-updates-live') {
+      return handlePublicExamUpdatesLiveApi(request, env);
     }
 
     // 9a. /api/candidate/ai-assistant (v319 Free-Tier Candidate Study & Eligibility AI)

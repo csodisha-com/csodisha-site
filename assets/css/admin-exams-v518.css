@@ -1,0 +1,267 @@
+/* ==========================================================================
+   Admin Studio — Exam Updates Studio (v518)
+   3-Tab Exam Lifecycle Command Center · 100% var(--cso-*) semantic tokens
+   ========================================================================== */
+
+.ex518-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-bottom: 2.5rem;
+}
+
+.ex518-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface);
+}
+
+.ex518-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.ex518-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.78rem;
+  border-radius: 8px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-alt);
+  color: var(--cso-ink);
+  font-size: 0.79rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ex518-btn.is-active,
+.ex518-btn--primary {
+  background: var(--cso-accent);
+  border-color: var(--cso-accent);
+  color: var(--cso-accent-ink);
+}
+
+.ex518-btn--danger {
+  background: var(--cso-err-bg);
+  border-color: var(--cso-err-border);
+  color: var(--cso-err-fg);
+}
+
+.ex518-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  border-bottom: 1px solid var(--cso-border);
+  padding-bottom: 0.6rem;
+}
+
+.ex518-kpis {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.ex518-kpi {
+  text-align: left;
+  padding: 0.8rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface);
+  cursor: pointer;
+}
+
+.ex518-kpi:hover {
+  border-color: var(--cso-accent);
+}
+
+.ex518-kpi__lbl {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--cso-ink-muted);
+}
+
+.ex518-kpi__val {
+  margin-top: 0.2rem;
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--cso-ink);
+}
+
+.ex518-card {
+  background: var(--cso-surface);
+  border: 1px solid var(--cso-border);
+  border-radius: 12px;
+  padding: 0.95rem 1.05rem;
+}
+
+.ex518-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.ex518-sticky {
+  position: sticky;
+  top: 72px;
+}
+
+.ex518-input {
+  height: 34px;
+  padding: 0 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-input-bg);
+  color: var(--cso-input-ink);
+  font-size: 0.83rem;
+  box-sizing: border-box;
+}
+
+.ex518-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+}
+
+.ex518-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-alt);
+}
+
+.ex518-row.is-selected {
+  border-color: var(--cso-accent);
+  box-shadow: 0 0 0 1px var(--cso-accent);
+}
+
+.ex518-row__main {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.ex518-row__title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--cso-ink);
+}
+
+.ex518-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+  font-size: 0.72rem;
+  color: var(--cso-ink-muted);
+}
+
+.ex518-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface);
+  color: var(--cso-ink);
+}
+
+.ex518-pill--ok {
+  background: var(--cso-ok-bg);
+  color: var(--cso-ok-fg);
+  border-color: var(--cso-ok-border);
+}
+
+.ex518-pill--warn {
+  background: var(--cso-warn-bg);
+  color: var(--cso-warn-fg);
+  border-color: var(--cso-warn-border);
+}
+
+.ex518-pill--err {
+  background: var(--cso-err-bg);
+  color: var(--cso-err-fg);
+  border-color: var(--cso-err-border);
+}
+
+.ex518-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.ex518-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.ex518-field--full {
+  grid-column: 1 / -1;
+}
+
+.ex518-field label {
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--cso-ink-muted);
+}
+
+.ex518-preview {
+  padding: 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-bg);
+  color: var(--cso-ink);
+  margin: 0.65rem 0;
+}
+
+.ex518-preview.is-mobile {
+  max-width: 390px;
+  margin-inline: auto;
+}
+
+.ex518-preview.is-dark {
+  background: var(--cso-footer-bg);
+  color: var(--cso-footer-ink);
+  border-color: var(--cso-footer-border);
+}
+
+.ex518-empty {
+  padding: 1.3rem;
+  text-align: center;
+  border: 1px dashed var(--cso-border);
+  border-radius: 10px;
+  color: var(--cso-ink-muted);
+  font-size: 0.84rem;
+}
+
+@media (max-width: 1180px) {
+  .ex518-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ex518-split { grid-template-columns: minmax(0, 1fr); }
+  .ex518-sticky { position: static; }
+}
+
+@media (max-width: 640px) {
+  .ex518-kpis,
+  .ex518-form { grid-template-columns: minmax(0, 1fr); }
+}

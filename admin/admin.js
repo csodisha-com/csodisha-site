@@ -188,6 +188,9 @@
 
   function clearNode(node) {
     if (node && node === dom.workspaceRoot) {
+      if (window.CSOOverviewLiveV509 && typeof window.CSOOverviewLiveV509.stop === 'function') {
+        window.CSOOverviewLiveV509.stop();
+      }
       if (window.CSOAdminFullSiteSync && typeof window.CSOAdminFullSiteSync.closeExplorer === 'function') {
         window.CSOAdminFullSiteSync.closeExplorer();
       }
@@ -775,6 +778,14 @@
     showWorkspacePanel();
     clearNode(dom.workspaceRoot);
     clearNode(dom.moduleHeaderActions);
+    if (sectionKey === 'exam-updates') {
+      if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Exam Updates Studio';
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'Live D1 · NewsArticle';
+      if (window.CSOExamsStudioV518 && typeof window.CSOExamsStudioV518.render === 'function') {
+        window.CSOExamsStudioV518.render(dom.workspaceRoot, dom.moduleHeaderActions, extraId);
+      }
+      return;
+    }
     if (sectionKey === 'analytics') {
       if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v512 · Live D1';
       if (window.CSOAnalyticsInsightsV512 && typeof window.CSOAnalyticsInsightsV512.render === 'function') {

@@ -622,6 +622,19 @@
       })
       .catch(function () {});
 
+    var isDraftPreview = /[?&]preview=draft\b/.test(window.location.search || '');
+    fetch(isDraftPreview ? '/api/public/exam-updates-live?preview=draft' : '/api/public/exam-updates-live', { credentials: 'include' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data || !Array.isArray(data.items) || !data.items.length) return;
+        state.examUpdatesList = data.items;
+        if (state.feed) {
+          renderLatestUpdates();
+          renderExamsBoard();
+        }
+      })
+      .catch(function () {});
+
     fetch('/api/public/community/posts?limit=6', { credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (data) {
