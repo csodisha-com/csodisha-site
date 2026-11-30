@@ -736,7 +736,13 @@ export default {
     // 0c. CMS: admin JSON API (requireRole + CSRF + rate limits live in the router)
     if (pathname === '/api/admin' || pathname.startsWith('/api/admin/')) {
       let adminRes;
-      if (pathname === '/api/admin/neural' || pathname.startsWith('/api/admin/neural/')) {
+      if (pathname === '/api/admin/overview-live' || pathname === '/api/admin/overview-live/') {
+        adminRes = await handleAdminOverviewLiveApi(request, env);
+      } else if (pathname === '/api/admin/overview-probe' || pathname === '/api/admin/overview-probe/') {
+        adminRes = await handleAdminOverviewProbeApi(request, env);
+      } else if (pathname === '/api/admin/lms' || pathname === '/api/admin/lms/') {
+        adminRes = await handleAdminLmsApi(request, env);
+      } else if (pathname === '/api/admin/neural' || pathname.startsWith('/api/admin/neural/')) {
         adminRes = await handleNeuralStudioAdminApi(request, env, ctx);
       } else if (pathname === '/api/admin/careers-hub' || pathname.startsWith('/api/admin/careers-hub/')) {
         try {
@@ -1735,18 +1741,9 @@ export default {
       if (request.method === 'OPTIONS') return handleCandidateAccountOptions();
       if (request.method === 'POST') return handleCandidateAccountPost({ request, env });
     }
-    // 9b. /api/candidate/lms-feed & /api/admin/lms (v506 Student LMS Manager)
+    // 9b. /api/candidate/lms-feed (v506 Student LMS Feed)
     if (pathname === '/api/candidate/lms-feed') {
       return handleCandidateLmsFeed(request, env);
-    }
-    if (pathname === '/api/admin/lms') {
-      return handleAdminLmsApi(request, env);
-    }
-    if (pathname === '/api/admin/overview-live') {
-      return handleAdminOverviewLiveApi(request, env);
-    }
-    if (pathname === '/api/admin/overview-probe') {
-      return handleAdminOverviewProbeApi(request, env);
     }
 
     // 9a. /api/candidate/ai-assistant (v319 Free-Tier Candidate Study & Eligibility AI)

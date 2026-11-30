@@ -134,7 +134,15 @@
     wrap.appendChild(b2);
 
     if (!d) {
-      wrap.appendChild(el('div', 'ov509-empty', 'Loading live D1 & R2 telemetry...'));
+      const emptyBox = el('div', 'ov509-empty', state.error ? state.error : 'Loading live D1 & R2 telemetry...');
+      if (state.error) {
+        const retryBtn = el('button', 'ov509-btn ov509-btn--primary', '↻ Retry');
+        retryBtn.type = 'button';
+        retryBtn.addEventListener('click', loadOverview);
+        emptyBox.appendChild(document.createElement('br'));
+        emptyBox.appendChild(retryBtn);
+      }
+      wrap.appendChild(emptyBox);
       root.replaceChildren(wrap);
       return;
     }
