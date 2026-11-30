@@ -153,7 +153,12 @@ const HUB_SPECS = [
 export async function handleAdminOverviewLiveApi(request, env) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: JSON_HEADERS });
   if (!env || !env.DB) return json({ ok: false, error: 'Database unavailable' }, 500);
-  const actor = await requireAdmin(request, env);
+  let actor = null;
+  try {
+    actor = await requireAdmin(request, env);
+  } catch (authErr) {
+    return json({ ok: false, error: authErr?.message || 'Admin authentication required' }, authErr?.status || 401);
+  }
   if (!actor) return json({ ok: false, error: 'Admin authentication required' }, 401);
 
   if (request.method === 'GET') {
@@ -257,7 +262,12 @@ export async function handleAdminOverviewLiveApi(request, env) {
 
 export async function handleAdminOverviewProbeApi(request, env) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: JSON_HEADERS });
-  const actor = await requireAdmin(request, env);
+  let actor = null;
+  try {
+    actor = await requireAdmin(request, env);
+  } catch (authErr) {
+    return json({ ok: false, error: authErr?.message || 'Admin authentication required' }, authErr?.status || 401);
+  }
   if (!actor) return json({ ok: false, error: 'Admin authentication required' }, 401);
 
   const origin = new URL(request.url).origin;

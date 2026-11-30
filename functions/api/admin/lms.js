@@ -75,7 +75,12 @@ export async function handleAdminLmsApi(request, env) {
   if (!env || !env.DB) {
     return json({ ok: false, error: 'Database unavailable' }, 500);
   }
-  const actor = await requireAdmin(request, env);
+  let actor = null;
+  try {
+    actor = await requireAdmin(request, env);
+  } catch (authErr) {
+    return json({ ok: false, error: authErr?.message || 'Admin authentication required' }, authErr?.status || 401);
+  }
   if (!actor) {
     return json({ ok: false, error: 'Admin authentication required' }, 401);
   }
