@@ -204,6 +204,8 @@ import { handlePublicSiteConfigBatch4Api } from './functions/_lib/settings-confi
 import { onRequestGet as handleBookmarksGet, onRequestPost as handleBookmarksPost, onRequestOptions as handleBookmarksOptions } from './functions/api/candidate/bookmarks.js';
 import { onRequestGet as handleChecklistGet, onRequestPost as handleChecklistPost, onRequestOptions as handleChecklistOptions } from './functions/api/candidate/checklist.js';
 import { onRequestPost as handleCandidateAccountPost, onRequestOptions as handleCandidateAccountOptions } from './functions/api/candidate/account.js';
+import { handleAdminLmsApi } from './functions/api/admin/lms.js';
+import { handleCandidateLmsFeed } from './functions/api/candidate/lms-feed.js';
 import { handleCandidateAiAssistant } from './functions/api/candidate/ai-assistant.js';
 import { handlePublicSemanticSearch } from './functions/api/search/semantic.js';
 import { reindexPublishedContent } from './functions/_lib/semantic-search.js';
@@ -1731,6 +1733,13 @@ export default {
     if (pathname === '/api/candidate/account') {
       if (request.method === 'OPTIONS') return handleCandidateAccountOptions();
       if (request.method === 'POST') return handleCandidateAccountPost({ request, env });
+    }
+    // 9b. /api/candidate/lms-feed & /api/admin/lms (v506 Student LMS Manager)
+    if (pathname === '/api/candidate/lms-feed') {
+      return handleCandidateLmsFeed(request, env);
+    }
+    if (pathname === '/api/admin/lms') {
+      return handleAdminLmsApi(request, env);
     }
 
     // 9a. /api/candidate/ai-assistant (v319 Free-Tier Candidate Study & Eligibility AI)

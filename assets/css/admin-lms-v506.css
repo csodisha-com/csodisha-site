@@ -1,0 +1,206 @@
+/* ==========================================================================
+   Admin Studio — Student LMS Manager (v506)
+   100% var(--cso-*) semantic tokens · Strict CSP
+   ========================================================================== */
+
+.alms-nav-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  margin-bottom: 0.45rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-alt);
+  color: var(--cso-ink);
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+
+.alms-nav-btn.is-active,
+.alms-nav-btn:hover {
+  background: var(--cso-accent);
+  border-color: var(--cso-accent);
+  color: var(--cso-accent-ink);
+}
+
+.alms-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0.25rem 0 2rem;
+}
+
+.alms-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.alms-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.alms-kpi {
+  background: var(--cso-surface);
+  border: 1px solid var(--cso-border);
+  border-radius: 12px;
+  padding: 0.9rem 1rem;
+}
+
+.alms-kpi__lbl {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--cso-ink-muted);
+}
+
+.alms-kpi__val {
+  margin-top: 0.25rem;
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: var(--cso-ink);
+}
+
+.alms-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  border-bottom: 1px solid var(--cso-border);
+  padding-bottom: 0.65rem;
+}
+
+.alms-tab {
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-alt);
+  color: var(--cso-ink-soft);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.alms-tab.is-active {
+  background: var(--cso-accent);
+  border-color: var(--cso-accent);
+  color: var(--cso-accent-ink);
+}
+
+.alms-card {
+  background: var(--cso-surface);
+  border: 1px solid var(--cso-border);
+  border-radius: 12px;
+  padding: 1rem 1.15rem;
+}
+
+.alms-form {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.alms-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.alms-field label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--cso-ink-muted);
+}
+
+.alms-input {
+  height: 36px;
+  padding: 0 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-input-bg);
+  color: var(--cso-input-ink);
+  font-size: 0.85rem;
+}
+
+.alms-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.alms-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-alt);
+  color: var(--cso-ink);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.alms-btn--primary {
+  background: var(--cso-accent);
+  border-color: var(--cso-accent);
+  color: var(--cso-accent-ink);
+}
+
+.alms-btn--danger {
+  background: var(--cso-err-bg);
+  border-color: var(--cso-err-border);
+  color: var(--cso-err-fg);
+}
+
+.alms-table-wrap {
+  overflow-x: auto;
+}
+
+.alms-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+
+.alms-table th,
+.alms-table td {
+  padding: 0.6rem 0.7rem;
+  border-bottom: 1px solid var(--cso-border);
+  text-align: left;
+  color: var(--cso-ink);
+}
+
+.alms-table th {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  color: var(--cso-ink-muted);
+}
+
+.alms-toast {
+  padding: 0.5rem 0.85rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: var(--cso-ok-bg);
+  color: var(--cso-ok-fg);
+  border: 1px solid var(--cso-ok-border);
+}
+
+@media (max-width: 900px) {
+  .alms-kpis,
+  .alms-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

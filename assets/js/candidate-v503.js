@@ -1041,6 +1041,71 @@
       }
     } catch {}
 
+    // Hydrate from Admin-published D1 LMS Feed (/api/candidate/lms-feed) with graceful fallback
+    try {
+      const lmsRes = await fetch('/api/candidate/lms-feed');
+      if (lmsRes.ok) {
+        const feed = await lmsRes.json();
+        if (feed && feed.ok) {
+          if (Array.isArray(feed.courses) && feed.courses.length) {
+            state.courses = feed.courses.map((c) => ({
+              id: c.id,
+              title: (state.lang === 'or' && c.title_or) ? c.title_or : c.title,
+              track: c.exam_track || 'OSSC / OSSSC',
+              pct: 50,
+              cls: 'lms-w-50',
+              nextLesson: c.module_label || 'Continue module',
+              href: c.url || '/study-library/'
+            }));
+          }
+          if (Array.isArray(feed.notices) && feed.notices.length) {
+            const adminNotices = feed.notices.map((n) => ({
+              id: n.id,
+              title: (state.lang === 'or' && n.title_or) ? n.title_or : n.title,
+              date: (n.publish_date || addDaysIso(1)).slice(0, 10),
+              tag: n.category || 'General',
+              href: n.link_url || '/exam-updates/'
+            }));
+            state.notices = adminNotices.concat(state.notices).slice(0, 15);
+          }
+          if (Array.isArray(feed.assignments) && feed.assignments.length) {
+            const savedDone = new Set(state.assignments.filter((a) => a.done).map((a) => a.id));
+            state.assignments = feed.assignments.map((a) => ({
+              id: a.id,
+              title: (state.lang === 'or' && a.title_or) ? a.title_or : a.title,
+              due: (a.due_date || addDaysIso(2)).slice(0, 10),
+              done: savedDone.has(a.id)
+            }));
+          }
+          if (Array.isArray(feed.resources) && feed.resources.length) {
+            const mats = feed.resources.filter((r) => r.resource_type !== 'test');
+            const tsts = feed.resources.filter((r) => r.resource_type === 'test');
+            if (mats.length) {
+              state.materials = mats.map((m) => ({
+                title: (state.lang === 'or' && m.title_or) ? m.title_or : m.title,
+                category: m.subject || m.resource_type || 'Material',
+                href: m.url || '/study-library/'
+              }));
+            }
+            if (tsts.length) {
+              state.tests = tsts.map((x) => ({
+                id: x.id,
+                title: (state.lang === 'or' && x.title_or) ? x.title_or : x.title,
+                date: addDaysIso(3),
+                duration: x.duration_marks || '60 min',
+                status: 'Upcoming',
+                href: x.url || '/study-library/'
+              }));
+            }
+          }
+          updateBadges();
+          renderCalendar();
+          renderAssignments();
+          renderCenter();
+        }
+      }
+    } catch {}
+
     // Hydrate live notices from D1 feeds (graceful fallback)
     const feeds = [
       ['/api/exam-updates', 'Exam', '/exam-updates/'],
