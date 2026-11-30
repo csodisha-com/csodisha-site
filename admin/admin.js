@@ -563,8 +563,9 @@
     g2.appendChild(addModBtn);
 
     var customList = Array.isArray(CSOState.customModules) ? CSOState.customModules : [];
-    var custDetails = el("details", "cso-nav-custom-details");
+    var custDetails = el("details", "cso-nav-custom-details" + (customList.length === 0 ? " is-hidden" : ""));
     custDetails.id = "csoCustomModulesDetails";
+    custDetails.hidden = customList.length === 0;
     if (CSOState.activeNeuralSection === "custom-module") custDetails.open = true;
     var custSummary = el("summary", "cso-nav-custom-summary");
     custSummary.appendChild(el("span", "", "Custom Modules"));
