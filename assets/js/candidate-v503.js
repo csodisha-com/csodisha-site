@@ -51,7 +51,7 @@
       navLogout: 'Logout',
       searchPlaceholder: 'Search courses, materials, notices, tests...',
       welcome: 'Welcome back',
-      guestName: 'Student Aspirant',
+      guestName: 'Aspirant',
       welcomeSub: 'Track your Odisha & National exam prep, deadlines, and study progress in one place.',
       kpiCourses: 'Active Courses',
       kpiScore: 'Avg. Test Score',
@@ -93,7 +93,7 @@
       navLogout: 'ଲଗଆଉଟ୍',
       searchPlaceholder: 'ପାଠ୍ୟକ୍ରମ, ସୂଚନା, ପରୀକ୍ଷା ଖୋଜନ୍ତୁ...',
       welcome: 'ସ୍ୱାଗତମ୍',
-      guestName: 'ଛାତ୍ର ଆଶାୟୀ',
+      guestName: 'ଆଶାୟୀ',
       welcomeSub: 'ଓଡ଼ିଶା ଓ ଜାତୀୟ ପରୀକ୍ଷା ପ୍ରସ୍ତୁତି, ସମୟସୀମା ଏବଂ ଅଧ୍ୟୟନ ପ୍ରଗତି ଗୋଟିଏ ସ୍ଥାନରେ ଟ୍ରାକ୍ କରନ୍ତୁ।',
       kpiCourses: 'ସକ୍ରିୟ ପାଠ୍ୟକ୍ରମ',
       kpiScore: 'ହାରାହାରି ସ୍କୋର',
@@ -349,11 +349,11 @@
     head.appendChild(el('div', 'lms-cal-month', monthLabel));
 
     const nav = el('div', 'lms-cal-nav');
-    const prev = el('button', 'lms-btn lms-btn--sm', '‹');
+    const prev = el('button', 'lms-cal-nav-btn', '‹');
     prev.type = 'button';
     prev.setAttribute('aria-label', 'Previous month');
     prev.addEventListener('click', () => { state.calDate = new Date(year, month - 1, 1); renderCalendar(); });
-    const next = el('button', 'lms-btn lms-btn--sm', '›');
+    const next = el('button', 'lms-cal-nav-btn', '›');
     next.type = 'button';
     next.setAttribute('aria-label', 'Next month');
     next.addEventListener('click', () => { state.calDate = new Date(year, month + 1, 1); renderCalendar(); });
@@ -391,6 +391,31 @@
       grid.appendChild(btn);
     }
     frag.appendChild(grid);
+
+    // If current month has 0 remaining upcoming events while next month has upcoming events, show 1-tap jump pill
+    const curPrefix = `${year}-${String(month + 1).padStart(2, '0')}-`;
+    const nextMonthDate = new Date(year, month + 1, 1);
+    const nextPrefix = `${nextMonthDate.getFullYear()}-${String(nextMonthDate.getMonth() + 1).padStart(2, '0')}-`;
+    const allEventDates = new Set([...assignDates, ...testDates, ...deadlineDates]);
+    let curUpcoming = 0;
+    let nextUpcoming = 0;
+    allEventDates.forEach((iso) => {
+      if (iso.startsWith(curPrefix) && iso >= todayIso) curUpcoming++;
+      else if (iso.startsWith(nextPrefix)) nextUpcoming++;
+    });
+    if (curUpcoming === 0 && nextUpcoming > 0) {
+      const nextShort = nextMonthDate.toLocaleDateString(state.lang === 'or' ? 'or-IN' : 'en-IN', { month: 'short' });
+      const jumpLabel = state.lang === 'or'
+        ? `${nextShort} ରେ ${nextUpcoming} ଟି ଆଗାମୀ କାର୍ଯ୍ୟକ୍ରମ →`
+        : `${nextUpcoming} upcoming in ${nextShort} →`;
+      const jumpBtn = el('button', 'lms-cal-next-pill', jumpLabel);
+      jumpBtn.type = 'button';
+      jumpBtn.addEventListener('click', () => {
+        state.calDate = nextMonthDate;
+        renderCalendar();
+      });
+      frag.appendChild(jumpBtn);
+    }
 
     const legend = el('div', 'lms-cal-legend');
     [
@@ -455,10 +480,21 @@
     card.replaceChildren(frag);
   }
 
+  function resolveGreetingName() {
+    const brandRe = /^(common\s*sense\s*odisha|cs\s*odisha|csodisha)$/i;
+    const savedAcct = safeGetJson(STORAGE_ACCOUNT, {});
+    const candidates = [savedAcct.fullName, state.user && state.user.name];
+    for (const raw of candidates) {
+      const clean = typeof raw === 'string' ? raw.trim() : '';
+      if (clean && !brandRe.test(clean)) return clean;
+    }
+    return t('guestName');
+  }
+
   function renderOverview(frag) {
     const welcome = el('section', 'lms-card lms-welcome');
     const wCopy = el('div');
-    const name = state.user && state.user.name ? state.user.name : t('guestName');
+    const name = resolveGreetingName();
     wCopy.appendChild(el('h1', 'lms-welcome__title', `${t('welcome')}, ${name}`));
     wCopy.appendChild(el('p', 'lms-welcome__sub', t('welcomeSub')));
     welcome.appendChild(wCopy);
@@ -508,7 +544,7 @@
     nHead.appendChild(allBtn);
     nCard.appendChild(nHead);
 
-    const filteredNotices = state.notices.filter((n) => matchesSearch(`${n.title} ${n.tag}`)).slice(0, 5);
+    const filteredNotices = state.notices.filter((n) => matchesSearch(`${n.title} ${n.tag}`)).slice(0, 4);
     if (!filteredNotices.length) {
       nCard.appendChild(el('div', 'lms-empty', t('noResults')));
     } else {
