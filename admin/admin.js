@@ -706,7 +706,13 @@
     showWorkspacePanel();
     clearNode(dom.workspaceRoot);
     clearNode(dom.moduleHeaderActions);
-    if (window.CSOCommandSuite) {
+    if (window.CSOOverviewLiveV509 && typeof window.CSOOverviewLiveV509.render === 'function') {
+      window.CSOOverviewLiveV509.render(dom.workspaceRoot, dom.moduleHeaderActions, function (hubKey) {
+        if (hubKey === 'homepage') openWebStudio('homepage');
+        else if (hubKey === 'about') openWebStudio('legal', 'about_studio');
+        else if (hubKey) openNeuralSection(hubKey, 'Website Hubs', hubKey);
+      });
+    } else if (window.CSOCommandSuite) {
       window.CSOCommandSuite.render(dom.workspaceRoot, dom.moduleHeaderActions);
     } else {
       var card = el('div', 'cso-empty-state');

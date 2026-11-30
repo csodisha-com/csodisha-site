@@ -206,6 +206,7 @@ import { onRequestGet as handleChecklistGet, onRequestPost as handleChecklistPos
 import { onRequestPost as handleCandidateAccountPost, onRequestOptions as handleCandidateAccountOptions } from './functions/api/candidate/account.js';
 import { handleAdminLmsApi } from './functions/api/admin/lms.js';
 import { handleCandidateLmsFeed } from './functions/api/candidate/lms-feed.js';
+import { handleAdminOverviewLiveApi, handleAdminOverviewProbeApi } from './functions/api/admin/overview-live.js';
 import { handleCandidateAiAssistant } from './functions/api/candidate/ai-assistant.js';
 import { handlePublicSemanticSearch } from './functions/api/search/semantic.js';
 import { reindexPublishedContent } from './functions/_lib/semantic-search.js';
@@ -1740,6 +1741,12 @@ export default {
     }
     if (pathname === '/api/admin/lms') {
       return handleAdminLmsApi(request, env);
+    }
+    if (pathname === '/api/admin/overview-live') {
+      return handleAdminOverviewLiveApi(request, env);
+    }
+    if (pathname === '/api/admin/overview-probe') {
+      return handleAdminOverviewProbeApi(request, env);
     }
 
     // 9a. /api/candidate/ai-assistant (v319 Free-Tier Candidate Study & Eligibility AI)
