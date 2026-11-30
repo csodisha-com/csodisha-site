@@ -209,7 +209,7 @@ import { handleCandidateLmsFeed } from './functions/api/candidate/lms-feed.js';
 import { handleAdminOverviewLiveApi, handleAdminOverviewProbeApi } from './functions/api/admin/overview-live.js';
 import { handleAdminAnalyticsInsightsApi } from './functions/api/admin/analytics-insights.js';
 import { handleAdminHomepageStudioApi, handlePublicHomepageLiveApi } from './functions/api/admin/homepage-studio.js';
-import { handleAdminJobsStudioApi } from './functions/api/admin/jobs-studio.js';
+import { handleAdminJobsStudioApi, handlePublicJobsLiveApi } from './functions/api/admin/jobs-studio.js';
 import { handleAdminExamsStudioApi, handlePublicExamUpdatesLiveApi } from './functions/api/admin/exams-studio.js';
 import { handleAdminCareersStudioApi, handlePublicCareersLiveApi } from './functions/api/admin/careers-studio.js';
 import { handleAdminSchemesStudioApi, handlePublicSchemesLiveApi } from './functions/api/admin/schemes-studio.js';
@@ -655,7 +655,7 @@ async function invalidatePublicEdgeCache(edgeCache, origin) {
     '/api/content/about-directory', '/api/content/schemes-directory', '/api/content/study-library-directory', '/api/public/study-library/items', '/api/edu/resources', '/api/edu/taxonomy', '/api/edu/examinations', '/api/edu/admit-results', '/api/edu/syllabi', '/api/edu/pyqs', '/api/edu/quizzes', '/api/edu/mock-tests', '/api/edu/answer-keys', '/api/edu/collections', '/api/edu/scholarships', '/api/edu/careers', '/api/edu/student-hub', '/api/edu/tools', '/api/finance/catalog', '/api/nav/config', '/api/public/jobs-directory/overview', '/api/public/jobs-directory/items', '/api/public/schemes-directory/overview', '/api/public/schemes-directory/items', '/api/public/community-directory/overview', '/api/public/community-directory/items', '/api/community/posts', '/api/community/qna', '/api/search/synonyms', '/api/public/about-overview', '/api/public/current-affairs', '/api/content/platform-stats', '/api/content/changelog',
     '/api/content/schemes', '/api/content/mock-tests', '/api/content/resources', '/api/marketing/banners', '/api/marketing/landing-pages', '/api/seo/meta', '/api/seo/robots.txt', '/api/seo/autocomplete',
     '/api/events/upcoming', '/api/config/public', '/api/events/calendar/odisha-all-exams.ics', '/api/events/calendar/opsc-ossc-osssc-deadlines.ics', '/api/events/calendar/admit-cards-results.ics', '/api/events/calendar/workshops-webinars.ics',
-    '/api/public/jobs', '/api/public/jobs/list', '/api/public/jobs/tree', '/api/public/jobs/bootstrap', '/api/public/jobs/article', '/api/public/jobs-hub', '/api/public/exams-hub', '/api/public/scholarships-hub', '/api/public/study-hub', '/api/public/careers-hub', '/api/public/odisha-hub', '/api/public/search-index',
+    '/api/public/jobs', '/api/public/jobs/list', '/api/public/jobs/tree', '/api/public/jobs/bootstrap', '/api/public/jobs/article', '/api/public/jobs-live', '/api/public/jobs-hub', '/api/public/exams-hub', '/api/public/scholarships-hub', '/api/public/study-hub', '/api/public/careers-hub', '/api/public/odisha-hub', '/api/public/search-index',
     '/api/public/careers/bootstrap', '/api/public/careers/list', '/api/public/careers/qualification-paths', '/api/public/careers-live', '/careers/', '/jobs/', '/exams/', '/results/', '/scholarships/', '/study-materials/', '/career-paths/', '/odisha-special/', '/updates/',
     '/api/public/schemes', '/api/public/schemes/list', '/api/public/schemes/tree', '/api/public/schemes/bootstrap', '/api/public/schemes/article', '/api/public/schemes-hub/list', '/api/public/schemes-hub/finder-rules', '/api/public/schemes-live', '/schemes/', '/schemes/eligibility-checker/', '/schemes/scholarship-finder/',
     '/api/public/study', '/api/public/study/tree', '/api/public/study/bootstrap', '/api/public/study/article', '/api/public/study-library/bootstrap', '/api/public/study-library/list', '/api/public/study-library/requests', '/study-library/', '/study-library/school/', '/study-library/notes/', '/study-library/gk/', '/study-library/current-affairs/', '/study-library/syllabus/', '/study-library/pyqs/', '/study-library/share/',
@@ -1774,6 +1774,9 @@ export default {
     }
     if (pathname === '/api/public/schemes-live') {
       return handlePublicSchemesLiveApi(request, env);
+    }
+    if (pathname === '/api/public/jobs-live') {
+      return handlePublicJobsLiveApi(request, env);
     }
 
     // 9a. /api/candidate/ai-assistant (v319 Free-Tier Candidate Study & Eligibility AI)

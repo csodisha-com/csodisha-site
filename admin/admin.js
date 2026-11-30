@@ -2096,6 +2096,9 @@
     setSchemesCount: function (n) {
       if (CSOState.schemesCount !== n) { CSOState.schemesCount = n; renderNavigationTree(); }
     },
+    setJobsCount: function (n) {
+      if (CSOState.jobsCount !== n) { CSOState.jobsCount = n; renderNavigationTree(); }
+    },
     setJobsSubTab: function (tab) {
       if (tab && CSOState.activeJobsSubTab !== tab) { CSOState.activeJobsSubTab = tab; renderNavigationTree(); }
     },

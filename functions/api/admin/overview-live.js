@@ -85,9 +85,9 @@ const HUB_SPECS = [
   {
     key: 'jobs',
     name: 'Jobs',
-    pubSql: "SELECT COUNT(*) AS n FROM job_articles WHERE is_published = 1",
-    draftSql: "SELECT COUNT(*) AS n FROM job_articles WHERE is_published = 0",
-    expSql: "SELECT COUNT(*) AS n FROM job_articles WHERE is_published = 1 AND last_date IS NOT NULL AND last_date != '' AND date(last_date) <= date('now', '+3 days')",
+    pubSql: "SELECT COUNT(*) AS n FROM job_articles j LEFT JOIN job_studio_meta m ON m.job_id = j.id WHERE j.is_published = 1 AND COALESCE(m.deleted_at, '') = ''",
+    draftSql: "SELECT COUNT(*) AS n FROM job_articles j LEFT JOIN job_studio_meta m ON m.job_id = j.id WHERE j.is_published = 0 AND COALESCE(m.deleted_at, '') = ''",
+    expSql: "SELECT COUNT(*) AS n FROM job_articles j LEFT JOIN job_studio_meta m ON m.job_id = j.id WHERE j.is_published = 1 AND COALESCE(m.deleted_at, '') = '' AND COALESCE(m.final_last_date, j.last_date, '') != '' AND date(COALESCE(NULLIF(m.final_last_date, ''), j.last_date)) <= date('now', '+3 days')",
     lastSql: "SELECT MAX(updated_at) AS ts FROM job_articles"
   },
   {

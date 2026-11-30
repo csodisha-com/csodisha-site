@@ -47,17 +47,19 @@
   function categoriesOf(j) {
     var h = hay(j);
     var cats = [];
-    var region = String(j.region_scope || '').toLowerCase();
+    var explicitRoute = String(j.public_route || '').trim().toLowerCase();
+    if (explicitRoute && RESERVED.indexOf(explicitRoute) !== -1) cats.push(explicitRoute);
+    var region = String(j.region_scope || j.geo_scope || '').toLowerCase();
     var sector = String(j.sector_slug || '').toLowerCase();
     var tax = j.taxonomy || {};
     var taxSlugs = [tax.l1, tax.l2, tax.l3].map(function (n) { return n && n.slug ? String(n.slug).toLowerCase() : ''; }).join(' ');
-    if (/(teacher|teaching|faculty|lecturer|professor|principal|\bpgt\b|\btgt\b|\bitep\b|b\.?\s?ed\b|educator)/i.test(h)) cats.push('teaching');
-    if (/(apprentic|\bnaps\b|\bnats\b|trainee)/i.test(h)) cats.push('apprenticeships');
-    if (sector === 'private' || region === 'private') cats.push('private');
-    if (/walk[\s-]?in/i.test(h) || /district-block/.test(taxSlugs)) cats.push('district-walkin');
+    if (/(teacher|teaching|faculty|lecturer|professor|principal|\bpgt\b|\btgt\b|\bitep\b|b\.?\s?ed\b|educator)/i.test(h) && cats.indexOf('teaching') === -1) cats.push('teaching');
+    if (/(apprentic|\bnaps\b|\bnats\b|trainee)/i.test(h) && cats.indexOf('apprenticeships') === -1) cats.push('apprenticeships');
+    if ((sector === 'private' || region === 'private') && cats.indexOf('private') === -1) cats.push('private');
+    if ((/walk[\s-]?in/i.test(h) || /district-block/.test(taxSlugs)) && cats.indexOf('district-walkin') === -1) cats.push('district-walkin');
     if (sector !== 'private' && region !== 'private') {
-      if (region === 'odisha') cats.push('odisha-govt');
-      else if (region === 'central' || region === 'all-india') cats.push('central-govt');
+      if (region === 'odisha' && cats.indexOf('odisha-govt') === -1) cats.push('odisha-govt');
+      else if ((region === 'central' || region === 'all-india') && cats.indexOf('central-govt') === -1) cats.push('central-govt');
     }
     return cats;
   }
@@ -421,12 +423,23 @@
     var rootEl = document.getElementById('cso-jobs-v466-root');
     if (!rootEl) return;
     body.classList.add('cso-jobs-v466-list');
-    fetch('/api/public/jobs/list', { credentials: 'same-origin' })
-      .then(function (r) { return r.ok ? r.json() : { items: [] }; })
-      .catch(function () { return { items: [] }; })
-      .then(function (d) {
-        var list = Array.isArray(d.items) ? d.items : (Array.isArray(d.articles) ? d.articles : []);
-        mountListing(rootEl, catSlug, list);
+    var previewDraft = false;
+    try { previewDraft = new URLSearchParams((win && win.location && win.location.search) || '').get('preview') === 'draft'; } catch (_) {}
+    fetch('/api/public/jobs-live' + (previewDraft ? '?preview=draft' : ''), { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (live) {
+        if (live && live.ok && Array.isArray(live.items)) {
+          mountListing(rootEl, catSlug, live.items);
+          return;
+        }
+        fetch('/api/public/jobs/list', { credentials: 'same-origin' })
+          .then(function (r) { return r.ok ? r.json() : { items: [] }; })
+          .catch(function () { return { items: [] }; })
+          .then(function (d) {
+            var list = Array.isArray(d.items) ? d.items : (Array.isArray(d.articles) ? d.articles : []);
+            mountListing(rootEl, catSlug, list);
+          });
       });
   }
 
