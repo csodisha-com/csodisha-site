@@ -1396,6 +1396,10 @@
   }
 
   function enhanceForm(form, ctxKey) {
+    if (!form || form.getAttribute('data-cso-native-actions') === '1' || form.closest('[data-cso-native-actions="1"]')) {
+      if (form) form.setAttribute('data-cs-enhanced', 'skip');
+      return;
+    }
     form.setAttribute('data-cs-enhanced', '1');
     var key = ctxKey + ':' + (form.id || form.getAttribute('name') || 'form');
     var textFields = Array.prototype.filter.call(form.elements, function (f) { return (f.tagName === 'TEXTAREA' || (f.tagName === 'INPUT' && /^(text|url|search)$/.test(f.type || 'text'))); });
@@ -1563,6 +1567,10 @@
     if (!root) return;
     var ctx = (studio().getActiveModuleId && studio().getActiveModuleId()) || 'studio';
     Array.prototype.forEach.call(root.querySelectorAll('form:not([data-cs-enhanced])'), function (form) {
+      if (form.getAttribute('data-cso-native-actions') === '1' || form.closest('[data-cso-native-actions="1"]')) {
+        form.setAttribute('data-cs-enhanced', 'skip');
+        return;
+      }
       var textCount = form.querySelectorAll('textarea, input[type="text"], input:not([type])').length;
       if (textCount < 2 || form.closest('.cs-suite')) return;
       try { enhanceForm(form, ctx); } catch (e) { form.setAttribute('data-cs-enhanced', 'error'); }

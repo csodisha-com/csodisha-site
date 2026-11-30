@@ -23,6 +23,43 @@
   ];
   const TYPE_LABEL = Object.fromEntries(TYPES);
   const BOARDS = ['All Boards', 'OPSC', 'OSSC', 'OSSSC', 'BSE Odisha', 'CHSE', 'OJEE', 'CBSE', 'NTA', 'SSB', 'UPSC'];
+  const ODISHA_CUTOFF_PRESET = [
+    { category: 'UR', marks: '', remarks: 'Unreserved' },
+    { category: 'SEBC', marks: '', remarks: 'SEBC Odisha' },
+    { category: 'SC', marks: '', remarks: 'Scheduled Caste' },
+    { category: 'ST', marks: '', remarks: 'Scheduled Tribe' },
+    { category: 'Women', marks: '', remarks: 'UR (Women)' },
+    { category: 'PwD', marks: '', remarks: 'Persons with Disabilities' }
+  ];
+
+  function parseCutoffs(raw) {
+    if (!raw) return [];
+    let arr = raw;
+    if (typeof raw === 'string') {
+      try { arr = JSON.parse(raw); } catch { return []; }
+    }
+    if (!Array.isArray(arr)) return [];
+    return arr.map((item) => {
+      if (typeof item === 'string') return { category: item.trim(), marks: '', remarks: '' };
+      if (!item || typeof item !== 'object') return null;
+      return {
+        category: String(item.category || item.cat || item.name || '').trim(),
+        marks: String(item.marks ?? item.cutoff ?? item.score ?? '').trim(),
+        remarks: String(item.remarks || item.note || item.sub_category || '').trim()
+      };
+    }).filter((r) => r && (r.category || r.marks || r.remarks));
+  }
+
+  function serializeCutoffs(rows) {
+    const clean = (rows || [])
+      .map((r) => ({
+        category: String(r.category || '').trim(),
+        marks: String(r.marks || '').trim(),
+        remarks: String(r.remarks || '').trim()
+      }))
+      .filter((r) => r.category || r.marks || r.remarks);
+    return JSON.stringify(clean);
+  }
 
   function downloadCsv(filename, headers, rows) {
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -413,13 +450,14 @@
     right.appendChild(pHead);
 
     const prev = el('div', `ex518-preview${state.previewTheme === 'dark' ? ' is-dark' : ''}${state.previewViewport === 'mobile' ? ' is-mobile' : ''}`);
-    prev.append(
-      el('div', 'ex518-row__title', (state.previewLang === 'or' && active.title_or) ? active.title_or : (active.title_en || 'Untitled Exam Update')),
-      el('div', 'ex518-row__meta', `${active.conducting_body} · ${TYPE_LABEL[active.update_type] || active.update_type}${active.login_credentials ? ' · 🔑 ' + active.login_credentials : ''}`)
-    );
+    const prevTitle = el('div', 'ex518-row__title', (state.previewLang === 'or' && active.title_or) ? active.title_or : (active.title_en || 'Untitled Exam Update'));
+    const prevMeta = el('div', 'ex518-row__meta', `${active.conducting_body} · ${TYPE_LABEL[active.update_type] || active.update_type}${active.login_credentials ? ' · 🔑 ' + active.login_credentials : ''}`);
+    const prevCutoffsBox = el('div', 'ex518-prev-cutoffs');
+    prev.append(prevTitle, prevMeta, prevCutoffsBox);
     right.appendChild(prev);
 
     const form = el('form', 'ex518-form');
+    form.setAttribute('data-cso-native-actions', '1');
     const fTitleEn = makeField('Title (EN) *', 'text', active.title_en, null, true);
     const fTitleOr = makeField('Title (ଓଡ଼ିଆ)', 'text', active.title_or, null, true);
     const fType = makeField('Update Type', 'select', active.update_type, TYPES);
@@ -438,9 +476,199 @@
     const fLogin = makeField('Login Credentials Required', 'text', active.login_credentials, null, true);
     const fPortal = makeField('Direct Official Portal URL', 'url', active.direct_portal_url, null, true);
     const fMirror = makeField('Backup Mirror URL', 'url', active.mirror_url, null, true);
-    const fPdf = makeField('Official Notice / Result PDF URL', 'url', active.official_pdf_url, null, true);
-    const fCutoffs = makeField('Category Cut-Offs JSON (UR/SEBC/SC/ST/Women/PwD)', 'text', active.cutoffs_json || '[]', null, true);
-    form.append(fTitleEn.f, fTitleOr.f, fType.f, fBoard.f, fAdvt.f, fStatus.f, fParent.f, fExamDate.f, fCityDate.f, fAdmitDate.f, fObjStart.f, fObjEnd.f, fObjFee.f, fResDate.f, fLogin.f, fPortal.f, fMirror.f, fPdf.f, fCutoffs.f);
+
+    // Official Notice / Result PDF URL + Direct R2 Upload
+    const fPdfWrap = el('div', 'ex518-field ex518-field--full');
+    const pdfLabel = el('label', '', 'Official Notice / Result PDF URL');
+    const pdfInputId = 'ex518-pdf-url-input';
+    pdfLabel.setAttribute('for', pdfInputId);
+    const pdfRow = el('div', 'ex518-pdf-row');
+    const pdfInp = el('input', 'ex518-input ex518-pdf-input');
+    pdfInp.type = 'text';
+    pdfInp.id = pdfInputId;
+    pdfInp.placeholder = 'https://... or upload directly to R2 (/files/...)';
+    pdfInp.value = active.official_pdf_url || '';
+
+    const pdfFileInp = el('input', 'ex518-file-hidden');
+    pdfFileInp.type = 'file';
+    pdfFileInp.accept = 'application/pdf,.pdf';
+    const pdfUploadBtn = el('button', 'ex518-btn ex518-btn--primary', '⬆ Upload PDF to R2');
+    pdfUploadBtn.type = 'button';
+    const pdfOpenLink = el('a', 'ex518-btn ex518-pdf-open', 'Open PDF ↗');
+    pdfOpenLink.target = '_blank';
+    pdfOpenLink.rel = 'noopener noreferrer';
+    const pdfStatus = el('div', 'ex518-pdf-status');
+
+    function syncPdfOpenLink() {
+      const val = pdfInp.value.trim();
+      if (val) {
+        pdfOpenLink.href = val;
+        pdfOpenLink.classList.remove('is-hidden');
+      } else {
+        pdfOpenLink.removeAttribute('href');
+        pdfOpenLink.classList.add('is-hidden');
+      }
+    }
+    syncPdfOpenLink();
+    pdfInp.addEventListener('input', () => { state.dirty = true; syncPdfOpenLink(); });
+    pdfInp.addEventListener('change', () => { state.dirty = true; syncPdfOpenLink(); });
+    pdfUploadBtn.addEventListener('click', () => { pdfFileInp.click(); });
+    pdfFileInp.addEventListener('change', async () => {
+      const file = pdfFileInp.files && pdfFileInp.files[0];
+      pdfFileInp.value = '';
+      if (!file) return;
+      pdfUploadBtn.disabled = true;
+      pdfUploadBtn.textContent = 'Uploading…';
+      pdfStatus.className = 'ex518-pdf-status ex518-pill';
+      pdfStatus.textContent = `Uploading "${file.name}" to Cloudflare R2…`;
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('folder', 'Jobs');
+        const res = await fetch('/api/admin/files', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'X-CSO-CSRF': '1' },
+          body: fd
+        });
+        const out = await res.json().catch(() => ({}));
+        if (!res.ok || !out.ok || !out.item) {
+          throw new Error((out && out.error) || `Upload failed (HTTP ${res.status})`);
+        }
+        const r2Url = out.item.clean_url || (out.item.file_key ? `/files/${out.item.file_key}` : '');
+        if (!r2Url) throw new Error('Upload succeeded without a public URL.');
+        pdfInp.value = r2Url;
+        state.dirty = true;
+        syncPdfOpenLink();
+        pdfStatus.className = 'ex518-pdf-status ex518-pill ex518-pill--ok';
+        pdfStatus.textContent = `Uploaded to R2: ${r2Url}`;
+      } catch (err) {
+        pdfStatus.className = 'ex518-pdf-status ex518-pill ex518-pill--err';
+        pdfStatus.textContent = err && err.message ? err.message : 'PDF upload to R2 failed.';
+      } finally {
+        pdfUploadBtn.disabled = false;
+        pdfUploadBtn.textContent = '⬆ Upload PDF to R2';
+      }
+    });
+
+    pdfRow.append(pdfInp, pdfFileInp, pdfUploadBtn, pdfOpenLink);
+    fPdfWrap.append(pdfLabel, pdfRow, pdfStatus);
+
+    // Visual Category Cut-Offs Builder
+    let cutoffRows = parseCutoffs(active.cutoffs_json);
+    const cutoffsWrap = el('div', 'ex518-field ex518-field--full ex518-cutoffs');
+    const cutoffsHead = el('div', 'ex518-cutoffs__head');
+    cutoffsHead.appendChild(el('span', 'ex518-cutoffs__title', 'Category Cut-Offs'));
+    const cutoffsBtns = el('div', 'ex518-group');
+    const presetBtn = el('button', 'ex518-btn', '+ Odisha Preset (UR/SEBC/SC/ST/Women/PwD)');
+    presetBtn.type = 'button';
+    const addRowBtn = el('button', 'ex518-btn ex518-btn--primary', '+ Add Row');
+    addRowBtn.type = 'button';
+    cutoffsBtns.append(presetBtn, addRowBtn);
+    cutoffsHead.appendChild(cutoffsBtns);
+    const cutoffsBody = el('div', 'ex518-cutoffs__rows');
+    cutoffsWrap.append(cutoffsHead, cutoffsBody);
+
+    function syncPreviewLive() {
+      const t = (state.previewLang === 'or' && fTitleOr.inp.value.trim()) ? fTitleOr.inp.value.trim() : (fTitleEn.inp.value.trim() || 'Untitled Exam Update');
+      prevTitle.textContent = t;
+      const bVal = fBoard.inp.value.trim() || 'OSSC';
+      const tpVal = TYPE_LABEL[fType.inp.value] || fType.inp.value;
+      const lgVal = fLogin.inp.value.trim();
+      prevMeta.textContent = `${bVal} · ${tpVal}${lgVal ? ' · 🔑 ' + lgVal : ''}`;
+
+      const populated = cutoffRows.filter((r) => r.category.trim() || r.marks.trim() || r.remarks.trim());
+      prevCutoffsBox.replaceChildren();
+      if (!populated.length) {
+        prevCutoffsBox.classList.add('is-hidden');
+        return;
+      }
+      prevCutoffsBox.classList.remove('is-hidden');
+      prevCutoffsBox.appendChild(el('div', 'ex518-prev-cutoffs__lbl', 'Category Cut-Off Marks'));
+      const grid = el('div', 'ex518-prev-cutoffs__grid');
+      populated.forEach((r) => {
+        const chip = el('div', 'ex518-prev-cutoffs__item');
+        chip.append(
+          el('span', 'ex518-prev-cutoffs__cat', r.category || 'Category'),
+          el('strong', 'ex518-prev-cutoffs__val', r.marks || 'TBA')
+        );
+        if (r.remarks) chip.appendChild(el('span', 'ex518-prev-cutoffs__rem', r.remarks));
+        grid.appendChild(chip);
+      });
+      prevCutoffsBox.appendChild(grid);
+    }
+
+    function renderCutoffRows() {
+      cutoffsBody.replaceChildren();
+      if (!cutoffRows.length) {
+        cutoffsBody.appendChild(el('div', 'ex518-cutoffs__empty', 'No cut-offs added yet. Click "+ Odisha Preset" or "+ Add Row" to add UR / SEBC / SC / ST / Women / PwD cut-off marks.'));
+        syncPreviewLive();
+        return;
+      }
+      const cols = el('div', 'ex518-cutoffs__cols');
+      cols.append(el('span', '', 'Category'), el('span', '', 'Cut-Off Marks'), el('span', '', 'Remarks / Sub-category'), el('span', '', ''));
+      cutoffsBody.appendChild(cols);
+      cutoffRows.forEach((rowObj, idx) => {
+        const rEl = el('div', 'ex518-cutoffs__row');
+        const cIn = el('input', 'ex518-input');
+        cIn.type = 'text';
+        cIn.placeholder = 'e.g. UR, SEBC, SC';
+        cIn.value = rowObj.category;
+        cIn.setAttribute('aria-label', 'Cut-off category');
+        cIn.addEventListener('input', () => { rowObj.category = cIn.value; state.dirty = true; syncPreviewLive(); });
+
+        const mIn = el('input', 'ex518-input');
+        mIn.type = 'text';
+        mIn.placeholder = 'e.g. 142.50';
+        mIn.value = rowObj.marks;
+        mIn.setAttribute('aria-label', 'Cut-off marks');
+        mIn.addEventListener('input', () => { rowObj.marks = mIn.value; state.dirty = true; syncPreviewLive(); });
+
+        const remIn = el('input', 'ex518-input');
+        remIn.type = 'text';
+        remIn.placeholder = 'e.g. Male / Women / Ex-SM';
+        remIn.value = rowObj.remarks;
+        remIn.setAttribute('aria-label', 'Cut-off remarks');
+        remIn.addEventListener('input', () => { rowObj.remarks = remIn.value; state.dirty = true; syncPreviewLive(); });
+
+        const rmBtn = el('button', 'ex518-btn ex518-btn--danger ex518-cutoffs__rm', '×');
+        rmBtn.type = 'button';
+        rmBtn.setAttribute('aria-label', `Remove cut-off row ${idx + 1}`);
+        rmBtn.addEventListener('click', () => {
+          cutoffRows.splice(idx, 1);
+          state.dirty = true;
+          renderCutoffRows();
+        });
+
+        rEl.append(cIn, mIn, remIn, rmBtn);
+        cutoffsBody.appendChild(rEl);
+      });
+      syncPreviewLive();
+    }
+
+    presetBtn.addEventListener('click', () => {
+      const existingCats = new Set(cutoffRows.map((r) => r.category.trim().toLowerCase()));
+      ODISHA_CUTOFF_PRESET.forEach((p) => {
+        if (!existingCats.has(p.category.toLowerCase())) {
+          cutoffRows.push({ category: p.category, marks: p.marks, remarks: p.remarks });
+        }
+      });
+      state.dirty = true;
+      renderCutoffRows();
+    });
+    addRowBtn.addEventListener('click', () => {
+      cutoffRows.push({ category: '', marks: '', remarks: '' });
+      state.dirty = true;
+      renderCutoffRows();
+    });
+
+    [fTitleEn.inp, fTitleOr.inp, fType.inp, fBoard.inp, fLogin.inp].forEach((inp) => {
+      inp.addEventListener('input', syncPreviewLive);
+      inp.addEventListener('change', syncPreviewLive);
+    });
+    renderCutoffRows();
+
+    form.append(fTitleEn.f, fTitleOr.f, fType.f, fBoard.f, fAdvt.f, fStatus.f, fParent.f, fExamDate.f, fCityDate.f, fAdmitDate.f, fObjStart.f, fObjEnd.f, fObjFee.f, fResDate.f, fLogin.f, fPortal.f, fMirror.f, fPdfWrap, cutoffsWrap);
 
     const buildPayload = (overrideStatus) => ({
       action: 'save_exam',
@@ -462,17 +690,24 @@
       login_credentials: fLogin.inp.value.trim(),
       direct_portal_url: fPortal.inp.value.trim(),
       mirror_url: fMirror.inp.value.trim(),
-      official_pdf_url: fPdf.inp.value.trim(),
-      cutoffs_json: fCutoffs.inp.value.trim() || '[]'
+      official_pdf_url: pdfInp.value.trim(),
+      cutoffs_json: serializeCutoffs(cutoffRows)
     });
 
-    const acts = el('div', 'ex518-group ex518-field--full');
+    const acts = el('div', 'ex518-form-actions ex518-field--full');
     const savePub = el('button', 'ex518-btn ex518-btn--primary', 'Save & Sync Live');
     savePub.type = 'submit';
     const saveDraft = el('button', 'ex518-btn', 'Save as Draft');
     saveDraft.type = 'button';
     saveDraft.addEventListener('click', () => postStudio(buildPayload('draft'), 'Saved as draft.'));
     acts.append(savePub, saveDraft);
+    if (active.slug) {
+      const viewLive = el('a', 'ex518-btn', 'View Live ↗');
+      viewLive.href = `https://csodisha.com/exam-updates/${encodeURIComponent(active.slug)}`;
+      viewLive.target = '_blank';
+      viewLive.rel = 'noopener noreferrer';
+      acts.appendChild(viewLive);
+    }
     form.appendChild(acts);
     form.addEventListener('submit', (e) => { e.preventDefault(); postStudio(buildPayload('live'), 'Exam update synced live.'); });
     right.appendChild(form);
@@ -481,18 +716,25 @@
     // 5-Version Revision Rollback
     const revs = (d.revisions || []).filter((r) => String(r.exam_id) === String(active.id)).slice(0, 5);
     if (revs.length) {
-      right.appendChild(el('strong', '', 'Revision History (Last 5)'));
-      const rList = el('div', 'ex518-list');
+      const revBox = el('div', 'ex518-revisions');
+      revBox.appendChild(el('strong', 'ex518-revisions__title', '5-Version Revision Rollback'));
+      const revCtrl = el('div', 'ex518-group');
+      const revSel = el('select', 'ex518-input ex518-revisions__sel');
+      revSel.setAttribute('aria-label', 'Select revision to restore');
       revs.forEach((rv) => {
-        const rr = el('div', 'ex518-row');
-        rr.appendChild(el('div', 'ex518-row__meta', `${rv.label} · ${rv.created_at.slice(0, 16)}`));
-        const rb = el('button', 'ex518-btn', 'Rollback');
-        rb.type = 'button';
-        rb.addEventListener('click', () => postStudio({ action: 'rollback_revision', revision_id: rv.id }, 'Rolled back revision.'));
-        rr.appendChild(rb);
-        rList.appendChild(rr);
+        const op = document.createElement('option');
+        op.value = String(rv.id);
+        op.textContent = `${rv.label} · ${String(rv.created_at || '').slice(0, 16)}`;
+        revSel.appendChild(op);
       });
-      right.appendChild(rList);
+      const rbBtn = el('button', 'ex518-btn', 'Rollback Selected');
+      rbBtn.type = 'button';
+      rbBtn.addEventListener('click', () => {
+        if (revSel.value) postStudio({ action: 'rollback_revision', revision_id: revSel.value }, 'Rolled back revision.');
+      });
+      revCtrl.append(revSel, rbBtn);
+      revBox.appendChild(revCtrl);
+      right.appendChild(revBox);
     }
 
     split.appendChild(right);
@@ -504,6 +746,7 @@
     card.appendChild(el('h2', '', 'Portal Features & Homepage Admit/Keys/Results Sync'));
     const cfg = d.portalConfig || {};
     const form = el('form', 'ex518-form');
+    form.setAttribute('data-cso-native-actions', '1');
     const f1 = makeField('Category Tabs Visible', 'select', String(cfg.show_category_tabs !== false), [['true', 'Enabled'], ['false', 'Hidden']]);
     const f2 = makeField('Board Filter Chips', 'select', String(cfg.show_board_chips !== false), [['true', 'Enabled'], ['false', 'Hidden']]);
     const f3 = makeField('Urgent Objection Ribbon', 'select', String(cfg.urgent_objection_ribbon !== false), [['true', 'Enabled'], ['false', 'Hidden']]);

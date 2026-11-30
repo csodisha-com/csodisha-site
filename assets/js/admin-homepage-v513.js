@@ -417,6 +417,7 @@
       const sec = d.sections.find((s) => s.section_key === state.selectedKey) || d.sections[0];
       if (sec) {
         const form = el('form', 'hp513-form');
+        form.setAttribute('data-cso-native-actions', '1');
         activeForm = form;
         const fEn = makeField('Zone Title (EN)', 'text', sec.title_en);
         const fOr = makeField('Zone Title (ଓଡ଼ିଆ)', 'text', sec.title_or);
@@ -469,6 +470,7 @@
       right.appendChild(pBox);
 
       const form = el('form', 'hp513-form');
+      form.setAttribute('data-cso-native-actions', '1');
       activeForm = form;
       const secOpts = d.sections.map((s) => [s.section_key, s.title_en]);
       const fSec = makeField('Zone', 'select', active.section_key, secOpts);

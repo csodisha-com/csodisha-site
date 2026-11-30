@@ -165,6 +165,7 @@
     }
 
     const form = el('form', 'alms-form');
+    form.setAttribute('data-cso-native-actions', '1');
     const fields = {};
     fields.title = makeField('Title (EN)', 'text', 'title', '');
     fields.title_or = makeField('Title (ଓଡ଼ିଆ)', 'text', 'title_or', '');

@@ -441,6 +441,7 @@
     right.appendChild(prev);
 
     const form = el('form', 'jb517-form');
+    form.setAttribute('data-cso-native-actions', '1');
     const fTitleEn = makeField('Title (EN) *', 'text', active.title_en, null, true);
     const fTitleOr = makeField('Title (ଓଡ଼ିଆ)', 'text', active.title_or, null, true);
     const fSchemaTitle = makeField('Clean Schema Title (Google Jobs)', 'text', active.schema_title);
@@ -526,6 +527,7 @@
     card.appendChild(el('h2', '', '5-Sector Menu & Live /jobs/ Portal Controls'));
     const cfg = d.portalConfig || {};
     const form = el('form', 'jb517-form');
+    form.setAttribute('data-cso-native-actions', '1');
     const c1 = makeField('Auto-Close Expired Drives', 'select', String(cfg.auto_close_expired !== false), [['true', 'Enabled'], ['false', 'Disabled']]);
     const c2 = makeField('Pinned Featured Banner', 'select', String(cfg.pinned_featured_banner !== false), [['true', 'Visible'], ['false', 'Hidden']]);
     const c3 = makeField('Category Route Chips', 'select', String(cfg.show_category_chips !== false), [['true', 'Visible'], ['false', 'Hidden']]);
