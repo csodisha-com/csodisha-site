@@ -617,6 +617,40 @@
         renderCommunityDesk();
       })
       .catch(function () {});
+
+    // v514: Live Home Page Studio sync (+ Admin ?preview=draft support)
+    var isDraftPreview = /[?&]preview=draft\b/.test(window.location.search || '');
+    fetch(isDraftPreview ? '/api/public/homepage-live?preview=draft' : '/api/public/homepage-live', { credentials: 'include' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (live) {
+        if (!live || !live.ok || !Array.isArray(live.sections)) return;
+        var secMap = {};
+        live.sections.forEach(function (s) { secMap[s.section_key] = s; });
+        var domMap = {
+          hero_command: 'cso-hero',
+          latest_updates: 'cso-latest-updates-card',
+          on_device_utilities: 'cso-home-utilities',
+          trust_rail: 'cso-home-trust-strip'
+        };
+        Object.keys(domMap).forEach(function (k) {
+          var node = document.getElementById(domMap[k]);
+          if (!node) return;
+          var sec = secMap[k];
+          if (!sec || (!live.preview && Number(sec.is_enabled) === 0)) {
+            node.hidden = true;
+          } else {
+            node.hidden = false;
+          }
+        });
+        if (secMap.hero_command && secMap.hero_command.config_json) {
+          try {
+            var cfg = JSON.parse(secMap.hero_command.config_json);
+            var askIn = document.getElementById('cso-ask-input');
+            if (askIn && cfg.placeholder) askIn.placeholder = cfg.placeholder;
+          } catch (_) {}
+        }
+      })
+      .catch(function () {});
   }
 
   if (document.readyState === 'loading') {

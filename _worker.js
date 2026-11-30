@@ -208,7 +208,7 @@ import { handleAdminLmsApi } from './functions/api/admin/lms.js';
 import { handleCandidateLmsFeed } from './functions/api/candidate/lms-feed.js';
 import { handleAdminOverviewLiveApi, handleAdminOverviewProbeApi } from './functions/api/admin/overview-live.js';
 import { handleAdminAnalyticsInsightsApi } from './functions/api/admin/analytics-insights.js';
-import { handleAdminHomepageStudioApi } from './functions/api/admin/homepage-studio.js';
+import { handleAdminHomepageStudioApi, handlePublicHomepageLiveApi } from './functions/api/admin/homepage-studio.js';
 import { handleCandidateAiAssistant } from './functions/api/candidate/ai-assistant.js';
 import { handlePublicSemanticSearch } from './functions/api/search/semantic.js';
 import { reindexPublishedContent } from './functions/_lib/semantic-search.js';
@@ -1747,9 +1747,12 @@ export default {
       if (request.method === 'OPTIONS') return handleCandidateAccountOptions();
       if (request.method === 'POST') return handleCandidateAccountPost({ request, env });
     }
-    // 9b. /api/candidate/lms-feed (v506 Student LMS Feed)
+    // 9b. /api/candidate/lms-feed & /api/public/homepage-live
     if (pathname === '/api/candidate/lms-feed') {
       return handleCandidateLmsFeed(request, env);
+    }
+    if (pathname === '/api/public/homepage-live') {
+      return handlePublicHomepageLiveApi(request, env);
     }
 
     // 9a. /api/candidate/ai-assistant (v319 Free-Tier Candidate Study & Eligibility AI)
