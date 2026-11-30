@@ -26,20 +26,34 @@
     stats: { students: 0, courses: 0, notices: 0, assignmentsAndTests: 0 },
     items: [],
     toast: '',
+    error: '',
+    loading: false,
     search: '',
-    filterDistrict: 'All'
+    filterDistrict: 'All',
+    mountEl: null
   };
 
   async function fetchSection(sec) {
+    state.loading = true;
+    state.error = '';
+    render();
     try {
       const r = await fetch(`/api/admin/lms?section=${encodeURIComponent(sec)}`, { credentials: 'include' });
-      if (!r.ok) return;
-      const data = await r.json();
-      if (data && data.ok) {
-        state.stats = data.stats || state.stats;
-        state.items = Array.isArray(data.items) ? data.items : [];
+      if (!r.ok) {
+        state.error = `Failed to load LMS data (HTTP ${r.status}). Please verify your Admin session.`;
+      } else {
+        const data = await r.json();
+        if (data && data.ok) {
+          state.stats = data.stats || state.stats;
+          state.items = Array.isArray(data.items) ? data.items : [];
+        } else {
+          state.error = (data && data.error) || 'Unexpected response from /api/admin/lms.';
+        }
       }
-    } catch {}
+    } catch {
+      state.error = 'Network error while contacting /api/admin/lms.';
+    }
+    state.loading = false;
     render();
   }
 
@@ -240,12 +254,12 @@
   }
 
   function render() {
-    const root = document.getElementById('cso-student-lms-root');
+    const root = state.mountEl;
     if (!root) return;
     const wrap = el('div', 'alms-wrap');
 
     const top = el('div', 'alms-top');
-    top.appendChild(el('h2', '', 'Student LMS Manager (v506)'));
+    top.appendChild(el('h2', '', 'Student LMS Manager'));
     const preview = el('a', 'alms-btn alms-btn--primary', 'Preview Student Hub ↗');
     preview.href = '/candidate-hub/';
     preview.target = '_blank';
@@ -253,7 +267,9 @@
     top.appendChild(preview);
     wrap.appendChild(top);
 
-    if (state.toast) {
+    if (state.error) {
+      wrap.appendChild(el('div', 'alms-toast alms-toast--err', state.error));
+    } else if (state.toast) {
       wrap.appendChild(el('div', 'alms-toast', state.toast));
     }
 
@@ -291,38 +307,29 @@
     wrap.appendChild(tabs);
 
     const card = el('div', 'alms-card');
-    renderFormAndTable(card);
+    if (state.loading && !state.items.length) {
+      card.appendChild(el('p', '', 'Loading live D1 data...'));
+    } else {
+      renderFormAndTable(card);
+    }
     wrap.appendChild(card);
 
     root.replaceChildren(wrap);
   }
 
-  function mountSidebarTrigger() {
-    const nav = document.getElementById('accordionNav');
-    const root = document.getElementById('cso-student-lms-root');
-    if (!nav || !root || document.getElementById('alms-sidebar-trigger')) return;
-
-    const btn = el('button', 'alms-nav-btn', '🎓 Student LMS Manager');
-    btn.id = 'alms-sidebar-trigger';
-    btn.type = 'button';
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.adm-view-panel').forEach((p) => {
-        p.hidden = true;
-        p.classList.remove('is-active');
-      });
-      root.hidden = false;
-      root.classList.add('is-active');
-      btn.classList.add('is-active');
-      const h = document.getElementById('activeModuleTitleText');
-      if (h) h.textContent = 'Student LMS Manager';
+  window.CSOStudentLmsStudio = {
+    render(container, headerActions) {
+      state.mountEl = container;
+      if (headerActions) {
+        const refBtn = el('button', 'alms-btn', '↻ Refresh');
+        refBtn.type = 'button';
+        refBtn.addEventListener('click', () => fetchSection(state.tab));
+        headerActions.replaceChildren(refBtn);
+      }
       fetchSection(state.tab);
-    });
-    nav.parentNode.insertBefore(btn, nav);
-  }
-
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', mountSidebarTrigger);
-  } else {
-    mountSidebarTrigger();
-  }
+    },
+    refresh() {
+      fetchSection(state.tab);
+    }
+  };
 })();

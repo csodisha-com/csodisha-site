@@ -3,28 +3,10 @@
    100% var(--cso-*) semantic tokens · Strict CSP
    ========================================================================== */
 
-.alms-nav-btn {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  padding: 0.6rem 0.75rem;
-  margin-bottom: 0.45rem;
-  border-radius: 10px;
-  border: 1px solid var(--cso-border);
-  background: var(--cso-surface-alt);
-  color: var(--cso-ink);
-  font-size: 0.88rem;
-  font-weight: 700;
-  cursor: pointer;
-  text-align: left;
-}
-
-.alms-nav-btn.is-active,
-.alms-nav-btn:hover {
-  background: var(--cso-accent);
-  border-color: var(--cso-accent);
-  color: var(--cso-accent-ink);
+.alms-toast--err {
+  background: var(--cso-err-bg);
+  color: var(--cso-err-fg);
+  border-color: var(--cso-err-border);
 }
 
 .alms-wrap {

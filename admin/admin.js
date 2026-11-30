@@ -460,7 +460,7 @@
     // Group 2 — Website Hubs (9) + Add New Module + Custom Modules
     var g2 = el("section", "cso-nav-group");
     g2.setAttribute("aria-label", "Website Hubs");
-    g2.appendChild(addGroupHeading("Website Hubs", "9"));
+    g2.appendChild(addGroupHeading("Website Hubs", "10"));
     var g2Count = 0;
     if (addNavItem(g2, {
       btnId: "navTabHomepage",
@@ -542,6 +542,15 @@
       badge: CSOState.aboutCount === null ? "\u2026" : CSOState.aboutCount,
       isActive: CSOState.activeFolderId === WS_FOLDER_ID && CSOState.activeWebStudioSubTab === "legal" && !CSOState.activeNeuralSection,
       onClick: function () { CSOState.activeNeuralSection = ""; openWebStudio("legal", "about_studio"); }
+    })) g2Count++;
+    if (addNavItem(g2, {
+      btnId: "navTabStudentLms",
+      icon: "\uD83C\uDF93",
+      title: "Student LMS",
+      keywords: "student lms candidate hub courses notices assignments calendar ebooks tests directory",
+      badge: CSOState.studentLmsCount == null ? 0 : CSOState.studentLmsCount,
+      isActive: CSOState.activeNeuralSection === "student-lms",
+      onClick: function () { openNeuralSection("student-lms", "Website Hubs", "Student LMS"); }
     })) g2Count++;
 
     var addModBtn = el("button", "cso-nav-add-module-btn", "+ Add New Module");
@@ -750,8 +759,21 @@
     if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = title || sectionKey;
     if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v471 · Live D1';
     renderNavigationTree();
+    showWorkspacePanel();
     clearNode(dom.workspaceRoot);
     clearNode(dom.moduleHeaderActions);
+    if (sectionKey === 'student-lms') {
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v507 · Live D1';
+      if (window.CSOStudentLmsStudio && typeof window.CSOStudentLmsStudio.render === 'function') {
+        window.CSOStudentLmsStudio.render(dom.workspaceRoot, dom.moduleHeaderActions);
+      } else {
+        var lmsErr = el('div', 'cso-empty-state');
+        lmsErr.appendChild(el('h2', '', 'Student LMS Manager'));
+        lmsErr.appendChild(el('p', '', 'Student LMS script failed to load. Please refresh.'));
+        dom.workspaceRoot.appendChild(lmsErr);
+      }
+      return;
+    }
     if (window.CSONeuralStudio && typeof window.CSONeuralStudio.renderSection === 'function') {
       window.CSONeuralStudio.renderSection(sectionKey, dom.workspaceRoot, dom.moduleHeaderActions, extraId);
     } else {
