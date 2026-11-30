@@ -218,6 +218,7 @@ import { handleAdminUtilitiesStudioApi, handlePublicUtilitiesLiveApi } from './f
 import { handleAdminCommunityStudioApi, handlePublicCommunityLiveApi } from './functions/api/admin/community-studio.js';
 import { handleAdminAboutStudioApi, handlePublicAboutLiveApi } from './functions/api/admin/about-studio.js';
 import { handleAdminLmsStudioApi, handlePublicLmsLiveApi } from './functions/api/admin/lms-studio.js';
+import { handleAdminSeoStudioApi, handlePublicSeoOverridesApi, matchEdgeSeoRedirect } from './functions/api/admin/seo-studio.js';
 import { handleCandidateAiAssistant } from './functions/api/candidate/ai-assistant.js';
 import { handlePublicSemanticSearch } from './functions/api/search/semantic.js';
 import { reindexPublishedContent } from './functions/_lib/semantic-search.js';
@@ -668,7 +669,7 @@ async function invalidatePublicEdgeCache(edgeCache, origin) {
     '/api/public/community/tree', '/api/public/community/posts', '/api/public/community/list', '/api/public/community/bootstrap', '/api/public/community/post', '/api/public/community/channels', '/api/public/community/tickets', '/api/public/community-live', '/community/', '/student-dashboard/',
     '/api/public/guides', '/guides/',
     '/api/public/about/tree', '/api/public/about/pages', '/api/public/about/bootstrap', '/api/public/about/article', '/api/public/about/sources', '/api/public/about/stats', '/api/public/about-live', '/about/',
-    '/api/public/lms-live', '/api/candidate/lms-feed', '/candidate-hub/',
+    '/api/public/lms-live', '/api/candidate/lms-feed', '/candidate-hub/', '/api/public/seo-overrides',
     '/api/public/mock-tests', '/mock-tests/', '/api/public/ads',
     '/api/public/home-feed', '/api/home/feed', '/api/public/homepage-blocks', '/api/homepage/blocks', '/', '/index.html', '/api/content/exam-taxonomy', '/api/content/banner', '/api/content/search', '/api/content/leaderboard'
   ];
@@ -776,6 +777,8 @@ export default {
         adminRes = await handleAdminAboutStudioApi(request, env);
       } else if (pathname === '/api/admin/lms-studio' || pathname === '/api/admin/lms-studio/') {
         adminRes = await handleAdminLmsStudioApi(request, env);
+      } else if (pathname === '/api/admin/seo-studio' || pathname === '/api/admin/seo-studio/') {
+        adminRes = await handleAdminSeoStudioApi(request, env);
       } else if (pathname === '/api/admin/neural' || pathname.startsWith('/api/admin/neural/')) {
         adminRes = await handleNeuralStudioAdminApi(request, env, ctx);
       } else if (pathname === '/api/admin/careers-hub' || pathname.startsWith('/api/admin/careers-hub/')) {
@@ -1548,6 +1551,9 @@ export default {
     if (pathname === '/api/public/lms-live' && (request.method === 'GET' || request.method === 'HEAD')) {
       return handlePublicLmsLiveApi(request, env);
     }
+    if (pathname === '/api/public/seo-overrides' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return handlePublicSeoOverridesApi(request, env);
+    }
     if (/^\/api\/public\/about\/(stats|contact|tickets)\/?$/i.test(pathname)) {
       const abSub = pathname.replace(/^\/api\/public\/about\/?/, '');
       if (abSub.toLowerCase() === 'stats' && (request.method === 'GET' || request.method === 'HEAD')) {
@@ -1853,6 +1859,10 @@ export default {
     if (pathname === '/api/candidate/study-progress' && (request.method === 'GET' || request.method === 'POST')) {
       return handleCandidateStudyProgressApi(request, env);
     }
+    // v529: Live D1 Edge 301/302 Redirects (30s in-memory cached, invalidated on admin mutation)
+    const edgeSeoRedir = await matchEdgeSeoRedirect(request, env, ctx);
+    if (edgeSeoRedir) return edgeSeoRedir;
+
     if (pathname === '/candidate' || pathname === '/candidate/' || pathname === '/dashboard' || pathname === '/dashboard/' || pathname === '/portal' || pathname === '/portal/') {
       return Response.redirect(new URL('/student-dashboard/', url.origin).toString(), 301);
     }

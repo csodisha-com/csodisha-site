@@ -175,7 +175,7 @@
     S.doubts = results[4].items || [];
     S.doubtsOpenCount = Number(results[4].open_count || S.kpis.open_doubts || 0);
     if (window.CSOStudio && window.CSOStudio.setStudyCount) {
-      window.CSOStudio.setStudyCount(S.kpis.total_modules || S.articles.length);
+      window.CSOStudio.setStudyCount(S.kpis.total_modules || S.articles.length, true);
     }
     if (window.CSOStudio && window.CSOStudio.setStudyTrackNodes) {
       window.CSOStudio.setStudyTrackNodes(S.taxonomyNodes);

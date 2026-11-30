@@ -111,6 +111,7 @@ export const CONTENT_PUBLIC_PATHS = [
   '/api/public/about-live',
   '/api/public/lms-live',
   '/api/candidate/lms-feed',
+  '/api/public/seo-overrides',
   '/api/public/current-affairs',
   '/api/public/jobs-directory/overview',
   '/api/public/jobs-directory/items',

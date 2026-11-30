@@ -308,13 +308,13 @@
 
   function refreshBrandSummary() {
     Promise.all([
-      fetch('/api/admin/overview-stats', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
+      fetch('/api/admin/overview-stats', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
       fetch('/api/admin/jobs/taxonomy', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
       fetch('/api/admin/schemes/taxonomy', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
       fetch('/api/admin/study/taxonomy', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
       fetch('/api/admin/community/taxonomy', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
       fetch('/api/admin/about/taxonomy', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }),
-      fetch('/api/admin/overview-live', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
+      fetch('/api/admin/overview-live', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
     ]).then(function (arr) {
       var ov = arr[0];
       var jTax = arr[1];
@@ -350,7 +350,10 @@
         var crHub = liveOv.hubs.find(function (h) { return h.key === 'careers'; });
         if (crHub) CSOState.careersCount = Number(crHub.published || 0) + Number(crHub.draft ?? crHub.drafts ?? 0);
         var stHub = liveOv.hubs.find(function (h) { return h.key === 'study-library'; });
-        if (stHub) CSOState.studyCount = Number(stHub.published || 0) + Number(stHub.draft ?? stHub.drafts ?? 0);
+        if (stHub) {
+          CSOState.studyCount = Number(stHub.published || 0) + Number(stHub.draft ?? stHub.drafts ?? 0);
+          CSOState.studyCountAuthoritative = true;
+        }
         var utHub = liveOv.hubs.find(function (h) { return h.key === 'utilities'; });
         if (utHub) CSOState.utilitiesCount = Number(utHub.published || 0) + Number(utHub.draft ?? utHub.drafts ?? 0);
         var cmHub = liveOv.hubs.find(function (h) { return h.key === 'community'; });
@@ -868,6 +871,14 @@
         });
       }
       return;
+    }
+    if (sectionKey === 'seo') {
+      if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'SEO, Redirects & Link Health Studio';
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v529 · Edge Redirects & 2026 Schema';
+      if (window.CSOSeoStudioV529 && typeof window.CSOSeoStudioV529.render === 'function') {
+        window.CSOSeoStudioV529.render(dom.workspaceRoot, dom.moduleHeaderActions, extraId);
+        return;
+      }
     }
     if (sectionKey === 'student-lms') {
       if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Student LMS Studio';
@@ -2147,8 +2158,11 @@
     setCandidateCount: function (n) {
       if (CSOState.candidateCount !== n) { CSOState.candidateCount = n; renderNavigationTree(); }
     },
-    setStudyCount: function (n) {
-      if (CSOState.studyCount !== n) { CSOState.studyCount = n; renderNavigationTree(); }
+    setStudyCount: function (n, isLegacy) {
+      if (isLegacy && CSOState.studyCountAuthoritative) return;
+      var next = Number(n || 0);
+      if (!isLegacy) CSOState.studyCountAuthoritative = true;
+      if (CSOState.studyCount !== next) { CSOState.studyCount = next; renderNavigationTree(); }
     },
     setUtilitiesCount: function (n) {
       if (CSOState.utilitiesCount !== n) { CSOState.utilitiesCount = n; renderNavigationTree(); }
