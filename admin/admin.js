@@ -746,6 +746,12 @@
     showWorkspacePanel();
     clearNode(dom.workspaceRoot);
     clearNode(dom.moduleHeaderActions);
+    if (tabKey === 'homepage' && window.CSOHomepageStudioV513 && typeof window.CSOHomepageStudioV513.render === 'function') {
+      if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Home Page Studio';
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v513 · Live D1';
+      window.CSOHomepageStudioV513.render(dom.workspaceRoot);
+      return;
+    }
     if (window.CSOWebStudio) {
       window.CSOWebStudio.render(dom.workspaceRoot, dom.moduleHeaderActions, tabKey, initialLegalView);
     } else if (window.CSOHomepageStudio) {

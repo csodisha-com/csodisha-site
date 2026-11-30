@@ -208,6 +208,7 @@ import { handleAdminLmsApi } from './functions/api/admin/lms.js';
 import { handleCandidateLmsFeed } from './functions/api/candidate/lms-feed.js';
 import { handleAdminOverviewLiveApi, handleAdminOverviewProbeApi } from './functions/api/admin/overview-live.js';
 import { handleAdminAnalyticsInsightsApi } from './functions/api/admin/analytics-insights.js';
+import { handleAdminHomepageStudioApi } from './functions/api/admin/homepage-studio.js';
 import { handleCandidateAiAssistant } from './functions/api/candidate/ai-assistant.js';
 import { handlePublicSemanticSearch } from './functions/api/search/semantic.js';
 import { reindexPublishedContent } from './functions/_lib/semantic-search.js';
@@ -745,6 +746,8 @@ export default {
         adminRes = await handleAdminLmsApi(request, env);
       } else if (pathname === '/api/admin/analytics-insights' || pathname === '/api/admin/analytics-insights/') {
         adminRes = await handleAdminAnalyticsInsightsApi(request, env);
+      } else if (pathname === '/api/admin/homepage-studio' || pathname === '/api/admin/homepage-studio/') {
+        adminRes = await handleAdminHomepageStudioApi(request, env);
       } else if (pathname === '/api/admin/neural' || pathname.startsWith('/api/admin/neural/')) {
         adminRes = await handleNeuralStudioAdminApi(request, env, ctx);
       } else if (pathname === '/api/admin/careers-hub' || pathname.startsWith('/api/admin/careers-hub/')) {
