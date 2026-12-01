@@ -117,11 +117,12 @@ export async function onRequestPost({ request, env, ctx }) {
     const magicLink = `${appOrigin}/reset-password.html?token=${magicToken}`;
 
     if (env.RESEND_API_KEY) {
-      const fromAddress = env.EMAIL_FROM || 'Common Sense Odisha <onboarding@resend.dev>';
+      const { resolveEmailFrom, appendTamperEvidentAudit } = await import('../../_lib/security-waf-v556.js');
+      const fromAddress = resolveEmailFrom(env);
       const emailRes = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${env.RESEND_API_KEY}`,
+          'Authorization': `Bearer ${String(env.RESEND_API_KEY).trim()}`,
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
@@ -136,6 +137,16 @@ export async function onRequestPost({ request, env, ctx }) {
       if (!emailRes.ok) {
         const errData = await emailRes.text().catch(() => '');
         console.error('Password reset email dispatch failed:', emailRes.status, errData);
+        if (env.DB) {
+          await appendTamperEvidentAudit(env.DB, {
+            eventType: 'email_delivery_error',
+            severity: 'warn',
+            actor: email,
+            ip: request.headers.get('cf-connecting-ip') || '0.0.0.0',
+            targetPath: '/api/auth/forgot-password',
+            summary: `Resend HTTP ${emailRes.status} during password recovery email: ${errData.slice(0, 180)}`
+          }).catch(() => {});
+        }
         // Do not leak delivery status details; the row stays valid so the
         // candidate can retry after the cooldown.
         return jsonResponse({

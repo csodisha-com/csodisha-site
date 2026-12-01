@@ -683,51 +683,146 @@ export async function handleCspReportPost(request, env, ctx) {
 }
 
 /**
- * Zero-cost / configured email dispatcher (Resend -> Brevo -> MailChannels -> audit fallback).
- * Never exposes secret keys.
+ * Resolves canonical sender `From` header without double-wrapping already formatted values.
+ * Priority: env.EMAIL_FROM -> env.MAIL_FROM -> 'CSOdisha <noreply@csodisha.com>'.
  */
-export async function sendSecurityEmail(env, { to, subject, text }) {
+export function resolveEmailFrom(env) {
+  const raw = String((env && (env.EMAIL_FROM || env.MAIL_FROM)) || '').trim();
+  if (!raw) return 'CSOdisha <noreply@csodisha.com>';
+  if (raw.includes('<') && raw.includes('>')) return raw;
+  return `CSOdisha <${raw}>`;
+}
+
+export function extractBareEmailAddress(formatted) {
+  const s = String(formatted || '').trim();
+  const m = s.match(/<([^>]+)>/);
+  return (m ? m[1] : s).trim() || 'noreply@csodisha.com';
+}
+
+/**
+ * Unified Resend -> Brevo email dispatcher with real error diagnostics in `security_audit_logs`.
+ * Never exposes API keys or secrets.
+ */
+export async function sendSecurityEmail(env, { to, subject, text, html } = {}) {
   const recipient = String(to || '').trim().toLowerCase();
   if (!recipient || !recipient.includes('@')) {
-    return { delivered: false, channel: 'invalid_recipient' };
+    return { delivered: false, channel: 'invalid_recipient', providerConfigured: false, status: 0, error: 'Invalid recipient email address.' };
   }
-  const fromEmail = String((env && (env.EMAIL_FROM || env.MAIL_FROM)) || 'security@csodisha.com').trim();
-  const fromName = 'CS Odisha Security Desk';
+  const fromHeader = resolveEmailFrom(env);
+  const bareFrom = extractBareEmailAddress(fromHeader);
+  const resendKey = String((env && env.RESEND_API_KEY) || '').trim();
+  const brevoKey = String((env && env.BREVO_API_KEY) || '').trim();
+  const hasResend = resendKey.length >= 8;
+  const hasBrevo = brevoKey.length >= 8;
+  let lastStatus = 0;
+  let lastError = '';
+  let lastChannel = hasResend ? 'resend_error' : (hasBrevo ? 'brevo_error' : 'unconfigured');
 
-  if (env && env.RESEND_API_KEY && String(env.RESEND_API_KEY).trim().length >= 8) {
+  if (hasResend) {
     try {
+      const payload = { from: fromHeader, to: [recipient], subject, text };
+      if (html) payload.html = html;
       const r = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${String(env.RESEND_API_KEY).trim()}`
+          Authorization: `Bearer ${resendKey}`
         },
-        body: JSON.stringify({ from: `${fromName} <${fromEmail}>`, to: [recipient], subject, text })
+        body: JSON.stringify(payload)
       });
-      if (r.ok) return { delivered: true, channel: 'resend' };
-    } catch {}
+      if (r.ok) {
+        let msgId = '';
+        try {
+          const j = await r.json();
+          msgId = String(j?.id || '');
+        } catch {}
+        return { delivered: true, channel: 'resend', providerConfigured: true, status: r.status, id: msgId };
+      }
+      lastStatus = r.status;
+      let errText = '';
+      try {
+        const rawErr = await r.text();
+        try {
+          const parsed = JSON.parse(rawErr);
+          errText = String(parsed?.message || parsed?.error || rawErr);
+        } catch {
+          errText = rawErr;
+        }
+      } catch {}
+      lastError = `Resend HTTP ${r.status}: ${String(errText || r.statusText || 'Request rejected').replace(/[\r\n]+/g, ' ').slice(0, 220)}`;
+      lastChannel = 'resend_error';
+      if (env && env.DB) {
+        await appendTamperEvidentAudit(env.DB, {
+          eventType: 'email_delivery_error',
+          severity: 'warn',
+          actor: 'ResendMailer',
+          ip: '0.0.0.0',
+          targetPath: 'https://api.resend.com/emails',
+          summary: `${lastError} (from=${bareFrom}, subject=${String(subject || '').slice(0, 80)})`
+        }).catch(() => {});
+      }
+    } catch (netErr) {
+      lastStatus = 0;
+      lastError = `Resend network error: ${String(netErr?.message || netErr).slice(0, 180)}`;
+      lastChannel = 'resend_network_error';
+      if (env && env.DB) {
+        await appendTamperEvidentAudit(env.DB, {
+          eventType: 'email_delivery_error',
+          severity: 'warn',
+          actor: 'ResendMailer',
+          ip: '0.0.0.0',
+          targetPath: 'https://api.resend.com/emails',
+          summary: `${lastError} (from=${bareFrom})`
+        }).catch(() => {});
+      }
+    }
   }
 
-  if (env && env.BREVO_API_KEY && String(env.BREVO_API_KEY).trim().length >= 8) {
+  if (hasBrevo) {
     try {
+      const payload = {
+        sender: { name: 'CSOdisha', email: bareFrom },
+        to: [{ email: recipient }],
+        subject,
+        textContent: text
+      };
+      if (html) payload.htmlContent = html;
       const r = await fetch('https://api.brevo.com/v3/smtp/email', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'api-key': String(env.BREVO_API_KEY).trim()
+          'api-key': brevoKey
         },
-        body: JSON.stringify({
-          sender: { name: fromName, email: fromEmail },
-          to: [{ email: recipient }],
-          subject,
-          textContent: text
-        })
+        body: JSON.stringify(payload)
       });
-      if (r.ok) return { delivered: true, channel: 'brevo' };
-    } catch {}
+      if (r.ok) return { delivered: true, channel: 'brevo', providerConfigured: true, status: r.status };
+      lastStatus = r.status;
+      const errText = await r.text().catch(() => '');
+      lastError = `Brevo HTTP ${r.status}: ${String(errText || r.statusText).replace(/[\r\n]+/g, ' ').slice(0, 200)}`;
+      lastChannel = 'brevo_error';
+      if (env && env.DB) {
+        await appendTamperEvidentAudit(env.DB, {
+          eventType: 'email_delivery_error',
+          severity: 'warn',
+          actor: 'BrevoMailer',
+          ip: '0.0.0.0',
+          targetPath: 'https://api.brevo.com/v3/smtp/email',
+          summary: lastError
+        }).catch(() => {});
+      }
+    } catch (netErr) {
+      lastError = `Brevo network error: ${String(netErr?.message || netErr).slice(0, 180)}`;
+      lastChannel = 'brevo_network_error';
+    }
   }
 
-  return { delivered: false, channel: 'audit_fallback' };
+  return {
+    delivered: false,
+    channel: lastChannel,
+    providerConfigured: hasResend || hasBrevo,
+    status: lastStatus,
+    error: lastError || 'RESEND_API_KEY / BREVO_API_KEY is not configured.'
+  };
 }
 
 export function parseBrowserOs(uaRaw) {
@@ -765,7 +860,15 @@ async function dispatchIntrusionAlertWebhook(env, { eventType, title, detail, is
       });
     } catch {}
   }
-  const alertEmail = String(env.ADMIN_2FA_EMAIL || env.ALERT_EMAIL || '').trim();
+  let alertEmail = String(env.ALERT_EMAIL_TO || env.ADMIN_2FA_EMAIL || env.ALERT_EMAIL || '').trim();
+  if (!alertEmail && env.DB) {
+    try {
+      const adminRow = await env.DB.prepare(
+        "SELECT email FROM users WHERE role = 'admin' AND email IS NOT NULL ORDER BY created_at ASC LIMIT 1"
+      ).first();
+      if (adminRow && adminRow.email) alertEmail = String(adminRow.email).trim();
+    } catch {}
+  }
   if (alertEmail && (env.RESEND_API_KEY || env.BREVO_API_KEY)) {
     await sendSecurityEmail(env, {
       to: alertEmail,

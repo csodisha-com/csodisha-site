@@ -184,18 +184,35 @@ export async function deliverOtp(env, code, fetchImpl = fetch) {
       if (r.ok) sent.push('telegram');
     } catch (_) {}
   }
-  const to = String(env.ADMIN_2FA_EMAIL || '').trim();
+  const to = String(env.ALERT_EMAIL_TO || env.ADMIN_2FA_EMAIL || '').trim();
   // Telegram first; email is used as a fallback (or in addition when Telegram failed / isn't set).
   if (to && !sent.includes('telegram')) {
-    const from = env.EMAIL_FROM || 'Common Sense Odisha <onboarding@resend.dev>';
+    const rawFrom = String(env.EMAIL_FROM || env.MAIL_FROM || '').trim();
+    const from = !rawFrom
+      ? 'CSOdisha <noreply@csodisha.com>'
+      : (rawFrom.includes('<') && rawFrom.includes('>') ? rawFrom : `CSOdisha <${rawFrom}>`);
     try {
       if (env.RESEND_API_KEY) {
         const r = await fetchImpl('https://api.resend.com/emails', {
           method: 'POST',
-          headers: { 'Authorization': `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+          headers: { 'Authorization': `Bearer ${String(env.RESEND_API_KEY).trim()}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({ from, to: [to], subject: 'Your CS Odisha admin sign-in code', text })
         });
         if (r.ok) sent.push('email');
+        else if (env.DB) {
+          const errText = await r.text().catch(() => '');
+          try {
+            const { appendTamperEvidentAudit } = await import('./security-waf-v556.js');
+            await appendTamperEvidentAudit(env.DB, {
+              eventType: 'email_delivery_error',
+              severity: 'warn',
+              actor: 'Admin2FAMailer',
+              ip: '0.0.0.0',
+              targetPath: 'https://api.resend.com/emails',
+              summary: `Resend HTTP ${r.status}: ${errText.slice(0, 180)}`
+            });
+          } catch {}
+        }
       } else {
         const fromEmail = (/<([^>]+)>/.exec(from) || [null, from])[1];
         const r = await fetchImpl('https://api.mailchannels.net/tx/v1/send', {

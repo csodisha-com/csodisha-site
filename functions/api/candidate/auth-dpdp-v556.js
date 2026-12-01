@@ -293,11 +293,13 @@ export async function handleCandidateAuthDpdpApi(request, env, ctx, subPath) {
       });
       await appendTamperEvidentAudit(env.DB, {
         eventType: 'candidate_auth',
-        severity: 'info',
+        severity: delivery.delivered ? 'info' : 'warn',
         actor: email,
         ip,
         targetPath: '/api/candidate/verify-email',
-        summary: `Issued email verification OTP (delivered=${delivery.delivered}, channel=${delivery.channel}).`
+        summary: delivery.delivered
+          ? `Issued email verification OTP (delivered=true, channel=${delivery.channel}).`
+          : `Issued email verification OTP (delivery failed: ${delivery.error || delivery.channel}).`
       });
       return jsonResponse({
         ok: true,
@@ -348,11 +350,13 @@ export async function handleCandidateAuthDpdpApi(request, env, ctx, subPath) {
       });
       await appendTamperEvidentAudit(env.DB, {
         eventType: 'candidate_reset',
-        severity: 'info',
+        severity: delivery.delivered ? 'info' : 'warn',
         actor: email,
         ip,
         targetPath: '/api/candidate/forgot-password',
-        summary: `Issued password reset OTP (delivered=${delivery.delivered}, channel=${delivery.channel}).`
+        summary: delivery.delivered
+          ? `Issued password reset OTP (delivered=true, channel=${delivery.channel}).`
+          : `Issued password reset OTP (delivery failed: ${delivery.error || delivery.channel}).`
       });
     }
 

@@ -128,11 +128,13 @@ export async function sendAdminOtpEmail(env, { toEmail, otp, ipAddress, timestam
     '</div>'
   ].join('');
 
-  const resolvedFrom =
+  const rawFrom =
     (env.EMAIL_FROM && String(env.EMAIL_FROM).trim()) ||
+    (env.MAIL_FROM && String(env.MAIL_FROM).trim()) ||
     (env.ADMIN_OTP_FROM_EMAIL && String(env.ADMIN_OTP_FROM_EMAIL).trim()) ||
     (env.RESEND_FROM && String(env.RESEND_FROM).trim()) ||
-    'Common Sense Odisha Security <onboarding@resend.dev>';
+    'CSOdisha <noreply@csodisha.com>';
+  const resolvedFrom = rawFrom.includes('<') && rawFrom.includes('>') ? rawFrom : `CSOdisha <${rawFrom}>`;
 
   if (resendKey) {
     const res = await fetch('https://api.resend.com/emails', {
@@ -151,7 +153,21 @@ export async function sendAdminOtpEmail(env, { toEmail, otp, ipAddress, timestam
     });
     if (!res.ok) {
       const errText = await res.text().catch(() => '');
-      throw new Error(`Resend email delivery failed (${res.status}): ${errText.slice(0, 180)}`);
+      const errMsg = `Resend email delivery failed (${res.status}): ${errText.slice(0, 180)}`;
+      if (env && env.DB) {
+        try {
+          const { appendTamperEvidentAudit } = await import('./security-waf-v556.js');
+          await appendTamperEvidentAudit(env.DB, {
+            eventType: 'email_delivery_error',
+            severity: 'warn',
+            actor: 'AdminOtpMailer',
+            ip: ipAddress || '0.0.0.0',
+            targetPath: 'https://api.resend.com/emails',
+            summary: errMsg
+          });
+        } catch {}
+      }
+      throw new Error(errMsg);
     }
     return { provider: 'resend' };
   }

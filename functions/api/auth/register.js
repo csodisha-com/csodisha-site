@@ -298,11 +298,12 @@ export async function onRequestPost({ request, env, ctx }) {
 
     if (env.RESEND_API_KEY) {
       try {
-        const fromAddress = env.EMAIL_FROM || 'Common Sense Odisha <onboarding@resend.dev>';
+        const { resolveEmailFrom, appendTamperEvidentAudit } = await import('../../_lib/security-waf-v556.js');
+        const fromAddress = resolveEmailFrom(env);
         const emailRes = await fetch('https://api.resend.com/emails', {
           method: 'POST',
           headers: {
-            'Authorization': `Bearer ${env.RESEND_API_KEY}`,
+            'Authorization': `Bearer ${String(env.RESEND_API_KEY).trim()}`,
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
@@ -317,6 +318,16 @@ export async function onRequestPost({ request, env, ctx }) {
         if (!emailRes.ok) {
           const errData = await emailRes.text().catch(() => '');
           console.error('Email dispatch failed:', emailRes.status, errData);
+          if (env.DB) {
+            await appendTamperEvidentAudit(env.DB, {
+              eventType: 'email_delivery_error',
+              severity: 'warn',
+              actor: cleanEmail,
+              ip: request.headers.get('cf-connecting-ip') || '0.0.0.0',
+              targetPath: '/api/auth/register',
+              summary: `Resend HTTP ${emailRes.status} during candidate verification email: ${errData.slice(0, 180)}`
+            }).catch(() => {});
+          }
           return jsonResponse({
             success: false,
             error: 'Failed to deliver verification email. Please check your address or try again.'

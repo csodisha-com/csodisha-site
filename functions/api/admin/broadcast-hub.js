@@ -287,6 +287,7 @@ export async function handleAdminBroadcastHubApi(request, env) {
           "SELECT email FROM candidates WHERE COALESCE(email_verified, 0) = 1 AND COALESCE(account_locked, 0) = 0 AND LOWER(email) NOT IN (SELECT LOWER(email) FROM digest_unsubscribes) LIMIT 50"
         );
         const origin = new URL(request.url).origin;
+        let lastEmailError = '';
         for (const rec of recipients) {
           const tok = await makeUnsubscribeToken(env, rec.email);
           const unsubUrl = `${origin}/api/public/digest/unsubscribe?email=${encodeURIComponent(rec.email)}&token=${tok}`;
@@ -296,8 +297,9 @@ export async function handleAdminBroadcastHubApi(request, env) {
             text: `${c.sgi_label}\n\n${c.body_en}\n\n${c.body_or || ''}\n\nGrievance Officer: grievance@csodisha.com\n1-Click DPDP Unsubscribe: ${unsubUrl}`
           });
           if (res.delivered) dispatchedCount += 1;
+          else if (res.error) lastEmailError = res.error;
         }
-        deliveryNote = `Processed ${recipients.length} verified opted-in student(s) (${dispatchedCount} delivered via email provider).`;
+        deliveryNote = `Processed ${recipients.length} verified opted-in student(s) (${dispatchedCount} delivered via Resend${lastEmailError ? '; last error: ' + lastEmailError : ''}).`;
       } else {
         deliveryNote = 'WhatsApp Channel broadcast archived & ready for 1-click Copy / PNG Share Card.';
       }

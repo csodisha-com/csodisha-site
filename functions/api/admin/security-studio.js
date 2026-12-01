@@ -1329,20 +1329,28 @@ export async function handleAdminSecurityStudioApi(request, env, ctx) {
       });
       await appendTamperEvidentAudit(env.DB, {
         eventType: 'admin_2fa',
-        severity: 'info',
+        severity: delivery.delivered ? 'info' : 'warn',
         actor: actorLabel,
         ip,
         targetPath: '/api/admin/security-studio',
-        summary: `Issued Admin Email OTP via channel=${delivery.channel} (delivered=${delivery.delivered}).`
+        summary: delivery.delivered
+          ? `Issued Admin Email OTP via channel=${delivery.channel} (delivered=true).`
+          : `Admin Email OTP via channel=${delivery.channel} failed (${delivery.error || 'provider unavailable'}) — fallback code issued.`
       });
+      const note = delivery.delivered
+        ? `Verification OTP sent to admin email via ${delivery.channel}.`
+        : (delivery.providerConfigured
+          ? `Email delivery failed (${delivery.error || 'Resend API error'}) — using audit-logged fallback code for immediate step-up verification.`
+          : 'RESEND_API_KEY is not configured — using audit-logged fallback code for immediate step-up verification.');
       return json({
         ok: true,
         delivered: delivery.delivered,
         channel: delivery.channel,
+        providerConfigured: Boolean(delivery.providerConfigured),
+        providerStatus: delivery.status || 0,
+        providerError: delivery.delivered ? undefined : delivery.error,
         fallbackCode: delivery.delivered ? undefined : issued.code,
-        note: delivery.delivered
-          ? 'Verification OTP sent to admin email.'
-          : 'Mail provider key unset — using audit-logged fallback code for immediate step-up verification.'
+        note
       });
     }
 
@@ -1480,11 +1488,13 @@ export async function handleAdminSecurityStudioApi(request, env, ctx) {
 
       await appendTamperEvidentAudit(env.DB, {
         eventType: 'candidate_reset',
-        severity: 'info',
+        severity: delivery.delivered ? 'info' : 'warn',
         actor: actorLabel,
         ip,
         targetPath: email,
-        summary: `Admin generated 1-time 6-digit password reset OTP for ${email} (email delivered=${delivery.delivered}).`
+        summary: delivery.delivered
+          ? `Admin generated 1-time 6-digit password reset OTP for ${email} (delivered via ${delivery.channel}).`
+          : `Admin generated 1-time 6-digit password reset OTP for ${email} (email failed: ${delivery.error || delivery.channel}).`
       });
       return json({
         ok: true,
@@ -1492,7 +1502,8 @@ export async function handleAdminSecurityStudioApi(request, env, ctx) {
         resetCode: code,
         expiresInMinutes: 15,
         emailDelivered: delivery.delivered,
-        channel: delivery.channel
+        channel: delivery.channel,
+        providerError: delivery.delivered ? undefined : delivery.error
       });
     }
 
