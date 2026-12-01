@@ -74,7 +74,9 @@
     selectedKeys: new Set(),
     busy: false,
     autoMonitor: true,
-    timerId: null
+    timerId: null,
+    mainTab: 'monitor',
+    pendingTasksCount: null
   };
 
   function isOverviewStillActive() {
@@ -272,6 +274,42 @@
     b1R.append(purgeBtn, pingBtn, autoBtn, refBtn);
     b1.append(b1L, b1R);
     wrap.appendChild(b1);
+
+    // v557: Embedded Admin Tasks & Ops Planner Tab Switcher inside Command Overview
+    const mainTabs = el('div', 'ov509-strip');
+    const mtGroup = el('div', 'ov509-strip__left');
+    const monTabBtn = el('button', `ov509-btn${state.mainTab === 'monitor' ? ' ov509-btn--primary' : ''}`, '📊 Live Monitor & 10-Hub Matrix');
+    monTabBtn.type = 'button';
+    monTabBtn.addEventListener('click', () => { state.mainTab = 'monitor'; render(); });
+    const tskBadge = state.pendingTasksCount !== null ? ` (${state.pendingTasksCount} pending)` : '';
+    const tskTabBtn = el('button', `ov509-btn${state.mainTab === 'tasks' ? ' ov509-btn--primary' : ''}`, `✅ Admin Tasks & Ops Planner${tskBadge}`);
+    tskTabBtn.type = 'button';
+    tskTabBtn.title = 'Shortcut: Alt+T';
+    tskTabBtn.addEventListener('click', () => { state.mainTab = 'tasks'; render(); });
+    mtGroup.append(monTabBtn, tskTabBtn);
+    mainTabs.appendChild(mtGroup);
+    wrap.appendChild(mainTabs);
+
+    if (state.mainTab === 'tasks') {
+      const tHost = el('div', 'ov509-tasks-host');
+      wrap.appendChild(tHost);
+      root.replaceChildren(wrap);
+      if (window.CSOAdminTasksV557 && typeof window.CSOAdminTasksV557.render === 'function') {
+        window.CSOAdminTasksV557.render(tHost, {
+          onNavigate: (hub, tab) => {
+            if (window.CSOAdminJumpToHub) window.CSOAdminJumpToHub(hub, tab);
+            else if (state.onNavigateHub) state.onNavigateHub(hub);
+          },
+          onCountChange: (cnt) => {
+            if (state.pendingTasksCount !== cnt) {
+              state.pendingTasksCount = cnt;
+              tskTabBtn.textContent = `✅ Admin Tasks & Ops Planner (${cnt} pending)`;
+            }
+          }
+        });
+      }
+      return;
+    }
 
     if (state.error) wrap.appendChild(el('div', 'ov509-pill ov509-pill--err', state.error));
     if (state.toast) wrap.appendChild(el('div', 'ov509-pill ov509-pill--ok', state.toast));
@@ -647,12 +685,25 @@
   }
 
   window.CSOOverviewLiveV509 = {
-    render(container, _headerActions, onNavigateHub) {
+    render(container, _headerActions, onNavigateHub, initialTab) {
       state.mountEl = container;
       if (container) container.setAttribute('data-cso-active-view', 'overview-v509');
       state.onNavigateHub = onNavigateHub || null;
+      state.mainTab = initialTab === 'tasks' ? 'tasks' : 'monitor';
+      fetch('/api/admin/tasks', { credentials: 'same-origin', cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d && d.kpis && typeof d.kpis.pending === 'number') {
+            state.pendingTasksCount = d.kpis.pending;
+            if (isOverviewStillActive() && state.mainTab === 'monitor') render();
+          }
+        }).catch(() => {});
       startAutoMonitor();
       loadOverview();
+    },
+    openTasksTab() {
+      state.mainTab = 'tasks';
+      if (isOverviewStillActive()) render();
     },
     stop() {
       stopAutoMonitor();

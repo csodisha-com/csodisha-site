@@ -175,7 +175,44 @@ export async function ensureSecurityV556Schema(db) {
           consumed_at TEXT,
           created_at TEXT NOT NULL
         )`),
-        db.prepare(`CREATE INDEX IF NOT EXISTS idx_candidate_otps_lookup ON candidate_otps(email, purpose, created_at DESC)`)
+        db.prepare(`CREATE INDEX IF NOT EXISTS idx_candidate_otps_lookup ON candidate_otps(email, purpose, created_at DESC)`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS admin_login_events (
+          id TEXT PRIMARY KEY,
+          event_type TEXT NOT NULL,
+          actor_pseudonym TEXT DEFAULT 'unknown',
+          ip_hash TEXT DEFAULT '',
+          source_ip TEXT DEFAULT '',
+          country TEXT DEFAULT 'XX',
+          asn TEXT DEFAULT '',
+          as_org TEXT DEFAULT '',
+          browser_os TEXT DEFAULT '',
+          device_fingerprint_hash TEXT DEFAULT '',
+          session_id TEXT DEFAULT '',
+          target_path TEXT DEFAULT '/api/admin/login',
+          summary TEXT DEFAULT '',
+          ist_timestamp TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          is_acknowledged INTEGER DEFAULT 0
+        )`),
+        db.prepare(`CREATE INDEX IF NOT EXISTS idx_admin_login_events_created ON admin_login_events(created_at DESC)`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS security_alerts (
+          id TEXT PRIMARY KEY,
+          event_type TEXT NOT NULL,
+          severity TEXT DEFAULT 'warn',
+          title TEXT NOT NULL,
+          detail TEXT DEFAULT '',
+          source_ip TEXT DEFAULT '',
+          ip_hash TEXT DEFAULT '',
+          country TEXT DEFAULT 'XX',
+          asn TEXT DEFAULT '',
+          as_org TEXT DEFAULT '',
+          browser_os TEXT DEFAULT '',
+          ist_timestamp TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          is_acknowledged INTEGER DEFAULT 0,
+          acknowledged_at TEXT
+        )`),
+        db.prepare(`CREATE INDEX IF NOT EXISTS idx_security_alerts_ack ON security_alerts(is_acknowledged, created_at DESC)`)
       ]);
 
       // Seed default settings row non-destructively
@@ -685,4 +722,153 @@ export async function sendSecurityEmail(env, { to, subject, text }) {
   }
 
   return { delivered: false, channel: 'audit_fallback' };
+}
+
+export function parseBrowserOs(uaRaw) {
+  const ua = String(uaRaw || '');
+  if (!ua) return 'Unknown Client';
+  let browser = 'Browser';
+  if (/Edg\//i.test(ua)) browser = 'Edge';
+  else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
+  else if (/Chrome\//i.test(ua) && !/Chromium/i.test(ua)) browser = 'Chrome';
+  else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+  else if (/Safari\//i.test(ua) && !/Chrome/i.test(ua)) browser = 'Safari';
+  else if (/curl\//i.test(ua)) browser = 'curl';
+  else if (/python|bot|scanner|scrapy|httpx/i.test(ua)) browser = 'Automated Client';
+
+  let os = 'Unknown OS';
+  if (/Android/i.test(ua)) os = 'Android';
+  else if (/iPhone|iPad|iOS/i.test(ua)) os = 'iOS';
+  else if (/Windows/i.test(ua)) os = 'Windows';
+  else if (/Macintosh|Mac OS X/i.test(ua)) os = 'macOS';
+  else if (/Linux/i.test(ua)) os = 'Linux';
+  return `${browser} / ${os}`;
+}
+
+async function dispatchIntrusionAlertWebhook(env, { eventType, title, detail, istTimestamp, country, asOrg, browserOs }) {
+  if (!env) return;
+  const msg = `🚨 CSOdisha Admin Security Alert [${eventType}]\n${title}\n${detail}\nTime: ${istTimestamp}\nOrigin: ${country} · ${asOrg || 'Unknown ASN'}\nClient: ${browserOs}`;
+  const tgToken = String(env.TELEGRAM_BOT_TOKEN || env.ADMIN_TG_BOT_TOKEN || '').trim();
+  const tgChat = String(env.TELEGRAM_CHAT_ID || env.ADMIN_TG_CHAT_ID || '').trim();
+  if (tgToken && tgChat) {
+    try {
+      await fetch(`https://api.telegram.org/bot${tgToken}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: tgChat, text: msg })
+      });
+    } catch {}
+  }
+  const alertEmail = String(env.ADMIN_2FA_EMAIL || env.ALERT_EMAIL || '').trim();
+  if (alertEmail && (env.RESEND_API_KEY || env.BREVO_API_KEY)) {
+    await sendSecurityEmail(env, {
+      to: alertEmail,
+      subject: `[CSOdisha Security Alert] ${eventType} (${country})`,
+      text: msg
+    }).catch(() => {});
+  }
+}
+
+/**
+ * Records every Admin login / 2FA / unauthorized probe into `admin_login_events`,
+ * chains into 365-day SHA-256 `security_audit_logs`, and raises real-time `security_alerts`
+ * for failed logins, new devices, 2FA failures, lockouts, and unauthorized API probes.
+ */
+export async function recordAdminLoginEvent(env, request, ctx, {
+  eventType = 'LOGIN_FAILED',
+  actor = 'unknown',
+  sessionId = '',
+  targetPath = '/api/admin/login',
+  detail = ''
+} = {}) {
+  if (!env || !env.DB) return null;
+  const run = async () => {
+    try {
+      await ensureSecurityV556Schema(env.DB);
+      const now = new Date();
+      const createdAt = now.toISOString();
+      const istTimestamp = formatIstTimestamp(now);
+      const ip = getClientIp(request);
+      const ipHash = (await sha256HexStr(`cso-ip:${ip}`)).slice(0, 16);
+      const ua = String((request && request.headers && request.headers.get('User-Agent')) || '');
+      const browserOs = parseBrowserOs(ua);
+      const country = String((request && request.cf && request.cf.country) || (request && request.headers && request.headers.get('CF-IPCountry')) || 'XX').toUpperCase().slice(0, 8);
+      const asn = String((request && request.cf && request.cf.asn) || '').slice(0, 32);
+      const asOrg = String((request && request.cf && request.cf.asOrganization) || '').slice(0, 120);
+      const deviceFpHash = (await sha256HexStr(`dev:${browserOs}|${country}|${asn}`)).slice(0, 20);
+      const safeActor = pseudonymizeActor(actor);
+      const safeSession = sessionId ? String(sessionId).slice(0, 12) + '…' : '';
+
+      let resolvedType = String(eventType || 'LOGIN_FAILED').toUpperCase();
+      if (resolvedType === 'LOGIN_SUCCESS') {
+        const seen = await env.DB.prepare(
+          "SELECT id FROM admin_login_events WHERE event_type IN ('LOGIN_SUCCESS','NEW_DEVICE_LOGIN') AND device_fingerprint_hash = ? LIMIT 1"
+        ).bind(deviceFpHash).first().catch(() => null);
+        if (!seen) resolvedType = 'NEW_DEVICE_LOGIN';
+      }
+
+      const safeSummary = redactPiiText(detail || `${resolvedType} from ${country} (${asOrg || 'ASN ' + (asn || 'n/a')}) via ${browserOs}`);
+      const id = `ale_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const isAlertable = ['LOGIN_FAILED', 'NEW_DEVICE_LOGIN', '2FA_FAILED', 'BRUTE_FORCE_LOCKOUT', 'UNAUTH_API_PROBE'].includes(resolvedType);
+
+      await env.DB.prepare(`
+        INSERT INTO admin_login_events (
+          id, event_type, actor_pseudonym, ip_hash, source_ip, country, asn, as_org,
+          browser_os, device_fingerprint_hash, session_id, target_path, summary,
+          ist_timestamp, created_at, is_acknowledged
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).bind(
+        id, resolvedType, safeActor, ipHash, ip, country, asn, asOrg,
+        browserOs, deviceFpHash, safeSession, String(targetPath || '/api/admin/login').slice(0, 180),
+        safeSummary, istTimestamp, createdAt, isAlertable ? 0 : 1
+      ).run();
+
+      const severity = (resolvedType === 'BRUTE_FORCE_LOCKOUT' || resolvedType === '2FA_FAILED')
+        ? 'critical'
+        : (isAlertable ? 'warn' : 'info');
+
+      await appendTamperEvidentAudit(env.DB, {
+        eventType: resolvedType.toLowerCase(),
+        severity,
+        actor: safeActor,
+        ip,
+        targetPath,
+        summary: safeSummary,
+        metadata: { country, asn, asOrg, browserOs, deviceFpHash }
+      });
+
+      if (isAlertable) {
+        const alertId = `alt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        const titleMap = {
+          LOGIN_FAILED: 'Failed Admin Sign-In Attempt Detected',
+          NEW_DEVICE_LOGIN: 'Admin Sign-In From New Device / Network',
+          '2FA_FAILED': 'Admin 2FA Verification Failure',
+          BRUTE_FORCE_LOCKOUT: 'Admin Brute-Force Lockout Triggered',
+          UNAUTH_API_PROBE: 'Unauthorized /api/admin/* Access Probe Blocked (401)'
+        };
+        const title = titleMap[resolvedType] || `Admin Security Alert (${resolvedType})`;
+        await env.DB.prepare(`
+          INSERT INTO security_alerts (
+            id, event_type, severity, title, detail, source_ip, ip_hash,
+            country, asn, as_org, browser_os, ist_timestamp, created_at, is_acknowledged
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+        `).bind(
+          alertId, resolvedType, severity, title, safeSummary, ip, ipHash,
+          country, asn, asOrg, browserOs, istTimestamp, createdAt
+        ).run();
+
+        if (resolvedType !== 'UNAUTH_API_PROBE') {
+          await dispatchIntrusionAlertWebhook(env, { eventType: resolvedType, title, detail: safeSummary, istTimestamp, country, asOrg, browserOs });
+        }
+      }
+      return id;
+    } catch {
+      return null;
+    }
+  };
+  if (ctx && typeof ctx.waitUntil === 'function') {
+    ctx.waitUntil(run());
+    return true;
+  }
+  return run();
 }

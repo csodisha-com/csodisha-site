@@ -1131,6 +1131,12 @@
         var o = document.querySelector('.cso-theme-option[data-theme-value="' + th[0] + '"]'); if (o) o.click();
       } });
     });
+    items.push({ group: 'Actions', label: '✅ Admin Tasks & Ops Planner (Command Overview)', keywords: 'admin tasks ops planner checklist recurring ist alt+t', hint: 'Alt+T', run: function () { if (window.CSOAdminJumpToHub) window.CSOAdminJumpToHub('overview', 'tasks'); } });
+    items.push({ group: 'Actions', label: '👤 Candidate Manager (360° Desk · Student LMS)', keywords: 'candidate manager student 360 preferences block reset pin queries dpdp', run: function () { if (window.CSOAdminJumpToHub) window.CSOAdminJumpToHub('lms', 'students'); } });
+    items.push({ group: 'Actions', label: '🛰️ Automated .gov.in Watcher Queue (Jobs)', keywords: 'gov.in watcher opsc ossc osssc sams bse chse nta ingestion queue', run: function () { if (window.CSOAdminJumpToHub) window.CSOAdminJumpToHub('jobs', 'watcher'); } });
+    items.push({ group: 'Actions', label: '📣 Broadcast & DPDP Digests (Community & Inbox)', keywords: 'broadcasts telegram whatsapp daily digest dpdp unsubscribe png card', run: function () { if (window.CSOAdminJumpToHub) window.CSOAdminJumpToHub('community', 'broadcasts'); } });
+    items.push({ group: 'Actions', label: '🎁 CSO Vidya Daan Desk (Study Library)', keywords: 'vidya daan donate notes moderation pii ai review flashcards', run: function () { if (window.CSOAdminJumpToHub) window.CSOAdminJumpToHub('study-library', 'vidya_daan'); } });
+    items.push({ group: 'Actions', label: '🚨 Admin Login History & Intrusion Alerts (Security)', keywords: 'admin login history unauthorized alerts device asn waf 2fa', run: function () { if (window.CSOAdminJumpToHub) window.CSOAdminJumpToHub('security', 'headers'); } });
     items.push({ group: 'Actions', label: 'Purge All Edge Caches', keywords: 'cache clear invalidate', run: purgeAll });
     items.push({ group: 'Actions', label: 'Open Media Library', keywords: 'r2 upload files images pdf', run: function () { toggleDrawer(true); } });
     items.push({ group: 'Actions', label: 'Open Bulk Content Operations', keywords: 'export import delete publish', run: function () { ov.tab = 'bulk'; goFolder(OV_FOLDER); } });

@@ -38,6 +38,7 @@ import {
   formatIstTimestamp,
   getClientIp,
   sendSecurityEmail,
+  recordAdminLoginEvent,
   MIN_LOG_RETENTION_DAYS
 } from '../../_lib/security-waf-v556.js';
 import {
@@ -894,7 +895,16 @@ export async function handleAdminSecurityStudioApi(request, env, ctx) {
   const nowIso = new Date().toISOString();
 
   if (request.method === 'GET') {
-    const [inventory, snapshots, tamperLogs, legacyLogs, auditTotalRow, policies, latestProbe, blockedIps, chainStatus] = await Promise.all([
+    const reqUrl = new URL(request.url);
+    if (reqUrl.searchParams.get('alertsOnly') === '1') {
+      const alerts = await safeAll(
+        env.DB,
+        'SELECT * FROM security_alerts WHERE is_acknowledged = 0 ORDER BY created_at DESC LIMIT 20'
+      );
+      return json({ ok: true, unacknowledgedCount: alerts.length, alerts, syncedAt: nowIso });
+    }
+
+    const [inventory, snapshots, tamperLogs, legacyLogs, auditTotalRow, policies, latestProbe, blockedIps, chainStatus, adminLoginEvents, unacknowledgedAlerts] = await Promise.all([
       getD1Inventory(env.DB),
       listMergedBackups(env.DB),
       safeAll(env.DB, 'SELECT * FROM security_audit_logs ORDER BY created_at DESC LIMIT 120'),
@@ -903,7 +913,9 @@ export async function handleAdminSecurityStudioApi(request, env, ctx) {
       loadPolicies(env),
       loadLatestProbe(env.DB),
       safeAll(env.DB, 'SELECT * FROM security_blocked_ips WHERE is_active = 1 ORDER BY blocked_at DESC LIMIT 100'),
-      verifyAuditChainIntegrity(env.DB, 100)
+      verifyAuditChainIntegrity(env.DB, 100),
+      safeAll(env.DB, 'SELECT * FROM admin_login_events ORDER BY created_at DESC LIMIT 60'),
+      safeAll(env.DB, 'SELECT * FROM security_alerts WHERE is_acknowledged = 0 ORDER BY created_at DESC LIMIT 20')
     ]);
 
     // Merge tamper-evident v556 logs with any older legacy rows not already present
@@ -979,6 +991,8 @@ export async function handleAdminSecurityStudioApi(request, env, ctx) {
       snapshots,
       auditLog: unifiedAudit.slice(0, 150),
       blockedIps,
+      adminLoginEvents,
+      unacknowledgedAlerts,
       policies,
       latestProbe
     });
@@ -1176,6 +1190,38 @@ export async function handleAdminSecurityStudioApi(request, env, ctx) {
       return json({ ok: true, unblocked: targetIp });
     }
 
+    if (action === 'acknowledge_alerts') {
+      const alertId = String(body.alert_id || '').trim();
+      if (alertId) {
+        await env.DB.batch([
+          env.DB.prepare('UPDATE security_alerts SET is_acknowledged = 1, acknowledged_at = ? WHERE id = ?').bind(nowIso, alertId),
+          env.DB.prepare('UPDATE admin_login_events SET is_acknowledged = 1 WHERE id = ?').bind(alertId)
+        ]).catch(() => {});
+      } else {
+        await env.DB.batch([
+          env.DB.prepare('UPDATE security_alerts SET is_acknowledged = 1, acknowledged_at = ? WHERE is_acknowledged = 0').bind(nowIso),
+          env.DB.prepare('UPDATE admin_login_events SET is_acknowledged = 1 WHERE is_acknowledged = 0')
+        ]).catch(() => {});
+      }
+      await appendTamperEvidentAudit(env.DB, {
+        eventType: 'alert_ack',
+        severity: 'info',
+        actor: actorLabel,
+        ip,
+        targetPath: alertId || 'all_alerts',
+        summary: alertId ? `Acknowledged security alert ${alertId}.` : 'Acknowledged all pending unauthorized login / security alerts.'
+      });
+      return json({ ok: true, acknowledged: true });
+    }
+
+    if (action === 'get_login_events') {
+      const [events, alerts] = await Promise.all([
+        safeAll(env.DB, 'SELECT * FROM admin_login_events ORDER BY created_at DESC LIMIT 80'),
+        safeAll(env.DB, 'SELECT * FROM security_alerts WHERE is_acknowledged = 0 ORDER BY created_at DESC LIMIT 20')
+      ]);
+      return json({ ok: true, events, alerts });
+    }
+
     // 5. ADMIN RFC 6238 TOTP 2FA + EMAIL OTP STEP-UP + SESSION REVOCATION
     if (action === 'setup_totp_2fa') {
       const secret = generateBase32Secret(20);
@@ -1225,7 +1271,15 @@ export async function handleAdminSecurityStudioApi(request, env, ctx) {
           }
         }
       }
-      if (!valid) return json({ ok: false, error: 'Invalid 6-digit TOTP or recovery code.' }, 400);
+      if (!valid) {
+        await recordAdminLoginEvent(env, request, ctx, {
+          eventType: '2FA_FAILED',
+          actor: actorLabel,
+          targetPath: '/api/admin/security-studio',
+          detail: 'Invalid 6-digit TOTP or recovery code submitted in Security Studio.'
+        });
+        return json({ ok: false, error: 'Invalid 6-digit TOTP or recovery code.' }, 400);
+      }
 
       await env.DB.prepare("UPDATE security_settings SET admin_2fa_enabled = 1, updated_at = ? WHERE setting_key = 'default'")
         .bind(nowIso).run();

@@ -1,0 +1,176 @@
+/* ==========================================================================
+   Admin Studio — Embedded CSO Vidya Daan Desk (v557)
+   100% var(--cso-*) semantic tokens · Zero hardcoded hex colors · Strict CSP
+   ========================================================================== */
+
+.vd557-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.vd557-bar,
+.vd557-card {
+  background: var(--cso-surface);
+  border: 1px solid var(--cso-border);
+  border-radius: 12px;
+  padding: 0.85rem 0.95rem;
+}
+
+.vd557-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.vd557-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.vd557-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.vd557-item {
+  padding: 0.78rem 0.88rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+
+.vd557-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.vd557-title {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--cso-ink);
+}
+
+.vd557-muted {
+  color: var(--cso-ink-muted);
+  font-size: 0.75rem;
+}
+
+.vd557-review {
+  padding: 0.6rem 0.72rem;
+  border-radius: 8px;
+  border: 1px solid var(--cso-info-fg);
+  background: var(--cso-info-bg);
+  color: var(--cso-ink);
+  font-size: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.vd557-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  padding: 0.34rem 0.66rem;
+  border-radius: 8px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface);
+  color: var(--cso-ink);
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.vd557-btn:hover {
+  border-color: var(--cso-accent);
+}
+
+.vd557-btn--primary {
+  background: var(--cso-accent);
+  border-color: var(--cso-accent);
+  color: var(--cso-accent-ink);
+}
+
+.vd557-btn--ai {
+  background: var(--cso-highlight-bg);
+  border-color: var(--cso-highlight-fg);
+  color: var(--cso-highlight-fg);
+}
+
+.vd557-btn--ok {
+  background: var(--cso-ok-bg);
+  border-color: var(--cso-ok-fg);
+  color: var(--cso-ok-fg);
+}
+
+.vd557-btn--info {
+  background: var(--cso-info-bg);
+  border-color: var(--cso-info-fg);
+  color: var(--cso-info-fg);
+}
+
+.vd557-btn--danger {
+  background: var(--cso-err-bg);
+  border-color: var(--cso-err-fg);
+  color: var(--cso-err-fg);
+}
+
+.vd557-btn--sm {
+  padding: 0.22rem 0.48rem;
+  font-size: 0.7rem;
+}
+
+.vd557-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.44rem;
+  border-radius: 999px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface);
+  color: var(--cso-ink-soft);
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.vd557-pill--ok {
+  background: var(--cso-ok-bg);
+  border-color: var(--cso-ok-fg);
+  color: var(--cso-ok-fg);
+}
+
+.vd557-pill--warn {
+  background: var(--cso-warn-bg);
+  border-color: var(--cso-warn-fg);
+  color: var(--cso-warn-fg);
+}
+
+.vd557-pill--info {
+  background: var(--cso-info-bg);
+  border-color: var(--cso-info-fg);
+  color: var(--cso-info-fg);
+}
+
+.vd557-empty {
+  padding: 1.35rem;
+  text-align: center;
+  border-radius: 10px;
+  border: 1px dashed var(--cso-border);
+  color: var(--cso-ink-muted);
+  font-size: 0.8rem;
+}

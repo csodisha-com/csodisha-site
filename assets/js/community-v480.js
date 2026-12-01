@@ -1213,9 +1213,62 @@
     host.appendChild(box);
   }
 
+  function openCommunityVidyaDaanModal() {
+    var prev = document.getElementById('csoCommVidyaDaanModal');
+    if (prev) prev.remove();
+    var overlay = el('div', 'cm-card');
+    overlay.id = 'csoCommVidyaDaanModal';
+    var hd = el('div', 'cm-row');
+    hd.appendChild(el('strong', '', '🎁 Donate Notes (CSO Vidya Daan · <= 15 MB PDF/PPTX/DOCX/IMG)'));
+    var closeBtn = el('button', 'cm-btn', 'Close');
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', function () { overlay.remove(); });
+    hd.appendChild(closeBtn);
+    overlay.appendChild(hd);
+
+    var form = document.createElement('form');
+    form.className = 'cm-form';
+    var inName = document.createElement('input'); inName.required = true; inName.placeholder = 'Your Full Name *'; inName.className = 'cm-input';
+    var inTitle = document.createElement('input'); inTitle.required = true; inTitle.placeholder = 'Note / PYQ Title *'; inTitle.className = 'cm-input';
+    var inFile = document.createElement('input'); inFile.type = 'file'; inFile.accept = '.pdf,.pptx,.docx,.jpg,.jpeg,.png'; inFile.className = 'cm-input';
+    var c1 = document.createElement('input'); c1.type = 'checkbox'; c1.required = true;
+    var l1 = el('label', 'cm-check'); l1.append(c1, document.createTextNode(' DPDP Rule 3 Consent + Original Copyright + Anti-SGI Attestation'));
+    var st = el('div', 'cm-muted', '');
+    var sub = el('button', 'cm-btn cm-btn--primary', 'Submit CSO Vidya Daan Donation');
+    sub.type = 'submit';
+    form.append(inName, inTitle, inFile, l1, sub, st);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var fd = new FormData();
+      fd.append('donorName', inName.value.trim());
+      fd.append('title', inTitle.value.trim());
+      fd.append('dpdpConsent', String(c1.checked));
+      fd.append('copyrightDeclared', String(c1.checked));
+      fd.append('antiSgiAttested', String(c1.checked));
+      if (inFile.files && inFile.files[0]) fd.append('file', inFile.files[0]);
+      st.textContent = 'Submitting to CSO Vidya Daan…';
+      fetch('/api/public/vidya-daan/submit', { method: 'POST', body: fd })
+        .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'HTTP ' + r.status }; }); })
+        .then(function (d) { st.textContent = d && d.ok ? ('✓ ' + d.message) : ('✕ ' + ((d && d.error) || 'Failed')); })
+        .catch(function () { st.textContent = '✕ Network error.'; });
+    });
+    overlay.appendChild(form);
+    var host = document.getElementById('cso-comm-v480-host');
+    if (host) host.insertBefore(overlay, host.firstChild);
+  }
+
   function init() {
     var host = document.getElementById('cso-comm-v480-host');
     if (!host) return;
+    var vdBanner = el('div', 'cm-card');
+    var vdRow = el('div', 'cm-row');
+    vdRow.appendChild(el('span', '', 'Share handwritten OPSC/OSSC/OSSSC notes with Odisha aspirants under CSO Vidya Daan.'));
+    var vdBtn = el('button', 'cm-btn cm-btn--primary', '🎁 Donate Notes (CSO Vidya Daan)');
+    vdBtn.type = 'button';
+    vdBtn.addEventListener('click', openCommunityVidyaDaanModal);
+    vdRow.appendChild(vdBtn);
+    vdBanner.appendChild(vdRow);
+    host.parentNode.insertBefore(vdBanner, host);
     var mode = host.getAttribute('data-comm-page') || 'hub';
     if (mode === 'thread') {
       mountThreadReader(host);

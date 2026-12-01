@@ -196,7 +196,7 @@
     if (headerActions) clear(headerActions);
 
     const state = {
-      tab: 'resources', // resources | presets | vidya_daan | portal
+      tab: (initialMode === 'vidya_daan' || initialMode === 'presets' || initialMode === 'portal') ? initialMode : 'resources', // resources | presets | vidya_daan | portal
       pillarFilter: 'all', // all | school | notes | gk | current-affairs | syllabus | pyqs | misfiled | trash
       boardFilter: 'All',
       stageFilter: 'all', // all | foundational-n-2 | preparatory-3-5 | middle-6-8 | secondary-9-12 | competitive
@@ -819,7 +819,7 @@
       const tabs = [
         { key: 'resources', label: `📚 Study Resources (${k.totalResources || 0})` },
         { key: 'presets', label: `🚀 Quick Exam & School Presets (${(state.data.presets || []).length})` },
-        { key: 'vidya_daan', label: `🤝 CSO Vidya Daan Queue (${k.vidyaDaanPending || 0} Pending)` },
+        { key: 'vidya_daan', label: `🎁 Vidya Daan Desk (${k.vidyaDaanPending || 0} Pending)` },
         { key: 'portal', label: '⚙️ Portal Features, SEO & Indexing' }
       ];
       tabs.forEach((t) => {
@@ -2281,7 +2281,15 @@
       clear(wrap);
       wrap.append(drawTopBar(), drawKpiStrip(), drawTabsBar());
       if (state.tab === 'presets') wrap.appendChild(drawTabPresets());
-      else if (state.tab === 'vidya_daan') wrap.appendChild(drawTabVidyaDaan());
+      else if (state.tab === 'vidya_daan') {
+        if (win.CSOVidyaDaanV557 && typeof win.CSOVidyaDaanV557.render === 'function') {
+          const vdHost = el('div', 'st523-vd-host');
+          wrap.appendChild(vdHost);
+          win.CSOVidyaDaanV557.render(vdHost);
+        } else {
+          wrap.appendChild(drawTabVidyaDaan());
+        }
+      }
       else if (state.tab === 'portal') wrap.appendChild(drawTabPortal());
       else wrap.appendChild(drawTabResources());
       win.dispatchEvent(new CustomEvent('cso:studio-form-repainted', { detail: { hubSlug: 'study-library' } }));

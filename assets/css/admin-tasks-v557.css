@@ -1,0 +1,235 @@
+/* ==========================================================================
+   Admin Studio — Embedded Admin Tasks & Ops Planner (v557)
+   100% var(--cso-*) semantic tokens · Zero hardcoded hex colors · Strict CSP
+   ========================================================================== */
+
+.tsk557-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.tsk557-bar,
+.tsk557-card {
+  background: var(--cso-surface);
+  border: 1px solid var(--cso-border);
+  border-radius: 12px;
+  padding: 0.85rem 0.95rem;
+}
+
+.tsk557-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.tsk557-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.tsk557-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.85fr);
+  gap: 0.9rem;
+  align-items: start;
+}
+
+.tsk557-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.tsk557-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.72rem 0.82rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-alt);
+}
+
+.tsk557-item.is-done {
+  opacity: 0.72;
+}
+
+.tsk557-item__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+
+.tsk557-title {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--cso-ink);
+}
+
+.tsk557-item.is-done .tsk557-title {
+  text-decoration: line-through;
+  color: var(--cso-ink-muted);
+}
+
+.tsk557-muted {
+  color: var(--cso-ink-muted);
+  font-size: 0.75rem;
+}
+
+.tsk557-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  padding: 0.36rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-alt);
+  color: var(--cso-ink);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tsk557-btn:hover {
+  border-color: var(--cso-accent);
+}
+
+.tsk557-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tsk557-btn--primary {
+  background: var(--cso-accent);
+  border-color: var(--cso-accent);
+  color: var(--cso-accent-ink);
+}
+
+.tsk557-btn--ai {
+  background: var(--cso-highlight-bg);
+  border-color: var(--cso-highlight-fg);
+  color: var(--cso-highlight-fg);
+}
+
+.tsk557-btn--ok {
+  background: var(--cso-ok-bg);
+  border-color: var(--cso-ok-fg);
+  color: var(--cso-ok-fg);
+}
+
+.tsk557-btn--info {
+  background: var(--cso-info-bg);
+  border-color: var(--cso-info-fg);
+  color: var(--cso-info-fg);
+}
+
+.tsk557-btn--danger {
+  background: var(--cso-err-bg);
+  border-color: var(--cso-err-fg);
+  color: var(--cso-err-fg);
+}
+
+.tsk557-btn--sm {
+  padding: 0.24rem 0.5rem;
+  font-size: 0.71rem;
+}
+
+.tsk557-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.46rem;
+  border-radius: 999px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface);
+  color: var(--cso-ink-soft);
+  font-size: 0.69rem;
+  font-weight: 600;
+}
+
+.tsk557-pill--high {
+  background: var(--cso-err-bg);
+  border-color: var(--cso-err-fg);
+  color: var(--cso-err-fg);
+}
+
+.tsk557-pill--med {
+  background: var(--cso-warn-bg);
+  border-color: var(--cso-warn-fg);
+  color: var(--cso-warn-fg);
+}
+
+.tsk557-pill--ok {
+  background: var(--cso-ok-bg);
+  border-color: var(--cso-ok-fg);
+  color: var(--cso-ok-fg);
+}
+
+.tsk557-pill--info {
+  background: var(--cso-info-bg);
+  border-color: var(--cso-info-fg);
+  color: var(--cso-info-fg);
+}
+
+.tsk557-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.58rem;
+}
+
+.tsk557-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.tsk557-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+}
+
+.tsk557-field label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--cso-ink-soft);
+}
+
+.tsk557-input,
+.tsk557-select,
+.tsk557-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.42rem 0.58rem;
+  border-radius: 8px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-input-bg);
+  color: var(--cso-input-ink);
+  font-size: 0.78rem;
+  font-family: inherit;
+}
+
+.tsk557-empty {
+  padding: 1.25rem;
+  text-align: center;
+  border-radius: 10px;
+  border: 1px dashed var(--cso-border);
+  color: var(--cso-ink-muted);
+  font-size: 0.8rem;
+}
+
+@media (max-width: 980px) {
+  .tsk557-split,
+  .tsk557-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}

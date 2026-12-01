@@ -313,6 +313,19 @@
 .sl-cat-or { font-size: 0.84rem; color: var(--cso-ink-secondary, var(--cso-ink-muted)); }
 .sl-cat-meta { font-size: 0.78rem; font-weight: 600; color: var(--cso-brand-primary, var(--cso-accent)); margin-top: auto; padding-top: 4px; }
 
+/* v557 CSO Vidya Daan Donation CTA & Modal (100% semantic tokens) */
+.cso-vd-cta-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.65rem; padding: 0.72rem 0.95rem; margin-bottom: 0.9rem; border-radius: 12px; border: 1px solid var(--cso-border); background: var(--cso-surface); color: var(--cso-ink); font-size: 0.85rem; }
+.cso-vd-btn { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.42rem 0.8rem; border-radius: 8px; border: 1px solid var(--cso-border); background: var(--cso-surface-alt); color: var(--cso-ink); font-weight: 700; font-size: 0.8rem; cursor: pointer; }
+.cso-vd-btn--primary { background: var(--cso-accent); border-color: var(--cso-accent); color: var(--cso-accent-ink); }
+.cso-vd-modal-backdrop { position: fixed; inset: 0; z-index: 120; background: var(--cso-surface-elevated); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.cso-vd-modal-card { width: 100%; max-width: 540px; max-height: 90vh; overflow-y: auto; padding: 1.1rem 1.2rem; border-radius: 14px; border: 1px solid var(--cso-border); background: var(--cso-surface); color: var(--cso-ink); box-shadow: var(--cso-card-shadow); }
+.cso-vd-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.75rem; }
+.cso-vd-modal-head h2 { margin: 0; font-size: 1rem; color: var(--cso-ink); }
+.cso-vd-form { display: flex; flex-direction: column; gap: 0.55rem; }
+.cso-vd-input { width: 100%; box-sizing: border-box; padding: 0.45rem 0.62rem; border-radius: 8px; border: 1px solid var(--cso-border); background: var(--cso-input-bg); color: var(--cso-input-ink); font-size: 0.82rem; font-family: inherit; }
+.cso-vd-check { display: flex; align-items: flex-start; gap: 0.45rem; font-size: 0.78rem; color: var(--cso-ink-soft); }
+.cso-vd-status { font-size: 0.8rem; font-weight: 600; color: var(--cso-ink); }
+
 /* 1-Tap Clean Print Mode */
 @media print {
   header.top, nav#cso-main-navbar, footer, .cso-v466-bottombar, .slr-actions-bar, .slr-jump-bar, .slr-pdf-box, .slr-cross-wrap { display: none !important; }

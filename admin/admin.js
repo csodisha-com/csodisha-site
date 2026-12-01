@@ -1996,7 +1996,7 @@
         var tag = e.target && e.target.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
         e.preventDefault();
-        cycleTheme();
+        if (window.CSOAdminJumpToHub) window.CSOAdminJumpToHub('overview', 'tasks');
       }
     });
 
@@ -2402,6 +2402,119 @@
     getSchema: function () { return masterNavigationSchema; }
   };
 
+  // v557: Unified Quick-Jump Router across 13-Hub Studio + Embedded Tabs
+  window.CSOAdminJumpToHub = function (hubKey, tabKey) {
+    var k = String(hubKey || 'overview').toLowerCase();
+    var t = String(tabKey || '').trim();
+    if (k === 'overview' || k === 'tasks') {
+      CSOState.activeNeuralSection = '';
+      selectModule(OV_FOLDER_ID, OV_MODULE_ID);
+      if (t === 'tasks' || k === 'tasks') {
+        setTimeout(function () {
+          if (window.CSOOverviewLiveV509 && typeof window.CSOOverviewLiveV509.openTasksTab === 'function') {
+            window.CSOOverviewLiveV509.openTasksTab();
+          }
+        }, 60);
+      }
+      return;
+    }
+    if (k === 'security' || k === 'security-backups') {
+      openNeuralSection('security', 'Security, Cache & Backups Studio', 'v557 · Intrusion Alerts, WAF, 2FA, DPDP & R2 Vault', t || 'headers');
+      return;
+    }
+    if (k === 'seo') {
+      openNeuralSection('seo', 'SEO, Redirects & Link Health Studio', 'v555 · SERP/OG, $0 AI, 6-Sitemap & Edge Redirects', t || 'auditor');
+      return;
+    }
+    if (k === 'lms' || k === 'student-lms' || k === 'candidates') {
+      openNeuralSection('student-lms', 'Student LMS Studio', 'v557 · Courses, Mock Tests & Candidate 360° Desk', t || 'students');
+      return;
+    }
+    if (k === 'jobs') {
+      openNeuralSection('jobs', 'Jobs Studio', 'v557 · Live Jobs & Automated .gov.in Watcher', t || 'jobs');
+      return;
+    }
+    if (k === 'community') {
+      openNeuralSection('community', 'Community & Inbox Studio', 'v557 · Q&A, Grievances & Broadcast Digests', t || 'moderation');
+      return;
+    }
+    if (k === 'study-library' || k === 'study') {
+      openNeuralSection('study-library', 'Study Library Studio', 'v557 · Notes, School Desk & CSO Vidya Daan', t || 'resources');
+      return;
+    }
+    openNeuralSection(k, k, 'Live D1', t || '');
+  };
+
+  // v557: Real-Time Unauthorized Login & Intrusion Alert Banner
+  window.CSORefreshIntrusionBanner = function () {
+    var banner = document.getElementById('csoIntrusionAlertBanner');
+    if (!banner) return;
+    fetch('/api/admin/security-studio?alertsOnly=1', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.ok || !Array.isArray(d.alerts) || !d.alerts.length) {
+          banner.hidden = true;
+          banner.replaceChildren();
+          return;
+        }
+        var latest = d.alerts[0];
+        banner.replaceChildren();
+        var info = el('div', 'cso-intrusion-banner__info');
+        info.appendChild(el('strong', '', '🚨 Security Alert (' + d.alerts.length + ' unacknowledged): ' + (latest.title || latest.event_type)));
+        info.appendChild(el('span', '', (latest.detail || '') + ' · ' + (latest.ist_timestamp || '') + ' · ' + (latest.country || 'XX') + (latest.as_org ? (' (' + latest.as_org + ')') : '') + ' · ' + (latest.browser_os || '')));
+        banner.appendChild(info);
+
+        var acts = el('div', 'cso-intrusion-banner__acts');
+        var bInspect = el('button', 'cso-intrusion-btn', 'Inspect Login Details');
+        bInspect.type = 'button';
+        bInspect.addEventListener('click', function () { window.CSOAdminJumpToHub('security', 'headers'); });
+        acts.appendChild(bInspect);
+
+        if (latest.source_ip && latest.source_ip !== '0.0.0.0') {
+          var bBlock = el('button', 'cso-intrusion-btn cso-intrusion-btn--danger', 'Block Source IP');
+          bBlock.type = 'button';
+          bBlock.addEventListener('click', function () {
+            fetch('/api/admin/security-studio', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
+              body: JSON.stringify({ action: 'block_ip', ip_address: latest.source_ip, reason: 'Blocked from Admin Intrusion Banner (' + latest.event_type + ')' })
+            }).then(function () { window.CSORefreshIntrusionBanner(); });
+          });
+          acts.appendChild(bBlock);
+        }
+
+        var bRevoke = el('button', 'cso-intrusion-btn', 'Revoke All Other Sessions');
+        bRevoke.type = 'button';
+        bRevoke.addEventListener('click', function () {
+          if (!window.confirm('Revoke all other active sessions across devices?')) return;
+          fetch('/api/admin/security-studio', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
+            body: JSON.stringify({ action: 'revoke_other_sessions' })
+          }).then(function () { window.CSORefreshIntrusionBanner(); });
+        });
+        acts.appendChild(bRevoke);
+
+        var bAck = el('button', 'cso-intrusion-btn', 'Acknowledge All');
+        bAck.type = 'button';
+        bAck.addEventListener('click', function () {
+          fetch('/api/admin/security-studio', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
+            body: JSON.stringify({ action: 'acknowledge_alerts' })
+          }).then(function () { window.CSORefreshIntrusionBanner(); });
+        });
+        acts.appendChild(bAck);
+
+        banner.appendChild(acts);
+        banner.hidden = false;
+      })
+      .catch(function () {});
+  };
+
   window.addEventListener('DOMContentLoaded', async function () {
     initSessionTimer();
     applyTheme(readStoredTheme());
@@ -2423,5 +2536,6 @@
     refreshHomepageCount();
     refreshBrandSummary();
     refreshCustomModules();
+    window.CSORefreshIntrusionBanner();
   });
 })(window, document);

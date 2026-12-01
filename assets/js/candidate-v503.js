@@ -581,8 +581,31 @@
     const name = resolveGreetingName();
     wCopy.appendChild(el('h1', 'lms-welcome__title', `${t('welcome')}, ${name}`));
     wCopy.appendChild(el('p', 'lms-welcome__sub', t('welcomeSub')));
+    if (state.studentPreferences && state.studentPreferences.mentor_banner) {
+      const mb = el('div', 'lms-dpdp-notice', `🎓 Mentor Note (${state.studentPreferences.exam_track || 'CSOdisha'}): ${state.studentPreferences.mentor_banner}`);
+      wCopy.appendChild(mb);
+    }
     welcome.appendChild(wCopy);
     frag.appendChild(welcome);
+
+    if (Array.isArray(state.directMaterials) && state.directMaterials.length) {
+      const dmCard = el('section', 'lms-card');
+      dmCard.appendChild(el('h2', 'lms-sec-title', `📌 Mentor-Assigned Materials & Courses (${state.directMaterials.length})`));
+      const dmList = el('div', 'lms-list');
+      state.directMaterials.forEach((m) => {
+        const row = el('div', 'lms-row');
+        const main = el('div', 'lms-row__main');
+        const a = el('a', 'lms-row__title', m.title);
+        a.href = m.url || '/study-library/';
+        main.appendChild(a);
+        main.appendChild(el('div', 'lms-row__meta', `${m.item_kind || 'material'}${m.note ? ' · ' + m.note : ''}`));
+        row.appendChild(main);
+        row.appendChild(el('span', 'lms-tag lms-tag--ok', 'Assigned'));
+        dmList.appendChild(row);
+      });
+      dmCard.appendChild(dmList);
+      frag.appendChild(dmCard);
+    }
 
     const kpis = el('section', 'lms-kpi-grid');
     const pendingAssign = state.assignments.filter((a) => !a.done).length;
@@ -1756,8 +1779,22 @@
         if (me && me.authenticated && me.user) {
           state.user = me.user;
           try {
-            const cRes = await fetch('/api/candidate/compliance-state', { credentials: 'include' });
+            const [cRes, pFeedRes] = await Promise.all([
+              fetch('/api/candidate/compliance-state', { credentials: 'include' }),
+              fetch('/api/candidate/lms-feed', { credentials: 'include' })
+            ]);
             if (cRes.ok) state.compliance = await cRes.json();
+            if (pFeedRes.ok) {
+              const pFeed = await pFeedRes.json();
+              if (pFeed && pFeed.studentPreferences) {
+                state.studentPreferences = pFeed.studentPreferences;
+                if (pFeed.studentPreferences.preferred_lang && pFeed.studentPreferences.preferred_lang !== state.lang) {
+                  state.lang = pFeed.studentPreferences.preferred_lang === 'or' ? 'or' : 'en';
+                  syncLangUI();
+                }
+              }
+              if (pFeed && Array.isArray(pFeed.directMaterials)) state.directMaterials = pFeed.directMaterials;
+            }
           } catch {}
           renderAccountPopover();
           renderCenter();

@@ -154,14 +154,14 @@
       error: '',
       tab: (initialTab && ['cache', 'headers', 'backups', 'audit'].indexOf(initialTab) >= 0) ? initialTab : 'cache',
       syncedAt: '',
-      swCacheVersion: 'cso-candidate-cache-v556',
+      swCacheVersion: 'cso-candidate-cache-v557',
       r2: { bound: false, binding: '' },
       cacheHubs: [],
       compliance: { score: 100, maxScore: 100, items: [] },
       chainStatus: { verified: true, checked: 0, broken: 0 },
       kpis: {
         securityScore: 100,
-        swCacheVersion: 'cso-candidate-cache-v556',
+        swCacheVersion: 'cso-candidate-cache-v557',
         d1TablesCount: 0,
         totalD1Rows: 0,
         bucketARows: 0,
@@ -175,6 +175,8 @@
       snapshots: [],
       auditLog: [],
       blockedIps: [],
+      adminLoginEvents: [],
+      unacknowledgedAlerts: [],
       policies: {
         session_ttl_hours: 12,
         admin_rate_limit_rpm: 120,
@@ -253,7 +255,7 @@
         state.loading = false;
         state.error = '';
         state.syncedAt = d.syncedAt || '';
-        state.swCacheVersion = d.swCacheVersion || 'cso-candidate-cache-v556';
+        state.swCacheVersion = d.swCacheVersion || 'cso-candidate-cache-v557';
         state.r2 = d.r2 || { bound: false, binding: 'Unbound' };
         state.cacheHubs = dedupeCacheHubs(d.cacheHubs);
         state.kpis = d.kpis || state.kpis;
@@ -263,6 +265,8 @@
         state.snapshots = Array.isArray(d.snapshots) ? d.snapshots : [];
         state.auditLog = Array.isArray(d.auditLog) ? d.auditLog : [];
         state.blockedIps = Array.isArray(d.blockedIps) ? d.blockedIps : [];
+        state.adminLoginEvents = Array.isArray(d.adminLoginEvents) ? d.adminLoginEvents : [];
+        state.unacknowledgedAlerts = Array.isArray(d.unacknowledgedAlerts) ? d.unacknowledgedAlerts : [];
         if (d.policies) state.policies = Object.assign({}, state.policies, d.policies);
         if (d.latestProbe) state.latestProbe = d.latestProbe;
         draw();
@@ -592,6 +596,79 @@
     function renderHeadersTab() {
       var split = el('div', 'sec530-split');
       var leftCol = el('div', 'sec530-list');
+
+      // 2A-0. Admin Login Details & Device History (v557 Intrusion Telemetry)
+      var loginCard = el('section', 'sec530-card');
+      loginCard.id = 'sec530AdminLoginHistory';
+      var lHead = el('div', 'sec530-card__head');
+      var lTitle = el('div');
+      lTitle.appendChild(el('h2', 'sec530-h2', 'Admin Login Details & Device History (IST · ASN · Fingerprint)'));
+      lTitle.appendChild(el('div', 'sec530-muted', 'Tracks every admin sign-in, new device, 2FA failure, brute-force lockout & unauthorized /api/admin/* probe.'));
+      lHead.appendChild(lTitle);
+      var lActs = el('div', 'sec530-group');
+      var unackCount = state.unacknowledgedAlerts.length;
+      lActs.appendChild(el('span', 'sec530-pill ' + (unackCount > 0 ? 'sec530-pill--err' : 'sec530-pill--ok'), unackCount > 0 ? (unackCount + ' Unacknowledged Alert(s)') : '✓ All Alerts Acknowledged'));
+      if (unackCount > 0) {
+        lActs.appendChild(btn('Acknowledge All Alerts', 'sec530-btn--ok sec530-btn--sm', function () {
+          apiPost({ action: 'acknowledge_alerts' }).then(function () {
+            toast('Acknowledged all pending intrusion alerts.', 'ok');
+            if (window.CSORefreshIntrusionBanner) window.CSORefreshIntrusionBanner();
+            loadData(true);
+          }).catch(function (err) { toast(err.message, 'err'); });
+        }));
+      }
+      lHead.appendChild(lActs);
+      loginCard.appendChild(lHead);
+
+      if (!state.adminLoginEvents.length) {
+        loginCard.appendChild(el('div', 'sec530-empty', 'No admin login or unauthorized probe telemetry logged yet. Events appear automatically on every admin sign-in or 401 probe.'));
+      } else {
+        var ltWrap = el('div', 'sec530-table-wrap');
+        var lt = el('table', 'sec530-table');
+        var lTh = el('thead');
+        var lHr = el('tr');
+        ['IST Time', 'Event', 'Actor / Origin (Country · ASN)', 'Browser / OS & Device', 'Action'].forEach(function (h) {
+          lHr.appendChild(el('th', '', h));
+        });
+        lTh.appendChild(lHr);
+        lt.appendChild(lTh);
+        var lTb = el('tbody');
+        state.adminLoginEvents.slice(0, 25).forEach(function (ev) {
+          var tr = document.createElement('tr');
+          var tdTime = el('td', 'sec530-mono', ev.ist_timestamp || fmtIstDateTime(ev.created_at));
+          if (ev.created_at) tdTime.setAttribute('title', 'UTC: ' + ev.created_at);
+          tr.appendChild(tdTime);
+
+          var tdEv = document.createElement('td');
+          var isBad = /FAILED|LOCKOUT|PROBE/.test(ev.event_type || '');
+          var isNew = ev.event_type === 'NEW_DEVICE_LOGIN';
+          tdEv.appendChild(el('span', 'sec530-pill ' + (isBad ? 'sec530-pill--err' : (isNew ? 'sec530-pill--warn' : 'sec530-pill--ok')), ev.event_type || 'EVENT'));
+          tr.appendChild(tdEv);
+
+          tr.appendChild(el('td', '', (ev.actor_pseudonym || 'unknown') + ' · ' + (ev.country || 'XX') + (ev.asn ? (' · AS' + ev.asn) : '') + (ev.as_org ? (' (' + ev.as_org + ')') : '')));
+          tr.appendChild(el('td', 'sec530-mono', (ev.browser_os || 'Client') + ' · #' + String(ev.device_fingerprint_hash || '').slice(0, 8)));
+
+          var tdAct = document.createElement('td');
+          var actG = el('div', 'sec530-group');
+          if (ev.source_ip && ev.source_ip !== '0.0.0.0' && isBad) {
+            actG.appendChild(btn('Block IP', 'sec530-btn--danger sec530-btn--sm', function () {
+              apiPost({ action: 'block_ip', ip_address: ev.source_ip, reason: 'Blocked from Admin Login History (' + ev.event_type + ')' }).then(function () {
+                toast('Blocked source IP at Edge WAF.', 'ok');
+                loadData(true);
+              }).catch(function (err) { toast(err.message, 'err'); });
+            }));
+          } else {
+            actG.appendChild(el('span', 'sec530-muted', Number(ev.is_acknowledged) === 1 ? 'Ack' : 'New'));
+          }
+          tdAct.appendChild(actG);
+          tr.appendChild(tdAct);
+          lTb.appendChild(tr);
+        });
+        lt.appendChild(lTb);
+        ltWrap.appendChild(lt);
+        loginCard.appendChild(ltWrap);
+      }
+      leftCol.appendChild(loginCard);
 
       // 2A. Admin RFC 6238 TOTP 2FA + Email OTP + Active Sessions
       var tfaCard = el('section', 'sec530-card');

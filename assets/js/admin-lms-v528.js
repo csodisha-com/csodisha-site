@@ -545,7 +545,7 @@
         { id: 'notices', label: 'Notices & Inbox (' + state.notices.length + ')' },
         { id: 'assignments', label: 'Assignments & Calendar (' + state.assignments.length + ')' },
         { id: 'resources', label: 'Materials, Ebooks & Tests (' + state.resources.length + ')' },
-        { id: 'students', label: 'Students Directory (' + state.students.length + ')' }
+        { id: 'students', label: '👤 Candidate Manager (360° Desk) (' + state.students.length + ')' }
       ];
       defs.forEach(function (t) {
         row.appendChild(btn(t.label, state.tab === t.id ? 'is-active' : '', function () {
@@ -1702,7 +1702,13 @@
       } else if (state.tab === 'resources') {
         wrap.appendChild(buildResourcesTab());
       } else {
-        wrap.appendChild(buildStudentsTab());
+        if (window.CSOCandidateManagerV557 && typeof window.CSOCandidateManagerV557.render === 'function') {
+          var cmHost = el('div', 'lm528-cm-host');
+          wrap.appendChild(cmHost);
+          window.CSOCandidateManagerV557.render(cmHost);
+        } else {
+          wrap.appendChild(buildStudentsTab());
+        }
       }
 
       if (state.importModalOpen) {

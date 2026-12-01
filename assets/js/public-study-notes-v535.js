@@ -904,6 +904,134 @@
     });
   }
 
+  function openVidyaDaanDonateModal() {
+    var prev = document.getElementById('csoVidyaDaanModal');
+    if (prev) prev.remove();
+    var overlay = document.createElement('div');
+    overlay.id = 'csoVidyaDaanModal';
+    overlay.className = 'cso-vd-modal-backdrop';
+    var card = document.createElement('div');
+    card.className = 'cso-vd-modal-card';
+
+    var h = document.createElement('div');
+    h.className = 'cso-vd-modal-head';
+    var title = document.createElement('h2');
+    title.textContent = '🎁 Donate Notes (CSO Vidya Daan)';
+    var clsBtn = document.createElement('button');
+    clsBtn.type = 'button';
+    clsBtn.className = 'cso-vd-btn';
+    clsBtn.textContent = 'Close';
+    clsBtn.addEventListener('click', function () { overlay.remove(); });
+    h.append(title, clsBtn);
+    card.appendChild(h);
+
+    var form = document.createElement('form');
+    form.className = 'cso-vd-form';
+    function mkIn(ph, name, req, type) {
+      var i = document.createElement('input');
+      i.type = type || 'text';
+      i.name = name;
+      i.placeholder = ph;
+      if (req) i.required = true;
+      i.className = 'cso-vd-input';
+      return i;
+    }
+    var inName = mkIn('Your Full Name *', 'donorName', true);
+    var inEmail = mkIn('Email Address (optional)', 'donorEmail', false, 'email');
+    var inTitle = mkIn('Note / PYQ Title * (e.g., Odisha Geography Handwritten Notes)', 'title', true);
+    var inTrack = mkIn('Exam Track (OPSC / OSSC / OSSSC / OTET)', 'examTrack', false);
+    inTrack.value = 'OSSC / OSSSC';
+    var inSubj = mkIn('Subject (Odisha GK / Odia / Polity / Math)', 'subject', false);
+    inSubj.value = 'Odisha GK';
+    var taNotes = document.createElement('textarea');
+    taNotes.name = 'notes';
+    taNotes.rows = 3;
+    taNotes.placeholder = 'Brief summary or key takeaways (do not include personal phone/Aadhaar numbers)…';
+    taNotes.className = 'cso-vd-input';
+    var inFile = document.createElement('input');
+    inFile.type = 'file';
+    inFile.name = 'file';
+    inFile.accept = '.pdf,.pptx,.docx,.jpg,.jpeg,.png';
+    inFile.className = 'cso-vd-input';
+
+    function mkChk(name, labelText) {
+      var lbl = document.createElement('label');
+      lbl.className = 'cso-vd-check';
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.name = name;
+      cb.required = true;
+      var sp = document.createElement('span');
+      sp.textContent = labelText;
+      lbl.append(cb, sp);
+      return { lbl: lbl, cb: cb };
+    }
+    var c1 = mkChk('dpdpConsent', 'DPDP Rule 3 Consent: I consent to CSOdisha processing this donation for free student access (Grievance: grievance@csodisha.com).');
+    var c2 = mkChk('copyrightDeclared', 'Copyright Declaration: These notes are my original work or public domain; zero pirated coaching books.');
+    var c3 = mkChk('antiSgiAttested', 'Anti-SGI Attestation: Free of deceptive synthetic/deepfake media or fabricated exam notices.');
+
+    var statusEl = document.createElement('div');
+    statusEl.className = 'cso-vd-status';
+    var subBtn = document.createElement('button');
+    subBtn.type = 'submit';
+    subBtn.className = 'cso-vd-btn cso-vd-btn--primary';
+    subBtn.textContent = 'Submit to CSO Vidya Daan (<= 15 MB)';
+
+    form.append(inName, inEmail, inTitle, inTrack, inSubj, taNotes, inFile, c1.lbl, c2.lbl, c3.lbl, subBtn, statusEl);
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      subBtn.disabled = true;
+      statusEl.textContent = 'Uploading & verifying file magic bytes…';
+      var fd = new FormData();
+      fd.append('donorName', inName.value.trim());
+      fd.append('donorEmail', inEmail.value.trim());
+      fd.append('title', inTitle.value.trim());
+      fd.append('examTrack', inTrack.value.trim() || 'OSSC / OSSSC');
+      fd.append('subject', inSubj.value.trim() || 'Odisha GK');
+      fd.append('notes', taNotes.value.trim());
+      fd.append('dpdpConsent', String(c1.cb.checked));
+      fd.append('copyrightDeclared', String(c2.cb.checked));
+      fd.append('antiSgiAttested', String(c3.cb.checked));
+      if (inFile.files && inFile.files[0]) fd.append('file', inFile.files[0]);
+
+      fetch('/api/public/vidya-daan/submit', { method: 'POST', body: fd })
+        .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'HTTP ' + r.status }; }); })
+        .then(function (d) {
+          subBtn.disabled = false;
+          if (d && d.ok) {
+            statusEl.textContent = '✓ ' + (d.message || ('Submitted! Tracking ID: ' + d.trackingId));
+            form.reset();
+          } else {
+            statusEl.textContent = '✕ ' + ((d && d.error) || 'Submission failed.');
+          }
+        }).catch(function () {
+          subBtn.disabled = false;
+          statusEl.textContent = '✕ Network error submitting donation.';
+        });
+    });
+    card.appendChild(form);
+    overlay.appendChild(card);
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.remove(); });
+    document.body.appendChild(overlay);
+  }
+
+  function initVidyaDaanTrigger() {
+    var main = document.querySelector('main');
+    if (!main || document.getElementById('csoStudyVidyaDaanTrigger')) return;
+    var bar = document.createElement('div');
+    bar.id = 'csoStudyVidyaDaanTrigger';
+    bar.className = 'cso-vd-cta-bar';
+    var txt = document.createElement('span');
+    txt.textContent = 'Have handwritten Odisha GK, PYQ or OPSC/OSSC/OSSSC notes? Share free with aspirants!';
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'cso-vd-btn cso-vd-btn--primary';
+    b.textContent = '🎁 Donate Notes (CSO Vidya Daan)';
+    b.addEventListener('click', openVidyaDaanDonateModal);
+    bar.append(txt, b);
+    main.insertBefore(bar, main.firstChild);
+  }
+
   function boot() {
     initLangToggle();
     initCollectionFilters();
@@ -915,6 +1043,7 @@
     initFlashcards();
     initOfflineAndPrint();
     initFeedbackAndView();
+    initVidyaDaanTrigger();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

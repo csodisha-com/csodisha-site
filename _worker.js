@@ -220,8 +220,13 @@ import { handleAdminAboutStudioApi, handlePublicAboutLiveApi } from './functions
 import { handleAdminLmsStudioApi, handlePublicLmsLiveApi } from './functions/api/admin/lms-studio.js';
 import { handleAdminSeoStudioApi, handlePublicSeoOverridesApi, matchEdgeSeoRedirect } from './functions/api/admin/seo-studio.js';
 import { handleAdminSecurityStudioApi } from './functions/api/admin/security-studio.js';
-import { runEdgeWafGuard, handleCspReportPost } from './functions/_lib/security-waf-v556.js';
+import { runEdgeWafGuard, handleCspReportPost, recordAdminLoginEvent } from './functions/_lib/security-waf-v556.js';
 import { handleCandidateAuthDpdpApi } from './functions/api/candidate/auth-dpdp-v556.js';
+import { handleAdminTasksApi } from './functions/api/admin/admin-tasks.js';
+import { handleAdminCandidateManagerApi } from './functions/api/admin/candidate-manager.js';
+import { handleAdminGovWatcherApi, runGovWatcherScan } from './functions/api/admin/gov-watcher.js';
+import { handleAdminBroadcastHubApi, handlePublicDigestUnsubscribe } from './functions/api/admin/broadcast-hub.js';
+import { handleAdminVidyaDaanApi, handlePublicVidyaDaanSubmit } from './functions/api/admin/vidya-daan.js';
 import {
   handleAdminMediaStudioApi,
   handlePublicCloudRedirect,
@@ -473,6 +478,16 @@ async function handleStrictD1Login(request, env, ctx = null) {
           .bind(nextAttempts, lockUntil, user.id)
       ]).catch(() => {});
 
+      const reqPath = new URL(request.url).pathname;
+      if (user.role === 'admin' || user.role === 'superadmin' || user.role === 'editor' || reqPath.startsWith('/api/admin/')) {
+        await recordAdminLoginEvent(env, request, ctx, {
+          eventType: lockUntil ? 'BRUTE_FORCE_LOCKOUT' : 'LOGIN_FAILED',
+          actor: user.email || rawIdentifier,
+          targetPath: reqPath,
+          detail: lockUntil ? `Admin account locked after ${nextAttempts} failed password attempts.` : `Failed admin password attempt (${nextAttempts}/5).`
+        });
+      }
+
       return new Response(JSON.stringify({ success: false, error: 'Invalid User ID / email or password.' }), {
         status: 401,
         headers: noStoreHeaders
@@ -525,6 +540,12 @@ async function handleStrictD1Login(request, env, ctx = null) {
         }
         if (!verified) {
           recordAdminAuditLog(env, request, { userId: user.id, email: user.email, role: user.role }, 'admin.2fa.failed', 'admin_totp_credentials', { email: user.email }, ctx);
+          await recordAdminLoginEvent(env, request, ctx, {
+            eventType: '2FA_FAILED',
+            actor: user.email,
+            targetPath: new URL(request.url).pathname,
+            detail: 'Invalid or expired Admin 2FA / TOTP code during sign-in.'
+          });
           return new Response(JSON.stringify({
             error: 'Invalid or expired 2FA / recovery code.',
             requires_2fa: true,
@@ -546,6 +567,16 @@ async function handleStrictD1Login(request, env, ctx = null) {
       env.DB.prepare('UPDATE candidates SET failed_attempts = 0, lockout_until = 0, last_login_at = CURRENT_TIMESTAMP WHERE id = ?')
         .bind(user.id)
     ]).catch(() => {});
+
+    if (user.role === 'admin' || user.role === 'superadmin' || user.role === 'editor') {
+      await recordAdminLoginEvent(env, request, ctx, {
+        eventType: 'LOGIN_SUCCESS',
+        actor: user.email,
+        sessionId: user.id,
+        targetPath: new URL(request.url).pathname,
+        detail: `Admin (${user.role}) signed in successfully.`
+      });
+    }
 
     // Create an active server session (opaque 256-bit token, 30-day TTL)
     // instead of exposing the raw user id as the session token.
@@ -734,6 +765,13 @@ export default {
     if (pathname === '/api/security/csp-report' || pathname === '/api/security/csp-report/') {
       return handleCspReportPost(request, env, ctx);
     }
+    // 0a-v557. Public DPDP Digest Unsubscribe & CSO Vidya Daan Notes Donation Intake
+    if (pathname === '/api/public/digest/unsubscribe' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return handlePublicDigestUnsubscribe(request, env);
+    }
+    if (pathname === '/api/public/vidya-daan/submit' && (request.method === 'POST' || request.method === 'OPTIONS')) {
+      return handlePublicVidyaDaanSubmit(request, env);
+    }
 
     // 0a. Never serve server source / schema / config files from the static asset bucket
     //     (the assets directory is the repo root).
@@ -870,6 +908,26 @@ export default {
       ) {
         adminRes = await handleAdminSecurityStudioApi(request, env, ctx);
       } else if (
+        pathname === '/api/admin/tasks' ||
+        pathname === '/api/admin/tasks/' ||
+        pathname === '/api/admin/admin-tasks' ||
+        pathname === '/api/admin/admin-tasks/'
+      ) {
+        adminRes = await handleAdminTasksApi(request, env);
+      } else if (
+        pathname === '/api/admin/candidates' ||
+        pathname === '/api/admin/candidates/' ||
+        pathname === '/api/admin/candidate-manager' ||
+        pathname === '/api/admin/candidate-manager/'
+      ) {
+        adminRes = await handleAdminCandidateManagerApi(request, env);
+      } else if (pathname === '/api/admin/gov-watcher' || pathname === '/api/admin/gov-watcher/') {
+        adminRes = await handleAdminGovWatcherApi(request, env);
+      } else if (pathname === '/api/admin/broadcast-hub' || pathname === '/api/admin/broadcast-hub/') {
+        adminRes = await handleAdminBroadcastHubApi(request, env);
+      } else if (pathname === '/api/admin/vidya-daan' || pathname === '/api/admin/vidya-daan/') {
+        adminRes = await handleAdminVidyaDaanApi(request, env);
+      } else if (
         pathname === '/api/admin/media-studio' ||
         pathname === '/api/admin/media-studio/' ||
         pathname === '/api/admin/media' ||
@@ -933,6 +991,14 @@ export default {
         adminRes = await handleAdminExamUpdatesApi(request, env, ctx, sub);
       } else {
         adminRes = await handleAdminApi(request, env, ctx);
+      }
+      if (adminRes.status === 401 && request.headers.get('X-CSO-Security-Probe') !== '1') {
+        recordAdminLoginEvent(env, request, ctx, {
+          eventType: 'UNAUTH_API_PROBE',
+          actor: 'anonymous',
+          targetPath: pathname,
+          detail: `Unauthenticated ${request.method} probe to ${pathname} rejected with HTTP 401.`
+        });
       }
       if (request.method !== 'GET' && request.method !== 'HEAD' && adminRes.status >= 200 && adminRes.status < 400) {
         const edgeCache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
@@ -2612,6 +2678,11 @@ export default {
         await runScheduledBackupPolicy(env, { force: false, actorEmail: 'system:cron' });
       } catch (e) {
         console.error('Scheduled backup policy error:', e);
+      }
+      try {
+        await runGovWatcherScan(env, { actor: 'system:cron' });
+      } catch (e) {
+        console.error('Scheduled .gov.in watcher scan error:', e);
       }
       return maint;
     })();

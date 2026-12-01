@@ -1,0 +1,364 @@
+/**
+ * Admin Studio — Unified Candidate Manager 360° Desk API (v557)
+ * Routes:
+ *   GET/POST /api/admin/candidates
+ *   GET/POST /api/admin/candidate-manager
+ * Guarded by requireAdmin (HTTP 401 JSON) + X-CSO-CSRF: 1 on POST.
+ * Never exposes password_hash or salt. Uses ONLY $0 free-tier AI stack.
+ */
+import { requireAdmin } from './ai-providers.js';
+import { invokeStudioAi } from '../../_lib/studio-ai-router.js';
+import { invalidateAllPublicCaches } from '../../_lib/edge-cache-invalidator.js';
+import { sha256Hex as sha256TextHex } from '../../_lib/admin-2fa.js';
+import { ensureCandidateAuthSchema, generateOtpCode } from '../auth/_utils.js';
+import {
+  ensureSecurityV556Schema,
+  appendTamperEvidentAudit,
+  formatIstTimestamp,
+  getClientIp,
+  sendSecurityEmail
+} from '../../_lib/security-waf-v556.js';
+
+const NO_STORE = {
+  'Content-Type': 'application/json; charset=utf-8',
+  'Cache-Control': 'no-store, max-age=0'
+};
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: NO_STORE });
+}
+
+async function safeAll(db, sql, params = []) {
+  try {
+    const stmt = params.length ? db.prepare(sql).bind(...params) : db.prepare(sql);
+    const r = await stmt.all();
+    return Array.isArray(r?.results) ? r.results : [];
+  } catch {
+    return [];
+  }
+}
+
+async function safeFirst(db, sql, params = []) {
+  try {
+    const stmt = params.length ? db.prepare(sql).bind(...params) : db.prepare(sql);
+    return await stmt.first();
+  } catch {
+    return null;
+  }
+}
+
+let schemaReady = null;
+export async function ensureCandidateManagerSchema(db) {
+  if (!db) return;
+  if (!schemaReady) {
+    schemaReady = (async () => {
+      await ensureSecurityV556Schema(db);
+      await db.batch([
+        db.prepare(`CREATE TABLE IF NOT EXISTS candidate_preferences (
+          candidate_email TEXT PRIMARY KEY,
+          candidate_id TEXT DEFAULT '',
+          exam_track TEXT DEFAULT 'OSSC / OSSSC',
+          district TEXT DEFAULT 'Khordha',
+          preferred_lang TEXT DEFAULT 'en',
+          dashboard_focus TEXT DEFAULT 'overview',
+          mentor_banner TEXT DEFAULT '',
+          updated_by TEXT DEFAULT 'Admin',
+          updated_at TEXT NOT NULL
+        )`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS candidate_direct_materials (
+          id TEXT PRIMARY KEY,
+          candidate_email TEXT NOT NULL,
+          candidate_id TEXT DEFAULT '',
+          item_kind TEXT NOT NULL,
+          item_id TEXT DEFAULT '',
+          title TEXT NOT NULL,
+          url TEXT DEFAULT '',
+          note TEXT DEFAULT '',
+          assigned_by TEXT DEFAULT 'Admin',
+          created_at TEXT NOT NULL
+        )`),
+        db.prepare(`CREATE INDEX IF NOT EXISTS idx_cand_direct_mat_email ON candidate_direct_materials(candidate_email, created_at DESC)`)
+      ]);
+    })().catch((e) => { schemaReady = null; throw e; });
+  }
+  return schemaReady;
+}
+
+export async function handleAdminCandidateManagerApi(request, env) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: NO_STORE });
+  if (!env || !env.DB) return json({ ok: false, error: 'Database unavailable' }, 500);
+
+  let actor = null;
+  try {
+    actor = await requireAdmin(request, env);
+  } catch (err) {
+    return json({ ok: false, error: err?.message || 'Admin authentication required' }, err?.status || 401);
+  }
+  if (!actor) return json({ ok: false, error: 'Admin authentication required' }, 401);
+
+  await ensureCandidateAuthSchema(env);
+  await ensureCandidateManagerSchema(env.DB);
+  const nowIso = new Date().toISOString();
+  const actorLabel = String(actor.email || actor.username || actor.id || 'Admin');
+  const ip = getClientIp(request);
+
+  if (request.method === 'GET') {
+    const [students, prefs, matCounts, qCounts, mediaCatalog, studyCatalog, lmsCourses, lmsResources] = await Promise.all([
+      safeAll(env.DB, `
+        SELECT id, full_name, email, phone, district,
+               COALESCE(email_verified, 0) AS email_verified,
+               COALESCE(account_locked, 0) AS account_locked,
+               COALESCE(failed_attempts, 0) AS failed_attempts,
+               dpdp_consent_at, created_at, last_login_at
+        FROM candidates
+        ORDER BY created_at DESC LIMIT 200
+      `),
+      safeAll(env.DB, 'SELECT * FROM candidate_preferences LIMIT 200'),
+      safeAll(env.DB, 'SELECT LOWER(candidate_email) AS em, COUNT(*) AS n FROM candidate_direct_materials GROUP BY LOWER(candidate_email)'),
+      safeAll(env.DB, "SELECT LOWER(COALESCE(author_email, '')) AS em, COUNT(*) AS n FROM community_posts WHERE status IN ('pending','open') GROUP BY LOWER(COALESCE(author_email, ''))"),
+      safeAll(env.DB, "SELECT id, title_en AS title, r2_key, mime_type FROM media_files WHERE deleted_at IS NULL ORDER BY updated_at DESC LIMIT 40"),
+      safeAll(env.DB, "SELECT id, slug, title_en AS title FROM study_articles WHERE is_published = 1 ORDER BY updated_at DESC LIMIT 40"),
+      safeAll(env.DB, "SELECT id, title FROM lms_courses WHERE status = 'published' ORDER BY sort_order ASC LIMIT 30"),
+      safeAll(env.DB, "SELECT id, title, resource_type, url FROM lms_resources WHERE status = 'published' ORDER BY updated_at DESC LIMIT 40")
+    ]);
+
+    const prefMap = new Map(prefs.map((p) => [String(p.candidate_email || '').toLowerCase(), p]));
+    const matMap = new Map(matCounts.map((m) => [String(m.em || '').toLowerCase(), Number(m.n || 0)]));
+    const qMap = new Map(qCounts.map((q) => [String(q.em || '').toLowerCase(), Number(q.n || 0)]));
+
+    const enriched = students.map((s) => {
+      const em = String(s.email || '').toLowerCase();
+      return {
+        ...s,
+        preferences: prefMap.get(em) || null,
+        assignedMaterialsCount: matMap.get(em) || 0,
+        openQueriesCount: qMap.get(em) || 0
+      };
+    });
+
+    return json({
+      ok: true,
+      syncedAt: nowIso,
+      syncedIst: formatIstTimestamp(nowIso),
+      students: enriched,
+      catalog: {
+        mediaPdfs: mediaCatalog.map((m) => ({ id: m.id, title: m.title || m.r2_key, url: m.r2_key ? `/files/${m.r2_key}` : '' })),
+        studyGuides: studyCatalog.map((g) => ({ id: g.id, title: g.title, url: g.slug ? `/study-library/?slug=${encodeURIComponent(g.slug)}` : '/study-library/' })),
+        lmsCourses: lmsCourses.map((c) => ({ id: c.id, title: c.title, url: '/candidate-hub/#courses' })),
+        lmsTests: lmsResources.map((r) => ({ id: r.id, title: r.title, url: r.url || '/candidate-hub/#tests' }))
+      }
+    });
+  }
+
+  if (request.method === 'POST') {
+    if (request.headers.get('X-CSO-CSRF') !== '1') {
+      return json({ ok: false, error: 'Missing X-CSO-CSRF header' }, 403);
+    }
+    const body = await request.json().catch(() => null);
+    if (!body || !body.action) return json({ ok: false, error: 'Missing action' }, 400);
+    const action = String(body.action);
+
+    // 1. LOAD STUDENT 360° INSPECTOR DETAILS
+    if (action === 'get_student_360') {
+      const email = String(body.email || '').trim().toLowerCase();
+      if (!email) return json({ ok: false, error: 'Student email is required.' }, 400);
+      const [student, preferences, materials, posts, inquiries] = await Promise.all([
+        safeFirst(env.DB, `
+          SELECT id, full_name, email, phone, district,
+                 COALESCE(email_verified, 0) AS email_verified,
+                 COALESCE(account_locked, 0) AS account_locked,
+                 COALESCE(failed_attempts, 0) AS failed_attempts,
+                 dpdp_consent_at, created_at, last_login_at
+          FROM candidates WHERE LOWER(email) = ? LIMIT 1
+        `, [email]),
+        safeFirst(env.DB, 'SELECT * FROM candidate_preferences WHERE LOWER(candidate_email) = ?', [email]),
+        safeAll(env.DB, 'SELECT * FROM candidate_direct_materials WHERE LOWER(candidate_email) = ? ORDER BY created_at DESC LIMIT 50', [email]),
+        safeAll(env.DB, "SELECT id, title_en, body_en, status, official_reply, created_at FROM community_posts WHERE LOWER(COALESCE(author_email, '')) = ? ORDER BY created_at DESC LIMIT 30", [email]),
+        safeAll(env.DB, "SELECT id, tracking_code, subject, message, status, response_text, created_at FROM about_public_inquiries WHERE LOWER(COALESCE(email, '')) = ? ORDER BY created_at DESC LIMIT 20", [email])
+      ]);
+      return json({ ok: true, student, preferences, materials, posts, inquiries });
+    }
+
+    // 2. CUSTOMIZE STUDENT DASHBOARD PREFERENCES
+    if (action === 'save_student_preferences') {
+      const email = String(body.email || '').trim().toLowerCase();
+      if (!email) return json({ ok: false, error: 'Student email is required.' }, 400);
+      const examTrack = String(body.exam_track || 'OSSC / OSSSC').trim().slice(0, 80);
+      const district = String(body.district || 'Khordha').trim().slice(0, 80);
+      const prefLang = body.preferred_lang === 'or' ? 'or' : 'en';
+      const dashFocus = ['overview', 'courses', 'notices', 'materials', 'tests'].includes(String(body.dashboard_focus || '')) ? String(body.dashboard_focus) : 'overview';
+      const mentorBanner = String(body.mentor_banner || '').replace(/[<>]/g, '').trim().slice(0, 320);
+
+      await env.DB.batch([
+        env.DB.prepare(`
+          INSERT INTO candidate_preferences (candidate_email, candidate_id, exam_track, district, preferred_lang, dashboard_focus, mentor_banner, updated_by, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(candidate_email) DO UPDATE SET
+            exam_track = excluded.exam_track, district = excluded.district, preferred_lang = excluded.preferred_lang,
+            dashboard_focus = excluded.dashboard_focus, mentor_banner = excluded.mentor_banner,
+            updated_by = excluded.updated_by, updated_at = excluded.updated_at
+        `).bind(email, String(body.candidate_id || ''), examTrack, district, prefLang, dashFocus, mentorBanner, actorLabel, nowIso),
+        env.DB.prepare('UPDATE candidates SET district = ? WHERE LOWER(email) = ?').bind(district, email)
+      ]);
+      await invalidateAllPublicCaches(request, ['/api/candidate/lms-feed']).catch(() => {});
+      await appendTamperEvidentAudit(env.DB, {
+        eventType: 'candidate_prefs',
+        severity: 'info',
+        actor: actorLabel,
+        ip,
+        targetPath: email,
+        summary: `Customized student dashboard preferences (track=${examTrack}, district=${district}, lang=${prefLang}).`
+      });
+      return json({ ok: true, email });
+    }
+
+    // 3. ASSIGN / REMOVE DIRECT STUDY MATERIALS, PDFs & COURSES
+    if (action === 'assign_direct_material') {
+      const email = String(body.email || '').trim().toLowerCase();
+      const title = String(body.title || '').trim().slice(0, 180);
+      if (!email || !title) return json({ ok: false, error: 'Student email and material title are required.' }, 400);
+      const kind = ['media_pdf', 'study_guide', 'lms_course', 'lms_test'].includes(String(body.item_kind || '')) ? String(body.item_kind) : 'media_pdf';
+      const id = `cdm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
+      await env.DB.prepare(`
+        INSERT INTO candidate_direct_materials (id, candidate_email, candidate_id, item_kind, item_id, title, url, note, assigned_by, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).bind(
+        id, email, String(body.candidate_id || ''), kind, String(body.item_id || '').slice(0, 120),
+        title, String(body.url || '').slice(0, 400), String(body.note || '').slice(0, 300), actorLabel, nowIso
+      ).run();
+      await invalidateAllPublicCaches(request, ['/api/candidate/lms-feed']).catch(() => {});
+      return json({ ok: true, id });
+    }
+
+    if (action === 'remove_direct_material' && body.id) {
+      await env.DB.prepare('DELETE FROM candidate_direct_materials WHERE id = ?').bind(String(body.id)).run();
+      return json({ ok: true, deleted: true });
+    }
+
+    // 4. BLOCK / UNLOCK / VERIFY / RESET PIN / FORCE LOGOUT / DPDP EXPORT
+    if (action === 'toggle_block_student') {
+      const email = String(body.email || '').trim().toLowerCase();
+      if (!email) return json({ ok: false, error: 'Email required.' }, 400);
+      const row = await safeFirst(env.DB, 'SELECT COALESCE(account_locked, 0) AS locked FROM candidates WHERE LOWER(email) = ?', [email]);
+      const next = body.locked !== undefined ? (body.locked ? 1 : 0) : (Number(row?.locked || 0) === 1 ? 0 : 1);
+      await env.DB.batch([
+        env.DB.prepare('UPDATE candidates SET account_locked = ?, failed_attempts = 0, lockout_until = 0 WHERE LOWER(email) = ?').bind(next, email),
+        env.DB.prepare('UPDATE users SET status = ?, failed_attempts = 0, lockout_until = 0 WHERE LOWER(email) = ?').bind(next ? 'blocked' : 'active', email),
+        ...(next ? [env.DB.prepare('DELETE FROM sessions WHERE LOWER(email) = ?').bind(email)] : [])
+      ]).catch(() => {});
+      await appendTamperEvidentAudit(env.DB, {
+        eventType: 'candidate_lock',
+        severity: next ? 'warn' : 'info',
+        actor: actorLabel,
+        ip,
+        targetPath: email,
+        summary: `Admin ${next ? 'blocked/suspended' : 'unlocked'} student account ${email}.`
+      });
+      return json({ ok: true, email, account_locked: next });
+    }
+
+    if (action === 'verify_student_email') {
+      const email = String(body.email || '').trim().toLowerCase();
+      if (!email) return json({ ok: false, error: 'Email required.' }, 400);
+      await env.DB.batch([
+        env.DB.prepare('UPDATE candidates SET email_verified = 1 WHERE LOWER(email) = ?').bind(email),
+        env.DB.prepare('UPDATE users SET email_verified = 1 WHERE LOWER(email) = ?').bind(email)
+      ]).catch(() => {});
+      return json({ ok: true, email, email_verified: 1 });
+    }
+
+    if (action === 'generate_reset_pin') {
+      const email = String(body.email || '').trim().toLowerCase();
+      if (!email) return json({ ok: false, error: 'Email required.' }, 400);
+      const code = generateOtpCode();
+      const codeHash = await sha256TextHex(`${email}:reset_password:${code}`);
+      const expiresAt = Math.floor(Date.now() / 1000) + 15 * 60;
+      const otpId = `cotp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      await env.DB.prepare(`
+        INSERT INTO candidate_otps (id, email, purpose, code_hash, attempts, max_attempts, expires_at, created_at)
+        VALUES (?, ?, 'reset_password', ?, 0, 5, ?, ?)
+      `).bind(otpId, email, codeHash, expiresAt, nowIso).run();
+      await sendSecurityEmail(env, {
+        to: email,
+        subject: 'CSOdisha Password Reset PIN (15 min)',
+        text: `Your 6-digit password reset PIN is: ${code} (valid 15 minutes).`
+      }).catch(() => {});
+      await appendTamperEvidentAudit(env.DB, {
+        eventType: 'candidate_reset',
+        severity: 'info',
+        actor: actorLabel,
+        ip,
+        targetPath: email,
+        summary: `Generated 1-time 6-digit Password Reset PIN for ${email} via Candidate Manager 360°.`
+      });
+      return json({ ok: true, email, resetPin: code, expiresInMinutes: 15 });
+    }
+
+    if (action === 'force_logout_student') {
+      const email = String(body.email || '').trim().toLowerCase();
+      const res = await env.DB.prepare('DELETE FROM sessions WHERE LOWER(email) = ?').bind(email).run().catch(() => ({ meta: { changes: 0 } }));
+      return json({ ok: true, revoked: Number(res?.meta?.changes || 0) });
+    }
+
+    if (action === 'export_student_dpdp') {
+      const email = String(body.email || '').trim().toLowerCase();
+      const [student, prefs, mats] = await Promise.all([
+        safeFirst(env.DB, 'SELECT id, full_name, email, phone, district, email_verified, dpdp_consent_at, created_at, last_login_at FROM candidates WHERE LOWER(email) = ?', [email]),
+        safeFirst(env.DB, 'SELECT * FROM candidate_preferences WHERE LOWER(candidate_email) = ?', [email]),
+        safeAll(env.DB, 'SELECT * FROM candidate_direct_materials WHERE LOWER(candidate_email) = ?', [email])
+      ]);
+      return json({
+        ok: true,
+        filename: `dpdp-export-${email.replace(/[^a-z0-9]/gi, '_')}-${nowIso.slice(0, 10)}.json`,
+        payload: { exported_at: nowIso, exported_ist: formatIstTimestamp(nowIso), student, preferences: prefs, direct_materials: mats }
+      });
+    }
+
+    // 5. APPROVE / REJECT / SOLVE STUDENT CONTENT & QUERIES + $0 AI REPLY
+    if (action === 'moderate_student_query') {
+      const kind = body.kind === 'inquiry' ? 'inquiry' : 'post';
+      const id = String(body.id || '').trim();
+      const decision = String(body.decision || 'approve');
+      const reply = String(body.reply || '').trim().slice(0, 1500);
+      if (!id) return json({ ok: false, error: 'Missing query id.' }, 400);
+
+      if (kind === 'inquiry') {
+        const nextSt = decision === 'reject' ? 'closed' : 'resolved';
+        await env.DB.prepare('UPDATE about_public_inquiries SET status = ?, response_text = ?, updated_at = ? WHERE id = ?')
+          .bind(nextSt, reply || 'Resolved by CSOdisha Student Helpdesk.', nowIso, id).run().catch(() => {});
+      } else {
+        const nextSt = decision === 'reject' ? 'hidden' : 'published';
+        await env.DB.prepare('UPDATE community_posts SET status = ?, official_reply = COALESCE(NULLIF(?, ""), official_reply), updated_at = ? WHERE id = ?')
+          .bind(nextSt, reply, nowIso, id).run().catch(() => {});
+      }
+      await invalidateAllPublicCaches(request).catch(() => {});
+      return json({ ok: true, id, decision });
+    }
+
+    if (action === 'ai_draft_student_reply') {
+      const question = String(body.question || '').trim().slice(0, 1000);
+      if (!question) return json({ ok: false, error: 'Question text required.' }, 400);
+      let reply = 'Thank you for reaching out to CSOdisha Student Desk. Please verify official exam dates and eligibility directly against the primary .gov.in notification PDF linked on your dashboard.';
+      let provider = 'deterministic_fallback';
+      try {
+        const ai = await invokeStudioAi(env, {
+          task: 'suggest_and_draft',
+          structuredJson: true,
+          maxTokens: 600,
+          temperature: 0.2,
+          systemPrompt: 'You are CSOdisha Official Mentor Desk for Odisha OPSC/OSSC/OSSSC/OTET aspirants. Return STRICT JSON: {"reply":"Concise, helpful bilingual EN + Odia official answer (max 120 words) citing official .gov.in verification."}',
+          userPrompt: `Draft an official verified reply to this student query:\n${question}`
+        });
+        if (ai && ai.ok && ai.parsed && ai.parsed.reply) {
+          reply = String(ai.parsed.reply);
+          provider = ai.provider || provider;
+        }
+      } catch {}
+      return json({ ok: true, reply, provider });
+    }
+
+    return json({ ok: false, error: `Unknown action: ${action}` }, 400);
+  }
+
+  return json({ ok: false, error: 'Method not allowed' }, 405);
+}

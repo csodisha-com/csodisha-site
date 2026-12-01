@@ -1473,7 +1473,8 @@
       ['jobs', `All Jobs & Inspector (${d.kpis.totalJobs})`],
       ['portal', 'Routes, Menu & Portal Controls'],
       ['seo', 'Google JobPosting SEO & Indexing'],
-      ['snippets', `Bilingual Snippets (${(d.snippets || []).length})`]
+      ['snippets', `Bilingual Snippets (${(d.snippets || []).length})`],
+      ['watcher', '🛰️ .gov.in Watcher Queue']
     ].forEach(([k, lbl]) => {
       const b = el('button', `jb517-btn${state.tab === k ? ' is-active' : ''}`, lbl);
       b.type = 'button';
@@ -1485,6 +1486,13 @@
     if (state.tab === 'jobs') renderJobsTab(wrap, d);
     else if (state.tab === 'portal') renderPortalTab(wrap, d);
     else if (state.tab === 'seo') renderSeoTab(wrap, d);
+    else if (state.tab === 'watcher') {
+      const wHost = el('div', 'jb517-watcher-host');
+      wrap.appendChild(wHost);
+      if (window.CSOGovWatcherV557 && typeof window.CSOGovWatcherV557.render === 'function') {
+        window.CSOGovWatcherV557.render(wHost);
+      }
+    }
     else renderSnippetsTab(wrap, d);
 
     root.replaceChildren(wrap);
@@ -1506,6 +1514,7 @@
       else if (tabKey === 'portal') state.tab = 'portal';
       else if (tabKey === 'seo') state.tab = 'seo';
       else if (tabKey === 'snippets') state.tab = 'snippets';
+      else if (tabKey === 'watcher') state.tab = 'watcher';
       else state.tab = 'jobs';
       loadStudio();
     }

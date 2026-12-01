@@ -1,0 +1,446 @@
+/* ==========================================================================
+   Admin Studio — Unified Candidate Manager 360° Desk (v557)
+   Mounted inside Student LMS -> Candidate Manager (360° Desk)
+   4-Panel Student 360° Inspector: Preferences, Direct Materials/Courses,
+   Block/Security/DPDP Controls, and Student Content/Query Moderation ($0 AI)
+   Strict CSP · Safe DOM APIs Only · X-CSO-CSRF: 1 · data-cso-native-actions="1"
+   ========================================================================== */
+(function () {
+  'use strict';
+
+  var API = '/api/admin/candidates';
+  var DISTRICTS = [
+    'Angul', 'Balangir', 'Balasore', 'Bargarh', 'Bhadrak', 'Boudh', 'Cuttack',
+    'Deogarh', 'Dhenkanal', 'Gajapati', 'Ganjam', 'Jagatsinghpur', 'Jajpur',
+    'Jharsuguda', 'Kalahandi', 'Kandhamal', 'Kendrapara', 'Kendujhar', 'Khordha',
+    'Koraput', 'Malkangiri', 'Mayurbhanj', 'Nabarangpur', 'Nayagarh', 'Nuapada',
+    'Puri', 'Rayagada', 'Sambalpur', 'Subarnapur', 'Sundargarh'
+  ];
+  var TRACKS = ['OSSC / OSSSC', 'OPSC OAS', 'OTET / OSSTET / LTR', 'SSC / Banking / Railway', 'College / Scholarship'];
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    return n;
+  }
+
+  function btn(label, cls, onClick, attrs) {
+    var b = el('button', 'cm557-btn' + (cls ? ' ' + cls : ''), label);
+    b.type = (attrs && attrs.type) || 'button';
+    if (attrs) {
+      Object.keys(attrs).forEach(function (k) {
+        if (k === 'type') return;
+        if (k === 'disabled') b.disabled = Boolean(attrs[k]);
+        else b.setAttribute(k, String(attrs[k]));
+      });
+    }
+    if (onClick) b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function apiGet() {
+    return fetch(API, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+      return r.json().catch(function () { return { ok: false, error: 'HTTP ' + r.status }; }).then(function (d) {
+        if (!r.ok || !d.ok) throw new Error(d.error || 'Failed (' + r.status + ')');
+        return d;
+      });
+    });
+  }
+
+  function apiPost(payload) {
+    return fetch(API, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
+      body: JSON.stringify(payload)
+    }).then(function (r) {
+      return r.json().catch(function () { return { ok: false, error: 'HTTP ' + r.status }; }).then(function (d) {
+        if (!r.ok || !d.ok) throw new Error(d.error || 'Action failed (' + r.status + ')');
+        return d;
+      });
+    });
+  }
+
+  function render(container) {
+    if (!container) return;
+
+    var state = {
+      loading: true,
+      error: '',
+      notice: '',
+      search: '',
+      filter: 'all',
+      students: [],
+      catalog: { mediaPdfs: [], studyGuides: [], lmsCourses: [], lmsTests: [] },
+      activeEmail: '',
+      detail: null,
+      detailLoading: false,
+      resetPins: {},
+      replyDrafts: {}
+    };
+
+    function loadAll() {
+      state.loading = true;
+      state.error = '';
+      paint();
+      apiGet().then(function (d) {
+        state.loading = false;
+        state.students = Array.isArray(d.students) ? d.students : [];
+        state.catalog = d.catalog || state.catalog;
+        if (!state.activeEmail && state.students.length) {
+          selectStudent(state.students[0].email);
+        } else if (state.activeEmail) {
+          selectStudent(state.activeEmail);
+        } else {
+          paint();
+        }
+      }).catch(function (err) {
+        state.loading = false;
+        state.error = err.message || 'Unable to load Candidate Manager.';
+        paint();
+      });
+    }
+
+    function selectStudent(email) {
+      state.activeEmail = email;
+      state.detailLoading = true;
+      paint();
+      apiPost({ action: 'get_student_360', email: email }).then(function (d) {
+        state.detailLoading = false;
+        state.detail = d;
+        paint();
+      }).catch(function (err) {
+        state.detailLoading = false;
+        state.error = err.message;
+        paint();
+      });
+    }
+
+    function paint() {
+      container.replaceChildren();
+      var wrap = el('div', 'cm557-wrap');
+
+      var bar = el('div', 'cm557-bar');
+      var left = el('div', 'cm557-group');
+      left.appendChild(el('strong', '', '👤 Unified Candidate Manager (360° Desk)'));
+      [
+        ['all', 'All (' + state.students.length + ')'],
+        ['verified', 'Verified'],
+        ['unverified', 'Unverified'],
+        ['blocked', 'Blocked / Locked'],
+        ['queries', 'Has Open Queries']
+      ].forEach(function (f) {
+        left.appendChild(btn(f[1], (state.filter === f[0] ? 'cm557-btn--primary ' : '') + 'cm557-btn--sm', function () {
+          state.filter = f[0];
+          paint();
+        }));
+      });
+
+      var right = el('div', 'cm557-group');
+      var sIn = el('input', 'cm557-input');
+      sIn.type = 'search';
+      sIn.placeholder = 'Search student name, email, district…';
+      sIn.value = state.search;
+      sIn.addEventListener('input', function () { state.search = sIn.value; paint(); });
+      right.append(sIn, btn('↻ Refresh', 'cm557-btn--sm', loadAll));
+      bar.append(left, right);
+      wrap.appendChild(bar);
+
+      if (state.error) wrap.appendChild(el('div', 'cm557-pill cm557-pill--err', state.error));
+      if (state.notice) wrap.appendChild(el('div', 'cm557-pill cm557-pill--ok', state.notice));
+
+      var q = state.search.trim().toLowerCase();
+      var filtered = state.students.filter(function (s) {
+        if (state.filter === 'verified' && Number(s.email_verified) !== 1) return false;
+        if (state.filter === 'unverified' && Number(s.email_verified) === 1) return false;
+        if (state.filter === 'blocked' && Number(s.account_locked) !== 1) return false;
+        if (state.filter === 'queries' && Number(s.openQueriesCount || 0) <= 0) return false;
+        if (q && [s.full_name, s.email, s.district, s.phone].join(' ').toLowerCase().indexOf(q) < 0) return false;
+        return true;
+      });
+
+      var split = el('div', 'cm557-split');
+      var listCol = el('div', 'cm557-list');
+
+      if (state.loading && !state.students.length) {
+        listCol.appendChild(el('div', 'cm557-empty', 'Loading registered student roster & 360° signals…'));
+      } else if (!filtered.length) {
+        listCol.appendChild(el('div', 'cm557-empty', 'No students match this filter.'));
+      } else {
+        filtered.forEach(function (st) {
+          var isSel = state.activeEmail === st.email;
+          var row = el('article', 'cm557-row' + (isSel ? ' is-selected' : ''));
+          row.addEventListener('click', function () { selectStudent(st.email); });
+          row.appendChild(el('strong', '', (st.full_name || 'Student') + ' — ' + st.email));
+          var pills = el('div', 'cm557-group');
+          pills.appendChild(el('span', 'cm557-pill ' + (Number(st.email_verified) === 1 ? 'cm557-pill--ok' : 'cm557-pill--warn'), Number(st.email_verified) === 1 ? '✓ Verified' : 'Unverified'));
+          pills.appendChild(el('span', 'cm557-pill ' + (Number(st.account_locked) === 1 ? 'cm557-pill--err' : 'cm557-pill--ok'), Number(st.account_locked) === 1 ? 'BLOCKED' : 'Active'));
+          pills.appendChild(el('span', 'cm557-pill cm557-pill--info', st.district || 'Odisha'));
+          if (st.assignedMaterialsCount) pills.appendChild(el('span', 'cm557-pill', st.assignedMaterialsCount + ' assigned'));
+          if (st.openQueriesCount) pills.appendChild(el('span', 'cm557-pill cm557-pill--warn', st.openQueriesCount + ' open query'));
+          row.appendChild(pills);
+          listCol.appendChild(row);
+        });
+      }
+
+      // Right: 4-Panel Student 360° Inspector
+      var inspCard = el('section', 'cm557-card');
+      if (state.detailLoading) {
+        inspCard.appendChild(el('div', 'cm557-empty', 'Loading Student 360° Inspector…'));
+      } else if (!state.detail || !state.detail.student) {
+        inspCard.appendChild(el('div', 'cm557-empty', 'Select any registered student on the left to open the 4-panel Student 360° Inspector.'));
+      } else {
+        var st = state.detail.student;
+        var prefs = state.detail.preferences || {};
+        var mats = Array.isArray(state.detail.materials) ? state.detail.materials : [];
+        var posts = Array.isArray(state.detail.posts) ? state.detail.posts : [];
+        var inqs = Array.isArray(state.detail.inquiries) ? state.detail.inquiries : [];
+
+        inspCard.appendChild(el('h3', 'cm557-h3', '360° Inspector: ' + (st.full_name || 'Student') + ' (' + st.email + ')'));
+        var panels = el('div', 'cm557-panels');
+
+        // PANEL 1: Customize Student Dashboard Preferences
+        var p1 = el('div', 'cm557-panel');
+        p1.appendChild(el('strong', '', '1. Customize Student Dashboard Preferences (Live Sync to /candidate-hub/)'));
+        var pForm = el('form', 'cm557-list');
+        pForm.setAttribute('data-cso-native-actions', '1');
+        var pg = el('div', 'cm557-grid-2');
+
+        var fTrk = el('div', 'cm557-field');
+        fTrk.appendChild(el('label', '', 'Exam Track'));
+        var selTrk = el('select', 'cm557-select');
+        TRACKS.forEach(function (t) { var o = el('option', '', t); o.value = t; if ((prefs.exam_track || 'OSSC / OSSSC') === t) o.selected = true; selTrk.appendChild(o); });
+        fTrk.appendChild(selTrk);
+
+        var fDist = el('div', 'cm557-field');
+        fDist.appendChild(el('label', '', 'Odisha District (30 Districts)'));
+        var selDist = el('select', 'cm557-select');
+        DISTRICTS.forEach(function (d) { var o = el('option', '', d); o.value = d; if ((prefs.district || st.district || 'Khordha').indexOf(d) >= 0) o.selected = true; selDist.appendChild(o); });
+        fDist.appendChild(selDist);
+
+        var fLang = el('div', 'cm557-field');
+        fLang.appendChild(el('label', '', 'Preferred Language'));
+        var selLang = el('select', 'cm557-select');
+        [['en', 'English'], ['or', 'ଓଡ଼ିଆ (Odia)']].forEach(function (l) { var o = el('option', '', l[1]); o.value = l[0]; if ((prefs.preferred_lang || 'en') === l[0]) o.selected = true; selLang.appendChild(o); });
+        fLang.appendChild(selLang);
+
+        var fFoc = el('div', 'cm557-field');
+        fFoc.appendChild(el('label', '', 'Dashboard Focus'));
+        var selFoc = el('select', 'cm557-select');
+        [['overview', 'Overview'], ['courses', 'My Courses'], ['materials', 'Material & Ebook'], ['tests', 'Test & Exams'], ['notices', 'Notices']].forEach(function (f) { var o = el('option', '', f[1]); o.value = f[0]; if ((prefs.dashboard_focus || 'overview') === f[0]) o.selected = true; selFoc.appendChild(o); });
+        fFoc.appendChild(selFoc);
+        pg.append(fTrk, fDist, fLang, fFoc);
+
+        var fBan = el('div', 'cm557-field');
+        fBan.appendChild(el('label', '', 'Personal Mentor Welcome Banner (Shown Live on Student Dashboard)'));
+        var inBan = el('input', 'cm557-input');
+        inBan.placeholder = 'e.g., Focus on Odisha GK PYQs & OSSC CGL Mock #2 this week!';
+        inBan.value = prefs.mentor_banner || '';
+        fBan.appendChild(inBan);
+
+        pForm.append(pg, fBan, btn('Save Student Preferences', 'cm557-btn--primary cm557-btn--sm', null, { type: 'submit' }));
+        pForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          apiPost({
+            action: 'save_student_preferences',
+            email: st.email,
+            candidate_id: st.id,
+            exam_track: selTrk.value,
+            district: selDist.value,
+            preferred_lang: selLang.value,
+            dashboard_focus: selFoc.value,
+            mentor_banner: inBan.value.trim()
+          }).then(function () {
+            state.notice = 'Updated live dashboard preferences for ' + st.email + '.';
+            loadAll();
+          }).catch(function (err) { state.error = err.message; paint(); });
+        });
+        p1.appendChild(pForm);
+        panels.appendChild(p1);
+
+        // PANEL 2: Send Direct Study Materials, PDFs & Courses
+        var p2 = el('div', 'cm557-panel');
+        p2.appendChild(el('strong', '', '2. Send Direct Study Materials, R2 PDFs & Courses (' + mats.length + ' assigned)'));
+        var mForm = el('form', 'cm557-list');
+        mForm.setAttribute('data-cso-native-actions', '1');
+        var mg = el('div', 'cm557-grid-2');
+
+        var selKind = el('select', 'cm557-select');
+        [['media_pdf', 'R2 Media PDF / Ebook'], ['study_guide', 'Study Library Guide'], ['lms_course', 'Student LMS Course'], ['lms_test', 'LMS Mock Test']].forEach(function (k) {
+          var o = el('option', '', k[1]); o.value = k[0]; selKind.appendChild(o);
+        });
+        var selPick = el('select', 'cm557-select');
+        function populatePick() {
+          selPick.replaceChildren();
+          var list = selKind.value === 'media_pdf' ? state.catalog.mediaPdfs
+            : (selKind.value === 'study_guide' ? state.catalog.studyGuides
+              : (selKind.value === 'lms_course' ? state.catalog.lmsCourses : state.catalog.lmsTests));
+          var def = el('option', '', list.length ? 'Select from live catalog…' : 'Enter custom title/URL below');
+          def.value = '';
+          selPick.appendChild(def);
+          list.forEach(function (it) {
+            var o = el('option', '', it.title);
+            o.value = JSON.stringify(it);
+            selPick.appendChild(o);
+          });
+        }
+        populatePick();
+        selKind.addEventListener('change', populatePick);
+        mg.append(selKind, selPick);
+
+        var inMatTitle = el('input', 'cm557-input');
+        inMatTitle.placeholder = 'Material / Course Title *';
+        var inMatUrl = el('input', 'cm557-input');
+        inMatUrl.placeholder = 'URL (/files/... or /study-library/...)';
+        selPick.addEventListener('change', function () {
+          if (!selPick.value) return;
+          try {
+            var parsed = JSON.parse(selPick.value);
+            inMatTitle.value = parsed.title || '';
+            inMatUrl.value = parsed.url || '';
+          } catch (_) {}
+        });
+        var inMatNote = el('input', 'cm557-input');
+        inMatNote.placeholder = 'Mentor note (optional)';
+        mForm.append(mg, inMatTitle, inMatUrl, inMatNote, btn('+ Assign Directly to Student Dashboard', 'cm557-btn--ok cm557-btn--sm', null, { type: 'submit' }));
+        mForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          if (!inMatTitle.value.trim()) return;
+          apiPost({
+            action: 'assign_direct_material',
+            email: st.email,
+            candidate_id: st.id,
+            item_kind: selKind.value,
+            title: inMatTitle.value.trim(),
+            url: inMatUrl.value.trim(),
+            note: inMatNote.value.trim()
+          }).then(function () {
+            state.notice = 'Assigned "' + inMatTitle.value.trim() + '" directly to ' + st.email + '.';
+            selectStudent(st.email);
+          }).catch(function (err) { state.error = err.message; paint(); });
+        });
+        p2.appendChild(mForm);
+
+        mats.forEach(function (m) {
+          var mr = el('div', 'cm557-group');
+          mr.appendChild(el('span', 'cm557-pill cm557-pill--info', m.item_kind));
+          mr.appendChild(el('span', '', m.title));
+          mr.appendChild(btn('Remove', 'cm557-btn--danger cm557-btn--sm', function () {
+            apiPost({ action: 'remove_direct_material', id: m.id }).then(function () { selectStudent(st.email); });
+          }));
+          p2.appendChild(mr);
+        });
+        panels.appendChild(p2);
+
+        // PANEL 3: Block & Account Security Controls
+        var p3 = el('div', 'cm557-panel');
+        p3.appendChild(el('strong', '', '3. Block & Account Security Controls (DPDP Compliant · Zero Password Hash Exposure)'));
+        if (state.resetPins[st.email]) {
+          p3.appendChild(el('code', 'cm557-code', '1-Time 6-Digit Password Reset PIN (15 min): ' + state.resetPins[st.email]));
+        }
+        var sActs = el('div', 'cm557-group');
+        sActs.appendChild(btn(Number(st.account_locked) === 1 ? 'Unlock Account' : 'Block / Suspend Account', (Number(st.account_locked) === 1 ? 'cm557-btn--ok' : 'cm557-btn--danger') + ' cm557-btn--sm', function () {
+          apiPost({ action: 'toggle_block_student', email: st.email }).then(function () {
+            state.notice = 'Updated block/suspend status for ' + st.email + '.';
+            loadAll();
+          }).catch(function (err) { state.error = err.message; paint(); });
+        }));
+        if (Number(st.email_verified) !== 1) {
+          sActs.appendChild(btn('Verify Email', 'cm557-btn--ok cm557-btn--sm', function () {
+            apiPost({ action: 'verify_student_email', email: st.email }).then(function () {
+              state.notice = 'Verified email for ' + st.email + '.';
+              loadAll();
+            }).catch(function (err) { state.error = err.message; paint(); });
+          }));
+        }
+        sActs.appendChild(btn('Generate 1-Time Password Reset PIN', 'cm557-btn--info cm557-btn--sm', function () {
+          apiPost({ action: 'generate_reset_pin', email: st.email }).then(function (res) {
+            state.resetPins[st.email] = res.resetPin;
+            state.notice = 'Generated 15-min Password Reset PIN for ' + st.email + '.';
+            paint();
+          }).catch(function (err) { state.error = err.message; paint(); });
+        }));
+        sActs.appendChild(btn('Force Logout All Devices', 'cm557-btn--warn cm557-btn--sm', function () {
+          apiPost({ action: 'force_logout_student', email: st.email }).then(function (res) {
+            state.notice = 'Revoked ' + (res.revoked || 0) + ' active session(s) for ' + st.email + '.';
+            paint();
+          }).catch(function (err) { state.error = err.message; paint(); });
+        }));
+        sActs.appendChild(btn('DPDP Export JSON', 'cm557-btn--sm', function () {
+          apiPost({ action: 'export_student_dpdp', email: st.email }).then(function (res) {
+            var blob = new Blob([JSON.stringify(res.payload, null, 2)], { type: 'application/json;charset=utf-8' });
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = res.filename || 'dpdp-export.json';
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+          }).catch(function (err) { state.error = err.message; paint(); });
+        }));
+        p3.appendChild(sActs);
+        panels.appendChild(p3);
+
+        // PANEL 4: Approve Student Content & Solve Queries Directly
+        var p4 = el('div', 'cm557-panel');
+        p4.appendChild(el('strong', '', '4. Approve Student Content & Solve Queries Directly (CSO-Q* Doubts & CSO-G* Grievances)'));
+        var combined = posts.map(function (p) { return { kind: 'post', id: p.id, title: p.title_en || 'Community Doubt', body: p.body_en || '', status: p.status || 'pending', reply: p.official_reply || '' }; })
+          .concat(inqs.map(function (q) { return { kind: 'inquiry', id: q.id, title: (q.tracking_code ? q.tracking_code + ' · ' : '') + (q.subject || 'Grievance'), body: q.message || '', status: q.status || 'open', reply: q.response_text || '' }; }));
+
+        if (!combined.length) {
+          p4.appendChild(el('div', 'cm557-muted', 'No CSO-Q* doubts or CSO-G* grievances submitted by this student yet.'));
+        } else {
+          combined.forEach(function (qItem) {
+            var qb = el('div', 'cm557-row');
+            qb.appendChild(el('strong', '', qItem.title + ' [' + qItem.status + ']'));
+            if (qItem.body) qb.appendChild(el('div', 'cm557-muted', qItem.body.slice(0, 220)));
+            var repIn = el('textarea', 'cm557-textarea');
+            repIn.rows = 2;
+            repIn.placeholder = 'Official solution or verified mentor reply…';
+            repIn.value = state.replyDrafts[qItem.id] !== undefined ? state.replyDrafts[qItem.id] : qItem.reply;
+            repIn.addEventListener('input', function () { state.replyDrafts[qItem.id] = repIn.value; });
+            qb.appendChild(repIn);
+
+            var qActs = el('div', 'cm557-group');
+            qActs.appendChild(btn('✦ Draft Verified Reply ($0 AI)', 'cm557-btn--ai cm557-btn--sm', function () {
+              apiPost({ action: 'ai_draft_student_reply', question: qItem.title + '\n' + qItem.body }).then(function (res) {
+                state.replyDrafts[qItem.id] = res.reply;
+                paint();
+              }).catch(function (err) { state.error = err.message; paint(); });
+            }));
+            qActs.appendChild(btn('Approve & Publish', 'cm557-btn--ok cm557-btn--sm', function () {
+              apiPost({ action: 'moderate_student_query', kind: qItem.kind, id: qItem.id, decision: 'approve', reply: repIn.value.trim() }).then(function () {
+                state.notice = 'Approved & published student submission.';
+                selectStudent(st.email);
+              });
+            }));
+            qActs.appendChild(btn('Post Official Solution & Resolve', 'cm557-btn--primary cm557-btn--sm', function () {
+              apiPost({ action: 'moderate_student_query', kind: qItem.kind, id: qItem.id, decision: 'resolve', reply: repIn.value.trim() }).then(function () {
+                state.notice = 'Posted official solution & resolved query.';
+                selectStudent(st.email);
+              });
+            }));
+            qActs.appendChild(btn('Reject / Hide', 'cm557-btn--danger cm557-btn--sm', function () {
+              apiPost({ action: 'moderate_student_query', kind: qItem.kind, id: qItem.id, decision: 'reject' }).then(function () {
+                state.notice = 'Rejected / hidden student item.';
+                selectStudent(st.email);
+              });
+            }));
+            qb.appendChild(qActs);
+            p4.appendChild(qb);
+          });
+        }
+        panels.appendChild(p4);
+        inspCard.appendChild(panels);
+      }
+
+      split.append(listCol, inspCard);
+      wrap.appendChild(split);
+      container.appendChild(wrap);
+    }
+
+    loadAll();
+  }
+
+  window.CSOCandidateManagerV557 = { render: render };
+})();

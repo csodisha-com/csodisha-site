@@ -241,7 +241,7 @@
     var state = {
       loading: true,
       error: '',
-      tab: (initialTab && ['moderation', 'polls', 'corrections', 'channels', 'grievances'].indexOf(initialTab) >= 0) ? initialTab : 'moderation',
+      tab: (initialTab && ['moderation', 'polls', 'corrections', 'channels', 'broadcasts', 'grievances'].indexOf(initialTab) >= 0) ? initialTab : 'moderation',
       syncedAt: '',
       kpis: { totalThreads: 0, pendingModeration: 0, cbtShiftReviews: 0, openCorrections: 0, openGrievances: 0, officialChannelsVolunteers: 0 },
       posts: [],
@@ -647,6 +647,7 @@
         { id: 'polls', label: 'CBT Poll & Review Monitor (' + state.cbtPolls.length + ')' },
         { id: 'corrections', label: 'Citizen Corrections & Dead Links (' + state.kpis.openCorrections + ' open)' },
         { id: 'channels', label: 'Official Channels & Volunteers (' + state.channelsVolunteers.length + ')' },
+        { id: 'broadcasts', label: '📣 Broadcast & Digests' },
         { id: 'grievances', label: 'Grievances (CSO-G*) & Dropdown Menu (' + state.kpis.openGrievances + ' open)' }
       ];
       defs.forEach(function (t) {
@@ -1902,6 +1903,12 @@
         wrap.appendChild(buildCorrectionsTab());
       } else if (state.tab === 'channels') {
         wrap.appendChild(buildChannelsTab());
+      } else if (state.tab === 'broadcasts') {
+        var brHost = el('div', 'cm526-broadcast-host');
+        wrap.appendChild(brHost);
+        if (window.CSOBroadcastHubV557 && typeof window.CSOBroadcastHubV557.render === 'function') {
+          window.CSOBroadcastHubV557.render(brHost);
+        }
       } else {
         wrap.appendChild(buildGrievancesAndMenuTab());
       }
