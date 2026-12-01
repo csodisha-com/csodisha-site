@@ -35,7 +35,21 @@ import {
 
 const OAUTH_STATE_COOKIE = 'cso_oauth_state';
 const OAUTH_STATE_TTL_SECONDS = 600;
+const OAUTH_IDEMPOTENCY_GRACE_MS = 15000;
+const OAUTH_INFLIGHT_POLL_MAX_MS = 5000;
+const OAUTH_INFLIGHT_POLL_DELAY_MS = 400;
+const OAUTH_INFLIGHT_POLL_ATTEMPTS = 3;
 const CANONICAL_PROD_ORIGIN = 'https://csodisha.com';
+
+function sleepMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function normalizeConsumedAtMs(rawVal) {
+  const n = Number(rawVal || 0);
+  if (!n || !Number.isFinite(n)) return 0;
+  return n < 1e12 ? n * 1000 : n;
+}
 
 let _oauthStatesSchemaReady = null;
 const _tableColsCache = new Map();
@@ -132,16 +146,34 @@ function generateUnusablePasswordHash() {
 async function ensureOAuthStatesSchema(db) {
   if (!db) return;
   if (!_oauthStatesSchemaReady) {
-    _oauthStatesSchemaReady = db.prepare(`
-      CREATE TABLE IF NOT EXISTS oauth_states (
-        state_hash TEXT PRIMARY KEY,
-        mode TEXT NOT NULL DEFAULT 'login',
-        next_path TEXT DEFAULT '',
-        created_at INTEGER NOT NULL,
-        expires_at INTEGER NOT NULL,
-        consumed_at INTEGER
-      )
-    `).run().catch((err) => {
+    _oauthStatesSchemaReady = (async () => {
+      await db.prepare(`
+        CREATE TABLE IF NOT EXISTS oauth_states (
+          state_hash TEXT PRIMARY KEY,
+          mode TEXT NOT NULL DEFAULT 'login',
+          next_path TEXT DEFAULT '',
+          created_at INTEGER NOT NULL,
+          expires_at INTEGER NOT NULL,
+          consumed_at INTEGER,
+          result_redirect TEXT,
+          result_session_token TEXT
+        )
+      `).run();
+
+      // Idempotent column upgrades for existing live oauth_states tables
+      const info = await db.prepare('PRAGMA table_info(oauth_states)').all().catch(() => ({ results: [] }));
+      const existing = new Set((info?.results || []).map((r) => String(r.name || '').trim()));
+      const requiredCols = [
+        ['consumed_at', 'INTEGER'],
+        ['result_redirect', 'TEXT'],
+        ['result_session_token', 'TEXT']
+      ];
+      for (const [col, type] of requiredCols) {
+        if (!existing.has(col)) {
+          await db.prepare(`ALTER TABLE oauth_states ADD COLUMN ${col} ${type}`).run().catch(() => {});
+        }
+      }
+    })().catch((err) => {
       _oauthStatesSchemaReady = null;
       throw err;
     });
@@ -191,22 +223,97 @@ async function persistOAuthState(env, ctx, { state, mode, nextPath }) {
   if (!env || !env.DB) return;
   try {
     await ensureOAuthStatesSchema(env.DB);
-    const nowUnix = Math.floor(Date.now() / 1000);
+    const nowMs = Date.now();
+    const nowUnix = Math.floor(nowMs / 1000);
     const expiresAt = nowUnix + OAUTH_STATE_TTL_SECONDS;
     const stateHash = await sha256HexStr(state);
     await env.DB.prepare(`
-      INSERT OR REPLACE INTO oauth_states (state_hash, mode, next_path, created_at, expires_at, consumed_at)
-      VALUES (?, ?, ?, ?, ?, NULL)
+      INSERT OR REPLACE INTO oauth_states (
+        state_hash, mode, next_path, created_at, expires_at, consumed_at, result_redirect, result_session_token
+      ) VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL)
     `).bind(stateHash, mode, nextPath || '', nowUnix, expiresAt).run();
-    const prune = env.DB.prepare('DELETE FROM oauth_states WHERE expires_at < ?')
-      .bind(nowUnix - 3600).run().catch(() => {});
+    const prune = Promise.all([
+      env.DB.prepare('DELETE FROM oauth_states WHERE expires_at < ?').bind(nowUnix - 3600).run().catch(() => {}),
+      env.DB.prepare('UPDATE oauth_states SET result_session_token = NULL WHERE result_session_token IS NOT NULL AND consumed_at IS NOT NULL AND consumed_at < ?')
+        .bind(nowMs - OAUTH_IDEMPOTENCY_GRACE_MS).run().catch(() => {})
+    ]);
     if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(prune);
   } catch {}
 }
 
+async function persistOAuthResult(env, stateHash, resultRedirect, resultSessionToken = '') {
+  if (!env || !env.DB || !stateHash || !resultRedirect) return;
+  try {
+    await ensureOAuthStatesSchema(env.DB);
+    await env.DB.prepare(
+      'UPDATE oauth_states SET result_redirect = ?, result_session_token = ? WHERE state_hash = ?'
+    ).bind(resultRedirect, resultSessionToken || null, stateHash).run();
+  } catch {}
+}
+
+async function resolveGraceWindowReplay(db, stateHash, initialRow, parsedCookie) {
+  const mode = (parsedCookie && parsedCookie.mode) || (initialRow.mode === 'signup' ? 'signup' : 'login');
+  const next = (parsedCookie && parsedCookie.next) || sanitizeSafeNext(initialRow.next_path);
+  const consumedMs = normalizeConsumedAtMs(initialRow.consumed_at);
+  const ageMs = Date.now() - consumedMs;
+
+  // Outside the 15-second grace window: true replay attack -> reject and scrub any cached token
+  if (ageMs > OAUTH_IDEMPOTENCY_GRACE_MS) {
+    await db.prepare('UPDATE oauth_states SET result_session_token = NULL WHERE state_hash = ?')
+      .bind(stateHash).run().catch(() => {});
+    return { ok: false, reason: 'state_already_consumed', mode, next, stateHash };
+  }
+
+  // First request already saved its completed redirect/session within the 15-second grace window
+  if (initialRow.result_redirect) {
+    return {
+      ok: true,
+      idempotentReplay: true,
+      resultRedirect: initialRow.result_redirect,
+      resultSessionToken: initialRow.result_session_token || '',
+      mode,
+      next,
+      stateHash
+    };
+  }
+
+  // First request is still mid-flight within 5 seconds: poll briefly (400ms x 3) for completed redirect
+  if (ageMs <= OAUTH_INFLIGHT_POLL_MAX_MS) {
+    for (let attempt = 0; attempt < OAUTH_INFLIGHT_POLL_ATTEMPTS; attempt++) {
+      await sleepMs(OAUTH_INFLIGHT_POLL_DELAY_MS);
+      const latest = await db.prepare(
+        'SELECT result_redirect, result_session_token FROM oauth_states WHERE state_hash = ? LIMIT 1'
+      ).bind(stateHash).first().catch(() => null);
+      if (latest && latest.result_redirect) {
+        return {
+          ok: true,
+          idempotentReplay: true,
+          resultRedirect: latest.result_redirect,
+          resultSessionToken: latest.result_session_token || '',
+          mode,
+          next,
+          stateHash
+        };
+      }
+    }
+  }
+
+  // Still inside 15s grace window after polling (first request completed or stalled without result_redirect)
+  return {
+    ok: true,
+    idempotentReplay: true,
+    resultRedirect: next || '/student-dashboard/',
+    resultSessionToken: '',
+    mode,
+    next,
+    stateHash
+  };
+}
+
 async function verifyAndConsumeOAuthState(env, request, returnedState) {
   const parsedCookie = parseStateCookie(request);
-  const nowUnix = Math.floor(Date.now() / 1000);
+  const nowMs = Date.now();
+  const nowUnix = Math.floor(nowMs / 1000);
 
   // If the browser sent a state cookie that disagrees with Google's returned state, reject immediately.
   if (parsedCookie && !constantTimeEqual(returnedState, parsedCookie.state)) {
@@ -219,23 +326,31 @@ async function verifyAndConsumeOAuthState(env, request, returnedState) {
       await ensureOAuthStatesSchema(env.DB);
       const stateHash = await sha256HexStr(returnedState);
       dbRow = await env.DB.prepare(
-        'SELECT state_hash, mode, next_path, expires_at, consumed_at FROM oauth_states WHERE state_hash = ? LIMIT 1'
+        'SELECT state_hash, mode, next_path, expires_at, consumed_at, result_redirect, result_session_token FROM oauth_states WHERE state_hash = ? LIMIT 1'
       ).bind(stateHash).first();
       if (dbRow) {
         if (dbRow.consumed_at) {
-          return { ok: false, reason: 'state_already_consumed', mode: dbRow.mode || 'login', next: sanitizeSafeNext(dbRow.next_path) };
+          return await resolveGraceWindowReplay(env.DB, stateHash, dbRow, parsedCookie);
         }
         if (Number(dbRow.expires_at || 0) < nowUnix) {
           return { ok: false, reason: 'state_expired', mode: dbRow.mode || 'login', next: sanitizeSafeNext(dbRow.next_path) };
         }
         const upd = await env.DB.prepare(
           'UPDATE oauth_states SET consumed_at = ? WHERE state_hash = ? AND consumed_at IS NULL'
-        ).bind(nowUnix, stateHash).run();
+        ).bind(nowMs, stateHash).run();
         if (upd?.meta && Number(upd.meta.changes || 0) === 0) {
+          // Concurrent duplicate callback beat us by milliseconds — re-read and serve idempotently within 15s grace window
+          const racedRow = await env.DB.prepare(
+            'SELECT state_hash, mode, next_path, expires_at, consumed_at, result_redirect, result_session_token FROM oauth_states WHERE state_hash = ? LIMIT 1'
+          ).bind(stateHash).first().catch(() => null);
+          if (racedRow && racedRow.consumed_at) {
+            return await resolveGraceWindowReplay(env.DB, stateHash, racedRow, parsedCookie);
+          }
           return { ok: false, reason: 'state_replay_blocked', mode: dbRow.mode || 'login', next: sanitizeSafeNext(dbRow.next_path) };
         }
         return {
           ok: true,
+          stateHash,
           mode: (parsedCookie && parsedCookie.mode) || (dbRow.mode === 'signup' ? 'signup' : 'login'),
           next: (parsedCookie && parsedCookie.next) || sanitizeSafeNext(dbRow.next_path)
         };
@@ -245,7 +360,7 @@ async function verifyAndConsumeOAuthState(env, request, returnedState) {
 
   // Cookie matched cleanly even if D1 state write was skipped or transiently unavailable
   if (parsedCookie && constantTimeEqual(returnedState, parsedCookie.state)) {
-    return { ok: true, mode: parsedCookie.mode, next: parsedCookie.next };
+    return { ok: true, stateHash: '', mode: parsedCookie.mode, next: parsedCookie.next };
   }
 
   return { ok: false, reason: 'state_missing_cookie_and_db', mode: 'login', next: '' };
@@ -356,6 +471,16 @@ export async function handleGoogleAuthCallback({ request, env, ctx }) {
     await logGoogleOAuthDiagnostic(env, request, ctx, 'state_mismatch', `OAuth state verification failed (${stateCheck.reason}).`);
     return redirectWithCookies(`${fallbackPath}?error=google_auth_failed`, clearedCookies);
   }
+
+  // v559: Idempotent duplicate callback within 15-second grace window — return exact saved 302 & session cookie without logging error
+  if (stateCheck.idempotentReplay) {
+    const replayCookies = stateCheck.resultSessionToken
+      ? [buildSessionCookie(stateCheck.resultSessionToken), ...clearedCookies]
+      : clearedCookies;
+    return redirectWithCookies(stateCheck.resultRedirect || '/student-dashboard/', replayCookies);
+  }
+
+  const stateHash = stateCheck.stateHash || '';
 
   const clientId = env && env.GOOGLE_CLIENT_ID ? String(env.GOOGLE_CLIENT_ID).trim() : '';
   const clientSecret = env && env.GOOGLE_CLIENT_SECRET ? String(env.GOOGLE_CLIENT_SECRET).trim() : '';
@@ -481,6 +606,7 @@ export async function handleGoogleAuthCallback({ request, env, ctx }) {
     // Admin isolation: never allow Google OAuth to sign into staff/admin accounts
     if (userRow && (userRow.role === 'admin' || userRow.role === 'editor')) {
       await logGoogleOAuthDiagnostic(env, request, ctx, 'admin_google_blocked', 'Blocked Google OAuth attempt for staff/admin email.');
+      await persistOAuthResult(env, stateHash, '/login.html?error=google_admin_blocked', '');
       return redirectWithCookies('/login.html?error=google_admin_blocked', clearedCookies);
     }
 
@@ -500,6 +626,7 @@ export async function handleGoogleAuthCallback({ request, env, ctx }) {
     );
     if (isBlockedUser || isLockedCand) {
       await logGoogleOAuthDiagnostic(env, request, ctx, 'account_locked', 'Blocked Google OAuth sign-in for suspended/locked candidate account.');
+      await persistOAuthResult(env, stateHash, '/login.html?error=account_restricted', '');
       return redirectWithCookies('/login.html?error=account_restricted', clearedCookies);
     }
 
@@ -698,6 +825,9 @@ export async function handleGoogleAuthCallback({ request, env, ctx }) {
 
     const sessionCookie = buildSessionCookie(sessionToken);
     const dest = nextPath ? nextPath : (isNew ? '/student-dashboard/?welcome=1' : '/student-dashboard/');
+
+    // Save completed redirect + session token for 15-second idempotent duplicate callback grace window
+    await persistOAuthResult(env, stateHash, dest, sessionToken);
 
     return redirectWithCookies(dest, [sessionCookie, ...clearedCookies]);
   } catch (err) {
