@@ -1563,28 +1563,9 @@
   }
 
   function openQuickCreateRoute(targetRoute) {
-    if (window.CSOQuickCreate && window.CSOQuickCreate.ROUTE_META && window.CSOQuickCreate.ROUTE_META[targetRoute]) {
+    if (targetRoute === 'jobs/new') {
       closeCreateDropdown();
-      clearNode(dom.workspaceRoot);
-      clearNode(dom.moduleHeaderActions);
-      var qMeta = window.CSOQuickCreate.ROUTE_META[targetRoute];
-      if (dom.breadcrumbFolder) dom.breadcrumbFolder.textContent = qMeta.folder || 'Quick Create';
-      if (dom.breadcrumbModule) dom.breadcrumbModule.textContent = qMeta.title || 'Create Content';
-      if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = qMeta.title || 'Create Content';
-      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = qMeta.pill || 'Live D1 / R2';
-      window.CSOQuickCreate.open(targetRoute, dom.workspaceRoot, dom.moduleHeaderActions);
-      if (window.innerWidth <= 900) closeMobileDrawer();
-      return;
-    }
-    if (targetRoute === 'guides/new' && window.CSOGuidesPublishingStudio) {
-      closeCreateDropdown();
-      openInformativeGuidesStudio('new');
-      if (window.innerWidth <= 900) closeMobileDrawer();
-      return;
-    }
-    if (targetRoute === 'careers/new') {
-      closeCreateDropdown();
-      openNeuralSection('careers', 'Website Hubs', 'Careers', 'new');
+      openJobsPublishingStudio('new');
       if (window.innerWidth <= 900) closeMobileDrawer();
       return;
     }
@@ -1601,33 +1582,82 @@
       if (window.innerWidth <= 900) closeMobileDrawer();
       return;
     }
+    if (targetRoute === 'exam-updates/new' || targetRoute === 'exams/new') {
+      closeCreateDropdown();
+      openNeuralSection('exam-updates', 'Website Hubs', 'Exam Updates', 'new');
+      if (window.innerWidth <= 900) closeMobileDrawer();
+      return;
+    }
+    if (targetRoute === 'careers/new') {
+      closeCreateDropdown();
+      openNeuralSection('careers', 'Website Hubs', 'Careers', 'new');
+      if (window.innerWidth <= 900) closeMobileDrawer();
+      return;
+    }
+    if (targetRoute === 'schemes/new') {
+      closeCreateDropdown();
+      openSchemesPublishingStudio('new', '');
+      if (window.innerWidth <= 900) closeMobileDrawer();
+      return;
+    }
+    if (targetRoute === 'study/new' || targetRoute === 'study-library/new') {
+      closeCreateDropdown();
+      openNeuralSection('study-library', 'Website Hubs', 'Study Library', 'new');
+      if (window.innerWidth <= 900) closeMobileDrawer();
+      return;
+    }
+    if (targetRoute === 'lms/new' || targetRoute === 'student-lms/new') {
+      closeCreateDropdown();
+      openNeuralSection('student-lms', 'Website Hubs', 'Student LMS', 'new');
+      if (window.innerWidth <= 900) closeMobileDrawer();
+      return;
+    }
+    if (targetRoute === 'media/new') {
+      closeCreateDropdown();
+      openFileManager('cloud');
+      if (window.innerWidth <= 900) closeMobileDrawer();
+      return;
+    }
+    if (targetRoute === 'utilities/new') {
+      closeCreateDropdown();
+      openNeuralSection('utilities', 'Website Hubs', 'Utilities & Atlas', 'new');
+      if (window.innerWidth <= 900) closeMobileDrawer();
+      return;
+    }
+    if (targetRoute === 'community/new') {
+      closeCreateDropdown();
+      openNeuralSection('community', 'Website Hubs', 'Community & Inbox', 'new');
+      if (window.innerWidth <= 900) closeMobileDrawer();
+      return;
+    }
+    if (targetRoute === 'about/new') {
+      closeCreateDropdown();
+      openNeuralSection('about', 'Website Hubs', 'About & Legal', 'new');
+      if (window.innerWidth <= 900) closeMobileDrawer();
+      return;
+    }
     if (targetRoute === 'custom-wizard') {
       closeCreateDropdown();
       openNeuralSection('custom-wizard', 'Website Hubs', 'Add New Module Wizard');
       if (window.innerWidth <= 900) closeMobileDrawer();
       return;
     }
-    if (targetRoute === 'jobs/new' && window.CSOJobsPublishingStudio) {
+    if (targetRoute === 'guides/new' && window.CSOGuidesPublishingStudio) {
       closeCreateDropdown();
-      openJobsPublishingStudio('new');
+      openInformativeGuidesStudio('new');
       if (window.innerWidth <= 900) closeMobileDrawer();
       return;
     }
-    if (targetRoute === 'exam-updates/new') {
+    if (window.CSOQuickCreate && window.CSOQuickCreate.ROUTE_META && window.CSOQuickCreate.ROUTE_META[targetRoute]) {
       closeCreateDropdown();
-      openNeuralSection('exam-updates', 'Website Hubs', 'Exam Updates', 'new');
-      if (window.innerWidth <= 900) closeMobileDrawer();
-      return;
-    }
-    if (targetRoute === 'schemes/new' && window.CSOSchemesPublishingStudio) {
-      closeCreateDropdown();
-      openSchemesPublishingStudio('new', '');
-      if (window.innerWidth <= 900) closeMobileDrawer();
-      return;
-    }
-    if (targetRoute === 'study/new') {
-      closeCreateDropdown();
-      openNeuralSection('study-library', 'Website Hubs', 'Study Library', 'new');
+      clearNode(dom.workspaceRoot);
+      clearNode(dom.moduleHeaderActions);
+      var qMeta = window.CSOQuickCreate.ROUTE_META[targetRoute];
+      if (dom.breadcrumbFolder) dom.breadcrumbFolder.textContent = qMeta.folder || 'Quick Create';
+      if (dom.breadcrumbModule) dom.breadcrumbModule.textContent = qMeta.title || 'Create Content';
+      if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = qMeta.title || 'Create Content';
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = qMeta.pill || 'Live D1 / R2';
+      window.CSOQuickCreate.open(targetRoute, dom.workspaceRoot, dom.moduleHeaderActions);
       if (window.innerWidth <= 900) closeMobileDrawer();
       return;
     }
@@ -1817,22 +1847,35 @@
       dom.createNewDropdown.querySelectorAll('[data-create-target]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           var target = btn.getAttribute('data-create-target');
+          var hubSlug = btn.getAttribute('data-create-hub') || '';
+          closeCreateDropdown();
           openQuickCreateRoute(target);
-          if (target && /\/new$/.test(target) && window.CSOFullscreenComposerV536 && typeof window.CSOFullscreenComposerV536.open === 'function') {
-            window.setTimeout(function () {
-              var ws = document.getElementById('workspaceRoot');
-              var f = ws && ws.querySelector('form[data-fc536-wired="1"], form');
-              if (f && f.querySelectorAll('input:not([type="hidden"]), textarea').length >= 3) {
-                window.CSOFullscreenComposerV536.open(f);
-              }
-            }, 380);
+          if (target && /\/new$/.test(target) && window.CSOFullscreenComposerV536) {
+            if (typeof window.CSOFullscreenComposerV536.launchAfterRoute === 'function') {
+              window.CSOFullscreenComposerV536.launchAfterRoute(hubSlug);
+            } else if (typeof window.CSOFullscreenComposerV536.open === 'function') {
+              window.setTimeout(function () {
+                var ws = document.getElementById('workspaceRoot');
+                var f = ws && ws.querySelector('form[data-fc536-wired="1"], form');
+                if (f && f.querySelectorAll('input:not([type="hidden"]), textarea').length >= 3) {
+                  window.CSOFullscreenComposerV536.open(f, { hubSlug: hubSlug || undefined });
+                }
+              }, 380);
+            }
           }
         });
       });
 
       document.addEventListener('click', function (e) {
-        if (!dom.createNewDropdown.hidden && !dom.createNewDropdown.contains(e.target) && e.target !== dom.btnCreateNewMenu) {
+        if (!dom.createNewDropdown.hidden && !dom.createNewDropdown.contains(e.target) && !dom.btnCreateNewMenu.contains(e.target)) {
           closeCreateDropdown();
+        }
+      });
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !dom.createNewDropdown.hidden) {
+          closeCreateDropdown();
+          if (dom.btnCreateNewMenu) dom.btnCreateNewMenu.focus();
         }
       });
     }

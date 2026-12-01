@@ -536,3 +536,40 @@
 .fc536-is-hidden {
   display: none !important;
 }
+
+/* v537: Topbar '+ New ⌄' Dropdown Layering & Scroll Safety (100% var(--cso-*) semantic tokens) */
+.cso-topbar {
+  z-index: 1100;
+}
+
+#createNewDropdown.cso-create-dropdown {
+  z-index: 1200;
+  width: min(320px, calc(100vw - 1.5rem));
+  max-height: min(76vh, 580px);
+  overflow-y: auto;
+  background: var(--cso-surface-elevated);
+  color: var(--cso-ink);
+  border: 1px solid var(--cso-border);
+  box-shadow: var(--cso-card-shadow);
+  opacity: 1;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+#createNewDropdown .cso-create-item {
+  color: var(--cso-ink);
+}
+
+#createNewDropdown .cso-create-item strong {
+  color: var(--cso-ink);
+}
+
+#createNewDropdown .cso-create-item span {
+  color: var(--cso-ink-muted);
+}
+
+#createNewDropdown .cso-create-item:hover,
+#createNewDropdown .cso-create-item:focus-visible {
+  background: var(--cso-surface-alt);
+  outline: 1px solid var(--cso-accent);
+}

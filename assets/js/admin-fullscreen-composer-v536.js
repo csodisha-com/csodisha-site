@@ -560,6 +560,7 @@
   }
 
   function closeFullscreen() {
+    cancelPendingRouteWatcher();
     if (!activeSession) return;
     if (activeSession.autosaveTimer) window.clearInterval(activeSession.autosaveTimer);
     if (activeSession.previewTimer) window.clearTimeout(activeSession.previewTimer);
@@ -1261,6 +1262,116 @@
     });
   }
 
+  var pendingRouteWatcher = null;
+
+  function cancelPendingRouteWatcher() {
+    if (!pendingRouteWatcher) return;
+    if (pendingRouteWatcher.observer) pendingRouteWatcher.observer.disconnect();
+    if (pendingRouteWatcher.timer) window.clearTimeout(pendingRouteWatcher.timer);
+    if (pendingRouteWatcher.triggerTimer) window.clearTimeout(pendingRouteWatcher.triggerTimer);
+    pendingRouteWatcher = null;
+  }
+
+  function isDropdownOrTopbarTrigger(btn) {
+    if (!btn) return true;
+    if (btn.id === 'btnCreateNewMenu' || btn.id === 'btnGlobalNew' || btn.id === 'btnAdminUserMenu' || btn.id === 'btnAdminAiCopilot') return true;
+    if (btn.hasAttribute('aria-haspopup') || btn.hasAttribute('aria-expanded') || btn.hasAttribute('data-dropdown-toggle')) return true;
+    if (btn.classList && btn.classList.contains('dropdown-toggle')) return true;
+    if (btn.closest && (
+      btn.closest('header') ||
+      btn.closest('.cso-topbar') ||
+      btn.closest('#createNewWrap') ||
+      btn.closest('#createNewDropdown') ||
+      btn.closest('#adminUserMenuWrap') ||
+      btn.closest('#adminUserDropdown') ||
+      btn.closest('.fc536-overlay') ||
+      btn.closest('.fc536-trigger-bar')
+    )) {
+      return true;
+    }
+    return false;
+  }
+
+  function findFirstComposerForm(ws) {
+    if (!ws) return null;
+    enhanceStudioForms();
+    var wired = ws.querySelectorAll('form[data-fc536-wired="1"]');
+    for (var i = 0; i < wired.length; i += 1) {
+      if (!wired[i].hidden && wired[i].offsetParent !== null) return wired[i];
+    }
+    return wired[0] || null;
+  }
+
+  /**
+   * Called after selecting a creation option inside the topbar '+ New ⌄' dropdown.
+   * Waits for the target Studio hub to render its native creation form (clicking the hub's
+   * native '+ New' button once if the hub starts on a list view) and launches Full-Screen Studio.
+   */
+  function launchAfterRoute(hubSlug) {
+    cancelPendingRouteWatcher();
+    var ws = document.getElementById('workspaceRoot');
+    if (!ws) return;
+    var resolvedHub = hubSlug || detectActiveHubSlug();
+    var triggeredNativeBtn = false;
+
+    function tryOpenForm() {
+      if (activeSession) {
+        cancelPendingRouteWatcher();
+        return true;
+      }
+      var targetForm = findFirstComposerForm(ws);
+      if (targetForm) {
+        cancelPendingRouteWatcher();
+        openFullscreen(targetForm, { hubSlug: resolvedHub || detectActiveHubSlug() });
+        return true;
+      }
+      return false;
+    }
+
+    function maybeClickHubCreateButton() {
+      if (triggeredNativeBtn || activeSession) return;
+      if (tryOpenForm()) return;
+      var btns = Array.prototype.slice.call(ws.querySelectorAll('button'));
+      for (var i = 0; i < btns.length; i += 1) {
+        var b = btns[i];
+        if (b.disabled || b.hidden || b.offsetParent === null) continue;
+        if (b.closest('.fc536-trigger-bar') || b.closest('.fc536-overlay')) continue;
+        var da = String(b.getAttribute('data-action') || '').toLowerCase();
+        var t = String(b.textContent || '').trim();
+        if (/\b(?:row|option|delete|trash|remove|reset|cancel)\b/i.test(t)) continue;
+        if (da === 'create' || da === 'new' || CREATE_BTN_RE.test(t) || /^\+\s*(?:add|new|upload|cloud)/i.test(t)) {
+          triggeredNativeBtn = true;
+          b.click();
+          window.setTimeout(tryOpenForm, 180);
+          return;
+        }
+      }
+    }
+
+    var obs = null;
+    if (typeof MutationObserver === 'function') {
+      obs = new MutationObserver(function () {
+        if (!tryOpenForm()) {
+          maybeClickHubCreateButton();
+        }
+      });
+      obs.observe(ws, { childList: true, subtree: true });
+    }
+
+    var triggerTimer = window.setTimeout(function () {
+      if (!tryOpenForm()) maybeClickHubCreateButton();
+    }, 320);
+
+    var stopTimer = window.setTimeout(function () {
+      cancelPendingRouteWatcher();
+    }, 3200);
+
+    pendingRouteWatcher = { observer: obs, timer: stopTimer, triggerTimer: triggerTimer };
+
+    // Immediate check in case hub rendered synchronously
+    window.setTimeout(tryOpenForm, 120);
+  }
+
   function installAutoLaunchAndObserver() {
     enhanceStudioForms();
     var root = document.getElementById('workspaceRoot') || document.body;
@@ -1271,11 +1382,14 @@
       obs.observe(root, { childList: true, subtree: true });
     }
 
-    // Automatically open Full-Screen Split-Screen Studio when clicking Creation triggers across modules
+    // Automatically open Full-Screen Split-Screen Studio when clicking in-workspace Creation triggers.
+    // Strictly skips <header>, .cso-topbar, #btnCreateNewMenu, #btnGlobalNew, and any dropdown toggle.
     document.addEventListener('click', function (ev) {
       if (activeSession) return;
       var btn = ev.target && ev.target.closest ? ev.target.closest('button, a') : null;
-      if (!btn || btn.closest('.fc536-overlay') || btn.closest('.fc536-trigger-bar')) return;
+      if (!btn || isDropdownOrTopbarTrigger(btn)) return;
+      var ws = document.getElementById('workspaceRoot');
+      if (ws && !ws.contains(btn)) return;
       var dataAct = String(btn.getAttribute('data-action') || '').toLowerCase();
       var txt = String(btn.textContent || '').trim();
       var isCreateTrigger = dataAct === 'create' || dataAct === 'new' || CREATE_BTN_RE.test(txt);
@@ -1285,10 +1399,7 @@
 
       window.setTimeout(function () {
         if (activeSession) return;
-        var ws = document.getElementById('workspaceRoot');
-        if (!ws) return;
-        enhanceStudioForms();
-        var targetForm = ws.querySelector('form[data-fc536-wired="1"]');
+        var targetForm = findFirstComposerForm(ws);
         if (targetForm) openFullscreen(targetForm, { hubSlug: detectActiveHubSlug() });
       }, 220);
     }, true);
@@ -1297,6 +1408,9 @@
   win.CSOFullscreenComposerV536 = {
     open: openFullscreen,
     close: closeFullscreen,
+    launchAfterRoute: launchAfterRoute,
+    cancelPendingRouteWatcher: cancelPendingRouteWatcher,
+    isDropdownOrTopbarTrigger: isDropdownOrTopbarTrigger,
     cleanPastedFormatting: cleanPastedFormatting,
     compressImageIfNeeded: compressImageIfNeeded,
     downloadShareCardPng: downloadShareCardPng
