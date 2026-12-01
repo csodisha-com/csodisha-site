@@ -2289,6 +2289,11 @@
     openNeuralSection: function (k, g, t, id) { openNeuralSection(k, g, t, id); },
     refreshCustomModules: refreshCustomModules,
     openSystemOpsTab: function (tab) { openSystemOps(tab); },
+    openAiCopilot: function (tab) {
+      if (window.CSOAiCopilotV533 && typeof window.CSOAiCopilotV533.open === 'function') {
+        window.CSOAiCopilotV533.open(tab || 'monitor');
+      }
+    },
     setFilesCount: function (n) {
       if (CSOState.filesCount !== n) { CSOState.filesCount = n; renderNavigationTree(); }
     },
