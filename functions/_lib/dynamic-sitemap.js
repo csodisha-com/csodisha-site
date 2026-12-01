@@ -298,6 +298,107 @@ export async function handleDynamicSitemapXml(request, env) {
   });
 }
 
+function buildSimpleUrlsetXml(entries) {
+  const seen = new Set();
+  const lines = [];
+  for (const e of entries) {
+    const loc = String(e.loc || '').trim();
+    if (!loc || seen.has(loc)) continue;
+    seen.add(loc);
+    lines.push(
+      `  <url>\n` +
+      `    <loc>${escXml(loc)}</loc>\n` +
+      `    <lastmod>${escXml(toIsoLastMod(e.lastmod))}</lastmod>\n` +
+      `    <changefreq>${escXml(e.changefreq || 'daily')}</changefreq>\n` +
+      `    <priority>${escXml(e.priority || '0.85')}</priority>\n` +
+      `  </url>`
+    );
+  }
+  return (
+    `<?xml version="1.0" encoding="UTF-8"?>\n` +
+    `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
+    lines.join('\n') +
+    `\n</urlset>\n`
+  );
+}
+
+export async function handleExamsSitemapXml(request, env) {
+  const nowIso = new Date().toISOString();
+  const entries = [
+    { loc: `${SITE_ORIGIN}/exam-updates/`, lastmod: nowIso, changefreq: 'daily', priority: '0.95' },
+    { loc: `${SITE_ORIGIN}/exam-updates/exam-dates/`, lastmod: nowIso, changefreq: 'daily', priority: '0.90' },
+    { loc: `${SITE_ORIGIN}/exam-updates/admit-cards/`, lastmod: nowIso, changefreq: 'daily', priority: '0.90' },
+    { loc: `${SITE_ORIGIN}/exam-updates/answer-keys/`, lastmod: nowIso, changefreq: 'daily', priority: '0.90' },
+    { loc: `${SITE_ORIGIN}/exam-updates/results/`, lastmod: nowIso, changefreq: 'daily', priority: '0.90' }
+  ];
+  if (env && env.DB) {
+    const res = await env.DB.prepare(
+      `SELECT slug, updated_at, created_at FROM exam_updates WHERE status = 'published' AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 1000`
+    ).all().catch(() => ({ results: [] }));
+    for (const row of (res?.results || [])) {
+      if (!row || !row.slug) continue;
+      entries.push({
+        loc: `${SITE_ORIGIN}/exam-updates/${encodeURIComponent(String(row.slug).trim())}`,
+        lastmod: row.updated_at || row.created_at || nowIso,
+        changefreq: 'daily',
+        priority: '0.85'
+      });
+    }
+  }
+  return new Response(buildSimpleUrlsetXml(entries), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/xml; charset=utf-8',
+      'Cache-Control': 'public, max-age=300, s-maxage=900, stale-while-revalidate=3600',
+      'X-Content-Type-Options': 'nosniff'
+    }
+  });
+}
+
+export async function handleCareersSitemapXml(request, env) {
+  const nowIso = new Date().toISOString();
+  const entries = [
+    { loc: `${SITE_ORIGIN}/careers/`, lastmod: nowIso, changefreq: 'weekly', priority: '0.90' },
+    { loc: `${SITE_ORIGIN}/careers/by-qualification/`, lastmod: nowIso, changefreq: 'weekly', priority: '0.85' }
+  ];
+  if (env && env.DB) {
+    const [articlesRes, pathsRes] = await Promise.all([
+      env.DB.prepare(
+        `SELECT slug, updated_at, created_at FROM careers_articles WHERE status = 'published' OR is_published = 1 ORDER BY updated_at DESC LIMIT 1000`
+      ).all().catch(() => ({ results: [] })),
+      env.DB.prepare(
+        `SELECT slug, updated_at, created_at FROM career_qualification_paths WHERE status = 'published' ORDER BY updated_at DESC LIMIT 500`
+      ).all().catch(() => ({ results: [] }))
+    ]);
+    for (const row of (articlesRes?.results || [])) {
+      if (!row || !row.slug) continue;
+      entries.push({
+        loc: `${SITE_ORIGIN}/careers/${encodeURIComponent(String(row.slug).trim())}`,
+        lastmod: row.updated_at || row.created_at || nowIso,
+        changefreq: 'weekly',
+        priority: '0.82'
+      });
+    }
+    for (const row of (pathsRes?.results || [])) {
+      if (!row || !row.slug) continue;
+      entries.push({
+        loc: `${SITE_ORIGIN}/careers/by-qualification/${encodeURIComponent(String(row.slug).trim())}`,
+        lastmod: row.updated_at || row.created_at || nowIso,
+        changefreq: 'weekly',
+        priority: '0.80'
+      });
+    }
+  }
+  return new Response(buildSimpleUrlsetXml(entries), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/xml; charset=utf-8',
+      'Cache-Control': 'public, max-age=300, s-maxage=900, stale-while-revalidate=3600',
+      'X-Content-Type-Options': 'nosniff'
+    }
+  });
+}
+
 export function buildRobotsTxtString() {
   return [
     'User-agent: *',
@@ -320,6 +421,11 @@ export function buildRobotsTxtString() {
     'Disallow: /api/',
     '',
     'Sitemap: https://csodisha.com/sitemap.xml',
+    'Sitemap: https://csodisha.com/sitemap-jobs.xml',
+    'Sitemap: https://csodisha.com/sitemap-exams.xml',
+    'Sitemap: https://csodisha.com/sitemap-careers.xml',
+    'Sitemap: https://csodisha.com/sitemap-schemes.xml',
+    'Sitemap: https://csodisha.com/sitemap-study.xml',
     ''
   ].join('\n');
 }

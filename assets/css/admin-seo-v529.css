@@ -1,7 +1,9 @@
 /* ==========================================================================
-   Admin Studio — SEO, Redirects & Link Health Studio (v529)
-   4-Tab 2026 SERP/Schema Auditor, Edge 301/302 Redirects, Internal & .gov.in
-   Link Health Scanner, and Sitemaps/RSS/Robots/IndexNow Command Center
+   Admin Studio — SEO, Redirects & Link Health Studio (v555)
+   Live Google SERP & Social OG (1200x630) Mini-Preview, IST Sync Badge,
+   Batch $0 AI Bilingual Enricher, Live Edge 301/302 Redirect Tester,
+   Multi-Route Link Health Crawler with Inline Latency/JSON-LD Pills,
+   Live JSON-LD Validator & 1-Click 6-Sitemap / IndexNow Health Table
    100% var(--cso-*) semantic tokens · Zero hardcoded hex colors · Strict CSP
    ========================================================================== */
 
@@ -66,6 +68,16 @@
   background: var(--cso-accent);
   border-color: var(--cso-accent);
   color: var(--cso-accent-ink);
+}
+
+.seo529-btn--ai {
+  background: var(--cso-highlight-bg);
+  border-color: var(--cso-highlight-fg);
+  color: var(--cso-highlight-fg);
+}
+
+.seo529-btn--ai:hover {
+  border-color: var(--cso-accent);
 }
 
 .seo529-btn--ok {
@@ -143,6 +155,10 @@
   color: var(--cso-err-fg);
 }
 
+.seo529-kpi--ok .seo529-kpi__val {
+  color: var(--cso-ok-fg);
+}
+
 .seo529-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -201,7 +217,7 @@
 
 .seo529-split {
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, 1.04fr);
   gap: 0.95rem;
   align-items: start;
 }
@@ -236,12 +252,20 @@
   padding: 0.66rem 0.76rem;
   border-radius: 10px;
   border: 1px solid var(--cso-border);
+  border-left: 3px solid transparent;
   background: var(--cso-surface);
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.seo529-row:hover {
+  border-color: var(--cso-card-hover-border);
 }
 
 .seo529-row.is-selected {
   border-color: var(--cso-accent);
+  border-left: 4px solid var(--cso-accent);
   background: var(--cso-surface-elevated);
+  box-shadow: var(--cso-card-shadow);
 }
 
 .seo529-row__top {
@@ -253,6 +277,7 @@
 .seo529-row__body {
   flex: 1 1 auto;
   min-width: 0;
+  cursor: pointer;
 }
 
 .seo529-row__title {
@@ -317,6 +342,12 @@
   color: var(--cso-info-fg);
 }
 
+.seo529-pill--ai {
+  background: var(--cso-highlight-bg);
+  border-color: var(--cso-highlight-fg);
+  color: var(--cso-highlight-fg);
+}
+
 .seo529-row__acts {
   display: flex;
   flex-wrap: nowrap;
@@ -343,7 +374,7 @@
 }
 
 .seo529-textarea {
-  min-height: 72px;
+  min-height: 70px;
   resize: vertical;
 }
 
@@ -363,12 +394,23 @@
   grid-column: 1 / -1;
 }
 
-.seo529-field > label {
+.seo529-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.seo529-field > label,
+.seo529-field-head > label {
   font-size: 0.72rem;
   font-weight: 700;
   color: var(--cso-ink-soft);
 }
 
+/* ==========================================================================
+   LIVE GOOGLE SERP & SOCIAL OG (1200x630) MINI-PREVIEW
+   ========================================================================== */
 .seo529-preview-shell {
   margin-bottom: 0.8rem;
   padding: 0.72rem;
@@ -405,13 +447,47 @@
 
 .seo529-serp-card.is-dark {
   background: var(--cso-footer-bg);
+  border-color: var(--cso-footer-border);
+  color: var(--cso-footer-title-ink);
+}
+
+.seo529-serp-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.48rem;
+  margin-bottom: 0.3rem;
+}
+
+.seo529-serp-fav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-accent);
+  color: var(--cso-accent-ink);
+  font-size: 0.62rem;
+  font-weight: 800;
+  flex: 0 0 auto;
+}
+
+.seo529-serp-site {
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--cso-ink);
+  line-height: 1.2;
+}
+
+.seo529-serp-card.is-dark .seo529-serp-site {
   color: var(--cso-footer-title-ink);
 }
 
 .seo529-serp-url {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   color: var(--cso-ink-muted);
-  margin-bottom: 0.18rem;
+  overflow-wrap: anywhere;
 }
 
 .seo529-serp-card.is-dark .seo529-serp-url {
@@ -435,6 +511,218 @@
 
 .seo529-serp-card.is-dark .seo529-serp-desc {
   color: var(--cso-footer-ink);
+}
+
+/* Social OG 1200x630 Card */
+.seo529-og-card {
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface);
+  color: var(--cso-ink);
+}
+
+.seo529-og-card.is-dark {
+  background: var(--cso-footer-bg);
+  border-color: var(--cso-footer-border);
+  color: var(--cso-footer-title-ink);
+}
+
+.seo529-og-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1200 / 630;
+  background: var(--cso-hero-gradient);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-bottom: 1px solid var(--cso-border);
+}
+
+.seo529-og-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.seo529-og-img.is-hidden {
+  display: none;
+}
+
+.seo529-og-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 1rem;
+  text-align: center;
+  color: var(--cso-hero-ink);
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+
+.seo529-og-dim-badge {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.45rem;
+  padding: 0.14rem 0.45rem;
+  border-radius: 6px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface);
+  color: var(--cso-ink);
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.seo529-og-body {
+  padding: 0.68rem 0.82rem;
+}
+
+.seo529-og-domain {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cso-ink-muted);
+}
+
+.seo529-og-card.is-dark .seo529-og-domain {
+  color: var(--cso-footer-ink);
+}
+
+.seo529-og-title {
+  margin: 0.16rem 0 0.22rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--cso-ink);
+  line-height: 1.3;
+}
+
+.seo529-og-card.is-dark .seo529-og-title {
+  color: var(--cso-footer-title-ink);
+}
+
+.seo529-og-desc {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--cso-ink-soft);
+  line-height: 1.38;
+}
+
+.seo529-og-card.is-dark .seo529-og-desc {
+  color: var(--cso-footer-ink);
+}
+
+.seo529-preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.55rem;
+  padding-top: 0.48rem;
+  border-top: 1px dashed var(--cso-border);
+}
+
+/* Live JSON-LD Validator Panel */
+.seo529-jsonld-panel {
+  margin-top: 0.75rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 0.48rem;
+}
+
+.seo529-jsonld-block {
+  padding: 0.48rem 0.62rem;
+  border-radius: 8px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.24rem;
+}
+
+.seo529-jsonld-block__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+/* Redirect Presets & Tester */
+.seo529-preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.32rem;
+  padding-top: 0.42rem;
+  border-top: 1px dashed var(--cso-border);
+}
+
+.seo529-tester-box {
+  margin-top: 0.7rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.seo529-tester-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+/* Sitemaps & Robots Health Table */
+.seo529-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 10px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface);
+}
+
+.seo529-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.77rem;
+  text-align: left;
+}
+
+.seo529-table th,
+.seo529-table td {
+  padding: 0.56rem 0.72rem;
+  border-bottom: 1px solid var(--cso-border);
+  color: var(--cso-ink);
+  vertical-align: middle;
+}
+
+.seo529-table th {
+  font-size: 0.71rem;
+  font-weight: 700;
+  color: var(--cso-ink-muted);
+  background: var(--cso-surface-alt);
+  white-space: nowrap;
+}
+
+.seo529-table tr:last-child td {
+  border-bottom: none;
+}
+
+.seo529-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.74rem;
+  color: var(--cso-ink);
 }
 
 .seo529-grid-2 {
@@ -539,7 +827,7 @@
   color: var(--cso-ink);
   font-size: 0.79rem;
   font-weight: 600;
-  max-width: 420px;
+  max-width: 440px;
 }
 
 .seo529-toast--ok {
@@ -584,5 +872,9 @@
   .seo529-filter-grid,
   .seo529-grid-4 {
     grid-template-columns: 1fr;
+  }
+  .seo529-tester-row {
+    flex-direction: column;
+    align-items: stretch;
   }
 }

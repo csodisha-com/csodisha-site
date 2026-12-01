@@ -8,6 +8,7 @@
  */
 import { requireAdmin } from './ai-providers.js';
 import { invalidateAllPublicCaches, registerCacheInvalidator } from '../../_lib/edge-cache-invalidator.js';
+import { invokeStudioAi } from '../../_lib/studio-ai-router.js';
 
 const NO_STORE_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -263,68 +264,214 @@ function computeRouteScore(rt) {
   return { score: Math.min(100, score), hasRetired };
 }
 
-async function probeUrl(u, meta = {}) {
+const REQUIRED_SCHEMA_FIELDS_2026 = {
+  JobPosting: ['title', 'datePosted', 'hiringOrganization'],
+  NewsArticle: ['headline', 'datePublished'],
+  Article: ['headline'],
+  GovernmentService: ['name', 'serviceOperator'],
+  LearningResource: ['name'],
+  WebApplication: ['name', 'applicationCategory'],
+  QAPage: ['mainEntity'],
+  DiscussionForumPosting: ['headline', 'author'],
+  AboutPage: ['name'],
+  Course: ['name', 'provider'],
+  Organization: ['name', 'url'],
+  WebSite: ['name', 'url'],
+  BreadcrumbList: ['itemListElement'],
+  ItemList: ['itemListElement'],
+  Event: ['name', 'startDate'],
+  ContactPage: ['name'],
+  WebPage: ['name']
+};
+
+function flattenSchemaNodes(parsed) {
+  const out = [];
+  const visit = (node) => {
+    if (!node) return;
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+      return;
+    }
+    if (typeof node !== 'object') return;
+    if (Array.isArray(node['@graph'])) {
+      const ctx = node['@context'] || '';
+      node['@graph'].forEach((child) => {
+        if (child && typeof child === 'object') {
+          visit({ '@context': child['@context'] || ctx, ...child });
+        }
+      });
+      return;
+    }
+    out.push(node);
+  };
+  visit(parsed);
+  return out;
+}
+
+function extractAndValidateJsonLdFromHtml(html) {
+  const rawBlocks = [];
+  const re = /<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let m;
+  while ((m = re.exec(String(html || ''))) !== null) {
+    rawBlocks.push(String(m[1] || '').trim());
+  }
+
+  const blocks = [];
+  const types = new Set();
+  let parseErrors = 0;
+
+  for (const raw of rawBlocks) {
+    if (!raw) continue;
+    let parsed = null;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parseErrors += 1;
+      blocks.push({ type: 'InvalidJSON', valid: false, hasContext: false, missingFields: ['valid JSON syntax'], warnings: ['Malformed JSON-LD script block'] });
+      continue;
+    }
+    const nodes = flattenSchemaNodes(parsed);
+    for (const node of nodes) {
+      const rawType = node['@type'];
+      const typeName = Array.isArray(rawType) ? String(rawType[0] || 'Unknown') : String(rawType || 'Unknown');
+      const ctxStr = String(node['@context'] || '').toLowerCase();
+      const hasContext = ctxStr.includes('schema.org');
+      const reqFields = REQUIRED_SCHEMA_FIELDS_2026[typeName] || [];
+      const missingFields = reqFields.filter((f) => {
+        const v = node[f];
+        if (v === undefined || v === null) return true;
+        if (typeof v === 'string' && !v.trim()) return true;
+        if (Array.isArray(v) && v.length === 0) return true;
+        return false;
+      });
+      const warnings = [];
+      const isRetired = /^(FAQPage|HowTo)$/i.test(typeName);
+      if (!hasContext) warnings.push('Missing @context https://schema.org');
+      if (typeName === 'Unknown') warnings.push('Missing @type');
+      if (isRetired) warnings.push('Retired schema type (Google 2026 — remove FAQPage/HowTo)');
+      const valid = hasContext && typeName !== 'Unknown' && !isRetired && missingFields.length === 0;
+      const summaryLabel = String(node.headline || node.title || node.name || '').trim().slice(0, 90);
+      if (typeName !== 'Unknown') types.add(typeName);
+      blocks.push({ type: typeName, label: summaryLabel, valid, retired: isRetired, hasContext, missingFields, warnings });
+    }
+  }
+
+  return {
+    totalBlocks: rawBlocks.length,
+    parsedNodes: blocks.length,
+    parseErrors,
+    types: Array.from(types),
+    valid: blocks.length > 0 && parseErrors === 0 && blocks.every((b) => b.valid),
+    blocks
+  };
+}
+
+function countJsonLdScripts(html) {
+  const matches = String(html || '').match(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>/gi);
+  return matches ? matches.length : 0;
+}
+
+function trimSeoLen(str, maxLen) {
+  const s = String(str || '').replace(/\s+/g, ' ').trim();
+  if (s.length <= maxLen) return s;
+  const cut = s.slice(0, maxLen - 1);
+  const lastSpace = cut.lastIndexOf(' ');
+  return (lastSpace > Math.floor(maxLen * 0.65) ? cut.slice(0, lastSpace) : cut).trim() + '…';
+}
+
+async function probeEndpointUrl(u, meta = {}) {
   const t0 = Date.now();
+  const isInternal = meta.kind === 'internal';
+  const pathVal = meta.path || (() => { try { return new URL(u).pathname; } catch { return u; } })();
   try {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 5000);
-    let resp = await fetch(u, { method: 'HEAD', redirect: 'follow', signal: ctrl.signal });
-    if (resp.status === 405 || resp.status === 403) {
+    const timer = setTimeout(() => ctrl.abort(), 4000);
+    let resp;
+    let jsonLdCount = 0;
+    if (isInternal) {
       resp = await fetch(u, { method: 'GET', redirect: 'follow', signal: ctrl.signal });
+      if (resp.ok) {
+        const html = await resp.text().catch(() => '');
+        jsonLdCount = countJsonLdScripts(html);
+      }
+    } else {
+      try {
+        resp = await fetch(u, { method: 'HEAD', redirect: 'follow', signal: ctrl.signal });
+      } catch {
+        resp = null;
+      }
+      if (!resp || resp.status >= 400) {
+        resp = await fetch(u, { method: 'GET', redirect: 'follow', signal: ctrl.signal });
+      }
     }
     clearTimeout(timer);
     const ms = Math.max(1, Date.now() - t0);
     return {
+      path: pathVal,
       url: u,
       hub: meta.hub || 'Portal',
       kind: meta.kind || 'internal',
       status: resp.status,
       ok: resp.status >= 200 && resp.status < 400,
       slow: ms > 2000,
-      ms
+      ms,
+      latencyMs: ms,
+      jsonLdCount
     };
   } catch {
+    const ms = Math.max(1, Date.now() - t0);
     return {
+      path: pathVal,
       url: u,
       hub: meta.hub || 'Portal',
       kind: meta.kind || 'internal',
       status: 0,
       ok: false,
       slow: false,
-      ms: Math.max(1, Date.now() - t0)
+      ms,
+      latencyMs: ms,
+      jsonLdCount: 0
     };
   }
 }
 
+const SIX_XML_SITEMAPS_AND_FEEDS = [
+  { path: '/sitemap.xml', label: 'Master XML Sitemap', kind: 'sitemap' },
+  { path: '/sitemap-jobs.xml', label: 'Jobs Sitemap', kind: 'sitemap' },
+  { path: '/sitemap-exams.xml', label: 'Exam Updates Sitemap', kind: 'sitemap' },
+  { path: '/sitemap-careers.xml', label: 'Careers Sitemap', kind: 'sitemap' },
+  { path: '/sitemap-schemes.xml', label: 'Schemes Sitemap', kind: 'sitemap' },
+  { path: '/sitemap-study.xml', label: 'Study Library Sitemap', kind: 'sitemap' },
+  { path: '/robots.txt', label: 'Robots Policy', kind: 'txt' },
+  { path: '/feed.xml', label: 'RSS 2.0 Feed', kind: 'rss' },
+  { path: '/manifest.webmanifest', label: 'PWA Manifest', kind: 'json' }
+];
+
 async function inspectSitemaps(origin) {
-  const targets = [
-    { path: '/sitemap.xml', label: 'XML Sitemap', kind: 'xml' },
-    { path: '/feed.xml', label: 'RSS 2.0 Feed', kind: 'xml' },
-    { path: '/robots.txt', label: 'Robots Policy', kind: 'txt' },
-    { path: '/manifest.webmanifest', label: 'PWA Manifest', kind: 'json' }
-  ];
-  const out = [];
   let sitemapUrlsCount = 0;
-  for (const t of targets) {
+  const results = await Promise.all(SIX_XML_SITEMAPS_AND_FEEDS.map(async (t) => {
     const full = `${origin}${t.path}`;
     const t0 = Date.now();
     try {
-      const r = await fetch(full);
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 4000);
+      const r = await fetch(full, { signal: ctrl.signal });
       const body = await r.text();
+      clearTimeout(timer);
       const ms = Math.max(1, Date.now() - t0);
       let valid = r.ok;
       let count = 0;
-      if (t.path === '/sitemap.xml') {
+      if (t.kind === 'sitemap') {
         count = (body.match(/<loc>/g) || []).length;
-        valid = r.ok && body.includes('<urlset') && count > 0;
-        sitemapUrlsCount = count;
-      } else if (t.path === '/feed.xml') {
+        valid = r.ok && (body.includes('<urlset') || body.includes('<sitemapindex')) && count > 0;
+        if (t.path === '/sitemap.xml') sitemapUrlsCount = count;
+      } else if (t.kind === 'rss') {
         count = (body.match(/<item>/g) || []).length;
         valid = r.ok && body.includes('<rss');
-      } else if (t.path === '/robots.txt') {
+      } else if (t.kind === 'txt') {
         count = body.split('\n').filter((l) => l.trim()).length;
         valid = r.ok && /User-agent:/i.test(body);
-      } else if (t.path === '/manifest.webmanifest') {
+      } else if (t.kind === 'json') {
         try {
           const j = JSON.parse(body);
           valid = r.ok && Boolean(j && j.name);
@@ -333,18 +480,20 @@ async function inspectSitemaps(origin) {
           valid = false;
         }
       }
-      out.push({ path: t.path, label: t.label, status: r.status, ok: valid, count, ms, checkedAt: new Date().toISOString() });
+      return { path: t.path, label: t.label, kind: t.kind, status: r.status, ok: valid, count, ms, latencyMs: ms, checkedAt: new Date().toISOString() };
     } catch {
-      out.push({ path: t.path, label: t.label, status: 0, ok: false, count: 0, ms: Math.max(1, Date.now() - t0), checkedAt: new Date().toISOString() });
+      const ms = Math.max(1, Date.now() - t0);
+      return { path: t.path, label: t.label, kind: t.kind, status: 0, ok: false, count: 0, ms, latencyMs: ms, checkedAt: new Date().toISOString() };
     }
-  }
-  return { files: out, sitemapUrlsCount };
+  }));
+  const healthySitemaps = results.filter((f) => f.kind === 'sitemap' && f.ok).length;
+  return { files: results, sitemapUrlsCount, healthySitemaps, totalSitemaps: 6 };
 }
 
 // ============================================================================
-// ADMIN ENDPOINT: GET & POST /api/admin/seo-studio
+// ADMIN ENDPOINT: GET & POST /api/admin/seo-studio (+ /api/admin/seo)
 // ============================================================================
-export async function handleAdminSeoStudioApi(request, env) {
+export async function handleAdminSeoStudioApi(request, env, ctx) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: NO_STORE_HEADERS });
   if (!env || !env.DB) return json({ ok: false, error: 'Database unavailable' }, 500);
 
@@ -453,7 +602,19 @@ export async function handleAdminSeoStudioApi(request, env) {
 
     const purge = () => {
       resetSeoRedirectsCache();
-      return invalidateAllPublicCaches(request, ['/api/public/seo-overrides', '/sitemap.xml', '/feed.xml', '/robots.txt', '/']).catch(() => {});
+      return invalidateAllPublicCaches(request, [
+        '/api/public/seo-overrides',
+        '/sitemap.xml',
+        '/sitemap-jobs.xml',
+        '/sitemap-exams.xml',
+        '/sitemap-careers.xml',
+        '/sitemap-schemes.xml',
+        '/sitemap-study.xml',
+        '/sitemap-study-library.xml',
+        '/feed.xml',
+        '/robots.txt',
+        '/'
+      ]).catch(() => {});
     };
 
     // 1. SAVE PAGE SEO OVERRIDE
@@ -537,19 +698,64 @@ export async function handleAdminSeoStudioApi(request, env) {
       const src = normalizePath(body.source_path);
       const full = `${origin}${src}`;
       const t0 = Date.now();
+      // Detect redirect chains / loops in D1 rules first
+      const allRules = await safeAll(env.DB, 'SELECT source_path, target_url, status_code, match_type FROM seo_redirects WHERE is_enabled = 1 ORDER BY LENGTH(source_path) DESC LIMIT 250');
+      const chain = [src];
+      const visited = new Set([src.toLowerCase()]);
+      let loopDetected = false;
+      let cursor = src;
+      let ruleMatched = null;
+      for (let hop = 0; hop < 6; hop += 1) {
+        const lower = cursor.toLowerCase();
+        const hit = allRules.find((r) => {
+          const rSrc = String(r.source_path || '').toLowerCase();
+          if (!rSrc) return false;
+          if (r.match_type === 'prefix') return lower === rSrc || lower.startsWith(rSrc.endsWith('/') ? rSrc : rSrc + '/');
+          return lower === rSrc || (rSrc.endsWith('/') && lower === rSrc.slice(0, -1)) || (!rSrc.endsWith('/') && lower === rSrc + '/');
+        });
+        if (!hit) break;
+        if (!ruleMatched) ruleMatched = hit;
+        const nextDest = String(hit.target_url || '');
+        chain.push(nextDest);
+        if (!nextDest.startsWith('/')) break;
+        const normNext = nextDest.split('?')[0].toLowerCase();
+        if (visited.has(normNext)) {
+          loopDetected = true;
+          break;
+        }
+        visited.add(normNext);
+        cursor = nextDest.split('?')[0];
+      }
+
       try {
-        const resp = await fetch(full, { method: 'GET', redirect: 'manual' });
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 4000);
+        const resp = await fetch(full, { method: 'GET', redirect: 'manual', signal: ctrl.signal });
+        clearTimeout(timer);
+        const ms = Math.max(1, Date.now() - t0);
+        const loc = resp.headers.get('location') || '';
+        if (loc) {
+          try {
+            const locPath = new URL(loc, origin).pathname.toLowerCase();
+            if (locPath === src.toLowerCase()) loopDetected = true;
+          } catch {}
+        }
         return json({
           ok: true,
           test: {
             source_path: src,
             status: resp.status,
-            location: resp.headers.get('location') || '',
-            ms: Math.max(1, Date.now() - t0)
+            location: loc,
+            ms,
+            latencyMs: ms,
+            loopDetected,
+            chain,
+            ruleMatched: ruleMatched ? { source_path: ruleMatched.source_path, target_url: ruleMatched.target_url, status_code: ruleMatched.status_code } : null
           }
         });
-      } catch (e) {
-        return json({ ok: true, test: { source_path: src, status: 0, location: '', ms: Math.max(1, Date.now() - t0) } });
+      } catch {
+        const ms = Math.max(1, Date.now() - t0);
+        return json({ ok: true, test: { source_path: src, status: 0, location: '', ms, latencyMs: ms, loopDetected, chain, ruleMatched: null } });
       }
     }
 
@@ -576,14 +782,14 @@ export async function handleAdminSeoStudioApi(request, env) {
       return json({ ok: true, imported });
     }
 
-    // 3. LINK HEALTH SCANNER (INTERNAL + EXTERNAL .GOV.IN)
-    if (action === 'run_link_health_scan') {
+    // 3. LINK HEALTH SCANNER (ALL 20 PORTAL ROUTES + EXTERNAL .GOV.IN WITH 4s TIMEOUT & JSON-LD COUNT)
+    if (action === 'run_link_health_scan' || action === 'scan_portal_links') {
       const scope = ['all', 'internal', 'gov_in'].includes(String(body.scope || '')) ? String(body.scope) : 'all';
       const targets = [];
 
       if (scope === 'all' || scope === 'internal') {
-        AUDITED_ROUTE_DEFAULTS.slice(0, 12).forEach((rt) => {
-          targets.push({ url: `${origin}${rt.route_path}`, hub: rt.hub, kind: 'internal' });
+        AUDITED_ROUTE_DEFAULTS.forEach((rt) => {
+          targets.push({ path: rt.route_path, url: `${origin}${rt.route_path}`, hub: rt.hub, kind: 'internal' });
         });
       }
 
@@ -600,7 +806,7 @@ export async function handleAdminSeoStudioApi(request, env) {
             const u = safeTargetUrl(r.u);
             if (u && /^https?:\/\//i.test(u) && !seenExt.has(u)) {
               seenExt.add(u);
-              targets.push({ url: u, hub, kind: 'gov_in' });
+              targets.push({ path: u, url: u, hub, kind: 'gov_in' });
             }
           }
         };
@@ -608,10 +814,18 @@ export async function handleAdminSeoStudioApi(request, env) {
         addExt(utilPortals, 'Utilities Portals');
         addExt(jobsLinks, 'Jobs Hub');
         addExt(schemeLinks, 'Schemes Hub');
+        if (seenExt.size === 0) {
+          addExt([
+            { u: 'https://www.opsc.gov.in/' },
+            { u: 'https://www.ossc.gov.in/' },
+            { u: 'https://www.osssc.gov.in/' },
+            { u: 'https://odisha.gov.in/' }
+          ], 'Odisha .gov.in Core');
+        }
       }
 
-      const limited = targets.slice(0, 24);
-      const results = await Promise.all(limited.map((t) => probeUrl(t.url, t)));
+      const limited = targets.slice(0, 32);
+      const results = await Promise.all(limited.map((t) => probeEndpointUrl(t.url, t)));
       const healthy = results.filter((r) => r.ok).length;
       const broken = results.filter((r) => !r.ok).length;
       const runId = `audit_${Date.now().toString(36)}`;
@@ -624,14 +838,238 @@ export async function handleAdminSeoStudioApi(request, env) {
       });
     }
 
-    // 4. INSPECT SITEMAPS, RSS & ROBOTS
+    // 3b. LIVE JSON-LD VALIDATOR (FETCHES LIVE SSR HTML & CHECKS GOOGLE 2026 REQUIRED FIELDS)
+    if (action === 'validate_route_jsonld') {
+      const routePath = normalizePath(body.route_path || '/');
+      const full = `${origin}${routePath}`;
+      const t0 = Date.now();
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 4500);
+        const resp = await fetch(full, { method: 'GET', redirect: 'follow', signal: ctrl.signal });
+        const html = await resp.text();
+        clearTimeout(timer);
+        const latencyMs = Math.max(1, Date.now() - t0);
+        const report = extractAndValidateJsonLdFromHtml(html);
+        return json({
+          ok: true,
+          route_path: routePath,
+          status: resp.status,
+          latencyMs,
+          ...report
+        });
+      } catch {
+        return json({
+          ok: true,
+          route_path: routePath,
+          status: 0,
+          latencyMs: Math.max(1, Date.now() - t0),
+          totalBlocks: 0,
+          parsedNodes: 0,
+          parseErrors: 0,
+          types: [],
+          valid: false,
+          blocks: []
+        });
+      }
+    }
+
+    // 3c. SINGLE-ROUTE & BATCH $0 AI BILINGUAL SEO META & SCHEMA ENRICHER
+    if (action === 'enrich_seo_route') {
+      const routePath = normalizePath(body.route_path || '/');
+      const def = AUDITED_ROUTE_DEFAULTS.find((d) => d.route_path === routePath) || {
+        route_path: routePath,
+        hub: 'Custom Route',
+        title_en: body.title_en || `CSOdisha ${routePath}`,
+        title_or: body.title_or || '',
+        meta_description_en: body.meta_description_en || '',
+        meta_description_or: body.meta_description_or || '',
+        schema_type: body.schema_type || 'WebPage, BreadcrumbList'
+      };
+      const t0 = Date.now();
+      let providerUsed = 'deterministic_fallback';
+      let modelUsed = 'local_rules';
+      let aiObj = null;
+
+      try {
+        const aiRes = await invokeStudioAi(env, {
+          task: 'suggest_and_draft',
+          structuredJson: true,
+          maxTokens: 900,
+          temperature: 0.2,
+          systemPrompt: 'You are CSOdisha.com Senior Bilingual SEO Architect for Odisha citizens and OPSC/OSSC/OSSSC aspirants. Return STRICT JSON only with keys: title_en (<=60 chars), title_or (<=60 chars in Odia script), meta_description_en (<=160 chars), meta_description_or (<=160 chars in Odia script), og_image_url, schema_type (comma-separated Google 2026 schemas: JobPosting, NewsArticle, GovernmentService, LearningResource, WebApplication, QAPage, DiscussionForumPosting, AboutPage, Course, Article, Organization, WebSite, BreadcrumbList — NEVER include retired FAQPage or HowTo).',
+          userPrompt: `Optimize bilingual SEO metadata for route "${routePath}" (Hub: ${def.hub}):\nCurrent EN Title: ${body.title_en || def.title_en}\nCurrent OR Title: ${body.title_or || def.title_or}\nCurrent EN Meta: ${body.meta_description_en || def.meta_description_en}\nCurrent OR Meta: ${body.meta_description_or || def.meta_description_or}\nCurrent Schema: ${body.schema_type || def.schema_type}`
+        });
+        if (aiRes && aiRes.ok) {
+          providerUsed = aiRes.provider || providerUsed;
+          modelUsed = aiRes.model || modelUsed;
+          const parsed = (aiRes.parsed && typeof aiRes.parsed === 'object')
+            ? aiRes.parsed
+            : (aiRes.json && typeof aiRes.json === 'object'
+              ? aiRes.json
+              : parseJson(String(aiRes.text || '').replace(/^```json\s*/i, '').replace(/```$/i, '').trim(), null));
+          if (parsed && (parsed.title_en || parsed.meta_description_en || parsed.title_or)) aiObj = parsed;
+        }
+      } catch {
+        aiObj = null;
+      }
+
+      const enriched = {
+        route_path: routePath,
+        title_en: trimSeoLen(aiObj?.title_en || body.title_en || def.title_en, 60),
+        title_or: trimSeoLen(aiObj?.title_or || body.title_or || def.title_or || `${def.title_en} — CSOdisha`, 60),
+        meta_description_en: trimSeoLen(aiObj?.meta_description_en || body.meta_description_en || def.meta_description_en, 160),
+        meta_description_or: trimSeoLen(aiObj?.meta_description_or || body.meta_description_or || def.meta_description_or || 'ଓଡ଼ିଶା ସରକାରୀ ଚାକିରି, ପରୀକ୍ଷା, ଯୋଜନା ଓ ନାଗରିକ ସେବା ପାଇଁ CSOdisha।', 160),
+        og_image_url: safeTargetUrl(aiObj?.og_image_url || body.og_image_url || 'https://csodisha.com/assets/img/cso-og-default.png') || 'https://csodisha.com/assets/img/cso-og-default.png',
+        schema_type: String(aiObj?.schema_type || body.schema_type || def.schema_type || 'WebPage, BreadcrumbList')
+          .replace(/\b(?:FAQPage|HowTo)\b,?\s*/gi, '')
+          .replace(/,\s*$/, '')
+          .trim() || 'WebPage, BreadcrumbList'
+      };
+
+      if (body.save === true) {
+        const prev = await safeFirst(env.DB, 'SELECT * FROM seo_page_overrides WHERE route_path = ?', [routePath]);
+        if (prev) await saveSeoRevision(env.DB, 'page_seo', routePath, 'Before $0 AI SEO Enrich', prev);
+        await env.DB.prepare(`
+          INSERT INTO seo_page_overrides (
+            route_path, title_en, title_or, meta_description_en, meta_description_or,
+            canonical_url, robots_directive, og_image_url, schema_type, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(route_path) DO UPDATE SET
+            title_en = excluded.title_en, title_or = excluded.title_or,
+            meta_description_en = excluded.meta_description_en, meta_description_or = excluded.meta_description_or,
+            og_image_url = excluded.og_image_url, schema_type = excluded.schema_type, updated_at = excluded.updated_at
+        `).bind(
+          routePath, enriched.title_en, enriched.title_or, enriched.meta_description_en, enriched.meta_description_or,
+          `https://csodisha.com${routePath}`, 'index,follow', enriched.og_image_url, enriched.schema_type, nowIso
+        ).run();
+        await purge();
+      }
+
+      const logId = `ai_seo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      await env.DB.prepare(
+        `INSERT INTO studio_ai_logs (id, hub_slug, action_mode, provider_used, model_used, summary, issues_found, applied_count, latency_ms, created_at)
+         VALUES (?, 'seo', 'enrich_seo_route', ?, ?, ?, 0, ?, ?, ?)`
+      ).bind(logId, providerUsed, modelUsed, `AI enriched bilingual meta & schema for ${routePath}`, body.save ? 1 : 0, Date.now() - t0, nowIso).run().catch(() => {});
+
+      return json({ ok: true, provider: providerUsed, model: modelUsed, ...enriched });
+    }
+
+    if (action === 'batch_enrich_seo') {
+      const overwriteCustom = Boolean(body.overwriteCustom === true);
+      const t0 = Date.now();
+      const existingRows = await safeAll(env.DB, 'SELECT * FROM seo_page_overrides');
+      const existingMap = new Map(existingRows.map((r) => [r.route_path, r]));
+
+      const pending = AUDITED_ROUTE_DEFAULTS.filter((def) => {
+        const cur = existingMap.get(def.route_path);
+        if (!cur) return true;
+        if (overwriteCustom) return true;
+        const missingOr = !/[\u0B00-\u0B7F]/.test(`${cur.title_or || ''} ${cur.meta_description_or || ''}`);
+        const missingOg = !String(cur.og_image_url || '').trim();
+        const hasRetired = /\b(FAQPage|HowTo)\b/i.test(String(cur.schema_type || ''));
+        return missingOr || missingOg || hasRetired;
+      });
+
+      const skippedCustomCount = AUDITED_ROUTE_DEFAULTS.length - pending.length;
+      let providerUsed = 'deterministic_fallback';
+      let modelUsed = 'local_rules';
+      let aiByPath = new Map();
+
+      if (pending.length > 0) {
+        try {
+          const compactList = pending.map((d) => ({
+            route_path: d.route_path,
+            hub: d.hub,
+            title_en: d.title_en,
+            title_or: d.title_or,
+            meta_description_en: d.meta_description_en,
+            meta_description_or: d.meta_description_or,
+            schema_type: d.schema_type
+          }));
+          const aiRes = await invokeStudioAi(env, {
+            task: 'suggest_and_draft',
+            structuredJson: true,
+            maxTokens: 2400,
+            temperature: 0.2,
+            systemPrompt: 'You are CSOdisha.com Bilingual SEO Architect. Return STRICT JSON only: {"routes":[{"route_path":"/jobs/","title_en":"<=60 chars","title_or":"<=60 chars Odia","meta_description_en":"<=160 chars","meta_description_or":"<=160 chars Odia","schema_type":"JobPosting, ItemList, BreadcrumbList"}]}. Never use retired FAQPage or HowTo.',
+            userPrompt: `Polish bilingual SEO titles (<=60 chars), meta descriptions (<=160 chars), and Google 2026 schema types for these ${compactList.length} CSOdisha routes:\n${JSON.stringify(compactList)}`
+          });
+          if (aiRes && aiRes.ok) {
+            providerUsed = aiRes.provider || providerUsed;
+            modelUsed = aiRes.model || modelUsed;
+            const parsed = (aiRes.parsed && typeof aiRes.parsed === 'object')
+              ? aiRes.parsed
+              : (aiRes.json && typeof aiRes.json === 'object'
+                ? aiRes.json
+                : parseJson(String(aiRes.text || '').replace(/^```json\s*/i, '').replace(/```$/i, '').trim(), null));
+            const arr = Array.isArray(parsed?.routes) ? parsed.routes : (Array.isArray(parsed) ? parsed : []);
+            for (const item of arr) {
+              if (item && item.route_path) aiByPath.set(normalizePath(item.route_path), item);
+            }
+          }
+        } catch {
+          aiByPath = new Map();
+        }
+      }
+
+      let enrichedCount = 0;
+      for (const def of pending) {
+        const cur = existingMap.get(def.route_path);
+        const hasCustom = Boolean(cur && !overwriteCustom);
+        const ai = aiByPath.get(def.route_path) || {};
+        const titleEn = trimSeoLen(hasCustom && cur.title_en ? cur.title_en : (ai.title_en || cur?.title_en || def.title_en), 60);
+        const titleOr = trimSeoLen(hasCustom && /[\u0B00-\u0B7F]/.test(cur.title_or || '') ? cur.title_or : (ai.title_or || cur?.title_or || def.title_or), 60);
+        const descEn = trimSeoLen(hasCustom && cur.meta_description_en ? cur.meta_description_en : (ai.meta_description_en || cur?.meta_description_en || def.meta_description_en), 160);
+        const descOr = trimSeoLen(hasCustom && /[\u0B00-\u0B7F]/.test(cur.meta_description_or || '') ? cur.meta_description_or : (ai.meta_description_or || cur?.meta_description_or || def.meta_description_or), 160);
+        const ogUrl = safeTargetUrl((cur && cur.og_image_url) || 'https://csodisha.com/assets/img/cso-og-default.png') || 'https://csodisha.com/assets/img/cso-og-default.png';
+        const rawSchema = hasCustom && cur.schema_type ? cur.schema_type : (ai.schema_type || cur?.schema_type || def.schema_type);
+        const schemaType = String(rawSchema)
+          .replace(/\b(?:FAQPage|HowTo)\b,?\s*/gi, '')
+          .replace(/,\s*$/, '')
+          .trim() || def.schema_type;
+        const canonical = safeTargetUrl((cur && cur.canonical_url) || `https://csodisha.com${def.route_path}`) || `https://csodisha.com${def.route_path}`;
+        const robots = (cur && cur.robots_directive) || 'index,follow';
+
+        await env.DB.prepare(`
+          INSERT INTO seo_page_overrides (
+            route_path, title_en, title_or, meta_description_en, meta_description_or,
+            canonical_url, robots_directive, og_image_url, schema_type, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(route_path) DO UPDATE SET
+            title_en = excluded.title_en, title_or = excluded.title_or,
+            meta_description_en = excluded.meta_description_en, meta_description_or = excluded.meta_description_or,
+            canonical_url = excluded.canonical_url, robots_directive = excluded.robots_directive,
+            og_image_url = excluded.og_image_url, schema_type = excluded.schema_type, updated_at = excluded.updated_at
+        `).bind(def.route_path, titleEn, titleOr, descEn, descOr, canonical, robots, ogUrl, schemaType, nowIso).run();
+        enrichedCount += 1;
+      }
+
+      if (enrichedCount > 0) await purge();
+      const logId = `ai_seo_batch_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      await env.DB.prepare(
+        `INSERT INTO studio_ai_logs (id, hub_slug, action_mode, provider_used, model_used, summary, issues_found, applied_count, latency_ms, created_at)
+         VALUES (?, 'seo', 'batch_enrich_seo', ?, ?, ?, 0, ?, ?, ?)`
+      ).bind(logId, providerUsed, modelUsed, `Batch enriched ${enrichedCount}/${AUDITED_ROUTE_DEFAULTS.length} routes (${skippedCustomCount} custom overrides preserved)`, enrichedCount, Date.now() - t0, nowIso).run().catch(() => {});
+
+      return json({
+        ok: true,
+        enrichedCount,
+        skippedCustomCount,
+        totalRoutes: AUDITED_ROUTE_DEFAULTS.length,
+        provider: providerUsed,
+        model: modelUsed
+      });
+    }
+
+    // 4. INSPECT ALL 6 XML SITEMAPS, RSS & ROBOTS
     if (action === 'inspect_sitemaps_and_feeds') {
       const report = await inspectSitemaps(origin);
       return json({ ok: true, ...report });
     }
 
-    // 5. INDEXNOW PING
-    if (action === 'ping_indexnow') {
+    // 5. 1-CLICK 6-SITEMAP VERIFICATION + INDEXNOW PING + CACHE PURGE
+    if (action === 'ping_sitemaps_indexnow' || action === 'ping_indexnow') {
       const customUrls = Array.isArray(body.urls) ? body.urls.map(String).filter(Boolean) : [];
       const urlList = customUrls.length
         ? customUrls.map((u) => (u.startsWith('/') ? `${origin}${u}` : u)).slice(0, 50)
@@ -653,7 +1091,17 @@ export async function handleAdminSeoStudioApi(request, env) {
           httpStatus = 0;
         }
       }
-      return json({ ok: true, submitted: urlList.length, httpStatus, configured: Boolean(key), status, pingedAt: nowIso });
+      const report = action === 'ping_sitemaps_indexnow' ? await inspectSitemaps(origin) : null;
+      await purge();
+      return json({
+        ok: true,
+        submitted: urlList.length,
+        httpStatus,
+        configured: Boolean(key),
+        status,
+        pingedAt: nowIso,
+        ...(report || {})
+      });
     }
 
     // 6. ROLLBACK REVISION

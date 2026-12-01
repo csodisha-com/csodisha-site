@@ -913,7 +913,7 @@
     }
     if (sectionKey === 'seo') {
       if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'SEO, Redirects & Link Health Studio';
-      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v529 · Edge Redirects & 2026 Schema';
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v555 · SERP/OG, $0 AI, 6-Sitemap & Edge Redirects';
       if (window.CSOSeoStudioV529 && typeof window.CSOSeoStudioV529.render === 'function') {
         window.CSOSeoStudioV529.render(dom.workspaceRoot, dom.moduleHeaderActions, extraId);
         return;

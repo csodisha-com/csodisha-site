@@ -62,7 +62,7 @@ import {
   toAbsoluteHttpsUrl
 } from './functions/_lib/rich-results-jsonld.js';
 import { buildArticleMiniQuizPayload, handlePublicArticleQuizApi, serializeQuizJson } from './functions/_lib/article-mini-quiz.js';
-import { handleDynamicSitemapXml, handleDynamicRobotsTxt } from './functions/_lib/dynamic-sitemap.js';
+import { handleDynamicSitemapXml, handleDynamicRobotsTxt, handleExamsSitemapXml, handleCareersSitemapXml } from './functions/_lib/dynamic-sitemap.js';
 import { isIndexNowKeyPath, handleIndexNowKeyTxt } from './functions/_lib/indexnow-pinger.js';
 import { handlePublicRssFeedXml, handlePublicJsonFeed } from './functions/_lib/syndication-feeds.js';
 import { handlePublicSearchIndexApi } from './functions/_lib/public-search-index.js';
@@ -671,7 +671,7 @@ async function serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, hand
 async function invalidatePublicEdgeCache(edgeCache, origin) {
   if (!edgeCache) return;
   const basePaths = [
-    '/sitemap.xml', '/sitemap-study-library.xml', '/sitemap-jobs.xml', '/sitemap-schemes.xml', '/sitemap-community.xml', '/feed.xml', '/rss.xml', '/feed.json', '/robots.txt', '/llms.txt',
+    '/sitemap.xml', '/sitemap-study-library.xml', '/sitemap-study.xml', '/sitemap-jobs.xml', '/sitemap-exams.xml', '/sitemap-careers.xml', '/sitemap-schemes.xml', '/sitemap-community.xml', '/feed.xml', '/rss.xml', '/feed.json', '/robots.txt', '/llms.txt',
     '/api/content/jobs', '/api/content/current-affairs', '/api/content/jobs-directory',
     '/api/content/about-directory', '/api/content/schemes-directory', '/api/content/study-library-directory', '/api/public/study-library/items', '/api/edu/resources', '/api/edu/taxonomy', '/api/edu/examinations', '/api/edu/admit-results', '/api/edu/syllabi', '/api/edu/pyqs', '/api/edu/quizzes', '/api/edu/mock-tests', '/api/edu/answer-keys', '/api/edu/collections', '/api/edu/scholarships', '/api/edu/careers', '/api/edu/student-hub', '/api/edu/tools', '/api/finance/catalog', '/api/nav/config', '/api/public/jobs-directory/overview', '/api/public/jobs-directory/items', '/api/public/schemes-directory/overview', '/api/public/schemes-directory/items', '/api/public/community-directory/overview', '/api/public/community-directory/items', '/api/community/posts', '/api/community/qna', '/api/search/synonyms', '/api/public/about-overview', '/api/public/current-affairs', '/api/content/platform-stats', '/api/content/changelog',
     '/api/content/schemes', '/api/content/mock-tests', '/api/content/resources', '/api/marketing/banners', '/api/marketing/landing-pages', '/api/seo/meta', '/api/seo/robots.txt', '/api/seo/autocomplete',
@@ -844,8 +844,13 @@ export default {
         adminRes = await handleAdminCommunityStudioApi(request, env, ctx);
       } else if (pathname === '/api/admin/about-studio' || pathname === '/api/admin/about-studio/') {
         adminRes = await handleAdminAboutStudioApi(request, env);
-      } else if (pathname === '/api/admin/seo-studio' || pathname === '/api/admin/seo-studio/') {
-        adminRes = await handleAdminSeoStudioApi(request, env);
+      } else if (
+        pathname === '/api/admin/seo-studio' ||
+        pathname === '/api/admin/seo-studio/' ||
+        pathname === '/api/admin/seo' ||
+        pathname === '/api/admin/seo/'
+      ) {
+        adminRes = await handleAdminSeoStudioApi(request, env, ctx);
       } else if (pathname === '/api/admin/security-studio' || pathname === '/api/admin/security-studio/') {
         adminRes = await handleAdminSecurityStudioApi(request, env);
       } else if (
@@ -986,7 +991,7 @@ export default {
       && !reqCookie.includes('cso_session=')
       && !reqCookie.includes('cso_admin=')
       && !reqCookie.includes('CF_Authorization=');
-    if (pathname === '/sitemap-study-library.xml') {
+    if (pathname === '/sitemap-study-library.xml' || pathname === '/sitemap-study.xml') {
       if (edgeCache && isAnonGet) {
         const hit = await edgeCache.match(request);
         if (hit) return hit;
@@ -996,6 +1001,19 @@ export default {
         recordPublicCachePut(edgeCache, request, slMapRes, ctx);
       }
       return slMapRes;
+    }
+    if (pathname === '/sitemap-exams.xml' || pathname === '/sitemap-careers.xml') {
+      if (edgeCache && isAnonGet) {
+        const hit = await edgeCache.match(request);
+        if (hit) return hit;
+      }
+      const vertRes = pathname === '/sitemap-exams.xml'
+        ? await handleExamsSitemapXml(request, env)
+        : await handleCareersSitemapXml(request, env);
+      if (isAnonGet && vertRes.status === 200) {
+        recordPublicCachePut(edgeCache, request, vertRes, ctx);
+      }
+      return vertRes;
     }
     if (pathname === '/api/public/web-studio/snippets' && (request.method === 'GET' || request.method === 'HEAD')) {
       return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicWebStudioSnippetsApi(request, env));
