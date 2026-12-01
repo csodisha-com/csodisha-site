@@ -396,7 +396,6 @@ function hydrateGuideRecord(r, meta, telemetryMap) {
     verified_official: verifiedOfficial,
     deleted_at: deletedAt,
     updated_at: String((meta && meta.updated_at) || r.updated_at || r.created_at || ''),
-    live_url: `/study-library/${encodeURIComponent(r.slug || '')}`,
     telemetry: tel
   };
   item.isMisfiledExam = detectMisfiledExam(item);
