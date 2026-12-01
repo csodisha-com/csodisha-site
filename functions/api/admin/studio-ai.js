@@ -444,6 +444,67 @@ export async function handleAdminStudioAiApi(request, env) {
       });
     }
 
+const BRACKET_PLACEHOLDER_RE = /^\s*\[.*(add|insert|enter|todo|placeholder|write|fill|missing).*\]\s*$/i;
+
+function normalizeHumanFieldKey(rawField, record = {}) {
+  const s = String(rawField || '').trim();
+  if (!s) return '';
+  if (Object.prototype.hasOwnProperty.call(record, s)) return s;
+  const low = s.toLowerCase().replace(/\(en\)|\(english\)/g, ' english ').replace(/\(or\)|\(odia\)|\(ଓଡ଼ିଆ\)|ଓଡ଼ିଆ/g, ' odia ').replace(/[^a-z0-9]+/g, ' ').trim();
+  const isOr = /\b(odia|or|od)\b/.test(low) || /_or$/.test(s.toLowerCase());
+  const keys = Object.keys(record || {});
+  const pickPresent = (candidates, fallback) => candidates.find((k) => keys.includes(k)) || fallback;
+
+  if (/\b(subtitle|summary|excerpt|description|meta desc)\b/.test(low)) {
+    return isOr
+      ? pickPresent(['subtitle_or', 'summary_or', 'description_or', 'excerpt_or', 'summary_odia', 'subtitle_odia'], 'summary_or')
+      : pickPresent(['subtitle_en', 'summary_en', 'description_en', 'excerpt_en', 'subtitle', 'summary'], 'summary_en');
+  }
+  if (/\b(title|headline|name)\b/.test(low)) {
+    return isOr
+      ? pickPresent(['title_or', 'headline_or', 'name_or', 'title_odia'], 'title_or')
+      : pickPresent(['title_en', 'headline_en', 'name_en', 'title'], 'title_en');
+  }
+  if (/\b(content|body|article|notes|details)\b/.test(low)) {
+    return isOr
+      ? pickPresent(['content_or', 'body_or', 'notes_or', 'article_or', 'details_or'], 'content_or')
+      : pickPresent(['content_en', 'body_en', 'notes_en', 'article_en', 'details_en', 'content', 'body'], 'content_en');
+  }
+  if (/\b(tag|keyword)\b/.test(low)) return pickPresent(['tags', 'tags_csv', 'keywords', 'tags_en'], 'tags');
+  if (/\b(slug|permalink)\b/.test(low)) return pickPresent(['slug', 'url_slug'], 'slug');
+  if (/\b(url|link)\b/.test(low)) return pickPresent(['target_url', 'official_url', 'apply_url', 'link_url'], 'official_url');
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
+
+function buildRealFallbackCopy(canonicalField, record = {}, hubLabel = 'CSOdisha') {
+  const titleEn = String(record.title_en || record.title || record.headline_en || record.name_en || record.name || '').trim();
+  const titleOr = String(record.title_or || record.headline_or || record.name_or || '').trim();
+  const url = String(record.target_url || record.official_url || record.link_url || '').trim();
+  const bodySnippet = String(record.content_en || record.body_en || record.description_en || '').replace(/[#*_`>\[\]]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const isOr = /(_or|_odia)$/.test(canonicalField);
+  const baseTitle = titleEn || (url ? url.split('/').filter(Boolean).pop().replace(/[-_]+/g, ' ') : hubLabel);
+
+  if (!baseTitle) return '';
+  if (canonicalField.indexOf('title') >= 0) {
+    return isOr ? (titleOr || `${baseTitle} — ଓଡ଼ିଶା ପୋର୍ଟାଲ୍`) : baseTitle;
+  }
+  if (canonicalField.indexOf('summary') >= 0 || canonicalField.indexOf('subtitle') >= 0 || canonicalField.indexOf('description') >= 0 || canonicalField.indexOf('excerpt') >= 0) {
+    if (isOr) {
+      return `${titleOr || baseTitle} ସମ୍ପର୍କିତ ଯାଞ୍ଚ ହୋଇଥିବା ସୂଚନା, ତାରିଖ ଓ ସରକାରୀ ଲିଙ୍କ୍।`.normalize('NFC');
+    }
+    return bodySnippet && bodySnippet.length >= 20
+      ? bodySnippet
+      : `Verified ${baseTitle} details, official links & updates on CSOdisha.`;
+  }
+  if (canonicalField.indexOf('content') >= 0 || canonicalField.indexOf('body') >= 0) {
+    if (isOr) {
+      return `${titleOr || baseTitle} ବିଷୟରେ ସମ୍ପୂର୍ଣ୍ଣ ବିବରଣୀ ଓ ସରକାରୀ ବିଜ୍ଞପ୍ତି ଏଠାରେ ଉପଲବ୍ଧ।`.normalize('NFC');
+    }
+    return `Complete verified guide for ${baseTitle} on Common Sense Odisha. Always verify official dates on the linked government portal.`;
+  }
+  return '';
+}
+
     // 2. DETECT & AUTO-CORRECT (Field-level Before -> After diffs)
     if (mode === 'detect_and_autocorrect') {
       const record = (body.record && typeof body.record === 'object') ? body.record : {};
@@ -454,8 +515,15 @@ export async function handleAdminStudioAiApi(request, env) {
         task: 'detect_and_autocorrect',
         structuredJson: true,
         maxTokens: 1400,
-        systemPrompt: 'You are the CSOdisha Studio Editor QA & Auto-Correct AI. Inspect the JSON record for spelling, clarity, missing Odia title/summary, invalid dates, non-kebab slugs, missing official .gov.in caveat, or PII exposure. Return STRICT JSON only: {"diffs":[{"field":"","label":"","before":"","after":"","reason":"","severity":"high|medium|low"}],"warnings":[""]}. Only include fields that genuinely need improvement. Preserve Odisha acronyms (OPSC, OSSC, OSSSC, OAVS, SAMS, BSE, CHSE).',
-        userPrompt: JSON.stringify({ hub: hubLabel, record: det.corrected })
+        systemPrompt: [
+          'You are the CSOdisha Studio Editor QA & Auto-Correct AI. Inspect the JSON record for spelling, clarity, missing Odia title/summary, invalid dates, non-kebab slugs, missing official .gov.in caveat, or PII exposure.',
+          'Return STRICT JSON only: {"diffs":[{"field":"","label":"","before":"","after":"","reason":"","severity":"high|medium|low"}],"warnings":[""]}.',
+          'CRITICAL RULES:',
+          '1. For every diff, "field" MUST be an exact canonical snake_case key from the input record (such as title_en, title_or, summary_en, summary_or, subtitle_en, subtitle_or, content_en, content_or, body_en, body_or, slug, official_url, target_url). NEVER output human-readable labels like "English Summary" or "Odia Summary" in "field".',
+          '2. STRICTLY FORBID bracketed placeholders like "[Add English summary here]", "[Add Odia summary here]", "[Insert ...]", or "[TODO]". ALWAYS write real, ready-to-publish concise English or Odia (ଓଡ଼ିଆ) text derived from the record title, URL, zone, or body.',
+          '3. Only include fields that genuinely need improvement. Preserve Odisha acronyms (OPSC, OSSC, OSSSC, OAVS, SAMS, BSE, CHSE).'
+        ].join(' '),
+        userPrompt: JSON.stringify({ hub: hubLabel, availableKeys: Object.keys(det.corrected), record: det.corrected })
       });
 
       const mergedDiffs = [...det.diffs];
@@ -464,9 +532,14 @@ export async function handleAdminStudioAiApi(request, env) {
 
       if (aiRes.ok && Array.isArray(aiRes.parsed?.diffs)) {
         for (const d of aiRes.parsed.diffs) {
-          const field = String(d?.field || '').trim();
-          const after = d?.after !== undefined && d?.after !== null ? String(d.after) : '';
+          const rawField = String(d?.field || d?.label || '').trim();
+          const field = normalizeHumanFieldKey(rawField, record);
+          let after = d?.after !== undefined && d?.after !== null ? String(d.after).trim() : '';
           if (!field || !after) continue;
+          if (BRACKET_PLACEHOLDER_RE.test(after)) {
+            after = buildRealFallbackCopy(field, record, hubLabel);
+            if (!after) continue;
+          }
           const before = String(record[field] ?? d?.before ?? '');
           if (before === after || seenFields.has(field)) continue;
           seenFields.add(field);

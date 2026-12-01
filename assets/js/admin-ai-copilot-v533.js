@@ -97,20 +97,22 @@
     return { slug: 'overview', label: titleTxt || 'Overview & Live Monitor' };
   }
 
-  // Cross-hub field alias groups (v541) — ensures AI diff/draft/translation keys resolve across all 16 Studio modules
+  // Cross-hub field alias groups (v542) — normalizes snake_case AND human-readable labels across all 16 Studio modules
   var FIELD_ALIAS_GROUPS = [
-    ['title_en', 'title', 'headline_en', 'headline', 'name_en', 'name'],
-    ['title_or', 'title_odia', 'headline_or', 'name_or', 'title_od'],
-    ['subtitle_en', 'summary_en', 'subtitle', 'summary', 'excerpt_en', 'excerpt', 'description_en', 'description', 'meta_desc_en', 'meta_description'],
-    ['subtitle_or', 'summary_or', 'subtitle_odia', 'summary_odia', 'excerpt_or', 'description_or', 'meta_desc_or'],
-    ['content_en', 'body_en', 'content', 'body', 'article_en', 'notes_en', 'details_en', 'content_md', 'body_md', 'markdown_en'],
-    ['content_or', 'body_or', 'content_odia', 'body_odia', 'article_or', 'notes_or', 'details_or', 'markdown_or'],
+    ['title_en', 'title', 'headline_en', 'headline', 'name_en', 'name', 'english_title', 'title_english'],
+    ['title_or', 'title_odia', 'headline_or', 'name_or', 'title_od', 'odia_title'],
+    ['subtitle_en', 'summary_en', 'subtitle', 'summary', 'excerpt_en', 'excerpt', 'description_en', 'description', 'meta_desc_en', 'meta_description', 'english_summary', 'english_subtitle', 'english_description', 'summary_english', 'subtitle_english'],
+    ['subtitle_or', 'summary_or', 'subtitle_odia', 'summary_odia', 'excerpt_or', 'description_or', 'meta_desc_or', 'odia_summary', 'odia_subtitle', 'odia_description'],
+    ['content_en', 'body_en', 'content', 'body', 'article_en', 'notes_en', 'details_en', 'content_md', 'body_md', 'markdown_en', 'english_content', 'english_body', 'content_english', 'body_english'],
+    ['content_or', 'body_or', 'content_odia', 'body_odia', 'article_or', 'notes_or', 'details_or', 'markdown_or', 'odia_content', 'odia_body'],
     ['tags', 'tags_csv', 'keywords', 'tags_en', 'topics'],
     ['official_url', 'target_url', 'apply_url', 'link_url', 'portal_url', 'url', 'source_url'],
     ['slug', 'url_slug', 'permalink'],
     ['alt_text_en', 'alt_text', 'caption_en', 'caption'],
     ['alt_text_or', 'alt_text_odia', 'caption_or']
   ];
+
+  var BRACKET_PLACEHOLDER_RE = /^\s*\[.*(add|insert|enter|todo|placeholder|write|fill|missing).*\]\s*$/i;
 
   var ALIAS_LOOKUP = {};
   FIELD_ALIAS_GROUPS.forEach(function (group) {
@@ -129,6 +131,75 @@
       .replace(/\(or\)|\(odia\)|\(ଓଡ଼ିଆ\)|ଓଡ଼ିଆ/g, ' or ')
       .replace(/[^a-z0-9]+/g, '_')
       .replace(/^_+|_+$/g, '');
+  }
+
+  function normalizeHumanLabelToCanonicalKey(raw) {
+    var s = String(raw || '').trim();
+    if (!s) return '';
+    var tok = normalizeFieldToken(s);
+    if (ALIAS_LOOKUP[tok]) return ALIAS_LOOKUP[tok][0];
+    var low = s.toLowerCase();
+    var isOr = /\b(odia|or|od)\b|ଓଡ଼ିଆ|_or$/.test(low);
+    if (/subtitle|summary|excerpt|description|meta desc/.test(low)) return isOr ? 'summary_or' : 'summary_en';
+    if (/title|headline|name/.test(low)) return isOr ? 'title_or' : 'title_en';
+    if (/content|body|article|notes|details/.test(low)) return isOr ? 'content_or' : 'content_en';
+    if (/tag|keyword/.test(low)) return 'tags';
+    if (/slug|permalink/.test(low)) return 'slug';
+    if (/url|link/.test(low)) return 'official_url';
+    return tok;
+  }
+
+  function sanitizeDiffAfterValue(diff, liveCap) {
+    var val = diff && diff.after !== undefined && diff.after !== null ? String(diff.after).trim() : '';
+    if (!val || !BRACKET_PLACEHOLDER_RE.test(val)) return val;
+    var rec = (liveCap && liveCap.record) || {};
+    var titleEn = String(rec.title_en || rec.title || rec.headline_en || rec.name_en || '').trim();
+    var titleOr = String(rec.title_or || rec.headline_or || '').trim();
+    var canon = normalizeHumanLabelToCanonicalKey((diff && (diff.field || diff.label)) || '');
+    var isOr = /(_or|_odia)$/.test(canon);
+    if (!titleEn && !titleOr) return '';
+    if (canon.indexOf('title') >= 0) return isOr ? (titleOr || titleEn) : (titleEn || titleOr);
+    if (canon.indexOf('summary') >= 0 || canon.indexOf('subtitle') >= 0) {
+      return isOr
+        ? ((titleOr || titleEn) + ' ସମ୍ପର୍କିତ ଯାଞ୍ଚ ହୋଇଥିବା ସୂଚନା ଓ ସରକାରୀ ଲିଙ୍କ୍।').normalize('NFC')
+        : ('Verified ' + (titleEn || titleOr) + ' details, dates & official portal links on CSOdisha.');
+    }
+    return isOr
+      ? ((titleOr || titleEn) + ' ବିଷୟରେ ସମ୍ପୂର୍ଣ୍ଣ ବିବରଣୀ ଏଠାରେ ଉପଲବ୍ଧ।').normalize('NFC')
+      : ('Complete verified guide for ' + (titleEn || titleOr) + ' on Common Sense Odisha.');
+  }
+
+  function findInputByLiveLabelScan(candidateKeys, rawLabel) {
+    var containers = collectEditorContainers();
+    var wantNorm = normalizeHumanLabelToCanonicalKey(rawLabel || '');
+    for (var c = 0; c < containers.length; c++) {
+      var labels = containers[c].querySelectorAll('label');
+      for (var i = 0; i < labels.length; i++) {
+        var lbl = labels[i];
+        if (lbl.closest && lbl.closest('#csoAiCopilotDrawer')) continue;
+        var txt = String(lbl.textContent || '').trim();
+        if (!txt) continue;
+        var lblTok = normalizeFieldToken(txt);
+        var lblCanon = normalizeHumanLabelToCanonicalKey(txt);
+        var lblAliasGroup = ALIAS_LOOKUP[lblTok] || ALIAS_LOOKUP[lblCanon] || [];
+        var isHit = candidateKeys.has(lblTok) || candidateKeys.has(lblCanon) || (wantNorm && lblCanon === wantNorm) ||
+          lblAliasGroup.some(function (a) { return candidateKeys.has(a); });
+        if (!isHit) continue;
+        var target = null;
+        var htmlFor = lbl.getAttribute('for');
+        if (htmlFor) target = document.getElementById(htmlFor);
+        if (!target) target = lbl.querySelector('input, textarea, select');
+        if (!target && lbl.parentElement) {
+          target = lbl.parentElement.querySelector('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]), textarea, select');
+        }
+        if (!target && lbl.closest) {
+          var fieldBox = lbl.closest('.hp513-field, .st523-field, .cso-field, .field, div, fieldset');
+          if (fieldBox) target = fieldBox.querySelector('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]), textarea, select');
+        }
+        if (target && isEditableFieldEl(target) && document.body.contains(target)) return target;
+      }
+    }
+    return null;
   }
 
   function isEditableFieldEl(node) {
@@ -317,26 +388,33 @@
       }
     }
 
-    // 4. Cross-hub alias group resolution (title_en <-> title/headline/name, subtitle <-> summary/description, content <-> body/notes, etc.)
+    // 4. Cross-hub alias group resolution (including human-readable labels like "English Summary" / "Odia Summary")
     var candidateKeys = new Set();
-    if (rawKey) candidateKeys.add(String(rawKey).toLowerCase());
-    if (normKey) candidateKeys.add(normKey);
-    if (normLabel) candidateKeys.add(normLabel);
+    var canonFromKey = normalizeHumanLabelToCanonicalKey(rawKey);
+    var canonFromLabel = normalizeHumanLabelToCanonicalKey(rawLabel);
+    [String(rawKey || '').toLowerCase(), normKey, normLabel, canonFromKey, canonFromLabel].forEach(function (k) {
+      if (k) candidateKeys.add(k);
+    });
 
-    var aliasGroup = ALIAS_LOOKUP[String(rawKey || '').toLowerCase()] || ALIAS_LOOKUP[normKey] || ALIAS_LOOKUP[normLabel] || null;
-    if (aliasGroup) {
-      aliasGroup.forEach(function (a) { candidateKeys.add(a); });
-    }
+    [String(rawKey || '').toLowerCase(), normKey, normLabel, canonFromKey, canonFromLabel].forEach(function (k) {
+      var grp = k ? ALIAS_LOOKUP[k] : null;
+      if (grp) grp.forEach(function (a) { candidateKeys.add(a); });
+    });
 
     // Exact token match against live descriptors
     for (var i = 0; i < liveDescs.length; i++) {
       var desc = liveDescs[i];
-      var matched = false;
+      var descCanon = normalizeHumanLabelToCanonicalKey(desc.label || desc.key);
+      var matched = candidateKeys.has(descCanon);
       candidateKeys.forEach(function (ck) {
         if (desc.tokens.has(ck)) matched = true;
       });
       if (matched && document.body.contains(desc.el)) return desc.el;
     }
+
+    // 4b. Direct live <label> scan across #workspaceRoot and #csoFullscreenComposer (matches Summary <-> Subtitle)
+    var labelMatchedInput = findInputByLiveLabelScan(candidateKeys, rawLabel || rawKey);
+    if (labelMatchedInput) return labelMatchedInput;
 
     // 5. Substring token match on label/name/id for hub-prefixed field names (e.g. job_title_en, note_content_or)
     for (var j = 0; j < liveDescs.length; j++) {
@@ -527,9 +605,13 @@
 
       apiPost({ mode: 'detect_and_autocorrect', hubSlug: hub.slug, record: cap.record }).then(function (res) {
         state.busy = false;
-        state.detectResult = Object.assign({ fieldMap: cap.fieldMap, capturedCap: cap }, res);
-        state.selectedDiffs = new Set((res.diffs || []).map(function (d) { return d.field; }));
-        toast('Detected ' + (res.diffs ? res.diffs.length : 0) + ' auto-correction diff(s) via ' + (res.aiMeta ? res.aiMeta.provider : 'AI') + '.', 'ok');
+        var cleanDiffs = (Array.isArray(res.diffs) ? res.diffs : []).map(function (d) {
+          var nextAfter = sanitizeDiffAfterValue(d, cap);
+          return nextAfter ? Object.assign({}, d, { after: nextAfter }) : null;
+        }).filter(Boolean);
+        state.detectResult = Object.assign({ fieldMap: cap.fieldMap, capturedCap: cap }, res, { diffs: cleanDiffs });
+        state.selectedDiffs = new Set(cleanDiffs.map(function (d) { return d.field; }));
+        toast('Detected ' + cleanDiffs.length + ' auto-correction diff(s) via ' + (res.aiMeta ? res.aiMeta.provider : 'AI') + '.', 'ok');
         loadRouterStatus();
         drawDrawer();
       }).catch(function (err) {
@@ -547,8 +629,10 @@
       var allowSingleFallback = selectedList.length === 1;
       var applied = 0;
       selectedList.forEach(function (d) {
+        var cleanAfter = sanitizeDiffAfterValue(d, liveCap);
+        if (!cleanAfter) return;
         var inp = resolveLiveInputForKey(d.field, d.label, capturedCap, liveCap, allowSingleFallback);
-        if (inp && applyValueToInput(inp, d.after)) applied += 1;
+        if (inp && applyValueToInput(inp, cleanAfter)) applied += 1;
       });
       if (applied > 0) {
         toast('Applied ' + applied + ' auto-correction(s) to the active form. Press Ctrl+S to save.', 'ok');
