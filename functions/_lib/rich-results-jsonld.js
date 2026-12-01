@@ -922,6 +922,101 @@ export function buildStudyNoteJsonLdBlocks(note, crumbs = [], origin = SITE_ORIG
   return blocks;
 }
 
+/**
+ * v550: Build valid WebApplication + HowTo + FAQPage + BreadcrumbList JSON-LD blocks
+ * for public /utilities/<slug> standalone calculator & citizen utility pages.
+ */
+export function buildUtilityToolJsonLdBlocks(tool, origin = SITE_ORIGIN) {
+  const cleanOrigin = String(origin || SITE_ORIGIN).replace(/\/+$/, '');
+  const slug = String((tool && (tool.slug || tool.tool_key)) || '').trim();
+  const canonical = `${cleanOrigin}/utilities/${encodeURIComponent(slug)}`;
+  const title = cleanHeadline((tool && (tool.h1 || tool.title_en)) || 'Odisha Citizen & Exam Utility', 110);
+  const desc = String((tool && (tool.desc || tool.summary_en)) || `${title} — free 100% on-device utility for Odisha citizens and exam aspirants on Common Sense Odisha.`).trim();
+  const dateModified = toIso8601Ist((tool && tool.updated_at) || '2026-12-01', false) || '2026-12-01T09:00:00+05:30';
+
+  const webAppLd = {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: `${title} — Common Sense Odisha`,
+    alternateName: (tool && tool.title_or) || undefined,
+    url: canonical,
+    description: desc,
+    applicationCategory: 'UtilitiesApplication',
+    operatingSystem: 'Any',
+    browserRequirements: 'Requires HTML5-compliant modern browser',
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
+    dateModified,
+    publisher: {
+      '@type': 'Organization',
+      name: 'Common Sense Odisha',
+      url: `${cleanOrigin}/`,
+      logo: { '@type': 'ImageObject', url: PUBLISHER_LOGO_URL }
+    }
+  };
+
+  const rawSteps = Array.isArray(tool && tool.rules) && tool.rules.length
+    ? tool.rules
+    : [
+        `Open ${title} on Common Sense Odisha (100% on-device — zero file uploads).`,
+        'Enter your Odisha exam, pay, land, or citizen details and choose an official preset.',
+        'Verify the live result and export/save or cross-check against the official Odisha .gov.in portal.'
+      ];
+  const howToLd = {
+    '@context': 'https://schema.org',
+    '@type': 'HowTo',
+    name: `How to use ${title}`,
+    description: desc,
+    step: rawSteps.slice(0, 8).map((st, idx) => ({
+      '@type': 'HowToStep',
+      position: idx + 1,
+      name: `Step ${idx + 1}`,
+      text: String(st || '').trim()
+    })).filter((s) => s.text)
+  };
+
+  let faqs = [];
+  if (tool && Array.isArray(tool.faqs) && tool.faqs.length) {
+    faqs = tool.faqs;
+  } else if (tool && typeof tool.faqs_json === 'string') {
+    try { const parsed = JSON.parse(tool.faqs_json); if (Array.isArray(parsed)) faqs = parsed; } catch {}
+  }
+  const faqEntities = faqs.length
+    ? faqs.slice(0, 6).map((f) => ({
+        '@type': 'Question',
+        name: String(f.q || f.question || '').trim(),
+        acceptedAnswer: { '@type': 'Answer', text: String(f.a || f.answer || '').trim() }
+      })).filter((x) => x.name && x.acceptedAnswer.text)
+    : [
+        {
+          '@type': 'Question',
+          name: String((tool && tool.faqQ) || `Is ${title} free and private to use?`),
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: String((tool && tool.faqA) || 'Yes. All 24 CSOdisha utilities run 100% on-device inside your browser with zero uploads and zero login required.')
+          }
+        }
+      ];
+
+  const faqLd = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqEntities
+  };
+
+  const breadcrumbLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+      { '@type': 'ListItem', position: 2, name: 'Utilities', item: `${cleanOrigin}/utilities/` },
+      { '@type': 'ListItem', position: 3, name: title, item: canonical }
+    ]
+  };
+
+  return [webAppLd, howToLd, faqLd, breadcrumbLd];
+}
+
 export function buildSchemeSsrFallbackArticleHtml(row, origin = SITE_ORIGIN) {
   if (!row || typeof row !== 'object') return '';
   const cleanOrigin = String(origin || SITE_ORIGIN).replace(/\/+$/, '');

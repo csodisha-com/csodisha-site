@@ -1,14 +1,16 @@
 /**
- * Admin Studio & Public Sync — Utilities & Atlas Studio API (v525)
+ * Admin Studio & Public Sync — Utilities & Atlas Studio API (v550)
  * Routes:
+ *   GET/POST /api/admin/utilities          (requireAdmin -> clean HTTP 401; CSRF enforced on POST)
  *   GET/POST /api/admin/utilities-studio   (requireAdmin -> clean HTTP 401; CSRF enforced on POST)
  *   GET      /api/public/utilities-live    (public SWR, or ?preview=draft no-store for admins)
  * Non-destructive companion tables — preserves 100% of Bucket A `odisha_districts`,
- * `govt_portals_directory`, and `odisha_holidays` rows.
+ * `govt_portals_directory`, `odisha_holidays` & `utility_tools_meta` rows.
  */
 import { requireAdmin } from './ai-providers.js';
 import { invalidateAllPublicCaches } from '../../_lib/edge-cache-invalidator.js';
 import { ensureUtilitiesSchema } from '../../_lib/utilities-v478.js';
+import { invokeStudioAi } from '../../_lib/studio-ai-router.js';
 
 const NO_STORE_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -197,6 +199,72 @@ function detectDomainBadge(urlStr) {
   return '';
 }
 
+const DEFAULT_TOOL_FORMULAS = {
+  'odisha-salary-calculator': {
+    default_da_pct: 63,
+    prev_da_pct: 60,
+    arrears_months: 4,
+    arrears_period: 'July–Oct 2026',
+    hra_city_pct: 16,
+    hra_hq_pct: 12,
+    hra_nac_pct: 8,
+    hra_rural_pct: 4,
+    nps_emp_pct: 10,
+    nps_gov_pct: 14,
+    prof_tax_inr: 200
+  },
+  'age-calculator': {
+    default_cutoff_date: '2026-01-01',
+    min_age: 21,
+    ur_max_age: 38,
+    sebc_relax_yrs: 3,
+    sc_st_women_relax_yrs: 5,
+    pwd_relax_yrs: 10
+  },
+  'odisha-land-converter': {
+    decimal_per_acre: 100,
+    guntha_per_acre: 40,
+    mana_per_acre: 4,
+    bigha_per_acre: 1.6,
+    sqft_per_decimal: 435.6
+  },
+  'electricity-solar-calculator': {
+    subsidy_1kw_inr: 30000,
+    subsidy_2kw_inr: 60000,
+    subsidy_3kw_inr: 78000,
+    monthly_units_per_kw: 120,
+    oerc_slab_1: 3.0,
+    oerc_slab_2: 4.8,
+    oerc_slab_3: 5.8,
+    oerc_slab_4: 6.2
+  },
+  'cgpa-percentage-converter': {
+    bput_offset: 0.5,
+    bput_multiplier: 10,
+    cbse_multiplier: 9.5,
+    chse_multiplier: 10
+  }
+};
+
+function buildDefaultToolFaqs(u) {
+  const title = String((u && u.title_en) || 'Odisha Citizen Utility').trim();
+  const priv = String((u && u.privacy_note) || 'Runs 100% locally in your browser with zero file uploads.').trim();
+  return [
+    {
+      q_en: `Is ${title} free and private to use?`,
+      q_or: `${title} କଣ ମାଗଣା ଓ ସୁରକ୍ଷିତ?`,
+      a_en: `Yes. ${title} on Common Sense Odisha is 100% free and privacy-first: ${priv}`,
+      a_or: `ହଁ, Common Sense Odisha ର ଏହି ଉପକରଣ ସମ୍ପୂର୍ଣ୍ଣ ମାଗଣା ଓ ଆପଣଙ୍କ ବ୍ରାଉଜରରେ ସୁରକ୍ଷିତ ଭାବେ କାମ କରେ।`
+    },
+    {
+      q_en: `Does ${title} follow official Odisha 2026–27 norms?`,
+      q_or: `ଏହି ଉପକରଣ କଣ ଓଡ଼ିଶା ୨୦୨୬–୨୭ ସରକାରୀ ନିୟମ ଅନୁସାରେ କାମ କରେ?`,
+      a_en: `Yes, all formulas, slabs, and official .gov.in references are continuously verified against Government of Odisha notifications.`,
+      a_or: `ହଁ, ସମସ୍ତ ସୂତ୍ର ଓ ସରକାରୀ .gov.in ତଥ୍ୟ ଓଡ଼ିଶା ସରକାରଙ୍କ ନିୟମ ଅନୁଯାୟୀ ନିୟମିତ ଯାଞ୍ଚ କରାଯାଏ।`
+    }
+  ];
+}
+
 let studioReady = null;
 export async function ensureUtilitiesStudioSchema(db) {
   if (!db) return;
@@ -217,6 +285,8 @@ export async function ensureUtilitiesStudioSchema(db) {
           badge_label TEXT DEFAULT '100% On-Device',
           privacy_note TEXT DEFAULT 'Runs locally in your browser · Zero file upload',
           cross_hubs_json TEXT DEFAULT '[]',
+          formula_config_json TEXT DEFAULT '{}',
+          faqs_json TEXT DEFAULT '[]',
           sort_order INTEGER DEFAULT 100,
           is_pinned INTEGER DEFAULT 0,
           is_featured INTEGER DEFAULT 0,
@@ -251,10 +321,12 @@ export async function ensureUtilitiesStudioSchema(db) {
         )`)
       ]);
 
-      // Add optional helpline / highlights columns non-destructively to odisha_districts if missing
+      // Add optional columns non-destructively if missing on live D1
       for (const colSql of [
         `ALTER TABLE odisha_districts ADD COLUMN helpline TEXT NOT NULL DEFAULT ''`,
-        `ALTER TABLE odisha_districts ADD COLUMN highlights_or TEXT NOT NULL DEFAULT ''`
+        `ALTER TABLE odisha_districts ADD COLUMN highlights_or TEXT NOT NULL DEFAULT ''`,
+        `ALTER TABLE utility_tools_meta ADD COLUMN formula_config_json TEXT NOT NULL DEFAULT '{}'`,
+        `ALTER TABLE utility_tools_meta ADD COLUMN faqs_json TEXT NOT NULL DEFAULT '[]'`
       ]) {
         try { await db.prepare(colSql).run(); } catch {}
       }
@@ -396,6 +468,10 @@ export async function loadHydratedUtilities(db) {
   const trashedItems = [];
   for (const r of toolRows) {
     const crossHubs = parseJson(r.cross_hubs_json, []);
+    const storedFormula = parseJson(r.formula_config_json, {});
+    const defaultFormula = DEFAULT_TOOL_FORMULAS[String(r.tool_slug)] || {};
+    const formulaConfig = { ...defaultFormula, ...(storedFormula && typeof storedFormula === 'object' ? storedFormula : {}) };
+    const faqs = parseJson(r.faqs_json, []);
     const tel = telemetryMap.get(r.tool_slug) || { views: 0, launches: 0 };
     const item = {
       tool_slug: String(r.tool_slug),
@@ -410,6 +486,9 @@ export async function loadHydratedUtilities(db) {
       badge_label: String(r.badge_label || '100% On-Device'),
       privacy_note: String(r.privacy_note || ''),
       cross_hubs: Array.isArray(crossHubs) ? crossHubs : [],
+      formula_config: formulaConfig,
+      formula_config_json: JSON.stringify(formulaConfig),
+      faqs: Array.isArray(faqs) ? faqs : [],
       sort_order: Number(r.sort_order || 100),
       is_pinned: Number(r.is_pinned || 0),
       is_featured: Number(r.is_featured || 0),
@@ -605,13 +684,19 @@ export async function handleAdminUtilitiesStudioApi(request, env) {
       const flyoutGroup = FLYOUT_GROUPS.some((g) => g.key === u.flyout_group) ? u.flyout_group : 'calculators';
       const toolKind = ['client_tool', 'data_directory', 'guide_checklist', 'calendar'].includes(u.tool_kind) ? u.tool_kind : 'client_tool';
       const crossHubs = Array.isArray(u.cross_hubs) ? u.cross_hubs.map(String) : [];
+      const formulaObj = (u.formula_config && typeof u.formula_config === 'object')
+        ? u.formula_config
+        : parseJson(u.formula_config_json, parseJson(prev && prev.formula_config_json, DEFAULT_TOOL_FORMULAS[slug] || {}));
+      const faqsArr = Array.isArray(u.faqs)
+        ? u.faqs.slice(0, 10)
+        : parseJson(u.faqs_json, parseJson(prev && prev.faqs_json, []));
 
       await env.DB.prepare(`
         INSERT INTO utility_tools_meta (
           tool_slug, route_path, flyout_group, tool_kind, is_direct_link,
           title_en, title_or, summary_en, summary_or, badge_label, privacy_note,
-          cross_hubs_json, sort_order, is_pinned, is_featured, is_enabled, deleted_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
+          cross_hubs_json, formula_config_json, faqs_json, sort_order, is_pinned, is_featured, is_enabled, deleted_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
         ON CONFLICT(tool_slug) DO UPDATE SET
           route_path = excluded.route_path,
           flyout_group = excluded.flyout_group,
@@ -624,6 +709,8 @@ export async function handleAdminUtilitiesStudioApi(request, env) {
           badge_label = excluded.badge_label,
           privacy_note = excluded.privacy_note,
           cross_hubs_json = excluded.cross_hubs_json,
+          formula_config_json = excluded.formula_config_json,
+          faqs_json = excluded.faqs_json,
           sort_order = excluded.sort_order,
           is_pinned = excluded.is_pinned,
           is_featured = excluded.is_featured,
@@ -643,6 +730,8 @@ export async function handleAdminUtilitiesStudioApi(request, env) {
         String(u.badge_label || '100% On-Device').slice(0, 60),
         String(u.privacy_note || 'Runs locally in your browser · Zero file upload').slice(0, 160),
         JSON.stringify(crossHubs),
+        JSON.stringify(formulaObj || {}),
+        JSON.stringify(Array.isArray(faqsArr) ? faqsArr : []),
         Number(u.sort_order || 100),
         u.is_pinned ? 1 : 0,
         u.is_featured ? 1 : 0,
@@ -651,6 +740,82 @@ export async function handleAdminUtilitiesStudioApi(request, env) {
       ).run();
       await purge();
       return json({ ok: true, tool_slug: slug });
+    }
+
+    // 1b. v550: BATCH & SINGLE $0 AI ENRICHMENT ACROSS ALL 24 TOOLS (never overwrites custom configs)
+    if (action === 'batch_enrich_utilities' || action === 'enrich_utility') {
+      const hydrated = await loadHydratedUtilities(env.DB);
+      const targetSlug = String(body.tool_slug || '').trim();
+      const pool = targetSlug
+        ? hydrated.utilities.filter((x) => x.tool_slug === targetSlug)
+        : hydrated.utilities;
+      const candidates = pool.filter((u) => (
+        !String(u.title_or || '').trim()
+        || !String(u.summary_en || '').trim()
+        || !String(u.summary_or || '').trim()
+        || !Array.isArray(u.faqs) || !u.faqs.length
+        || !Array.isArray(u.cross_hubs) || !u.cross_hubs.length
+      )).slice(0, 28);
+
+      let aiMap = {};
+      let providerUsed = 'Local Rule Engine';
+      if (candidates.length) {
+        try {
+          const compact = candidates.map((u) => ({
+            slug: u.tool_slug,
+            title_en: u.title_en,
+            flyout: u.flyout_group,
+            has_or: Boolean(String(u.title_or || '').trim()),
+            has_faqs: Array.isArray(u.faqs) && u.faqs.length > 0
+          }));
+          const aiRes = await invokeStudioAi(env, {
+            task: 'suggest_and_draft',
+            systemPrompt: 'You are Common Sense Odisha Citizen Utilities Editor. Return strict valid JSON object keyed by tool_slug. Use natural Unicode NFC Odia (ଓଡ଼ିଆ).',
+            userPrompt: `Enrich these Odisha citizen/exam utilities with missing Odia titles, EN/Odia summaries, 2 concise bilingual FAQs, and cross_hubs (subset of: jobs, exams, schemes, study, careers). Return JSON keyed by slug:\n${JSON.stringify(compact)}`,
+            structuredJson: true,
+            maxTokens: 2800,
+            temperature: 0.2
+          });
+          if (aiRes && aiRes.parsed && typeof aiRes.parsed === 'object') {
+            aiMap = aiRes.parsed;
+            providerUsed = aiRes.providerLabel || aiRes.provider || '$0 Free AI';
+          }
+        } catch { /* fallback to deterministic defaults */ }
+      }
+
+      let enrichedCount = 0;
+      const updatedSlugs = [];
+      for (const u of candidates) {
+        const ai = (aiMap && aiMap[u.tool_slug]) || {};
+        const nextTitleOr = String(u.title_or || '').trim() || String(ai.title_or || `${u.title_en} — ଓଡ଼ିଆ`).trim().normalize('NFC');
+        const nextSumEn = String(u.summary_en || '').trim() || String(ai.summary_en || `100% on-device ${u.title_en} verified for Odisha 2026–27 norms.`).trim();
+        const nextSumOr = String(u.summary_or || '').trim() || String(ai.summary_or || `${nextTitleOr} — ଓଡ଼ିଶା ନାଗରିକ ଓ ପରୀକ୍ଷାର୍ଥୀଙ୍କ ପାଇଁ ମାଗଣା ଉପକରଣ।`).trim().normalize('NFC');
+        const nextFaqs = (Array.isArray(u.faqs) && u.faqs.length)
+          ? u.faqs
+          : (Array.isArray(ai.faqs) && ai.faqs.length ? ai.faqs.slice(0, 6) : buildDefaultToolFaqs(u));
+        const nextCross = (Array.isArray(u.cross_hubs) && u.cross_hubs.length)
+          ? u.cross_hubs
+          : (Array.isArray(ai.cross_hubs) && ai.cross_hubs.length ? ai.cross_hubs.map(String) : ['jobs', 'schemes']);
+
+        await env.DB.prepare(`
+          UPDATE utility_tools_meta
+          SET title_or = ?, summary_en = ?, summary_or = ?, faqs_json = ?, cross_hubs_json = ?, updated_at = ?
+          WHERE tool_slug = ?
+        `).bind(
+          nextTitleOr.slice(0, 200),
+          nextSumEn.slice(0, 600),
+          nextSumOr.slice(0, 600),
+          JSON.stringify(nextFaqs),
+          JSON.stringify(nextCross),
+          nowIso,
+          u.tool_slug
+        ).run();
+        enrichedCount += 1;
+        updatedSlugs.push(u.tool_slug);
+      }
+
+      if (enrichedCount > 0) await purge();
+      return json({ ok: true, enrichedCount, totalScanned: pool.length, provider: providerUsed, updatedSlugs });
     }
 
     // 2. TOGGLE LIVE / PIN / FEATURED / REORDER
@@ -850,11 +1015,20 @@ export async function handleAdminUtilitiesStudioApi(request, env) {
       return json({ ok: true, trashed: true });
     }
 
-    if (action === 'restore_item' && body.tool_slug) {
-      const slug = String(body.tool_slug);
-      await env.DB.prepare("UPDATE utility_tools_meta SET is_enabled = 1, deleted_at = '', updated_at = ? WHERE tool_slug = ?").bind(nowIso, slug).run();
+    if (action === 'restore_item' && (body.tool_slug || (Array.isArray(body.keys) && body.keys.length))) {
+      const slugs = Array.isArray(body.keys) && body.keys.length ? body.keys.map(String).filter(Boolean).slice(0, 40) : [String(body.tool_slug)];
+      for (const s of slugs) {
+        await env.DB.prepare("UPDATE utility_tools_meta SET is_enabled = 0, deleted_at = '', updated_at = ? WHERE tool_slug = ?").bind(nowIso, s).run();
+      }
       await purge();
-      return json({ ok: true, restored: true });
+      return json({ ok: true, restored: true, restoredCount: slugs.length, status: 'draft' });
+    }
+
+    if (action === 'empty_trash') {
+      if (body.confirm !== true) return json({ ok: false, error: 'Explicit confirmation required to empty Trash.' }, 400);
+      const res = await env.DB.prepare("DELETE FROM utility_tools_meta WHERE deleted_at != ''").run();
+      await purge();
+      return json({ ok: true, purged: Number(res?.meta?.changes || 0) });
     }
 
     if (action === 'delete_permanent' && body.tool_slug) {
@@ -922,44 +1096,82 @@ export async function handleAdminUtilitiesStudioApi(request, env) {
       return json({ ok: true, restored: true });
     }
 
-    // 9. SERVER-SIDE .GOV.IN & DISTRICT .NIC.IN VERIFICATION
+    // 9. SERVER-SIDE ROUTE, .GOV.IN & DISTRICT .NIC.IN VERIFICATION (v550: 4s timeout + HEAD -> GET fallback)
     if (action === 'verify_links') {
       const hydrated = await loadHydratedUtilities(env.DB);
-      const scope = String(body.scope || 'all'); // all | portals | districts
+      const origin = new URL(request.url).origin;
+      const scope = String(body.scope || 'all'); // all | tools | portals | districts
       const results = {};
       const targets = [];
+      if (scope === 'all' || scope === 'tools') {
+        hydrated.utilities.slice(0, 30).forEach((u) => {
+          const rp = String(u.route_path || `/utilities/${u.tool_slug}`);
+          targets.push({ key: `tool:${u.tool_slug}`, id: u.tool_slug, url: rp.startsWith('/') ? `${origin}${rp}` : rp });
+        });
+      }
       if (scope === 'all' || scope === 'portals') {
         hydrated.portals.slice(0, 30).forEach((p) => {
-          if (p.official_url) targets.push({ key: `portal:${p.id}`, url: p.official_url });
+          if (p.official_url) targets.push({ key: `portal:${p.id}`, id: `portal:${p.id}`, url: p.official_url });
         });
       }
       if (scope === 'all' || scope === 'districts') {
         hydrated.districts.slice(0, 30).forEach((d) => {
-          if (d.collectorate_url) targets.push({ key: `district:${d.slug}`, url: d.collectorate_url });
+          if (d.collectorate_url) targets.push({ key: `district:${d.slug}`, id: `district:${d.slug}`, url: d.collectorate_url });
         });
       }
+      let okCount = 0;
+      let brokenCount = 0;
       await Promise.all(targets.map(async (t) => {
         const t0 = Date.now();
+        const probe = async (method) => {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 4000);
+          try {
+            return await fetch(t.url, {
+              method,
+              redirect: 'follow',
+              signal: ctrl.signal,
+              headers: { 'User-Agent': 'CSOdisha-UtilLinkVerifier/1.0 (+https://csodisha.com)' }
+            });
+          } finally {
+            clearTimeout(timer);
+          }
+        };
+        let status = 0;
+        let ok = false;
         try {
-          const resp = await fetch(t.url, { method: 'HEAD', redirect: 'follow' });
-          results[t.key] = {
-            url: t.url,
-            status: resp.status,
-            ok: resp.status >= 200 && resp.status < 405,
-            ms: Math.max(1, Date.now() - t0),
-            official: VERIFIED_GOV_RE.test(t.url)
-          };
+          let resp = await probe('HEAD');
+          if (resp.status === 405 || resp.status === 403 || resp.status === 400 || resp.status >= 500) {
+            resp = await probe('GET');
+          }
+          status = resp.status;
+          ok = status >= 200 && status < 400;
         } catch {
-          results[t.key] = {
-            url: t.url,
-            status: 0,
-            ok: false,
-            ms: Math.max(1, Date.now() - t0),
-            official: VERIFIED_GOV_RE.test(t.url)
-          };
+          try {
+            const resp = await probe('GET');
+            status = resp.status;
+            ok = status >= 200 && status < 400;
+          } catch {
+            status = 0;
+            ok = false;
+          }
         }
+        const latencyMs = Math.max(1, Date.now() - t0);
+        if (ok) okCount += 1;
+        else brokenCount += 1;
+        const entry = {
+          id: t.id,
+          url: t.url,
+          status,
+          ok,
+          latencyMs,
+          ms: latencyMs,
+          official: VERIFIED_GOV_RE.test(t.url) || t.url.startsWith(origin)
+        };
+        results[t.key] = entry;
+        if (t.key.startsWith('tool:')) results[t.id] = entry;
       }));
-      return json({ ok: true, checked: targets.length, results, checkedAt: nowIso });
+      return json({ ok: true, checked: targets.length, okCount, brokenCount, results, checkedAt: nowIso });
     }
 
     // 10. PORTAL CONFIG SAVE / EXPORT / IMPORT

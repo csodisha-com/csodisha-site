@@ -91,6 +91,61 @@
   font-size: 0.84rem;
 }
 .ut-tool-link:hover, .ut-tool-link:focus-visible { border-color: var(--cso-brand-primary); color: var(--cso-brand-primary); }
+.ut-tool-link__right { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.ut-pin-star {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--cso-ink-secondary);
+  cursor: pointer;
+  font-size: 0.92rem;
+  line-height: 1;
+  padding: 2px 5px;
+}
+.ut-pin-star:hover, .ut-pin-star:focus-visible { border-color: var(--cso-border-subtle, var(--cso-border)); color: var(--cso-brand-primary); }
+.ut-pin-star.is-pinned { color: var(--cso-brand-gold, var(--cso-brand-primary)); }
+.ut-pin-btn.is-pinned {
+  border-color: var(--cso-brand-primary);
+  background: var(--cso-ok-bg, var(--cso-card-subtle));
+  color: var(--cso-brand-primary);
+}
+.ut-pinned-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 14px;
+  margin: 0 0 12px;
+  border-radius: 12px;
+  background: var(--cso-card-bg);
+  border: 1px solid var(--cso-brand-primary, var(--cso-border));
+  box-shadow: var(--cso-card-shadow);
+}
+.ut-pinned-bar__title { font-size: 0.82rem; font-weight: 800; color: var(--cso-ink-primary); white-space: nowrap; }
+.ut-pinned-bar__pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ut-pinned-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px 3px 10px;
+  border-radius: 999px;
+  background: var(--cso-card-subtle);
+  border: 1px solid var(--cso-border-subtle, var(--cso-border));
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.ut-pinned-pill__link { color: var(--cso-ink-primary); text-decoration: none; }
+.ut-pinned-pill__link:hover { color: var(--cso-brand-primary); }
+.ut-pinned-pill__rm {
+  border: 0;
+  background: transparent;
+  color: var(--cso-ink-secondary);
+  cursor: pointer;
+  font-weight: 800;
+  padding: 0 3px;
+  line-height: 1;
+}
+.ut-pinned-pill__rm:hover { color: var(--cso-ink-primary); }
 
 /* v481 Compact Single-Row Scheme Eligibility Finder Launcher Bar */
 .ut-scheme-banner {

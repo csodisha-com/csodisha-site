@@ -196,29 +196,51 @@
 
   function mountHelplines(host) {
     var HELPLINES = [
-      { num: '112', name: 'Odisha Emergency Response (Police / Fire / Ambulance)', or: 'ଜରୁରୀକାଳୀନ ସହାୟତା (ପୋଲିସ୍ / ଅଗ୍ନିଶମ / ଆମ୍ବୁଲାନ୍ସ)' },
-      { num: '104', name: 'Odisha 24×7 Health & Medical Helpline (GJAY / BSKY)', or: 'ଓଡ଼ିଶା ସ୍ୱାସ୍ଥ୍ୟ ହେଲ୍ପଲାଇନ୍' },
-      { num: '181', name: 'Women Helpline Odisha (24×7 Support)', or: 'ମହିଳା ହେଲ୍ପଲାଇନ୍ ଓଡ଼ିଶା' },
-      { num: '1930', name: 'National Cyber Crime & UPI Fraud Helpline', or: 'ସାଇବର୍ ଅପରାଧ ଓ ଠକେଇ ହେଲ୍ପଲାଇନ୍' },
-      { num: '155335', name: 'Odisha State Citizen Services, SAMS & Scholarship Helpline', or: 'SAMS, ଛାତ୍ରବୃତ୍ତି ଓ ନାଗରିକ ସେବା ହେଲ୍ପଲାଇନ୍' },
-      { num: '1800-121-8242', name: 'Odisha Revenue, Bhulekh & Land Helpline', or: 'ରାଜସ୍ୱ ଓ ଭୂଲେଖ ହେଲ୍ପଲାଇନ୍' },
-      { num: '14678', name: 'SUBHADRA Yojana Official Toll-Free Helpline', or: 'ସୁଭଦ୍ରା ଯୋଜନା ହେଲ୍ପଲାଇନ୍' },
-      { num: '1098', name: 'Childline India (24×7 Child Protection)', or: 'ଚାଇଲ୍ଡଲାଇନ୍ ସୁରକ୍ଷା' }
+      { num: '112', cat: 'Emergency', name: 'Odisha Emergency Response (Police / Fire / Ambulance)', or: 'ଜରୁରୀକାଳୀନ ସହାୟତା (ପୋଲିସ୍ / ଅଗ୍ନିଶମ / ଆମ୍ବୁଲାନ୍ସ)' },
+      { num: '1930', cat: 'Cyber & Fraud', name: 'National Cyber Crime & UPI / Online Job Fraud Helpline', or: 'ସାଇବର୍ ଅପରାଧ ଓ UPI ଠକେଇ ହେଲ୍ପଲାଇନ୍' },
+      { num: '14545', cat: 'Citizen & Welfare', name: 'Odisha CM-KISAN / Krushi Samrudhi & Farmer Helpline', or: 'ଓଡ଼ିଶା କୃଷକ ଓ CM-KISAN ହେଲ୍ପଲାଇନ୍' },
+      { num: '155333', cat: 'Citizen & Welfare', name: 'Odisha State Grievance, Janasunani & Citizen Helpline', or: 'ଓଡ଼ିଶା ଜନଶୁଣାଣି ଓ ନାଗରିକ ଅଭିଯୋଗ ହେଲ୍ପଲାଇନ୍' },
+      { num: '104', cat: 'Health', name: 'Odisha 24×7 Health & Medical Helpline (GJAY / BSKY)', or: 'ଓଡ଼ିଶା ୨୪×୭ ସ୍ୱାସ୍ଥ୍ୟ ଓ ଚିକିତ୍ସା ହେଲ୍ପଲାଇନ୍' },
+      { num: '108', cat: 'Health', name: 'Odisha 108 Free Emergency Ambulance Service', or: 'ଓଡ଼ିଶା ୧୦୮ ମାଗଣା ଜରୁରୀକାଳୀନ ଆମ୍ବୁଲାନ୍ସ ସେବା' },
+      { num: '181', cat: 'Women & Child', name: 'Women Helpline Odisha (24×7 Support)', or: 'ମହିଳା ହେଲ୍ପଲାଇନ୍ ଓଡ଼ିଶା (୨୪×୭)' },
+      { num: '1800-345-6770', cat: 'Citizen & Welfare', name: 'Odisha State Toll-Free Citizen & Vigilance Support Desk', or: 'ଓଡ଼ିଶା ରାଜ୍ୟ ଟୋଲ୍-ଫ୍ରି ନାଗରିକ ଓ ସତର୍କତା ହେଲ୍ପଲାଇନ୍' },
+      { num: '155335', cat: 'Education & SAMS', name: 'Odisha SAMS Admissions, OSSP Scholarship & Mo Seba Helpline', or: 'SAMS, ଛାତ୍ରବୃତ୍ତି ଓ ମୋ ସେବା ହେଲ୍ପଲାଇନ୍' },
+      { num: '1800-121-8242', cat: 'Land & Revenue', name: 'Odisha Revenue, Bhulekh & Land Record Helpline', or: 'ରାଜସ୍ୱ ଓ ଭୂଲେଖ ହେଲ୍ପଲାଇନ୍' },
+      { num: '14678', cat: 'Citizen & Welfare', name: 'SUBHADRA Yojana Official Toll-Free Helpline', or: 'ସୁଭଦ୍ରା ଯୋଜନା ଅଫିସିଆଲ୍ ହେଲ୍ପଲାଇନ୍' },
+      { num: '1098', cat: 'Women & Child', name: 'Childline India (24×7 Child Protection)', or: 'ଚାଇଲ୍ଡଲାଇନ୍ ସୁରକ୍ଷା (୨୪×୭)' }
     ];
+    var qIn = el('input', '');
+    qIn.type = 'search';
+    qIn.placeholder = 'Filter helplines by number (112, 1930, 14545, 155333, 104, 108, 181, 1800-345-6770) or service…';
     var out = el('div', 'ut-list-grid');
-    HELPLINES.forEach(function (h) {
-      var c = el('article', 'ut-item-card');
-      c.append(el('strong', '', '☎ ' + h.num + ' — ' + h.name), el('div', 'ut-hub-sub', h.or));
-      var row = el('div', 'ut-btn-row');
-      var dial = el('a', 'jv-btn jv-btn--primary', '📞 Dial ' + h.num); dial.href = 'tel:' + h.num.replace(/[^0-9+]/g, '');
-      var copy = el('button', 'jv-btn', '📋 Copy Number'); copy.type = 'button';
-      copy.addEventListener('click', function () {
-        if (navigator.clipboard) navigator.clipboard.writeText(h.num).catch(function () {});
-        copy.textContent = '✓ Copied ' + h.num;
+    host.append(mkField('hlQ', 'Search Verified Odisha Emergency & Citizen Helplines', qIn, true), out);
+
+    function render() {
+      out.replaceChildren();
+      var q = qIn.value.trim().toLowerCase();
+      HELPLINES.filter(function (h) {
+        return !q || (h.num + ' ' + h.cat + ' ' + h.name + ' ' + h.or).toLowerCase().indexOf(q) !== -1;
+      }).forEach(function (h) {
+        var c = el('article', 'ut-item-card');
+        var top = el('div', 'ut-chips');
+        top.append(el('span', 'jv-chip jv-chip--cat', '✓ Verified Official'), el('span', 'jv-chip', h.cat));
+        c.append(top, el('strong', '', '☎ ' + h.num + ' — ' + h.name), el('div', 'ut-hub-sub', h.or));
+        var row = el('div', 'ut-btn-row');
+        var dial = el('a', 'jv-btn jv-btn--primary', '📞 Call ' + h.num);
+        dial.href = 'tel:' + h.num.replace(/[^0-9+]/g, '');
+        var copy = el('button', 'jv-btn', '📋 Copy Number');
+        copy.type = 'button';
+        copy.addEventListener('click', function () {
+          if (navigator.clipboard) navigator.clipboard.writeText(h.num).catch(function () {});
+          copy.textContent = '✓ Copied ' + h.num;
+        });
+        row.append(dial, copy);
+        c.appendChild(row);
+        out.appendChild(c);
       });
-      row.append(dial, copy); c.appendChild(row); out.appendChild(c);
-    });
-    host.appendChild(out);
+    }
+    qIn.addEventListener('input', render);
+    render();
   }
 
   function mountOtrChecklist(host) {

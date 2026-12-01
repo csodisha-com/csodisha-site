@@ -1,7 +1,7 @@
 /**
- * CSOdisha Studio — Module 9: Utilities & Atlas Studio (v525)
- * 5-Tab 24-Utility, 30-District Atlas, Verified Portals/Helplines, Citizen Guides & Calendar Command Center
- * 1:1 parity with https://csodisha.com/utilities/ & cascading Utilities flyout menu.
+ * CSOdisha Studio — Module 9: Utilities & Atlas Studio (utilities-v550)
+ * 5-Tab 24-Utility, Visual Formula Rules Editor & Live Sandbox, Batch $0 AI Enrichment,
+ * Mobile (390px) / Dark Mode Preview, IST Sync, Trash Bin & 30-District Atlas Command Center.
  * Strict CSP: DOM APIs only, zero innerHTML/outerHTML/insertAdjacentHTML, zero .style.*
  * Every mutation sends `'X-CSO-CSRF': '1'` + `credentials: 'same-origin'`.
  * Every native <form> carries `data-cso-native-actions="1"`.
@@ -10,6 +10,35 @@
   'use strict';
 
   const API = '/api/admin/utilities-studio';
+
+  function formatIstSync(isoStr) {
+    if (!isoStr) return '';
+    try {
+      const dt = new Date(isoStr);
+      if (Number.isNaN(dt.getTime())) return String(isoStr).slice(11, 19);
+      return new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      }).format(dt) + ' IST';
+    } catch {
+      return String(isoStr).slice(11, 19) + ' UTC';
+    }
+  }
+
+  function makeLinkBadge(lr) {
+    if (!lr) return null;
+    const isOk = Boolean(lr.ok);
+    const ms = lr.latencyMs ?? lr.ms ?? 0;
+    const label = isOk
+      ? `✓ ${lr.status || 200} · ${ms}ms`
+      : (lr.status ? `✕ Broken (HTTP ${lr.status})` : '✕ Broken');
+    const pill = el('span', 'ut525-pill ' + (isOk ? 'ut525-pill--ok' : 'ut525-pill--err'), label);
+    if (lr.url) pill.title = lr.url;
+    return pill;
+  }
 
   const FLYOUT_META = [
     { key: 'all', icon: '🛠️', label: 'All' },
@@ -310,13 +339,26 @@
     }
 
     async function runVerifyLinks(scope) {
-      showToast(scope === 'districts' ? 'Verifying 30 Odisha District *.nic.in portals…' : 'Verifying official .gov.in portals & district links…');
+      showToast(scope === 'districts' ? 'Verifying 30 Odisha District *.nic.in portals…' : 'Verifying 24 utility routes, official .gov.in portals & district links…');
       try {
         const out = await apiPost({ action: 'verify_links', scope: scope || 'all' });
         state.linkHealth = { ...state.linkHealth, ...(out.results || {}) };
-        showToast(`Verified ${out.checked} official government URLs.`, 'ok');
+        showToast(`Verified ${out.checked} routes & links (${out.okCount ?? 0} OK · ${out.brokenCount ?? 0} Broken).`, 'ok');
         paint();
       } catch (err) { showToast('Verification failed: ' + err.message, 'err'); }
+    }
+
+    async function runBatchEnrichUtilities(btn, singleSlug) {
+      if (btn) { btn.disabled = true; btn.textContent = singleSlug ? '⏳ Enriching…' : '⏳ Enriching All 24 Tools…'; }
+      try {
+        const out = await apiPost(singleSlug ? { action: 'enrich_utility', tool_slug: singleSlug } : { action: 'batch_enrich_utilities' });
+        showToast(`✦ Enriched ${out.enrichedCount || 0} of ${out.totalScanned || 0} tools via ${out.provider || '$0 AI'} & synced live.`, 'ok');
+        await loadStudio(state.activeSlug);
+      } catch (err) {
+        showToast('Enrichment failed: ' + err.message, 'err');
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = singleSlug ? '✦ AI Enrich Tool' : '✦ Auto-Enrich All 24 Tools'; }
+      }
     }
 
     function exportCsv(rows) {
@@ -354,17 +396,22 @@
       bAddCal.type = 'button';
       bAddCal.addEventListener('click', () => { state.tab = 'calendar'; state.editingCal = blankCalendar(); paint(); });
 
-      const bVer = el('button', 'ut525-btn', '🔗 Verify .gov.in Portals');
+      const bEnrichAll = el('button', 'ut525-btn ut525-btn--ok', '✦ Auto-Enrich All 24 Tools');
+      bEnrichAll.type = 'button';
+      bEnrichAll.addEventListener('click', () => runBatchEnrichUtilities(bEnrichAll));
+
+      const bVer = el('button', 'ut525-btn', '🔗 Verify Links & Routes');
       bVer.type = 'button';
-      bVer.addEventListener('click', () => runVerifyLinks('portals'));
-      left.append(bAddUtil, bAddPortal, bAddCal, bVer);
+      bVer.addEventListener('click', () => runVerifyLinks('all'));
+      left.append(bAddUtil, bEnrichAll, bAddPortal, bAddCal, bVer);
 
       const right = el('div', 'ut525-group');
       const prevA = el('a', 'ut525-btn', '👁️ Preview Draft Portal ↗');
       prevA.href = '/utilities/?preview=draft'; prevA.target = '_blank'; prevA.rel = 'noopener noreferrer';
       const liveA = el('a', 'ut525-btn', 'Open Live Utilities ↗');
       liveA.href = '/utilities/'; liveA.target = '_blank'; liveA.rel = 'noopener noreferrer';
-      const syncP = el('span', 'ut525-pill', 'Synced ' + formatUtc(state.data.syncedAt));
+      const syncP = el('span', 'ut525-pill', 'Synced ' + formatIstSync(state.data.syncedAt));
+      if (state.data.syncedAt) syncP.title = 'UTC: ' + state.data.syncedAt;
       const refB = el('button', 'ut525-btn', '↻ Refresh'); refB.type = 'button';
       refB.addEventListener('click', () => loadStudio(state.activeSlug));
       right.append(prevA, liveA, syncP, refB);
@@ -422,9 +469,9 @@
       const pBar = el('div', 'ut525-preview-bar');
       const g1 = el('div', 'ut525-group');
       [
-        ['desktop', '🖥️ Desktop', 'previewViewport'], ['mobile', '📱 390px', 'previewViewport'],
+        ['desktop', 'Desktop', 'previewViewport'], ['mobile', 'Mobile (390px)', 'previewViewport'],
         ['en', 'EN', 'previewLang'], ['or', 'ଓଡ଼ିଆ', 'previewLang'],
-        ['light', '☀️ Light', 'previewTheme'], ['dark', '🌙 Dark', 'previewTheme']
+        ['light', 'Light Mode', 'previewTheme'], ['dark', 'Dark Mode', 'previewTheme']
       ].forEach(([val, lbl, prop]) => {
         const b = el('button', 'ut525-btn ut525-btn--sm' + (state[prop] === val ? ' is-active' : ''), lbl);
         b.type = 'button'; b.addEventListener('click', () => { state[prop] = val; paint(); });
@@ -524,6 +571,153 @@
       chField.appendChild(chGrp);
       grid.appendChild(chField);
 
+      // v550: Structured Formula / Rules Config Editor + Live Test Calculator Sandbox
+      if (!u.formula_config || typeof u.formula_config !== 'object') {
+        try { u.formula_config = JSON.parse(u.formula_config_json || '{}') || {}; } catch { u.formula_config = {}; }
+      }
+      const formulaBox = el('div', 'ut525-formula-box');
+      formulaBox.appendChild(el('strong', '', '⚙️ Formula / Rules Config (Visual Inputs ↔ Live JSON)'));
+      const fGrid = el('div', 'ut525-form-grid');
+      const jsonTa = el('textarea', 'ut525-textarea');
+      jsonTa.rows = 3;
+      jsonTa.value = JSON.stringify(u.formula_config || {}, null, 2);
+
+      function syncFormulaToJson() {
+        jsonTa.value = JSON.stringify(u.formula_config || {}, null, 2);
+        u.formula_config_json = jsonTa.value;
+        state.dirty = true;
+        runSandbox();
+      }
+
+      function addFormulaNum(label, key, fallbackVal) {
+        const inp = el('input', 'ut525-input');
+        inp.type = 'number';
+        inp.step = 'any';
+        const cur = u.formula_config[key] != null ? u.formula_config[key] : fallbackVal;
+        u.formula_config[key] = cur;
+        inp.value = String(cur);
+        inp.addEventListener('input', () => {
+          u.formula_config[key] = parseFloat(inp.value) || 0;
+          syncFormulaToJson();
+        });
+        fGrid.appendChild(mkF(label, inp));
+      }
+
+      function addFormulaText(label, key, fallbackVal, type) {
+        const inp = el('input', 'ut525-input');
+        inp.type = type || 'text';
+        const cur = u.formula_config[key] != null ? u.formula_config[key] : fallbackVal;
+        u.formula_config[key] = cur;
+        inp.value = String(cur);
+        inp.addEventListener('input', () => {
+          u.formula_config[key] = inp.value;
+          syncFormulaToJson();
+        });
+        fGrid.appendChild(mkF(label, inp));
+      }
+
+      const slugKey = String(u.tool_slug || '');
+      if (slugKey === 'odisha-salary-calculator') {
+        addFormulaNum('Default DA % (July 2026)', 'default_da_pct', 63);
+        addFormulaNum('Prev DA % (Arrears Base)', 'prev_da_pct', 60);
+        addFormulaNum('Arrears Months (July–Oct)', 'arrears_months', 4);
+        addFormulaNum('City HRA Slab % (BBSR/CTC)', 'hra_city_pct', 16);
+        addFormulaNum('NPS Employee %', 'nps_emp_pct', 10);
+        addFormulaNum('Prof. Tax + GIS (₹)', 'prof_tax_inr', 200);
+      } else if (slugKey === 'age-calculator') {
+        addFormulaText('Default Age Cut-Off Date', 'default_cutoff_date', '2026-01-01', 'date');
+        addFormulaNum('UR Max Age (Yrs)', 'ur_max_age', 38);
+        addFormulaNum('Odisha SEBC Relax (+Yrs)', 'sebc_relax_yrs', 3);
+        addFormulaNum('SC / ST / Women Relax (+Yrs)', 'sc_st_women_relax_yrs', 5);
+        addFormulaNum('PwD Relax (+Yrs)', 'pwd_relax_yrs', 10);
+      } else if (slugKey === 'odisha-land-converter') {
+        addFormulaNum('Decimals per Acre', 'decimal_per_acre', 100);
+        addFormulaNum('Guntha per Acre (Standard 40)', 'guntha_per_acre', 40);
+        addFormulaNum('Mana per Acre (4)', 'mana_per_acre', 4);
+        addFormulaNum('Sq. Ft per Decimal', 'sqft_per_decimal', 435.6);
+      } else if (slugKey === 'electricity-solar-calculator') {
+        addFormulaNum('PM Surya Ghar 1 kW Subsidy (₹)', 'subsidy_1kw_inr', 30000);
+        addFormulaNum('PM Surya Ghar 2 kW Subsidy (₹)', 'subsidy_2kw_inr', 60000);
+        addFormulaNum('PM Surya Ghar 3+ kW Subsidy (₹)', 'subsidy_3kw_inr', 78000);
+        addFormulaNum('Monthly Units / kW', 'monthly_units_per_kw', 120);
+      } else {
+        addFormulaNum('Default DA % (Reference)', 'default_da_pct', 63);
+        addFormulaText('Default Cutoff / Edition Date', 'default_cutoff_date', '2026-01-01', 'date');
+      }
+
+      jsonTa.addEventListener('input', () => {
+        u.formula_config_json = jsonTa.value;
+        try {
+          const parsed = JSON.parse(jsonTa.value || '{}');
+          if (parsed && typeof parsed === 'object') u.formula_config = parsed;
+        } catch {}
+        state.dirty = true;
+        runSandbox();
+      });
+      formulaBox.append(fGrid, mkF('Formula / Rules Config (JSON)', jsonTa, true));
+      grid.appendChild(formulaBox);
+
+      // Live "Test Calculator Input -> Output" Sandbox
+      const sbBox = el('div', 'ut525-sandbox-box');
+      sbBox.appendChild(el('strong', '', '🧪 Test Calculator Sandbox (Input → Live Output)'));
+      const sbRow = el('div', 'ut525-form-grid');
+      const sbInp = el('input', 'ut525-input');
+      sbInp.type = slugKey === 'age-calculator' ? 'date' : 'number';
+      sbInp.value = slugKey === 'odisha-salary-calculator'
+        ? '35400'
+        : (slugKey === 'age-calculator'
+            ? '1998-05-15'
+            : (slugKey === 'odisha-land-converter' ? '10' : (slugKey === 'electricity-solar-calculator' ? '250' : '8.25')));
+      const sbLbl = slugKey === 'odisha-salary-calculator'
+        ? 'Test Basic Pay (₹)'
+        : (slugKey === 'age-calculator'
+            ? 'Test Candidate DOB'
+            : (slugKey === 'odisha-land-converter' ? 'Test Land (Decimals)' : (slugKey === 'electricity-solar-calculator' ? 'Test Monthly Units (kWh)' : 'Test Input Value')));
+      sbRow.appendChild(mkF(sbLbl, sbInp));
+      const sbOut = el('div', 'ut525-sandbox-out', '');
+      sbBox.append(sbRow, sbOut);
+      grid.appendChild(sbBox);
+
+      function runSandbox() {
+        const fc = u.formula_config || {};
+        if (slugKey === 'odisha-salary-calculator') {
+          const b = Math.max(0, Number(sbInp.value) || 35400);
+          const daP = Number(fc.default_da_pct ?? 63);
+          const prevDa = Number(fc.prev_da_pct ?? 60);
+          const mths = Number(fc.arrears_months ?? 4);
+          const hraP = Number(fc.hra_city_pct ?? 16);
+          const daA = Math.round(b * daP / 100);
+          const hraA = Math.round(b * hraP / 100);
+          const gross = b + daA + hraA;
+          const nps = Math.round((b + daA) * (Number(fc.nps_emp_pct ?? 10) / 100));
+          const net = gross - nps - Number(fc.prof_tax_inr ?? 200);
+          const arr = Math.round(b * Math.max(0, daP - prevDa) / 100) * mths;
+          sbOut.textContent = `Gross: ₹${gross.toLocaleString('en-IN')} · In-Hand Net: ₹${net.toLocaleString('en-IN')} · DA (${daP}%): ₹${daA.toLocaleString('en-IN')} · ${mths}-Month DA Arrears (${prevDa}%→${daP}%): ₹${arr.toLocaleString('en-IN')}`;
+        } else if (slugKey === 'age-calculator') {
+          const d1 = new Date((sbInp.value || '1998-05-15') + 'T00:00:00');
+          const d2 = new Date((fc.default_cutoff_date || '2026-01-01') + 'T00:00:00');
+          let y = d2.getFullYear() - d1.getFullYear();
+          let m = d2.getMonth() - d1.getMonth();
+          let dy = d2.getDate() - d1.getDate();
+          if (dy < 0) { m -= 1; dy += 30; }
+          if (m < 0) { y -= 1; m += 12; }
+          sbOut.textContent = `Age on ${fc.default_cutoff_date || '2026-01-01'}: ${y}Y ${m}M ${dy}D · UR Max: ${fc.ur_max_age ?? 38}y · SEBC: ${(fc.ur_max_age ?? 38) + (fc.sebc_relax_yrs ?? 3)}y · SC/ST/Women: ${(fc.ur_max_age ?? 38) + (fc.sc_st_women_relax_yrs ?? 5)}y`;
+        } else if (slugKey === 'odisha-land-converter') {
+          const dec = Math.max(0, parseFloat(sbInp.value) || 0);
+          const acre = dec / (Number(fc.decimal_per_acre) || 100);
+          sbOut.textContent = `${dec} Decimal = ${acre.toFixed(4)} Acre · ${(acre * (Number(fc.guntha_per_acre) || 40)).toFixed(2)} Guntha · ${(acre * (Number(fc.mana_per_acre) || 4)).toFixed(3)} Mana · ${(dec * (Number(fc.sqft_per_decimal) || 435.6)).toFixed(1)} Sq. Ft`;
+        } else if (slugKey === 'electricity-solar-calculator') {
+          const units = Math.max(0, Number(sbInp.value) || 0);
+          const bill = Math.round(units * 4.95 + 40);
+          sbOut.textContent = `${units} Units ≈ ₹${bill.toLocaleString('en-IN')}/mo · PM Surya Ghar Subsidies: 1kW ₹${Number(fc.subsidy_1kw_inr || 30000).toLocaleString('en-IN')} / 2kW ₹${Number(fc.subsidy_2kw_inr || 60000).toLocaleString('en-IN')} / 3kW+ ₹${Number(fc.subsidy_3kw_inr || 78000).toLocaleString('en-IN')}`;
+        } else {
+          const v = parseFloat(sbInp.value) || 0;
+          sbOut.textContent = `Sandbox Ready for ${u.title_en || slugKey}: Input=${v} · Active Config Keys=${Object.keys(fc).length}`;
+        }
+      }
+      sbInp.addEventListener('input', runSandbox);
+      runSandbox();
+
       // Sticky Composer Footer
       const foot = el('div', 'ut525-composer-foot');
       const fL = el('div', 'ut525-group');
@@ -531,6 +725,12 @@
       const draftB = el('button', 'ut525-btn', '📝 Save as Draft'); draftB.type = 'button';
       draftB.addEventListener('click', () => saveCurrentUtility(0));
       fL.append(saveB, draftB);
+      if (u.tool_slug) {
+        const enrOne = el('button', 'ut525-btn ut525-btn--ok', '✦ AI Enrich Tool');
+        enrOne.type = 'button';
+        enrOne.addEventListener('click', () => runBatchEnrichUtilities(enrOne, u.tool_slug));
+        fL.appendChild(enrOne);
+      }
 
       const fR = el('div', 'ut525-group');
       if (u.route_path) {
@@ -588,6 +788,11 @@
         b.addEventListener('click', () => { state.flyoutFilter = fm.key; if (state.statusFilter === 'trash') state.statusFilter = 'all'; state.selectedSlugs.clear(); paint(); });
         pRow.appendChild(b);
       });
+      const trashCnt = (state.data.trashedItems || []).length;
+      const trashPill = el('button', 'ut525-btn ut525-btn--sm' + (isTrash ? ' is-active' : (trashCnt > 0 ? ' ut525-btn--danger' : '')), `🗑️ Trash Bin (${trashCnt})`);
+      trashPill.type = 'button';
+      trashPill.addEventListener('click', () => { state.statusFilter = 'trash'; state.selectedSlugs.clear(); paint(); });
+      pRow.appendChild(trashPill);
 
       const fg = el('div', 'ut525-filter-grid');
       const selKind = el('select', 'ut525-select');
@@ -662,6 +867,36 @@
       bulk.append(bL, bR);
       box.appendChild(bulk);
 
+      if (isTrash) {
+        const trashedArr = state.data.trashedItems || [];
+        const tBar = el('div', 'ut525-trash-bar');
+        tBar.appendChild(el('strong', '', `🗑️ Trash Bin (${trashedArr.length}) — Restore to Draft or Empty Trash permanently.`));
+        const tActs = el('div', 'ut525-group');
+        const restSel = el('button', 'ut525-btn ut525-btn--ok ut525-btn--sm', `↺ Restore Selected to Draft (${state.selectedSlugs.size || trashedArr.length})`);
+        restSel.type = 'button';
+        restSel.disabled = !trashedArr.length;
+        restSel.addEventListener('click', async () => {
+          const keys = state.selectedSlugs.size ? Array.from(state.selectedSlugs) : trashedArr.map((x) => x.tool_slug);
+          await apiPost({ action: 'restore_item', keys });
+          state.selectedSlugs.clear();
+          showToast(`Restored ${keys.length} utility item(s) to Draft.`, 'ok');
+          await loadStudio();
+        });
+        const empBtn = el('button', 'ut525-btn ut525-btn--danger ut525-btn--sm', `🔥 Empty Trash (${trashedArr.length})`);
+        empBtn.type = 'button';
+        empBtn.disabled = !trashedArr.length;
+        empBtn.addEventListener('click', async () => {
+          if (!win.confirm(`Permanently delete all ${trashedArr.length} trashed utilities?`)) return;
+          const out = await apiPost({ action: 'empty_trash', confirm: true });
+          state.selectedSlugs.clear();
+          showToast(`Emptied Trash (${out.purged || 0} removed).`, 'ok');
+          await loadStudio();
+        });
+        tActs.append(restSel, empBtn);
+        tBar.appendChild(tActs);
+        box.appendChild(tBar);
+      }
+
       // Split-Screen Master-Detail
       const split = el('div', 'ut525-split');
       const list = el('div', 'ut525-list');
@@ -684,6 +919,8 @@
           mp.appendChild(el('span', 'ut525-pill', KIND_LABELS[u.tool_kind] || u.tool_kind));
           mp.appendChild(el('span', 'ut525-pill ' + (u.enOrParity === 'bilingual' ? 'ut525-pill--ok' : 'ut525-pill--warn'), u.enOrParity === 'bilingual' ? 'EN+ଓଡ଼ିଆ ✓' : 'Needs ଓଡ଼ିଆ'));
           mp.appendChild(el('span', 'ut525-pill ' + (u.seoScore >= 80 ? 'ut525-pill--ok' : 'ut525-pill--warn'), `SEO ${u.seoScore}%`));
+          const lb = makeLinkBadge(state.linkHealth[`tool:${u.tool_slug}`] || state.linkHealth[u.tool_slug]);
+          if (lb) mp.appendChild(lb);
           if (u.cross_hubs && u.cross_hubs.length) mp.appendChild(el('span', 'ut525-pill', 'Hubs: ' + u.cross_hubs.join(', ')));
           const tel = u.telemetry || { views: 0, launches: 0 };
           mp.appendChild(el('span', 'ut525-pill', `👁️ ${tel.views} · ⚡ ${tel.launches}`));
@@ -692,8 +929,8 @@
 
           const acts = el('div', 'ut525-row__acts');
           if (isTrash) {
-            const rB = el('button', 'ut525-btn ut525-btn--act ut525-btn--ok', '↺ Restore'); rB.type = 'button';
-            rB.addEventListener('click', async () => { await apiPost({ action: 'restore_item', tool_slug: u.tool_slug }); showToast('Restored.', 'ok'); await loadStudio(); });
+            const rB = el('button', 'ut525-btn ut525-btn--act ut525-btn--ok', '↺ Restore to Draft'); rB.type = 'button';
+            rB.addEventListener('click', async () => { await apiPost({ action: 'restore_item', tool_slug: u.tool_slug }); showToast('Restored to Draft.', 'ok'); await loadStudio(); });
             const dB = el('button', 'ut525-btn ut525-btn--act ut525-btn--danger', '🔥 Delete'); dB.type = 'button';
             dB.addEventListener('click', async () => { if (!win.confirm(`Delete "${u.title_en}" permanently?`)) return; await apiPost({ action: 'delete_permanent', tool_slug: u.tool_slug, confirm: true }); showToast('Deleted.', 'ok'); await loadStudio(); });
             acts.append(rB, dB);

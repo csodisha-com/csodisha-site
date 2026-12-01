@@ -139,12 +139,13 @@
 
   function mountPhotoResizer(host) {
     var PRESETS = {
-      'osssc-photo': { label: 'OSSSC Photo (200×230 px · 20–100 KB)', w: 200, h: 230, minKb: 20, maxKb: 100 },
-      'opsc-photo': { label: 'OPSC Photo (200×230 px · 20–100 KB)', w: 200, h: 230, minKb: 20, maxKb: 100 },
-      'ossc-photo': { label: 'OSSC Photo (200×230 px · 20–100 KB)', w: 200, h: 230, minKb: 20, maxKb: 100 },
+      'osssc-photo': { label: 'OSSSC Photo (200×230 px · 20–50 KB)', w: 200, h: 230, minKb: 20, maxKb: 50 },
+      'opsc-photo': { label: 'OPSC Photo (200×230 px · 20–50 KB)', w: 200, h: 230, minKb: 20, maxKb: 50 },
+      'ossc-photo': { label: 'OSSC Photo (200×230 px · 20–50 KB)', w: 200, h: 230, minKb: 20, maxKb: 50 },
+      'nta-photo': { label: 'NTA (NEET / JEE / CUET / UGC-NET) Photo (200×230 px · 20–50 KB)', w: 200, h: 230, minKb: 20, maxKb: 50 },
       'ssc-photo': { label: 'SSC / RRB Photo (275×354 px · 20–50 KB)', w: 275, h: 354, minKb: 20, maxKb: 50 },
       'upsc-photo': { label: 'UPSC Photo (350×350 px · 20–300 KB)', w: 350, h: 350, minKb: 20, maxKb: 300 },
-      'exam-sign': { label: 'Signature Cleaner (140×60 px · 10–20 KB)', w: 140, h: 60, minKb: 10, maxKb: 20, isSign: true }
+      'exam-sign': { label: 'OPSC / OSSC / OSSSC / NTA Signature (140×60 px · 10–20 KB)', w: 140, h: 60, minKb: 10, maxKb: 20, isSign: true }
     };
     var grid = el('div', 'ut-form-grid');
     var sel = el('select', '');

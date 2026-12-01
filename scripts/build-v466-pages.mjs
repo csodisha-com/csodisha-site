@@ -8,9 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const V = '20261201v549';
+const V = '20261201v550';
 const header = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-header.part'), 'utf8');
-const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v549');
+const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v550');
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
@@ -183,9 +183,9 @@ const UTILITY_GROUPS = [
     sub: 'All 30 Districts, 3 Revenue Divisions, 314 CD Blocks, Odisha PIN ranges & Regional Land Units.',
     js: '/assets/js/utilities-geo-v478.js',
     tools: [
-      { slug: 'odisha-atlas', label: '30-District & 314-Block Atlas', icon: '🗺️', h1: 'Odisha 30-District & 314-Block Atlas', desc: 'Cascading Division -> District -> Block/Tehsil explorer for all 30 Odisha districts and 314 blocks with rivers, GI tags, collectorate links and District Jobs.', rules: ['Odisha has 3 Revenue Divisions (Central/Cuttack, Northern/Sambalpur, Southern/Berhampur), 30 Districts, 58 Sub-Divisions and 314 Community Development Blocks.', 'Use ?district=<slug> to bookmark or share any district profile directly.'], faqQ: 'How many blocks are in Odisha?', faqA: 'Odisha has 314 Community Development Blocks across 30 districts and 3 revenue divisions.' },
-      { slug: 'pincode-finder', label: 'Odisha PIN Code Finder', icon: '📮', h1: 'Odisha PIN Code Finder (751xxx – 770xxx)', desc: 'Instant Odisha postal PIN code lookup by 6-digit PIN, district, HQ or block with ?pin= deep linking.', rules: ['Odisha PIN codes start with 751 (Khordha/Bhubaneswar) through 770 (Sundargarh/Rourkela).', 'Always cross-check your exact post office PIN before submitting OTR, passport or scholarship forms.'], faqQ: 'What is the PIN code range for Odisha?', faqA: 'Odisha postal PIN codes span 751001 to 770076 across all 30 districts.' },
-      { slug: 'odisha-land-converter', label: 'Odisha Land Unit Converter', icon: '📐', h1: 'Odisha Land Unit Converter (Acre, Decimal, Guntha)', desc: 'Toggle between Standard Odisha Revenue (1 Acre = 100 Decimals = 25 Guntha) and Khordha/Bhubaneswar (1 Acre = 1000 Decimals = 55 Guntha) land units.', rules: ['Standard Bhulekh Odisha ROR uses 1 Acre = 100 Decimals = 25 Guntha (1 Decimal = 435.6 sq ft).', 'Khordha & Bhubaneswar settlement records historically use 1 Acre = 1,000 Decimals = 55 Guntha — always verify the scale printed on your ROR Patta.'], faqQ: 'Why does Khordha have a different Decimal and Guntha scale?', faqA: 'Khordha and Bhubaneswar settlement records use 1,000 Decimals (55 Guntha) per Acre, whereas most other Odisha districts use 100 Decimals (25 Guntha) per Acre.' }
+      { slug: 'odisha-atlas', label: '30-District & 314-Block Atlas', icon: '🗺️', h1: 'Odisha 30-District & 314-Block Atlas (PIN & RTO OD-01..OD-35)', desc: 'Cascading Division -> District -> Block/Tehsil explorer for all 30 Odisha districts and 314 blocks with instant 6-digit PIN, city alias (Bhubaneswar, Rourkela, Berhampur) and RTO (OD-01 to OD-35) lookup.', rules: ['Odisha has 3 Revenue Divisions (Central/Cuttack, Northern/Sambalpur, Southern/Berhampur), 30 Districts, 58 Sub-Divisions, 314 CD Blocks, and RTO series OD-01 to OD-35.', 'Search by 6-digit PIN (e.g. 751001), RTO code (e.g. OD-02, OD-14), or city alias (Bhubaneswar -> Khordha, Rourkela -> Sundargarh, Berhampur -> Ganjam).'], faqQ: 'How many blocks and RTO zones are in Odisha?', faqA: 'Odisha has 314 Community Development Blocks across 30 districts, 3 revenue divisions, and vehicle registration RTO codes OD-01 through OD-35.' },
+      { slug: 'pincode-finder', label: 'Odisha PIN Code Finder', icon: '📮', h1: 'Odisha PIN Code Finder (751xxx – 770xxx)', desc: 'Instant Odisha postal PIN code lookup by 6-digit PIN, city alias, RTO code, district, HQ or block with ?pin= deep linking.', rules: ['Odisha PIN codes start with 751 (Khordha/Bhubaneswar) through 770 (Sundargarh/Rourkela).', 'Always cross-check your exact post office PIN before submitting OTR, passport or scholarship forms.'], faqQ: 'What is the PIN code range for Odisha?', faqA: 'Odisha postal PIN codes span 751001 to 770076 across all 30 districts.' },
+      { slug: 'odisha-land-converter', label: 'Odisha Land Unit Converter', icon: '📐', h1: 'Odisha Land Unit Converter (Decimal, Acre, Guntha, Mana, Bigha)', desc: 'Two-way Odisha Land Converter across Decimal, Acre, Guntha (40/Acre), Mana (4/Acre), Bigha, Hectare, Sq. Ft (435.6/Decimal) and Sq. Meter with Khordha settlement scale toggle.', rules: ['Standard Odisha Revenue scale uses 1 Acre = 100 Decimals = 40 Guntha = 4 Mana (1 Decimal = 435.60 sq ft; 1 Mana = 25 Decimals).', 'Khordha & Bhubaneswar settlement records historically use 1 Acre = 1,000 Decimals = 55 Guntha — verify the scale printed on your Bhulekh ROR Patta.'], faqQ: 'How many Guntha, Mana and Sq. Ft make 1 Acre in Odisha?', faqA: 'In Standard Odisha revenue scale, 1 Acre equals 100 Decimals, 40 Guntha, 4 Mana, and 43,560 Sq. Ft (435.6 Sq. Ft per Decimal).' }
     ]
   },
   {
@@ -211,13 +211,13 @@ const UTILITY_GROUPS = [
     sub: 'Exact Odisha recruitment age cutoff, negative marking, BPUT/Utkal CGPA, ORSP 2017 pay, PET, Odia typing & DISCOM solar tools.',
     js: '/assets/js/utilities-calc-v478.js',
     tools: [
-      { slug: 'age-calculator', label: 'Age-on-Cutoff Calculator', icon: '🎂', h1: 'Odisha Exam Age-on-Cutoff Calculator', desc: 'Calculate exact age in Years, Months and Days on any advertisement cutoff date with official Odisha SC/ST/SEBC/Women/PwBD/Ex-Servicemen relaxations.', rules: ['Odisha State Govt grants +5 years upper age relaxation for SC, ST, SEBC and all Women candidates, and +10 years for PwBD (>=40%).', 'Age is checked strictly as of the cutoff date stated in the recruitment advertisement (commonly 1 January of the exam year).'], faqQ: 'Do women candidates get age relaxation in Odisha Govt jobs?', faqA: 'Yes. Odisha State Govt rules provide 5 years upper age relaxation for Women across categories, and up to 15 years combined for PwBD + SC/ST/SEBC/Women.' },
+      { slug: 'age-calculator', label: 'Age-on-Cutoff Calculator', icon: '🎂', h1: 'Odisha Exam Age-on-Cutoff Calculator (Active Job Presets)', desc: 'Calculate exact age on active OPSC, OSSC, OSSSC, Police & OAVS job cutoff dates with ?cutoff=&dob= deep links and Odisha SEBC, SC/ST, Women & PwD relaxations.', rules: ['Odisha State Govt grants +5 years upper age relaxation for SC, ST, SEBC and all Women candidates, and +10 to +15 years for PwD (>=40%).', 'Use live active-job cutoff presets or share exact checks via ?cutoff=YYYY-MM-DD&dob=YYYY-MM-DD deep links.'], faqQ: 'Do women and SEBC candidates get age relaxation in Odisha Govt jobs?', faqA: 'Yes. Odisha State Govt rules provide 5 years upper age relaxation for SC, ST, SEBC and Women candidates (Central OBC/SEBC is +3 years), and +10/+13/+15 years for PwD.' },
       { slug: 'negative-marking-calculator', label: 'Negative Marking Simulator', icon: '🎯', h1: 'Exam Negative Marking Score Simulator (-0.25 / -0.33 / -0.50)', desc: 'Simulate exact net score, accuracy and penalty deductions for OPSC, OSSC, OSSSC, SSC, RRB, IBPS and zero-negative TET exams.', rules: ['OSSC and OSSSC typically deduct 0.25 (1/4th) marks per wrong answer; OPSC OAS Prelims deducts 1/3rd.', 'OTET, OSSTET and CTET carry zero negative marking — never leave questions blank in TET exams.'], faqQ: 'What is the negative marking in OSSC and OSSSC exams?', faqA: 'Most OSSC and OSSSC CBT exams apply a 0.25 (one-fourth) mark deduction for each incorrect answer.' },
-      { slug: 'cgpa-percentage-converter', label: 'CGPA to Percentage Converter', icon: '🎓', h1: 'Odisha CGPA to Percentage Converter (BPUT / Utkal / CBCS / CHSE)', desc: 'Convert CGPA/SGPA to exact percentage using official BPUT, Utkal/Sambalpur/Berhampur/Rama Devi CBCS, CBSE and CHSE formulas.', rules: ['BPUT and Odisha State Public Universities under CBCS (Utkal, Sambalpur, Berhampur, Rama Devi, Fakir Mohan) use (CGPA - 0.5) × 10.', 'Always attach your university conversion notification PDF during OPSC/OSSC document verification.'], faqQ: 'What is the BPUT and Utkal University CGPA conversion formula?', faqA: 'BPUT and Odisha CBCS universities convert CGPA to percentage using (CGPA - 0.5) × 10.' },
-      { slug: 'odisha-salary-calculator', label: 'Odisha ORSP Salary Calculator', icon: '💰', h1: 'Odisha Govt ORSP 2017 Salary Calculator (Level 1–17)', desc: 'Estimate gross and in-hand Odisha Govt salary across ORSP 2017 Pay Matrix Levels 1–17 with current DA, 16%/12%/8%/4% HRA slabs, GIS and NPS.', rules: ['Odisha HRA slabs are 16% (major urban hubs), 12% (district HQs), 8% (sub-divisional/NAC) and 4% (rural/block).', 'Employee NPS contribution is 10% of (Basic + DA), matched by 14% Government contribution.'], faqQ: 'How is Odisha Govt in-hand salary calculated under ORSP 2017?', faqA: 'Gross pay equals Basic Pay + DA + HRA; Net in-hand pay deducts 10% NPS on (Basic + DA), GIS and Professional Tax.' },
+      { slug: 'cgpa-percentage-converter', label: 'CGPA to Percentage Converter', icon: '🎓', h1: 'Odisha CGPA & Grade Converter (BSE A1–F / CHSE / CBSE / BPUT / Utkal)', desc: 'Convert CGPA, SGPA and Grades to exact percentage using official BSE Odisha (A1–F), CHSE (+2), CBSE (×9.5), and BPUT / Utkal / Sambalpur / Ravenshaw formulas.', rules: ['BPUT, Utkal, Sambalpur and Odisha State CBCS universities convert CGPA using (CGPA - 0.5) × 10; Ravenshaw / select honours norms use CGPA × 10; CBSE uses CGPA × 9.5.', 'BSE Odisha HSC grades span A1 (90–100%), A2 (80–89%), B1 (70–79%), B2 (60–69%), C (50–59%), D (40–49%), E (33–39%), and F (<33%).'], faqQ: 'What is the official BPUT, Utkal University and BSE Odisha conversion formula?', faqA: 'BPUT and Odisha CBCS universities use (CGPA - 0.5) × 10, CBSE uses CGPA × 9.5, and BSE Odisha maps HSC percentage directly to A1–F grades.' },
+      { slug: 'odisha-salary-calculator', label: 'Odisha ORSP Salary Calculator', icon: '💰', h1: 'Odisha ORSP 2017 & Central Pay Calculator (63% DA + Arrears)', desc: 'Calculate Odisha ORSP 2017 & Central pay with 63% DA (eff. July 1, 2026), July–Oct 2026 4-month DA Arrears (60% -> 63%), Odisha city HRA slabs, NPS/GPF/PT and 8th CPC illustrative projection.', rules: ['Updated to 63% Dearness Allowance (effective July 1, 2026) with automatic 4-month DA Arrears calculation (July–Oct 2026: 60% -> 63%) and Odisha city HRA slabs (16% BBSR/CTC/RKL/BAM/SBP/Puri vs 12%/8%/4%).', '8th CPC fitment estimates are illustrative projections only until official Government of India and Odisha Finance Department gazette notification.'], faqQ: 'What is the current Odisha & Central DA rate and how are 4-month arrears calculated?', faqA: 'The updated DA rate is 63% (up +3% from 60% effective July 1, 2026), yielding 4 months of DA arrears (Basic × 3% × 4) for July–October 2026.' },
       { slug: 'pet-physical-checker', label: 'Police / Forest PET Checker', icon: '🏃', h1: 'Odisha Police, Forest Guard & Excise PMT / PET Checker', desc: 'Verify minimum Height, Weight, Chest and Running/Walking endurance benchmarks for Odisha Police Constable/SI, OSSSC Forest Guard and Excise.', rules: ['Standard Male UR/SEBC height benchmark is 168 cm (163 cm for SC/ST); Female UR/SEBC is 155 cm (150 cm for SC/ST).', 'OSSSC Forest Guard requires a 25 km walk (Male) or 16 km walk (Female) within 4 hours.'], faqQ: 'What is the minimum height for Odisha Police Constable?', faqA: 'UR/SEBC Male candidates need 168 cm and Female candidates need 155 cm (163 cm / 150 cm for SC/ST).' },
       { slug: 'odia-typing-counter', label: 'Odia Phonetic Typing & Counter', icon: '⌨️', h1: 'Odia Phonetic Typing Pad & Word / Character Counter', desc: 'Convert common Odisha phonetic words into Odia Unicode (ଓଡ଼ିଆ) and track live word count, characters and reading time for essays & descriptive papers.', rules: ['Useful for OPSC/OSSC Odia precis writing, translation practice and checking strict word limits.', 'Counts total words, spaces, Odia Unicode characters (U+0B00–U+0B7F) and estimated reading time in real time.'], faqQ: 'Does this counter work for both Odia and English text?', faqA: 'Yes. It counts words, total characters, and Odia Unicode characters simultaneously.' },
-      { slug: 'electricity-solar-calculator', label: 'Odisha Bill & Solar Calculator', icon: '⚡', h1: 'Odisha Electricity Bill & PM Surya Ghar Solar Subsidy Calculator', desc: 'Estimate domestic electricity bills across TPCODL, TPNODL, TPSODL and TPWODL slabs plus 1–3 kW PM Surya Ghar rooftop solar subsidies.', rules: ['PM Surya Ghar offers ₹30,000 for 1 kW, ₹60,000 for 2 kW, and ₹78,000 max subsidy for 3 kW+ residential rooftop solar plants.', 'Verify your consumer number with TPCODL/TPNODL/TPSODL/TPWODL before applying on pmsuryaghar.gov.in.'], faqQ: 'What is the maximum PM Surya Ghar subsidy in Odisha?', faqA: 'Residential consumers receive up to ₹78,000 direct central subsidy for a 3 kW or larger rooftop solar installation.' }
+      { slug: 'electricity-solar-calculator', label: 'Odisha Bill & Solar Calculator', icon: '⚡', h1: 'Odisha Electricity Bill & PM Surya Ghar Solar Subsidy Calculator', desc: 'Estimate TPCODL / TPNODL / TPSODL / TPWODL domestic bills plus 1–3 kW PM Surya Ghar rooftop solar subsidy (₹30k/₹60k/₹78k), annual DISCOM savings and payback period.', rules: ['PM Surya Ghar offers ₹30,000 for 1 kW, ₹60,000 for 2 kW, and ₹78,000 max direct subsidy for 3 kW+ residential rooftop solar plants in Odisha.', 'Calculates net installation cost, monthly/annual TPCODL/TPNODL/TPSODL/TPWODL savings, and exact estimated payback period in years.'], faqQ: 'What is the PM Surya Ghar subsidy and payback period in Odisha?', faqA: 'Residential consumers receive ₹30,000 (1 kW), ₹60,000 (2 kW), or ₹78,000 (3 kW+) subsidy, with a typical Odisha DISCOM payback period of 3–4.5 years.' }
     ]
   },
   {
@@ -250,7 +250,7 @@ const UTILITY_GROUPS = [
     sub: '1-tap copy/dial emergency & citizen helplines plus localStorage OTR document readiness checklist.',
     js: '/assets/js/utilities-citizen-v478.js',
     tools: [
-      { slug: 'helplines', label: 'Odisha Emergency & Citizen Helplines', icon: '☎️', h1: 'Odisha Emergency & Citizen Helplines Directory', desc: '1-tap dial and copy directory for 112 Emergency, 104 Health, 181 Women, 1930 Cyber Crime, 155335 Citizen/SAMS and 1800-121-8242 Revenue.', rules: ['Dial 1930 immediately within the golden hour if you face any UPI, OTP or fake recruitment payment fraud.', 'Dial 155335 for SAMS Odisha admissions, Odisha State Scholarship Portal and Mo Seba Kendra help.'], faqQ: 'Which number should I call for UPI or online job fraud in Odisha?', faqA: 'Call 1930 (National Cyber Crime Helpline) immediately and file a report on cybercrime.gov.in.' },
+      { slug: 'helplines', label: 'Odisha Emergency & Citizen Helplines', icon: '☎️', h1: 'Odisha Emergency & Citizen Helplines Directory', desc: '1-tap dial and copy directory for verified Odisha helplines: 112 Emergency, 1930 Cyber Crime, 14545 Farmer, 155333 Citizen Grievance, 104 Health, 108 Ambulance, 181 Women & 1800-345-6770.', rules: ['Dial 1930 immediately within the golden hour if you face any UPI, OTP or fake recruitment payment fraud.', 'Use 112 (Emergency), 108 (Ambulance), 104 (Health), 181 (Women), 14545 (CM-KISAN/Farmer), 155333 (Grievance), and 1800-345-6770 (State Toll-Free Support).'], faqQ: 'Which verified helplines cover emergency, cyber fraud, health and citizen grievance in Odisha?', faqA: 'Call 112 for Emergency, 1930 for Cyber/UPI Fraud, 104/108 for Health/Ambulance, 181 for Women, 14545 for Farmer/CM-KISAN, 155333 for Citizen Grievance, and 1800-345-6770 for State Toll-Free Support.' },
       { slug: 'otr-document-checklist', label: 'OPSC / OSSC / OSSSC OTR Checklist', icon: '✅', h1: 'OPSC / OSSC / OSSSC OTR Document Readiness Checklist', desc: 'Interactive localStorage document readiness tracker for One-Time Registration (OTR) and certificate verification across Odisha recruitment boards.', rules: ['Keep scanned photo (20–100 KB), signature (10–20 KB), 10th Odia pass proof and QR-verified e-District certificates ready before starting OTR.', 'Your progress is saved privately on your own browser with zero account sign-in required.'], faqQ: 'Is my checklist data uploaded anywhere?', faqA: 'No. Your checklist progress stays 100% locally in your browser localStorage.' }
     ]
   }
@@ -356,7 +356,38 @@ ${rulesHtml}
     const jsonLdDual = {
       '@context': 'https://schema.org',
       '@graph': [
-        { '@type': 'WebApplication', name: `${t.h1} — Common Sense Odisha`, url: canonical, description: t.desc, applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any', dateModified: '2026-11-30' },
+        {
+          '@type': 'WebApplication',
+          name: `${t.h1} — Common Sense Odisha`,
+          url: canonical,
+          description: t.desc,
+          applicationCategory: 'UtilitiesApplication',
+          operatingSystem: 'Any',
+          isAccessibleForFree: true,
+          offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
+          dateModified: '2026-12-01'
+        },
+        {
+          '@type': 'HowTo',
+          name: `How to use ${t.h1}`,
+          description: t.desc,
+          step: (t.rules || []).map((r, idx) => ({
+            '@type': 'HowToStep',
+            position: idx + 1,
+            name: `Step ${idx + 1}`,
+            text: r
+          }))
+        },
+        {
+          '@type': 'FAQPage',
+          mainEntity: [
+            {
+              '@type': 'Question',
+              name: t.faqQ,
+              acceptedAnswer: { '@type': 'Answer', text: t.faqA }
+            }
+          ]
+        },
         {
           '@type': 'BreadcrumbList',
           itemListElement: [
