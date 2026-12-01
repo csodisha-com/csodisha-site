@@ -8,6 +8,7 @@
  */
 import { requireAdmin } from './ai-providers.js';
 import { invalidateAllPublicCaches } from '../../_lib/edge-cache-invalidator.js';
+import { pingIndexNowUrls } from '../../_lib/indexnow-pinger.js';
 import {
   ensureStudyLibrarySchema,
   sanitizeStudySlug,
@@ -374,6 +375,11 @@ function hydrateGuideRecord(r, meta, telemetryMap) {
     subcategory_title_or: String(r.subcategory_title_or || ''),
     attached_files: parseJson(r.attached_files_json, []),
     attached_photos: parseJson(r.attached_photos_json, []),
+    mcqs: parseJson(r.mcqs_json, []),
+    flashcards: parseJson(r.flashcards_json, []),
+    helpful_yes: Number(r.helpful_yes || 0),
+    helpful_no: Number(r.helpful_no || 0),
+    view_count: Number(r.view_count || 0),
     reading_minutes: Number(r.reading_minutes || 3),
     live_url: normalizeNotePath(r),
     marking_scheme_en: String(r.marking_scheme_en || ''),
@@ -683,7 +689,7 @@ export async function handlePublicStudyLiveApi(request, env) {
 // ============================================================================
 // ADMIN ENDPOINT: GET & POST /api/admin/study-studio
 // ============================================================================
-export async function handleAdminStudyStudioApi(request, env) {
+export async function handleAdminStudyStudioApi(request, env, ctx = null) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: NO_STORE_HEADERS });
   if (!env || !env.DB) return json({ ok: false, error: 'Database unavailable' }, 500);
 
@@ -710,7 +716,8 @@ export async function handleAdminStudyStudioApi(request, env) {
       lmsCourses,
       liveJobs,
       examCountRow,
-      studyCategories
+      studyCategories,
+      topicRequests
     ] = await Promise.all([
       loadHydratedStudyLibrary(env.DB),
       safeAll(env.DB, `SELECT * FROM study_presets WHERE deleted_at IS NULL ORDER BY sort_order ASC, id ASC LIMIT 80`),
@@ -722,7 +729,8 @@ export async function handleAdminStudyStudioApi(request, env) {
       safeAll(env.DB, `SELECT id, title AS title_en, exam_track FROM lms_courses WHERE status = 'published' ORDER BY updated_at DESC LIMIT 40`),
       safeAll(env.DB, `SELECT slug, title_en, organisation_en FROM job_articles WHERE is_published = 1 ORDER BY updated_at DESC LIMIT 40`),
       safeFirst(env.DB, `SELECT COUNT(*) AS n FROM exam_updates WHERE deleted_at IS NULL`),
-      getStudyCategoriesCatalog(env.DB)
+      getStudyCategoriesCatalog(env.DB),
+      safeAll(env.DB, `SELECT id, category_slug, note_slug, topic_text, created_at FROM study_topic_requests ORDER BY created_at DESC LIMIT 50`)
     ]);
 
     const kpis = {
@@ -750,6 +758,7 @@ export async function handleAdminStudyStudioApi(request, env) {
       kpis,
       sectionCounts,
       studyCategories,
+      topicRequests,
       resources: active,
       trashedItems: trashed,
       presets,
@@ -819,6 +828,8 @@ export async function handleAdminStudyStudioApi(request, env) {
             .filter((p) => p.url)
             .slice(0, 30)
         : [];
+      const mcqsArr = Array.isArray(r.mcqs) ? r.mcqs.slice(0, 12) : parseJson(r.mcqs_json, []);
+      const flashcardsArr = Array.isArray(r.flashcards) ? r.flashcards.slice(0, 16) : parseJson(r.flashcards_json, []);
       const wordCount = `${r.body_en || ''} ${r.summary_en || ''}`.trim().split(/\s+/).filter(Boolean).length;
       const readingMinutes = Math.max(1, Math.min(120, Number(r.reading_minutes || 0) || Math.max(2, Math.ceil(wordCount / 180))));
 
@@ -861,7 +872,7 @@ export async function handleAdminStudyStudioApi(request, env) {
             page_count = ?, file_size_label = ?, pdf_url = ?, topics_json = ?,
             category_slug = ?, category_title_en = ?, category_title_or = ?,
             subcategory_slug = ?, subcategory_title_en = ?, subcategory_title_or = ?,
-            attached_files_json = ?, attached_photos_json = ?, reading_minutes = ?,
+            attached_files_json = ?, attached_photos_json = ?, mcqs_json = ?, flashcards_json = ?, reading_minutes = ?,
             status = ?, updated_at = ?
           WHERE id = ?
         `).bind(
@@ -886,7 +897,7 @@ export async function handleAdminStudyStudioApi(request, env) {
           JSON.stringify(topicsFlat),
           catSlug, catTitleEn, catTitleOr,
           subSlug, subTitleEn, subTitleOr,
-          JSON.stringify(attachedFiles), JSON.stringify(attachedPhotos), readingMinutes,
+          JSON.stringify(attachedFiles), JSON.stringify(attachedPhotos), JSON.stringify(mcqsArr), JSON.stringify(flashcardsArr), readingMinutes,
           statusVal,
           nowIso,
           resourceKey
@@ -903,9 +914,9 @@ export async function handleAdminStudyStudioApi(request, env) {
             edition_tag, exam_board, subject_tag, paper_year, page_count, file_size_label, pdf_url,
             topics_json, category_slug, category_title_en, category_title_or,
             subcategory_slug, subcategory_title_en, subcategory_title_or,
-            attached_files_json, attached_photos_json, reading_minutes,
+            attached_files_json, attached_photos_json, mcqs_json, flashcards_json, reading_minutes,
             status, author_email, updated_at
-          ) VALUES (?, ?, 'study-library', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ) VALUES (?, ?, 'study-library', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).bind(
           resourceKey, finalSlug,
           titleEn.slice(0, 240), String(r.title_or || '').slice(0, 260),
@@ -926,7 +937,7 @@ export async function handleAdminStudyStudioApi(request, env) {
           JSON.stringify(topicsFlat),
           catSlug, catTitleEn, catTitleOr,
           subSlug, subTitleEn, subTitleOr,
-          JSON.stringify(attachedFiles), JSON.stringify(attachedPhotos), readingMinutes,
+          JSON.stringify(attachedFiles), JSON.stringify(attachedPhotos), JSON.stringify(mcqsArr), JSON.stringify(flashcardsArr), readingMinutes,
           statusVal,
           actor.email || 'admin',
           nowIso
@@ -989,7 +1000,40 @@ export async function handleAdminStudyStudioApi(request, env) {
         nowIso
       ).run();
 
-      return json({ ok: true, resource_key: resourceKey, slug: finalSlug, verified_official: verifiedOfficial });
+      // v536: Invalidate public edge caches + Instant non-blocking IndexNow ping on Study Library publish
+      const canonicalNotePath = normalizeNotePath({ slug: finalSlug, category_slug: catSlug, subcategory_slug: subSlug });
+      const purgePaths = ['/study-library/', canonicalNotePath, '/api/public/study-live', '/api/public/study-library/categories'];
+      if (catSlug && catSlug !== 'general-notes') {
+        purgePaths.push(`/study-library/${encodeURIComponent(catSlug)}/`);
+        if (subSlug) purgePaths.push(`/study-library/${encodeURIComponent(catSlug)}/${encodeURIComponent(subSlug)}/`);
+      }
+      await invalidateAllPublicCaches(request, purgePaths).catch(() => {});
+
+      let indexnow = null;
+      if (statusVal === 'published' && !resourceKey.startsWith('ca_')) {
+        const pingUrls = [`https://csodisha.com${canonicalNotePath}`, 'https://csodisha.com/study-library/'];
+        if (catSlug && catSlug !== 'general-notes') {
+          pingUrls.push(`https://csodisha.com/study-library/${encodeURIComponent(catSlug)}/`);
+          if (subSlug) {
+            pingUrls.push(`https://csodisha.com/study-library/${encodeURIComponent(catSlug)}/${encodeURIComponent(subSlug)}/`);
+          }
+        }
+        try {
+          let effectiveEnv = env;
+          if (!env.INDEXNOW_KEY) {
+            const keyRow = await safeFirst(env.DB, "SELECT value_json FROM site_settings WHERE key IN ('indexnow_key', 'seo_indexnow_key') LIMIT 1");
+            if (keyRow && keyRow.value_json) {
+              const parsedKey = String(parseJson(keyRow.value_json, keyRow.value_json) || '').trim();
+              if (/^[a-zA-Z0-9-]{8,128}$/.test(parsedKey)) {
+                effectiveEnv = { ...env, INDEXNOW_KEY: parsedKey };
+              }
+            }
+          }
+          indexnow = pingIndexNowUrls(effectiveEnv, pingUrls, ctx, 'study_studio_publish');
+        } catch {}
+      }
+
+      return json({ ok: true, resource_key: resourceKey, slug: finalSlug, live_url: canonicalNotePath, verified_official: verifiedOfficial, indexnow });
     }
 
     // 2. TOGGLE LIVE / PIN / FEATURED

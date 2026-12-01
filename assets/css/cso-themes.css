@@ -12,7 +12,8 @@
 :root[data-theme="civic-daylight"],
 :root[data-cso-theme="system"],
 :root[data-cso-theme="civic-daylight"],
-:root[data-cso-resolved-mode="light"] {
+:root[data-cso-resolved-mode="light"],
+.cso-preview-light {
   color-scheme: light;
   --cso-bg: #f8fafc;
   --cso-surface: #ffffff;
@@ -259,7 +260,8 @@ html[data-cso-theme="midnight"],
 html.dark,
 body.dark,
 body.theme-dark,
-.dark-theme {
+.dark-theme,
+.cso-preview-dark {
   color-scheme: dark;
   --cso-bg: #0b0f17;
   --cso-surface: #121824;

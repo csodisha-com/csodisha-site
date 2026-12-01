@@ -230,7 +230,8 @@ import {
 } from './functions/api/admin/media-studio.js';
 import {
   handleStudyHierarchyRoute,
-  handlePublicStudyCategoriesApi
+  handlePublicStudyCategoriesApi,
+  handlePublicStudyFeedbackApi
 } from './functions/_lib/study-hierarchy-v535.js';
 import { handleAdminStudioAiApi } from './functions/api/admin/studio-ai.js';
 import { handleCandidateAiAssistant } from './functions/api/candidate/ai-assistant.js';
@@ -782,7 +783,7 @@ export default {
       } else if (pathname === '/api/admin/schemes-studio' || pathname === '/api/admin/schemes-studio/') {
         adminRes = await handleAdminSchemesStudioApi(request, env);
       } else if (pathname === '/api/admin/study-studio' || pathname === '/api/admin/study-studio/') {
-        adminRes = await handleAdminStudyStudioApi(request, env);
+        adminRes = await handleAdminStudyStudioApi(request, env, ctx);
       } else if (pathname === '/api/admin/utilities-studio' || pathname === '/api/admin/utilities-studio/') {
         adminRes = await handleAdminUtilitiesStudioApi(request, env);
       } else if (pathname === '/api/admin/community-studio' || pathname === '/api/admin/community-studio/') {
@@ -1507,6 +1508,9 @@ export default {
     }
     if (pathname === '/api/public/media-report' && (request.method === 'POST' || request.method === 'OPTIONS')) {
       return handlePublicMediaReportApi(request, env);
+    }
+    if (pathname === '/api/public/study-feedback' && (request.method === 'POST' || request.method === 'OPTIONS')) {
+      return handlePublicStudyFeedbackApi(request, env);
     }
     if (pathname === '/api/public/study-library/list' && (request.method === 'GET' || request.method === 'HEAD')) {
       return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicStudyLibraryListApi(request, env), PUBLIC_LIST_EDGE_CACHE_CONTROL);

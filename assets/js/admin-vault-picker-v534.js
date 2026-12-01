@@ -112,15 +112,24 @@
       if (!file) return;
       state.uploading = true;
       drawModal();
-      var fd = new FormData();
-      fd.append('action', 'upload_file');
-      fd.append('folder_slug', state.folderFilter !== 'all' ? state.folderFilter : 'study-pdfs');
-      fd.append('file', file);
-      fetch(API, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'X-CSO-CSRF': '1' },
-        body: fd
+      var prep = (window.CSOFullscreenComposerV536 && typeof window.CSOFullscreenComposerV536.compressImageIfNeeded === 'function')
+        ? window.CSOFullscreenComposerV536.compressImageIfNeeded(file, { losslessOriginal: !!state.losslessOriginal })
+        : Promise.resolve(file);
+      prep.then(function (finalFile) {
+        var uploadFile = finalFile || file;
+        if (uploadFile !== file && file.size > uploadFile.size) {
+          toast('Auto-WebP resized ' + Math.round(file.size / 1024) + ' KB → ' + Math.round(uploadFile.size / 1024) + ' KB', 'ok');
+        }
+        var fd = new FormData();
+        fd.append('action', 'upload_file');
+        fd.append('folder_slug', state.folderFilter !== 'all' ? state.folderFilter : 'study-pdfs');
+        fd.append('file', uploadFile);
+        return fetch(API, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'X-CSO-CSRF': '1' },
+          body: fd
+        });
       }).then(function (r) { return r.json(); }).then(function (d) {
         state.uploading = false;
         if (!d || !d.ok) throw new Error((d && d.error) || 'Upload failed');
@@ -177,7 +186,11 @@
       var actG = el('div', 'mv531-group');
       var fIn = el('input', 'mv531-sr-file'); fIn.type = 'file'; fIn.accept = ACCEPT_ATTR;
       fIn.addEventListener('change', function () { if (fIn.files && fIn.files[0]) { quickUpload(fIn.files[0]); fIn.value = ''; } });
-      actG.append(fIn, btn(state.uploading ? 'Uploading…' : '+ Quick R2 Upload', 'mv531-btn--primary mv531-btn--sm', function () { fIn.click(); }, { disabled: state.uploading }));
+      var lossLbl = el('label', 'mv531-muted');
+      var lossCb = el('input', ''); lossCb.type = 'checkbox'; lossCb.checked = !!state.losslessOriginal;
+      lossCb.addEventListener('change', function () { state.losslessOriginal = lossCb.checked; });
+      lossLbl.append(lossCb, document.createTextNode(' Lossless original (skip Auto-WebP)'));
+      actG.append(fIn, btn(state.uploading ? 'Uploading…' : '+ Quick R2 Upload', 'mv531-btn--primary mv531-btn--sm', function () { fIn.click(); }, { disabled: state.uploading }), lossLbl);
       actG.appendChild(btn('+ Quick Cloud Link', 'mv531-btn--info mv531-btn--sm', function () { state.quickCloudOpen = !state.quickCloudOpen; drawModal(); }));
       topBar.append(tabG, actG);
       body.appendChild(topBar);

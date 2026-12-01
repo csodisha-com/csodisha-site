@@ -11,9 +11,10 @@
  *  - Background `sync` event drains the IndexedDB mutation queue
  */
 
-const CACHE_NAME = 'cso-candidate-cache-v535';
+const CACHE_NAME = 'cso-candidate-cache-v536';
 const OFFLINE_STUDY_CACHE = 'cso-offline-study-packs-v1';
-const EXPECTED_CACHES = [CACHE_NAME, OFFLINE_STUDY_CACHE];
+const OFFLINE_STUDY_NOTES_CACHE = 'cso-study-offline-v536';
+const EXPECTED_CACHES = [CACHE_NAME, OFFLINE_STUDY_CACHE, OFFLINE_STUDY_NOTES_CACHE];
 
 // v478: Lean Candidate Offline Pre-Cache Manifest (zero retired widgets)
 const CANDIDATE_TOOLKIT_URLS = [
@@ -83,49 +84,49 @@ const CANDIDATE_TOOLKIT_URLS = [
   '/about/advertise',
   '/guides/',
   '/current-affairs/',
-  '/assets/style.css?v=20261201v535',
-  '/assets/css/cso-themes.css?v=20261201v535',
-  '/assets/css/cso-v466.css?v=20261201v535',
-  '/assets/css/home-v483.css?v=20261201v535',
-  '/assets/css/careers-v475.css?v=20261201v535',
-  '/assets/css/schemes-v476.css?v=20261201v535',
-  '/assets/css/study-library-v477.css?v=20261201v535',
-  '/assets/css/utilities-v478.css?v=20261201v535',
-  '/assets/css/community-v480.css?v=20261201v535',
-  '/assets/css/about-v482.css?v=20261201v535',
-  '/assets/shared-header.js?v=20261201v535',
-  '/assets/js/cso-nav-v466.js?v=20261201v535',
-  '/assets/js/home-v483.js?v=20261201v535',
-  '/assets/js/jobs-v466.js?v=20261201v535',
-  '/assets/js/exam-updates-v474.js?v=20261201v535',
-  '/assets/js/careers-hub-v475.js?v=20261201v535',
-  '/assets/js/career-qualification-v475.js?v=20261201v535',
-  '/assets/js/schemes-hub-v476.js?v=20261201v535',
-  '/assets/js/scheme-eligibility-v476.js?v=20261201v535',
-  '/assets/js/scholarship-finder-v476.js?v=20261201v535',
-  '/assets/js/scheme-reader-v476.js?v=20261201v535',
-  '/assets/js/study-library-v477.js?v=20261201v535',
-  '/assets/js/study-vidya-daan-v477.js?v=20261201v535',
-  '/assets/js/study-reader-v477.js?v=20261201v535',
-  '/assets/js/study-sections-v466.js?v=20261201v535',
-  '/assets/js/utilities-shell-v478.js?v=20261201v535',
-  '/assets/js/utilities-geo-v478.js?v=20261201v535',
-  '/assets/js/utilities-media-v478.js?v=20261201v535',
-  '/assets/js/utilities-calc-v478.js?v=20261201v535',
-  '/assets/js/utilities-citizen-v478.js?v=20261201v535',
-  '/assets/js/community-v480.js?v=20261201v535',
-  '/assets/js/about-v482.js?v=20261201v535',
-  '/assets/js/age-cutoff-calculator.js?v=20261201v535',
-  '/assets/js/photo-signature-resizer.js?v=20261201v535',
-  '/assets/js/schemes-eligibility-finder.js?v=20261201v535',
-  '/assets/js/scholarship-aid-finder.js?v=20261201v535',
-  '/assets/js/odisha-districts.js?v=20261201v535',
-  '/assets/js/odisha-admin-directory.js?v=20261201v535',
-  '/assets/js/odisha-special-hub.js?v=20261201v535',
-  '/assets/js/odisha-district-filter.js?v=20261201v535',
-  '/assets/js/semantic-search.js?v=20261201v535',
-  '/assets/js/current-affairs-hub.js?v=20261201v535',
-  '/assets/js/ics-calendar-export.js?v=20261201v535'
+  '/assets/style.css?v=20261201v536',
+  '/assets/css/cso-themes.css?v=20261201v536',
+  '/assets/css/cso-v466.css?v=20261201v536',
+  '/assets/css/home-v483.css?v=20261201v536',
+  '/assets/css/careers-v475.css?v=20261201v536',
+  '/assets/css/schemes-v476.css?v=20261201v536',
+  '/assets/css/study-library-v477.css?v=20261201v536',
+  '/assets/css/utilities-v478.css?v=20261201v536',
+  '/assets/css/community-v480.css?v=20261201v536',
+  '/assets/css/about-v482.css?v=20261201v536',
+  '/assets/shared-header.js?v=20261201v536',
+  '/assets/js/cso-nav-v466.js?v=20261201v536',
+  '/assets/js/home-v483.js?v=20261201v536',
+  '/assets/js/jobs-v466.js?v=20261201v536',
+  '/assets/js/exam-updates-v474.js?v=20261201v536',
+  '/assets/js/careers-hub-v475.js?v=20261201v536',
+  '/assets/js/career-qualification-v475.js?v=20261201v536',
+  '/assets/js/schemes-hub-v476.js?v=20261201v536',
+  '/assets/js/scheme-eligibility-v476.js?v=20261201v536',
+  '/assets/js/scholarship-finder-v476.js?v=20261201v536',
+  '/assets/js/scheme-reader-v476.js?v=20261201v536',
+  '/assets/js/study-library-v477.js?v=20261201v536',
+  '/assets/js/study-vidya-daan-v477.js?v=20261201v536',
+  '/assets/js/study-reader-v477.js?v=20261201v536',
+  '/assets/js/study-sections-v466.js?v=20261201v536',
+  '/assets/js/utilities-shell-v478.js?v=20261201v536',
+  '/assets/js/utilities-geo-v478.js?v=20261201v536',
+  '/assets/js/utilities-media-v478.js?v=20261201v536',
+  '/assets/js/utilities-calc-v478.js?v=20261201v536',
+  '/assets/js/utilities-citizen-v478.js?v=20261201v536',
+  '/assets/js/community-v480.js?v=20261201v536',
+  '/assets/js/about-v482.js?v=20261201v536',
+  '/assets/js/age-cutoff-calculator.js?v=20261201v536',
+  '/assets/js/photo-signature-resizer.js?v=20261201v536',
+  '/assets/js/schemes-eligibility-finder.js?v=20261201v536',
+  '/assets/js/scholarship-aid-finder.js?v=20261201v536',
+  '/assets/js/odisha-districts.js?v=20261201v536',
+  '/assets/js/odisha-admin-directory.js?v=20261201v536',
+  '/assets/js/odisha-special-hub.js?v=20261201v536',
+  '/assets/js/odisha-district-filter.js?v=20261201v536',
+  '/assets/js/semantic-search.js?v=20261201v536',
+  '/assets/js/current-affairs-hub.js?v=20261201v536',
+  '/assets/js/ics-calendar-export.js?v=20261201v536'
 ];
 
 // Authenticated, auth & account routes that must NEVER be served from or written to SW HTML cache.
@@ -179,7 +180,9 @@ const RUNTIME_SWR_ASSETS = [
   '/assets/css/home-v483.css',
   '/assets/js/home-v483.js',
   '/assets/css/guides-portal.css',
-  '/assets/js/guides-portal.js'
+  '/assets/js/guides-portal.js',
+  '/assets/css/public-study-notes-v535.css',
+  '/assets/js/public-study-notes-v535.js'
 ];
 
 // Candidate-state GET APIs: network-first with cache fallback (offline reads).
@@ -341,6 +344,30 @@ self.addEventListener('message', (event) => {
       } catch (_) {}
     })());
   }
+  if (event.data && event.data.type === 'CSO_SAVE_OFFLINE_NOTE') {
+    event.waitUntil((async () => {
+      try {
+        const rawUrls = Array.isArray(event.data.urls) ? event.data.urls : [];
+        const safeUrls = rawUrls.filter((u) => {
+          if (typeof u !== 'string') return false;
+          try {
+            const parsed = new URL(u, self.location.origin);
+            if (parsed.origin !== self.location.origin) return false;
+            if (parsed.pathname.startsWith('/admin') || parsed.pathname.startsWith('/api') || isAuthNoStorePath(parsed.pathname)) return false;
+            return true;
+          } catch (_) {
+            return false;
+          }
+        }).slice(0, 40);
+        if (!safeUrls.length) return;
+        const noteCache = await caches.open(OFFLINE_STUDY_NOTES_CACHE);
+        await Promise.allSettled(safeUrls.map(async (u) => {
+          const resp = await fetch(u, { credentials: 'same-origin' });
+          if (resp && resp.ok) await noteCache.put(u, resp.clone());
+        }));
+      } catch (_) {}
+    })());
+  }
   if (event.data && event.data.type === 'SYNC_OFFLINE_STUDY_PACK') {
     event.waitUntil((async () => {
       try {
@@ -453,10 +480,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Offline study pack PDFs & R2 /files/* assets: cache-first from offline pack, else network fetch
+  // Offline study pack & saved study note PDFs / R2 /files/* assets: cache-first from offline buckets, else network fetch
   if (/^\/files\//.test(url.pathname)) {
     event.respondWith((async () => {
       try {
+        const noteCache = await caches.open(OFFLINE_STUDY_NOTES_CACHE);
+        const savedHit = await noteCache.match(request, { ignoreSearch: true });
+        if (savedHit) return savedHit;
         const packCache = await caches.open(OFFLINE_STUDY_CACHE);
         const cached = await packCache.match(request);
         if (cached) return cached;
@@ -559,6 +589,11 @@ self.addEventListener('fetch', (event) => {
         return networkResponse;
       } catch (_) {
         try {
+          const offlineNotesCache = await caches.open(OFFLINE_STUDY_NOTES_CACHE);
+          const savedNote =
+            (await offlineNotesCache.match(request, { ignoreSearch: true })) ||
+            (await offlineNotesCache.match(url.pathname, { ignoreSearch: true }));
+          if (savedNote) return savedNote;
           const cachedMatch =
             (await caches.match(request, { ignoreSearch: true })) ||
             (await caches.match(url.pathname, { ignoreSearch: true })) ||
@@ -587,7 +622,7 @@ self.addEventListener('fetch', (event) => {
     let cached = null;
     try {
       cache = await caches.open(CACHE_NAME);
-      cached = await cache.match(request);
+      cached = (await cache.match(request)) || (await caches.match(request));
     } catch (_) {
       try {
         return await fetch(request);

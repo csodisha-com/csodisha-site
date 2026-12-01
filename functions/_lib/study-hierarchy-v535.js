@@ -12,7 +12,7 @@
 import { CSO_SHELL_HEAD_LINKS, CSO_SHELL_HEADER, CSO_SHELL_FOOTER } from './ssr-shell.js';
 import { RESERVED_STUDY_SLUGS } from './study-library-v477.js';
 
-const V535 = '20261201v535';
+const V535 = '20261201v536';
 const SITE_ORIGIN = 'https://csodisha.com';
 
 const PUBLIC_HTML_HEADERS = {
@@ -214,7 +214,12 @@ export async function ensureStudyHierarchySchema(db) {
       ['subcategory_title_or', "TEXT DEFAULT ''"],
       ['attached_files_json', "TEXT DEFAULT '[]'"],
       ['attached_photos_json', "TEXT DEFAULT '[]'"],
-      ['reading_minutes', 'INTEGER DEFAULT 3']
+      ['reading_minutes', 'INTEGER DEFAULT 3'],
+      ['mcqs_json', "TEXT DEFAULT '[]'"],
+      ['flashcards_json', "TEXT DEFAULT '[]'"],
+      ['helpful_yes', 'INTEGER DEFAULT 0'],
+      ['helpful_no', 'INTEGER DEFAULT 0'],
+      ['view_count', 'INTEGER DEFAULT 0']
     ];
     for (const [col, def] of additive) {
       if (!cols.has(col)) {
@@ -225,6 +230,13 @@ export async function ensureStudyHierarchySchema(db) {
     await db.prepare(
       'CREATE INDEX IF NOT EXISTS idx_ig_v535_cat_sub ON informative_guides (category_slug, subcategory_slug, status, deleted_at)'
     ).run().catch(() => {});
+    await db.prepare(`CREATE TABLE IF NOT EXISTS study_topic_requests (
+      id TEXT PRIMARY KEY,
+      category_slug TEXT DEFAULT '',
+      note_slug TEXT DEFAULT '',
+      topic_text TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )`).run().catch(() => {});
   })();
   _hierarchySchemaDone = { db, promise };
   return promise;
@@ -356,11 +368,21 @@ function renderSafeArticleBody(rawText) {
   const src = String(rawText || '').trim();
   if (!src) return { html: '<p class="sn-empty-prose">Detailed bilingual notes are being curated by the CSOdisha Editorial Desk.</p>', toc: [] };
 
-  // Strip any raw HTML tags (script, iframe, style, event attrs) cleanly first, preserving safe text lines
+  // Strip any raw HTML tags (script, iframe, style, event attrs) cleanly first, preserving semantic headings, lists, and tables
   const stripped = src
     .replace(/<script\b[\s\S]*?<\/script>/gi, '')
     .replace(/<iframe\b[\s\S]*?<\/iframe>/gi, '')
     .replace(/<style\b[\s\S]*?<\/style>/gi, '')
+    .replace(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi, (_, inner) => {
+      const cells = [];
+      const cellRe = /<t([hd])\b[^>]*>([\s\S]*?)<\/t[hd]>/gi;
+      let m;
+      while ((m = cellRe.exec(inner)) !== null) {
+        cells.push(m[2].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim());
+      }
+      if (!cells.length) return '\n';
+      return `\n| ${cells.join(' | ')} |\n`;
+    })
     .replace(/<\/?(?:h2|h3)\b[^>]*>/gi, (m) => {
       if (/^<h2/i.test(m)) return '\n## ';
       if (/^<h3/i.test(m)) return '\n### ';
@@ -375,6 +397,7 @@ function renderSafeArticleBody(rawText) {
   const htmlParts = [];
   const toc = [];
   let inList = false;
+  let tableRows = [];
   let tocIdx = 0;
 
   const closeList = () => {
@@ -384,11 +407,36 @@ function renderSafeArticleBody(rawText) {
     }
   };
 
+  const flushTable = () => {
+    if (!tableRows.length) return;
+    const cleanRows = tableRows.filter((cells) => !cells.every((c) => /^[-:]+$/.test(c)));
+    if (cleanRows.length) {
+      const [headRow, ...bodyRows] = cleanRows;
+      const thead = `<thead><tr>${headRow.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>`;
+      const tbody = bodyRows.length
+        ? `<tbody>${bodyRows.map((row) => `<tr>${row.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>`
+        : '';
+      htmlParts.push(`<div class="sn-table-wrap"><table class="sn-table">${thead}${tbody}</table></div>`);
+    }
+    tableRows = [];
+  };
+
   for (const rawLine of lines) {
     const line = rawLine.trim();
     if (!line) {
       closeList();
+      flushTable();
       continue;
+    }
+    if (/^\|.+\|$/.test(line)) {
+      closeList();
+      const cells = line.slice(1, -1).split('|').map((c) => c.trim());
+      if (cells.length >= 2) {
+        tableRows.push(cells);
+        continue;
+      }
+    } else {
+      flushTable();
     }
     const h2m = line.match(/^##\s+(.+)$/);
     const h3m = line.match(/^###\s+(.+)$/);
@@ -415,6 +463,7 @@ function renderSafeArticleBody(rawText) {
     htmlParts.push(`<p>${esc(line)}</p>`);
   }
   closeList();
+  flushTable();
 
   return { html: htmlParts.join('\n'), toc };
 }
@@ -853,8 +902,82 @@ async function renderStandaloneNoteView(db, origin, note, catInfo, subInfo) {
       </nav>`
     : '';
 
+  // v536: Interactive 5-MCQ Self-Test & Bilingual Key-Fact Flip Cards
+  const mcqs = parseJson(note.mcqs_json, []);
+  const mcqSection = Array.isArray(mcqs) && mcqs.length
+    ? `<section class="sn-section sn-drills-section" aria-label="Practice MCQ Self-Test">
+        <h2 class="sn-sec-title">🧠 Quick Exam Practice (${mcqs.length} Bilingual MCQs)</h2>
+        <div class="sn-mcq-list">${mcqs.slice(0, 10).map((q, qi) => {
+          const optsEn = Array.isArray(q.options_en) ? q.options_en : (Array.isArray(q.options) ? q.options : []);
+          const optsOr = Array.isArray(q.options_or) ? q.options_or : [];
+          const ansIdx = Number(q.answer_index ?? q.answer ?? 0);
+          return `<article class="sn-mcq-card" data-sn-mcq-card="${qi}" data-sn-answer="${ansIdx}">
+            <div class="sn-mcq-q">
+              <strong>Q${qi + 1}.</strong>
+              <span class="sn-lang-en">${esc(q.q_en || q.question || '')}</span>
+              ${q.q_or ? `<span class="sn-lang-or">${esc(q.q_or)}</span>` : ''}
+            </div>
+            <div class="sn-mcq-opts">${optsEn.slice(0, 4).map((opt, oi) => `
+              <button type="button" class="sn-mcq-opt" data-sn-mcq-opt="${oi}">
+                <span class="sn-mcq-letter">${String.fromCharCode(65 + oi)}</span>
+                <span class="sn-lang-en">${esc(opt)}</span>
+                ${optsOr[oi] ? `<span class="sn-lang-or">${esc(optsOr[oi])}</span>` : ''}
+              </button>`).join('')}</div>
+            <div class="sn-mcq-exp sn-is-hidden" data-sn-mcq-exp="1">
+              <span class="sn-lang-en">${esc(q.explanation_en || q.explanation || 'Correct answer verified.')}</span>
+              ${q.explanation_or ? `<span class="sn-lang-or">${esc(q.explanation_or)}</span>` : ''}
+            </div>
+          </article>`;
+        }).join('')}</div>
+      </section>`
+    : '';
+
+  const flashcards = parseJson(note.flashcards_json, []);
+  const flashSection = Array.isArray(flashcards) && flashcards.length
+    ? `<section class="sn-section sn-drills-section" aria-label="Key-Fact Revision Flip Cards">
+        <h2 class="sn-sec-title">⚡ Rapid Revision Flip Cards (${flashcards.length})</h2>
+        <div class="sn-flash-grid">${flashcards.slice(0, 12).map((fc, fi) => `
+          <button type="button" class="sn-flash-card" data-sn-flip-card="${fi}" aria-pressed="false">
+            <span class="sn-flash-side sn-flash-front">
+              <span class="sn-meta-pill">Tap to flip</span>
+              <strong class="sn-lang-en">${esc(fc.front_en || fc.front || fc.q || '')}</strong>
+              ${fc.front_or ? `<strong class="sn-lang-or">${esc(fc.front_or)}</strong>` : ''}
+            </span>
+            <span class="sn-flash-side sn-flash-back">
+              <span class="sn-meta-pill">Key Fact</span>
+              <span class="sn-lang-en">${esc(fc.back_en || fc.back || fc.a || '')}</span>
+              ${fc.back_or ? `<span class="sn-lang-or">${esc(fc.back_or)}</span>` : ''}
+            </span>
+          </button>`).join('')}</div>
+      </section>`
+    : '';
+
+  const feedbackHtml = `<section class="sn-feedback-bar" data-sn-feedback-root="1" data-sn-note-slug="${esc(note.slug || '')}" data-sn-cat-slug="${esc(catInfo.slug || '')}" aria-label="Reader helpfulness and topic suggestions">
+    <div class="sn-fb-row">
+      <span class="sn-fb-q">Was this note helpful?</span>
+      <button type="button" class="sn-btn" data-sn-helpful="yes">👍 Yes (${Number(note.helpful_yes || 0)})</button>
+      <button type="button" class="sn-btn" data-sn-helpful="no">👎 Needs Improvement (${Number(note.helpful_no || 0)})</button>
+    </div>
+    <form class="sn-fb-form" data-sn-topic-form="1">
+      <label class="sn-sr-only" for="snTopicReqInput">Suggest next study topic</label>
+      <input id="snTopicReqInput" type="text" class="sn-search-input" maxlength="200" placeholder="Suggest next Odisha exam topic or missing chapter…">
+      <button type="submit" class="sn-btn sn-btn--primary">Suggest Next Topic</button>
+    </form>
+  </section>`;
+
+  const offlineUrlsAttr = esc(JSON.stringify([
+    canonicalPath,
+    '/assets/css/cso-themes.css?v=20261130v502',
+    '/assets/style.css?v=20261130v502',
+    '/assets/css/portal-shell.css?v=20261130v502',
+    '/assets/css/cso-v466.css?v=20261130v502',
+    `/assets/css/public-study-notes-v535.css?v=${V535}`,
+    `/assets/js/public-study-notes-v535.js?v=${V535}`,
+    ...photos.map((p) => p.url).filter((u) => u.startsWith('/'))
+  ]));
+
   const bodyHtml = `
-    <div class="sn-shell" data-sn-view="note">
+    <div class="sn-shell" data-sn-view="note" data-sn-note-slug="${esc(note.slug || '')}">
       ${renderBreadcrumbHtml(crumbs)}
       <header class="sn-hero">
         <div class="sn-hero-top">
@@ -871,9 +994,15 @@ async function renderStandaloneNoteView(db, origin, note, catInfo, subInfo) {
             </h1>
             ${note.summary_en ? `<p class="sn-hero-desc"><span class="sn-lang-en">${esc(note.summary_en)}</span>${note.summary_or ? `<span class="sn-lang-or">${esc(note.summary_or)}</span>` : ''}</p>` : ''}
           </div>
-          <div class="sn-lang-toggle" role="group" aria-label="Language switch">
-            <button type="button" class="sn-lang-btn is-active" data-sn-set-lang="en">English</button>
-            <button type="button" class="sn-lang-btn" data-sn-set-lang="or">ଓଡ଼ିଆ</button>
+          <div class="sn-hero-actions">
+            <div class="sn-lang-toggle" role="group" aria-label="Language switch">
+              <button type="button" class="sn-lang-btn is-active" data-sn-set-lang="en">English</button>
+              <button type="button" class="sn-lang-btn" data-sn-set-lang="or">ଓଡ଼ିଆ</button>
+            </div>
+            <div class="sn-tool-btns">
+              <button type="button" class="sn-btn sn-btn--primary" data-sn-save-offline="1" data-sn-offline-urls="${offlineUrlsAttr}">📥 Save Note Offline</button>
+              <button type="button" class="sn-btn" data-sn-print-note="1">🖨️ Print / Save PDF</button>
+            </div>
           </div>
         </div>
       </header>
@@ -886,6 +1015,9 @@ async function renderStandaloneNoteView(db, origin, note, catInfo, subInfo) {
       </div>
       ${photoSection}
       ${attSection}
+      ${mcqSection}
+      ${flashSection}
+      ${feedbackHtml}
       ${prevNextHtml}
       ${renderDisclaimerHtml()}
     </div>`;
@@ -1188,4 +1320,75 @@ export async function getStudyHierarchySitemapEntries(db, origin = SITE_ORIGIN, 
   }
 
   return entries;
+}
+
+// ============================================================================
+// PUBLIC FEEDBACK, VIEW & TOPIC REQUEST API: POST /api/public/study-feedback
+// ============================================================================
+const FEEDBACK_IP_RATE = new Map();
+
+export async function handlePublicStudyFeedbackApi(request, env) {
+  const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store, max-age=0' };
+  const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers });
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
+  if (request.method !== 'POST') return reply({ ok: false, error: 'Method not allowed' }, 405);
+  if (!env || !env.DB) return reply({ ok: false, error: 'Database unavailable' }, 500);
+
+  const ip = String(request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'unknown').split(',')[0].trim().slice(0, 64);
+  const nowMs = Date.now();
+  const bucket = FEEDBACK_IP_RATE.get(ip) || { count: 0, resetAt: nowMs + 600000 };
+  if (nowMs > bucket.resetAt) {
+    bucket.count = 0;
+    bucket.resetAt = nowMs + 600000;
+  }
+  if (bucket.count >= 25) {
+    return reply({ ok: false, error: 'Rate limit reached. Please try again shortly.' }, 429);
+  }
+  bucket.count += 1;
+  FEEDBACK_IP_RATE.set(ip, bucket);
+
+  let body;
+  try { body = await request.json(); } catch { return reply({ ok: false, error: 'Invalid JSON payload' }, 400); }
+
+  const action = String(body.action || '').trim().toLowerCase();
+  const noteSlug = String(body.slug || body.note_slug || '').trim().slice(0, 120);
+  const catSlug = slugifyHierarchy(body.category_slug || '', '');
+  await ensureStudyHierarchySchema(env.DB);
+
+  if (action === 'view') {
+    if (!noteSlug) return reply({ ok: false, error: 'Missing slug' }, 400);
+    await env.DB.prepare('UPDATE informative_guides SET view_count = COALESCE(view_count, 0) + 1 WHERE slug = ?')
+      .bind(noteSlug).run().catch(() => {});
+    return reply({ ok: true, action: 'view', slug: noteSlug });
+  }
+
+  if (action === 'helpful') {
+    if (!noteSlug) return reply({ ok: false, error: 'Missing slug' }, 400);
+    const vote = String(body.vote || '').trim().toLowerCase();
+    if (vote !== 'yes' && vote !== 'no') return reply({ ok: false, error: 'vote must be yes or no' }, 400);
+    const col = vote === 'yes' ? 'helpful_yes' : 'helpful_no';
+    await env.DB.prepare(`UPDATE informative_guides SET ${col} = COALESCE(${col}, 0) + 1 WHERE slug = ?`)
+      .bind(noteSlug).run().catch(() => {});
+    const row = await safeFirst(env.DB, 'SELECT helpful_yes, helpful_no FROM informative_guides WHERE slug = ?', [noteSlug]);
+    return reply({
+      ok: true,
+      action: 'helpful',
+      vote,
+      helpful_yes: Number(row?.helpful_yes || 0),
+      helpful_no: Number(row?.helpful_no || 0)
+    });
+  }
+
+  if (action === 'request_topic') {
+    const rawTopic = String(body.topic_text || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (rawTopic.length < 3) return reply({ ok: false, error: 'Please enter a topic (at least 3 characters).' }, 400);
+    const id = `str_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const nowIso = new Date().toISOString();
+    await env.DB.prepare(
+      'INSERT INTO study_topic_requests (id, category_slug, note_slug, topic_text, created_at) VALUES (?, ?, ?, ?, ?)'
+    ).bind(id, catSlug, noteSlug, rawTopic, nowIso).run();
+    return reply({ ok: true, action: 'request_topic', id, message: 'Thank you! Your topic request has been added to CSOdisha Editorial Studio.' });
+  }
+
+  return reply({ ok: false, error: `Unknown feedback action: ${action}` }, 400);
 }

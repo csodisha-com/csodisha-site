@@ -750,6 +750,179 @@ export async function handleAdminStudioAiApi(request, env) {
       });
     }
 
+    // 8. AUTOFILL FROM SOURCE (v536: Circular / Rough Notes / Topic Prompt -> Complete Bilingual Record)
+    if (mode === 'autofill_from_source') {
+      const sourceText = String(body.sourceText || body.text || body.prompt || '').trim().slice(0, 9000);
+      if (!sourceText) return json({ ok: false, error: 'Provide source circular text, notes, or a topic prompt.' }, 400);
+      const t0 = Date.now();
+      const aiRes = await invokeStudioAi(env, {
+        task: 'parse_and_structure',
+        structuredJson: true,
+        maxTokens: 2000,
+        systemPrompt: 'You are the CSOdisha Bilingual Editorial Auto-Fill Engine for Odisha & India public exams, jobs, schemes, and study notes. Convert the input text/prompt into a complete, strictly accurate bilingual record (English + natural Unicode NFC Odia ଓଡ଼ିଆ). Never invent fake .gov.in URLs. Return STRICT JSON only: {"title_en":"","title_or":"","slug":"","category_slug":"odisha-history-culture","subcategory_slug":"","summary_en":"","summary_or":"","content_en":"","content_or":"","tags":[],"dates":"","eligibility":"","official_links":[]}.',
+        userPrompt: JSON.stringify({ hub: hubSlug, hubLabel, sourceText })
+      });
+      const p = (aiRes.ok && aiRes.parsed && typeof aiRes.parsed === 'object') ? aiRes.parsed : {};
+      const fallbackTitle = sourceText.split(/\r?\n/)[0].replace(/^#+\s*/, '').trim().slice(0, 110) || 'Odisha Exam Study Guide 2026';
+      const fallbackSlug = fallbackTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+      const result = {
+        title_en: String(p.title_en || fallbackTitle).trim(),
+        title_or: String(p.title_or || '').trim().normalize('NFC'),
+        slug: String(p.slug || fallbackSlug).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, ''),
+        category_slug: String(p.category_slug || '').trim(),
+        subcategory_slug: String(p.subcategory_slug || '').trim(),
+        summary_en: String(p.summary_en || sourceText.slice(0, 220)).trim(),
+        summary_or: String(p.summary_or || '').trim().normalize('NFC'),
+        content_en: String(p.content_en || `## Overview\n${sourceText}`).trim(),
+        content_or: String(p.content_or || '').trim().normalize('NFC'),
+        tags: Array.isArray(p.tags) ? p.tags.map((x) => String(x || '').trim()).filter(Boolean).slice(0, 12) : [],
+        dates: String(p.dates || '').trim(),
+        eligibility: String(p.eligibility || '').trim(),
+        official_links: Array.isArray(p.official_links) ? p.official_links.map(String).filter((u) => /^https?:\/\//i.test(u)).slice(0, 5) : []
+      };
+      const latencyMs = Math.max(1, Date.now() - t0);
+      await logAiEvent(env.DB, { hubSlug, actionMode: mode, providerUsed: aiRes.providerLabel, modelUsed: aiRes.model, summary: `Autofilled bilingual draft "${result.title_en.slice(0, 70)}"`, appliedCount: 1, latencyMs });
+      return json({ ok: true, mode, hubSlug, result, aiMeta: { provider: aiRes.providerLabel, model: aiRes.model, latencyMs, failovers: aiRes.failovers } });
+    }
+
+    // 9. SUGGEST TITLES (v536: 5 SEO-friendly Bilingual Title Pairs)
+    if (mode === 'suggest_titles') {
+      const topic = String(body.topic || body.title_en || body.text || '').trim().slice(0, 1200);
+      if (!topic) return json({ ok: false, error: 'Provide a topic or working title first.' }, 400);
+      const t0 = Date.now();
+      const aiRes = await invokeStudioAi(env, {
+        task: 'suggest_and_draft',
+        structuredJson: true,
+        maxTokens: 1200,
+        systemPrompt: 'Generate exactly 5 high-CTR, SEO-friendly, non-clickbait bilingual titles (English + Unicode NFC Odia ଓଡ଼ିଆ) for Common Sense Odisha (Odisha/India exams, jobs, schemes, study notes). Return STRICT JSON only: {"titles":[{"title_en":"","title_or":"","slug":"","angle":""}]}.',
+        userPrompt: JSON.stringify({ hub: hubSlug, hubLabel, topic })
+      });
+      let titles = (aiRes.ok && Array.isArray(aiRes.parsed?.titles)) ? aiRes.parsed.titles : [];
+      if (!titles.length) {
+        const cleanSlug = topic.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 72);
+        titles = [
+          { title_en: `${topic} — Complete 2026 Odisha Exam Notes`, title_or: `${topic} — ସମ୍ପୂର୍ଣ୍ଣ ୨୦୨୬ ଓଡ଼ିଶା ପରୀକ୍ଷା ନୋଟ୍ସ`, slug: `${cleanSlug}-notes-2026`, angle: 'Comprehensive Guide' },
+          { title_en: `${topic}: Key Facts, Timeline & Important Questions`, title_or: `${topic}: ମୁଖ୍ୟ ତଥ୍ୟ ଓ ଗୁରୁତ୍ୱପୂର୍ଣ୍ଣ ପ୍ରଶ୍ନ`, slug: `${cleanSlug}-key-facts`, angle: 'Quick Revision' },
+          { title_en: `${topic} Explained for OPSC, OSSC & OSSSC Aspirants`, title_or: `OPSC, OSSC ଓ OSSSC ପାଇଁ ${topic} ବିଶ୍ଳେଷଣ`, slug: `${cleanSlug}-opsc-ossc`, angle: 'Exam Focused' },
+          { title_en: `${topic} — High-Yield Short Notes & Practice MCQs`, title_or: `${topic} — ସଂକ୍ଷିପ୍ତ ନୋଟ୍ସ ଓ ଅଭ୍ୟାସ ପ୍ରଶ୍ନ`, slug: `${cleanSlug}-short-notes-mcqs`, angle: 'High-Yield MCQs' },
+          { title_en: `Master ${topic}: Syllabus Breakdown & Previous Year Trends`, title_or: `${topic}: ସିଲାବସ୍ ଓ ପୂର୍ବ ବର୍ଷର ପ୍ରଶ୍ନ ଧାରା`, slug: `${cleanSlug}-syllabus-pyq`, angle: 'Syllabus & PYQ' }
+        ];
+      }
+      titles = titles.slice(0, 5).map((t) => ({
+        title_en: String(t.title_en || '').trim(),
+        title_or: String(t.title_or || '').trim().normalize('NFC'),
+        slug: String(t.slug || t.title_en || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80),
+        angle: String(t.angle || 'SEO Bilingual').trim()
+      })).filter((t) => t.title_en);
+      const latencyMs = Math.max(1, Date.now() - t0);
+      await logAiEvent(env.DB, { hubSlug, actionMode: mode, providerUsed: aiRes.providerLabel, modelUsed: aiRes.model, summary: `Suggested ${titles.length} bilingual SEO titles`, appliedCount: titles.length, latencyMs });
+      return json({ ok: true, mode, hubSlug, titles, aiMeta: { provider: aiRes.providerLabel, model: aiRes.model, latencyMs, failovers: aiRes.failovers } });
+    }
+
+    // 10. EXTENSIVE WRITE (v536: Expand Title/Outline -> Structured Bilingual Study Note/Article)
+    if (mode === 'extensive_write') {
+      const titleEn = String(body.title_en || body.topic || '').trim().slice(0, 240);
+      const outline = String(body.outline || body.content_en || body.text || '').trim().slice(0, 4000);
+      const writeMode = body.writeMode === 'append' ? 'append' : 'replace';
+      if (!titleEn && !outline) return json({ ok: false, error: 'Enter a title or brief outline before using Extensive Write.' }, 400);
+      const t0 = Date.now();
+      const aiRes = await invokeStudioAi(env, {
+        task: 'suggest_and_draft',
+        structuredJson: true,
+        maxTokens: 2400,
+        systemPrompt: 'You are an expert Odisha civil services & competitive exam educator writing for csodisha.com. Expand the provided title/outline into a rich, structured bilingual article/study note using Markdown headings (## and ###), bullet takeaways, high-yield key facts, and Odisha exam relevance (OPSC, OSSC, OSSSC, OTET/OSSTET). Return STRICT JSON only: {"content_en":"","content_or":""}. Use clean Unicode NFC for Odia.',
+        userPrompt: JSON.stringify({ hub: hubSlug, hubLabel, title_en: titleEn, outline, writeMode })
+      });
+      const p = (aiRes.ok && aiRes.parsed && typeof aiRes.parsed === 'object') ? aiRes.parsed : {};
+      const contentEn = String(p.content_en || `## ${titleEn || 'Study Overview'}\n\n${outline}\n\n### Key Takeaways\n- Verified Odisha exam-oriented facts and chronology.\n- High-yield points for OPSC, OSSC, and OSSSC revisions.`).trim();
+      const contentOr = String(p.content_or || '').trim().normalize('NFC');
+      const latencyMs = Math.max(1, Date.now() - t0);
+      await logAiEvent(env.DB, { hubSlug, actionMode: mode, providerUsed: aiRes.providerLabel, modelUsed: aiRes.model, summary: `Extensive Write (${writeMode}) generated ${contentEn.length} chars EN + ${contentOr.length} chars OR`, appliedCount: 1, latencyMs });
+      return json({ ok: true, mode, hubSlug, writeMode, content_en: contentEn, content_or: contentOr, aiMeta: { provider: aiRes.providerLabel, model: aiRes.model, latencyMs, failovers: aiRes.failovers } });
+    }
+
+    // 11. SUMMARIZE CONTENT (v536: Bilingual Summaries + 3-5 Takeaways + Meta Description <= 160 chars)
+    if (mode === 'summarize_content') {
+      const content = String(body.content_en || body.text || '').trim().slice(0, 8000);
+      const titleEn = String(body.title_en || '').trim().slice(0, 240);
+      if (!content && !titleEn) return json({ ok: false, error: 'Write or paste article content to summarize.' }, 400);
+      const t0 = Date.now();
+      const aiRes = await invokeStudioAi(env, {
+        task: 'suggest_and_draft',
+        structuredJson: true,
+        maxTokens: 1200,
+        systemPrompt: 'Summarize the content for Common Sense Odisha into bilingual EN + Unicode NFC Odia summaries, 3 to 5 crisp bullet takeaways, and an SEO meta description strictly <= 160 characters. Return STRICT JSON only: {"summary_en":"","summary_or":"","takeaways":[""],"meta_description":""}.',
+        userPrompt: JSON.stringify({ title_en: titleEn, content })
+      });
+      const p = (aiRes.ok && aiRes.parsed && typeof aiRes.parsed === 'object') ? aiRes.parsed : {};
+      const summaryEn = String(p.summary_en || content.replace(/[#*_`]+/g, '').slice(0, 220)).trim();
+      const summaryOr = String(p.summary_or || '').trim().normalize('NFC');
+      const takeaways = Array.isArray(p.takeaways) ? p.takeaways.map((x) => String(x || '').trim()).filter(Boolean).slice(0, 5) : [];
+      const metaDescription = String(p.meta_description || summaryEn).trim().slice(0, 160);
+      const latencyMs = Math.max(1, Date.now() - t0);
+      await logAiEvent(env.DB, { hubSlug, actionMode: mode, providerUsed: aiRes.providerLabel, modelUsed: aiRes.model, summary: `Generated bilingual summary & ${metaDescription.length}-char SEO meta`, appliedCount: 1, latencyMs });
+      return json({ ok: true, mode, hubSlug, summary_en: summaryEn, summary_or: summaryOr, takeaways, meta_description: metaDescription, aiMeta: { provider: aiRes.providerLabel, model: aiRes.model, latencyMs, failovers: aiRes.failovers } });
+    }
+
+    // 12. MAKE TAGS (v536: 8-12 Clean Topic Tags + Odisha Exam-Track Tags + Bilingual SEO Keywords)
+    if (mode === 'make_tags') {
+      const titleEn = String(body.title_en || '').trim().slice(0, 240);
+      const content = String(body.content_en || body.summary_en || body.text || '').trim().slice(0, 4000);
+      if (!titleEn && !content) return json({ ok: false, error: 'Provide a title or body text to generate tags.' }, 400);
+      const t0 = Date.now();
+      const aiRes = await invokeStudioAi(env, {
+        task: 'parse_and_structure',
+        structuredJson: true,
+        maxTokens: 900,
+        systemPrompt: 'Generate 8 to 12 clean topic tags, relevant Odisha exam-track tags (e.g., OPSC, OSSC, OSSSC, OAVS, Odisha GK, OTET), and bilingual Odia SEO keywords. Return STRICT JSON only: {"tags_array":[""],"exam_tracks":[""],"seo_keywords_or":[""]}.',
+        userPrompt: JSON.stringify({ hub: hubSlug, title_en: titleEn, content })
+      });
+      const p = (aiRes.ok && aiRes.parsed && typeof aiRes.parsed === 'object') ? aiRes.parsed : {};
+      const tagsArray = Array.isArray(p.tags_array) && p.tags_array.length
+        ? [...new Set(p.tags_array.map((x) => String(x || '').trim()).filter(Boolean))].slice(0, 12)
+        : ['Odisha GK', 'OPSC', 'OSSC', 'OSSSC', 'Odisha Exam Notes', '2026 Preparation', titleEn.split(/\s+/).slice(0, 3).join(' ')].filter(Boolean);
+      const examTracks = Array.isArray(p.exam_tracks) ? p.exam_tracks.map(String).filter(Boolean).slice(0, 6) : ['OPSC', 'OSSC', 'OSSSC'];
+      const seoKeywordsOr = Array.isArray(p.seo_keywords_or) ? p.seo_keywords_or.map((x) => String(x || '').normalize('NFC')).filter(Boolean).slice(0, 8) : [];
+      const tagsCsv = tagsArray.join(', ');
+      const latencyMs = Math.max(1, Date.now() - t0);
+      await logAiEvent(env.DB, { hubSlug, actionMode: mode, providerUsed: aiRes.providerLabel, modelUsed: aiRes.model, summary: `Generated ${tagsArray.length} tags + exam tracks`, appliedCount: tagsArray.length, latencyMs });
+      return json({ ok: true, mode, hubSlug, tags_csv: tagsCsv, tags_array: tagsArray, exam_tracks: examTracks, seo_keywords_or: seoKeywordsOr, aiMeta: { provider: aiRes.providerLabel, model: aiRes.model, latencyMs, failovers: aiRes.failovers } });
+    }
+
+    // 13. GENERATE NOTE DRILLS (v536: 5 Bilingual MCQs + 6-8 Bilingual Key-Fact Flashcards)
+    if (mode === 'generate_note_drills') {
+      const titleEn = String(body.title_en || '').trim().slice(0, 240);
+      const content = String(body.content_en || body.body_en || body.text || '').trim().slice(0, 7000);
+      if (!titleEn && !content) return json({ ok: false, error: 'Provide note title or content to generate MCQs & flashcards.' }, 400);
+      const t0 = Date.now();
+      const aiRes = await invokeStudioAi(env, {
+        task: 'suggest_and_draft',
+        structuredJson: true,
+        maxTokens: 2600,
+        systemPrompt: 'Create Odisha competitive exam study drills from the provided note: (1) exactly 5 bilingual (English + Unicode NFC Odia) 4-option MCQs with 0-based answer_index and concise bilingual explanations, AND (2) 6 to 8 bilingual one-liner key-fact flashcards. Return STRICT JSON only: {"mcqs":[{"q_en":"","q_or":"","options_en":["","","",""],"options_or":["","","",""],"answer_index":0,"explanation_en":"","explanation_or":""}],"flashcards":[{"front_en":"","front_or":"","back_en":"","back_or":""}]}.',
+        userPrompt: JSON.stringify({ title_en: titleEn, content })
+      });
+      const p = (aiRes.ok && aiRes.parsed && typeof aiRes.parsed === 'object') ? aiRes.parsed : {};
+      const mcqs = Array.isArray(p.mcqs) ? p.mcqs.slice(0, 8).map((q) => ({
+        q_en: String(q.q_en || q.question || '').trim(),
+        q_or: String(q.q_or || '').trim().normalize('NFC'),
+        options_en: Array.isArray(q.options_en) ? q.options_en.slice(0, 4).map(String) : ['Option A', 'Option B', 'Option C', 'Option D'],
+        options_or: Array.isArray(q.options_or) ? q.options_or.slice(0, 4).map((x) => String(x || '').normalize('NFC')) : [],
+        answer_index: Math.max(0, Math.min(3, Number(q.answer_index ?? 0))),
+        explanation_en: String(q.explanation_en || '').trim(),
+        explanation_or: String(q.explanation_or || '').trim().normalize('NFC')
+      })).filter((q) => q.q_en) : [];
+      const flashcards = Array.isArray(p.flashcards) ? p.flashcards.slice(0, 10).map((f) => ({
+        front_en: String(f.front_en || f.front || '').trim(),
+        front_or: String(f.front_or || '').trim().normalize('NFC'),
+        back_en: String(f.back_en || f.back || '').trim(),
+        back_or: String(f.back_or || '').trim().normalize('NFC')
+      })).filter((f) => f.front_en && f.back_en) : [];
+      const latencyMs = Math.max(1, Date.now() - t0);
+      await logAiEvent(env.DB, { hubSlug, actionMode: mode, providerUsed: aiRes.providerLabel, modelUsed: aiRes.model, summary: `Generated ${mcqs.length} bilingual MCQs + ${flashcards.length} flashcards`, appliedCount: mcqs.length + flashcards.length, latencyMs });
+      return json({ ok: true, mode, hubSlug, mcqs, flashcards, aiMeta: { provider: aiRes.providerLabel, model: aiRes.model, latencyMs, failovers: aiRes.failovers } });
+    }
+
     return json({ ok: false, error: `Unknown studio-ai mode: ${mode}` }, 400);
   }
 

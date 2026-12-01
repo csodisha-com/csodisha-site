@@ -6,7 +6,7 @@
  *  - Low-Data Lite Reader Modal (/api/public/media-lite?key=... for PDF, PPTX, DOCX, XLSX, CSV)
  *  - Report Broken Link (POST /api/public/media-report) with toast feedback
  *  - EN | ଓଡ଼ିଆ bilingual toggle & TOC IntersectionObserver scroll-spy
- * Strict CSP: 100% safe DOM APIs (zero .innerHTML, zero .outerHTML, zero insertAdjacentHTML, zero .style.*).
+ * Strict CSP: 100% safe DOM APIs only (createElement / textContent / replaceChildren, zero unsafe HTML injection or inline styles).
  */
 (function () {
   'use strict';
@@ -303,12 +303,251 @@
     });
   }
 
+  function initMcqSelfTest() {
+    var cards = Array.prototype.slice.call(document.querySelectorAll('[data-sn-mcq-card]'));
+    if (!cards.length) return;
+    var answered = 0;
+    var correctCount = 0;
+
+    var section = cards[0].closest('.sn-drills-section');
+    var scoreBadge = null;
+    if (section) {
+      var title = section.querySelector('.sn-sec-title');
+      if (title) {
+        scoreBadge = el('span', 'sn-mcq-score', 'Score: 0 / ' + cards.length);
+        title.appendChild(document.createTextNode(' '));
+        title.appendChild(scoreBadge);
+      }
+    }
+
+    cards.forEach(function (card) {
+      var ansIdx = Number(card.getAttribute('data-sn-answer') || 0);
+      var opts = Array.prototype.slice.call(card.querySelectorAll('[data-sn-mcq-opt]'));
+      var exp = card.querySelector('[data-sn-mcq-exp]');
+      var locked = false;
+
+      opts.forEach(function (optBtn) {
+        optBtn.addEventListener('click', function () {
+          if (locked) return;
+          locked = true;
+          var chosen = Number(optBtn.getAttribute('data-sn-mcq-opt') || -1);
+          answered += 1;
+          if (chosen === ansIdx) correctCount += 1;
+          opts.forEach(function (b) {
+            var idx = Number(b.getAttribute('data-sn-mcq-opt') || -1);
+            b.disabled = true;
+            if (idx === ansIdx) b.classList.add('is-correct');
+            else if (idx === chosen) b.classList.add('is-wrong');
+          });
+          if (exp) exp.classList.remove('sn-is-hidden');
+          if (scoreBadge) {
+            scoreBadge.textContent = 'Score: ' + correctCount + ' / ' + cards.length + (answered === cards.length ? ' ✓ Complete' : '');
+          }
+        });
+      });
+    });
+  }
+
+  function initFlashcards() {
+    var cards = Array.prototype.slice.call(document.querySelectorAll('[data-sn-flip-card]'));
+    if (!cards.length) return;
+    cards.forEach(function (card) {
+      card.addEventListener('click', function () {
+        var next = !card.classList.contains('is-flipped');
+        card.classList.toggle('is-flipped', next);
+        card.setAttribute('aria-pressed', next ? 'true' : 'false');
+      });
+    });
+  }
+
+  function initOfflineAndPrint() {
+    var OFFLINE_BUCKET = 'cso-study-offline-v536';
+    var saveBtn = document.querySelector('[data-sn-save-offline]');
+    var printBtn = document.querySelector('[data-sn-print-note]');
+
+    if (printBtn) {
+      printBtn.addEventListener('click', function () {
+        window.print();
+      });
+    }
+
+    if (saveBtn) {
+      // Check if current note is already saved offline
+      if (typeof caches !== 'undefined' && caches && typeof caches.open === 'function') {
+        caches.open(OFFLINE_BUCKET).then(function (cache) {
+          return cache.match(window.location.pathname, { ignoreSearch: true });
+        }).then(function (hit) {
+          if (hit) {
+            saveBtn.textContent = '✓ Saved Offline';
+            saveBtn.classList.add('is-saved');
+          }
+        }).catch(function () {});
+      }
+
+      saveBtn.addEventListener('click', async function () {
+        var rawAttr = saveBtn.getAttribute('data-sn-offline-urls') || '[]';
+        var urls = [];
+        try {
+          var parsed = JSON.parse(rawAttr);
+          if (Array.isArray(parsed)) urls = parsed;
+        } catch (_) {}
+        if (!urls.length) urls = [window.location.pathname];
+        // Strictly allow same-origin public note & asset URLs only (never /admin or /api)
+        var safeUrls = urls.filter(function (u) {
+          return typeof u === 'string' && u.charAt(0) === '/' && u.indexOf('/admin') !== 0 && u.indexOf('/api') !== 0;
+        });
+
+        saveBtn.disabled = true;
+        saveBtn.textContent = '⏳ Saving Offline…';
+        try {
+          if (typeof caches === 'undefined' || !caches || typeof caches.open !== 'function') {
+            throw new Error('Offline Cache Storage is unavailable in this browser.');
+          }
+          var cache = await caches.open(OFFLINE_BUCKET);
+          var saved = 0;
+          await Promise.all(safeUrls.map(async function (u) {
+            try {
+              var resp = await fetch(u, { credentials: 'same-origin' });
+              if (resp && resp.ok) {
+                await cache.put(u, resp.clone());
+                saved += 1;
+              }
+            } catch (_) {}
+          }));
+          if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+            navigator.serviceWorker.controller.postMessage({
+              type: 'CSO_SAVE_OFFLINE_NOTE',
+              urls: safeUrls
+            });
+          }
+          saveBtn.textContent = '✓ Saved Offline (' + saved + ' assets)';
+          saveBtn.classList.add('is-saved');
+          showToast('Saved for zero-data offline revision (' + saved + ' files cached).');
+        } catch (err) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = '📥 Save Note Offline';
+          showToast(err && err.message ? err.message : 'Could not save note offline.');
+        }
+      });
+    }
+  }
+
+  function initFeedbackAndView() {
+    var noteShell = document.querySelector('[data-sn-view="note"][data-sn-note-slug]');
+    var noteSlug = noteShell ? (noteShell.getAttribute('data-sn-note-slug') || '') : '';
+
+    // 1. Non-blocking view count increment (once per session per slug)
+    if (noteSlug) {
+      var vKey = 'cso_sn_viewed::' + noteSlug;
+      var already = false;
+      try { already = sessionStorage.getItem(vKey) === '1'; } catch (_) {}
+      if (!already) {
+        try { sessionStorage.setItem(vKey, '1'); } catch (_) {}
+        fetch('/api/public/study-feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'view', slug: noteSlug })
+        }).catch(function () {});
+      }
+    }
+
+    // 2. Helpfulness 👍 / 👎 & Topic Request Widget
+    var root = document.querySelector('[data-sn-feedback-root]');
+    if (!root) return;
+    var fbSlug = root.getAttribute('data-sn-note-slug') || noteSlug;
+    var fbCat = root.getAttribute('data-sn-cat-slug') || '';
+    var voteBtns = Array.prototype.slice.call(root.querySelectorAll('[data-sn-helpful]'));
+    var votedKey = 'cso_sn_voted::' + fbSlug;
+
+    var hasVoted = false;
+    try { hasVoted = Boolean(localStorage.getItem(votedKey)); } catch (_) {}
+    if (hasVoted) {
+      voteBtns.forEach(function (b) { b.disabled = true; });
+    }
+
+    voteBtns.forEach(function (vBtn) {
+      vBtn.addEventListener('click', function () {
+        var vote = vBtn.getAttribute('data-sn-helpful');
+        if (!vote || !fbSlug) return;
+        voteBtns.forEach(function (b) { b.disabled = true; });
+        fetch('/api/public/study-feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'helpful', slug: fbSlug, vote: vote })
+        })
+          .then(function (r) { return r.json().catch(function () { return {}; }); })
+          .then(function (d) {
+            if (d && d.ok) {
+              try { localStorage.setItem(votedKey, vote); } catch (_) {}
+              voteBtns.forEach(function (b) {
+                var k = b.getAttribute('data-sn-helpful');
+                if (k === 'yes') b.textContent = '👍 Yes (' + Number(d.helpful_yes || 0) + ')';
+                if (k === 'no') b.textContent = '👎 Needs Improvement (' + Number(d.helpful_no || 0) + ')';
+              });
+              showToast('Thank you for your feedback!');
+            } else {
+              voteBtns.forEach(function (b) { b.disabled = false; });
+              showToast((d && d.error) || 'Could not record feedback right now.');
+            }
+          })
+          .catch(function () {
+            voteBtns.forEach(function (b) { b.disabled = false; });
+            showToast('Network error submitting feedback.');
+          });
+      });
+    });
+
+    var topicForm = root.querySelector('[data-sn-topic-form]');
+    if (topicForm) {
+      topicForm.addEventListener('submit', function (ev) {
+        ev.preventDefault();
+        var inp = topicForm.querySelector('input');
+        var submitBtn = topicForm.querySelector('button[type="submit"]');
+        var text = inp ? inp.value.trim() : '';
+        if (text.length < 3) {
+          showToast('Please enter at least 3 characters for your topic request.');
+          return;
+        }
+        if (submitBtn) submitBtn.disabled = true;
+        fetch('/api/public/study-feedback', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'request_topic',
+            slug: fbSlug,
+            category_slug: fbCat,
+            topic_text: text
+          })
+        })
+          .then(function (r) { return r.json().catch(function () { return {}; }); })
+          .then(function (d) {
+            if (d && d.ok) {
+              if (inp) inp.value = '';
+              showToast(d.message || 'Topic request submitted to CSOdisha Editorial Studio!');
+            } else {
+              showToast((d && d.error) || 'Could not submit topic request.');
+            }
+          })
+          .catch(function () {
+            showToast('Network error submitting topic request.');
+          })
+          .finally(function () {
+            if (submitBtn) submitBtn.disabled = false;
+          });
+      });
+    }
+  }
+
   function boot() {
     initLangToggle();
     initCollectionFilters();
     initLightbox();
     initLiteReaderAndReports();
     initTocScrollSpy();
+    initMcqSelfTest();
+    initFlashcards();
+    initOfflineAndPrint();
+    initFeedbackAndView();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

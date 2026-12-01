@@ -228,6 +228,7 @@ export async function handleAdminOverviewLiveApi(request, env) {
       missingOrSchemes,
       missingMediaJobs,
       reports,
+      studyTopicRequests,
       recentJobs,
       recentSchemes,
       recentCommunity,
@@ -244,6 +245,7 @@ export async function handleAdminOverviewLiveApi(request, env) {
       safeAll(env.DB, "SELECT id, title_en AS title, slug, updated_at, 'schemes' AS hub, 'scheme_articles' AS tbl FROM scheme_articles WHERE (title_or IS NULL OR TRIM(title_or) = '') ORDER BY updated_at DESC LIMIT 10"),
       safeAll(env.DB, "SELECT id, title_en AS title, slug, updated_at, 'jobs' AS hub, 'job_articles' AS tbl FROM job_articles WHERE is_published = 1 AND (cover_image_url IS NULL OR TRIM(cover_image_url) = '') ORDER BY updated_at DESC LIMIT 10"),
       safeAll(env.DB, "SELECT id, subject AS title, email, status, created_at AS updated_at, 'about' AS hub FROM about_public_inquiries WHERE status != 'resolved' ORDER BY created_at DESC LIMIT 15"),
+      safeAll(env.DB, "SELECT id, 'Topic Request: ' || topic_text AS title, category_slug, note_slug, created_at AS updated_at, 'study-library' AS hub FROM study_topic_requests ORDER BY created_at DESC LIMIT 15"),
       safeAll(env.DB, "SELECT id, title_en AS title, slug, CASE WHEN is_published=1 THEN 'published' ELSE 'draft' END AS status, updated_at, 'jobs' AS hub, '/jobs/?slug=' || slug AS live_url FROM job_articles ORDER BY updated_at DESC LIMIT 6"),
       safeAll(env.DB, "SELECT id, title_en AS title, slug, CASE WHEN is_published=1 THEN 'published' ELSE 'draft' END AS status, updated_at, 'schemes' AS hub, '/schemes/?slug=' || slug AS live_url FROM scheme_articles ORDER BY updated_at DESC LIMIT 6"),
       safeAll(env.DB, "SELECT id, title_en AS title, slug, status, updated_at, 'community' AS hub, '/community/?post=' || slug AS live_url FROM community_posts ORDER BY updated_at DESC LIMIT 6"),
@@ -254,6 +256,9 @@ export async function handleAdminOverviewLiveApi(request, env) {
     const expiringOrExpired = [...expJobs, ...expSchemes].slice(0, 20);
     const missingOdia = [...missingOrJobs, ...missingOrSchemes].slice(0, 20);
     const missingMedia = [...missingMediaJobs].slice(0, 20);
+    const mergedUserReports = [...studyTopicRequests, ...reports]
+      .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))
+      .slice(0, 25);
     const recentActivity = [...recentJobs, ...recentSchemes, ...recentStudy, ...recentCommunity, ...recentAbout]
       .sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))
       .slice(0, 12);
@@ -278,8 +283,9 @@ export async function handleAdminOverviewLiveApi(request, env) {
         expiringOrExpired,
         missingOdia,
         missingMedia,
-        userReports: reports
+        userReports: mergedUserReports
       },
+      studyTopicRequests,
       recentActivity
     });
   }

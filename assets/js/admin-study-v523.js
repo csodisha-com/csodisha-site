@@ -116,6 +116,8 @@
       custom_sub_open: false,
       attached_files: [],
       attached_photos: [],
+      mcqs: [],
+      flashcards: [],
       reading_minutes: 3,
       key_topics_en_or: [{ en: '', or: '' }],
       related_lms_quiz_id: '',
@@ -242,6 +244,8 @@
           caption_en: p.caption_en || p.caption || '',
           caption_or: p.caption_or || ''
         })) : [],
+        mcqs: Array.isArray(item.mcqs) ? item.mcqs : [],
+        flashcards: Array.isArray(item.flashcards) ? item.flashcards : [],
         reading_minutes: Number(item.reading_minutes || 3),
         key_topics_en_or: Array.isArray(item.key_topics_en_or) && item.key_topics_en_or.length
           ? item.key_topics_en_or.map((t) => ({ en: t.en || '', or: t.or || '' }))
@@ -1012,20 +1016,21 @@
       addFileVaultBtn.addEventListener('click', () => {
         if (win.CSOVaultPicker && typeof win.CSOVaultPicker.open === 'function') {
           win.CSOVaultPicker.open({
-            onSelect: (picked) => {
-              const u = String(picked?.url || '').trim();
+            onSelect: (pickedUrl, pickedMeta) => {
+              const u = String(typeof pickedUrl === 'string' ? pickedUrl : (pickedUrl?.url || '')).trim();
               if (!u) return;
+              const meta = (pickedMeta && typeof pickedMeta === 'object') ? pickedMeta : (typeof pickedUrl === 'object' ? pickedUrl : {});
               const low = u.toLowerCase();
               const fmt = low.startsWith('/go/cloud/') ? 'cloud'
                 : /\.(?:pptx?)$/.test(low) ? 'ppt'
                 : /\.(?:docx?)$/.test(low) ? 'doc'
                 : /\.(?:xlsx?|csv)$/.test(low) ? 'excel' : 'pdf';
               d.attached_files.push({
-                title_en: picked.title || u.split('/').pop() || 'Study Attachment',
-                title_or: '',
+                title_en: meta.title_en || meta.title || meta.original_name || u.split('/').pop() || 'Study Attachment',
+                title_or: meta.title_or || '',
                 url: u,
                 format: fmt,
-                size_label: picked.size || ''
+                size_label: meta.size_label || meta.size || ''
               });
               state.dirty = true;
               paint();
@@ -1087,10 +1092,11 @@
       addPhotoVaultBtn.addEventListener('click', () => {
         if (win.CSOVaultPicker && typeof win.CSOVaultPicker.open === 'function') {
           win.CSOVaultPicker.open({
-            onSelect: (picked) => {
-              const u = String(picked?.url || '').trim();
+            onSelect: (pickedUrl, pickedMeta) => {
+              const u = String(typeof pickedUrl === 'string' ? pickedUrl : (pickedUrl?.url || '')).trim();
               if (!u) return;
-              d.attached_photos.push({ url: u, caption_en: picked.title || 'Study Diagram', caption_or: '' });
+              const meta = (pickedMeta && typeof pickedMeta === 'object') ? pickedMeta : (typeof pickedUrl === 'object' ? pickedUrl : {});
+              d.attached_photos.push({ url: u, caption_en: meta.title_en || meta.title || meta.original_name || 'Study Diagram', caption_or: meta.title_or || '' });
               state.dirty = true;
               paint();
             }
@@ -1137,6 +1143,58 @@
       if (!d.attached_photos.length) pList.appendChild(el('span', 'st523-muted', 'No study diagrams or photos attached yet.'));
       photosField.append(pHead, pList);
       grid.appendChild(photosField);
+
+      // v536: Bilingual 5-MCQ Self-Test & Key-Fact Flashcards Status + 1-Click $0 AI Generator
+      if (!Array.isArray(d.mcqs)) d.mcqs = [];
+      if (!Array.isArray(d.flashcards)) d.flashcards = [];
+      const drillsField = el('div', 'st523-field st523-field--full');
+      const dHead = el('div', 'st523-modal__head');
+      dHead.appendChild(el('label', '', `🧠 Interactive Self-Test & Flashcards (${d.mcqs.length} MCQs · ${d.flashcards.length} Flip Cards)`));
+      const genDrillsBtn = el('button', 'st523-btn st523-btn--sm st523-btn--primary', '✦ AI Generate 5 MCQs + Flashcards');
+      genDrillsBtn.type = 'button';
+      genDrillsBtn.addEventListener('click', async () => {
+        genDrillsBtn.disabled = true;
+        genDrillsBtn.textContent = '⏳ Generating…';
+        try {
+          const res = await fetch('/api/admin/studio-ai', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
+            body: JSON.stringify({ mode: 'generate_note_drills', hubSlug: 'study-library', title_en: d.title_en, content_en: d.body_en || d.summary_en })
+          });
+          const out = await res.json().catch(() => ({}));
+          if (!res.ok || !out.ok) throw new Error(out.error || `HTTP ${res.status}`);
+          d.mcqs = Array.isArray(out.mcqs) ? out.mcqs : [];
+          d.flashcards = Array.isArray(out.flashcards) ? out.flashcards : [];
+          state.dirty = true;
+          showToast(`Generated ${d.mcqs.length} bilingual MCQs + ${d.flashcards.length} flashcards! Click Save to publish.`, 'ok');
+          paint();
+        } catch (err) {
+          showToast('AI drill generation failed: ' + err.message, 'err');
+        } finally {
+          genDrillsBtn.disabled = false;
+          genDrillsBtn.textContent = '✦ AI Generate 5 MCQs + Flashcards';
+        }
+      });
+      dHead.appendChild(genDrillsBtn);
+      const dSummary = el('span', 'st523-muted', d.mcqs.length || d.flashcards.length
+        ? `Ready for live reader: ${d.mcqs.length} bilingual practice MCQ(s) & ${d.flashcards.length} flip card(s) attached.`
+        : 'No MCQs or flashcards attached yet — generate in 1 click using the $0 AI Suite.');
+      drillsField.append(dHead, dSummary);
+      grid.appendChild(drillsField);
+
+      // v536: Incoming Reader Topic Requests from study_topic_requests
+      const reqs = (state.data && Array.isArray(state.data.topicRequests)) ? state.data.topicRequests : [];
+      if (reqs.length) {
+        const reqField = el('div', 'st523-field st523-field--full');
+        reqField.appendChild(el('label', '', `💡 Student Topic Requests (${reqs.length} recent)`));
+        const reqList = el('div', 'st523-group');
+        reqs.slice(0, 6).forEach((rq) => {
+          reqList.appendChild(el('span', 'st523-pill st523-pill--info', rq.topic_text));
+        });
+        reqField.appendChild(reqList);
+        grid.appendChild(reqField);
+      }
 
       // Cross-Link to Student LMS Quiz / Parent Job
       const lmsOpts = [['', 'None (No LMS Quiz linked)'], ...((state.data.crossLinkOptions && state.data.crossLinkOptions.lmsQuizzes) || []).map((c) => [String(c.id), `${c.title_en} (${c.exam_track || 'LMS'})`])];
@@ -1196,6 +1254,8 @@
       footRight.appendChild(resetBtn);
       foot.append(footLeft, footRight);
 
+      form.dataset.csoMcqs = JSON.stringify(d.mcqs || []);
+      form.dataset.csoFlashcards = JSON.stringify(d.flashcards || []);
       form.append(grid, foot);
       form.addEventListener('submit', async (ev) => {
         ev.preventDefault();
@@ -1923,7 +1983,20 @@
       else if (state.tab === 'vidya_daan') wrap.appendChild(drawTabVidyaDaan());
       else if (state.tab === 'portal') wrap.appendChild(drawTabPortal());
       else wrap.appendChild(drawTabResources());
+      win.dispatchEvent(new CustomEvent('cso:studio-form-repainted', { detail: { hubSlug: 'study-library' } }));
     }
+
+    if (win.__csoStudyDrillsListener) {
+      win.removeEventListener('cso:apply-note-drills', win.__csoStudyDrillsListener);
+    }
+    win.__csoStudyDrillsListener = (ev) => {
+      const det = (ev && ev.detail) || {};
+      if (!state.draft) return;
+      if (Array.isArray(det.mcqs)) state.draft.mcqs = det.mcqs;
+      if (Array.isArray(det.flashcards)) state.draft.flashcards = det.flashcards;
+      state.dirty = true;
+    };
+    win.addEventListener('cso:apply-note-drills', win.__csoStudyDrillsListener);
 
     paint();
     loadStudio();
