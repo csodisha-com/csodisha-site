@@ -169,6 +169,8 @@
       : ('Complete verified guide for ' + (titleEn || titleOr) + ' on Common Sense Odisha.');
   }
 
+  var EDITABLE_CONTROL_SEL = 'input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), textarea, select';
+
   function findInputByLiveLabelScan(candidateKeys, rawLabel) {
     var containers = collectEditorContainers();
     var wantNorm = normalizeHumanLabelToCanonicalKey(rawLabel || '');
@@ -185,17 +187,40 @@
         var isHit = candidateKeys.has(lblTok) || candidateKeys.has(lblCanon) || (wantNorm && lblCanon === wantNorm) ||
           lblAliasGroup.some(function (a) { return candidateKeys.has(a); });
         if (!isHit) continue;
-        var target = null;
-        var htmlFor = lbl.getAttribute('for');
-        if (htmlFor) target = document.getElementById(htmlFor);
-        if (!target) target = lbl.querySelector('input, textarea, select');
+
+        // 1. label.control (covers explicit for="id" and nested <input>/<textarea>/<select>)
+        var target = lbl.control || null;
+        if (!target) {
+          var htmlFor = lbl.getAttribute('for');
+          if (htmlFor) target = document.getElementById(htmlFor);
+        }
+        if (!target) target = lbl.querySelector(EDITABLE_CONTROL_SEL);
+
+        // 2. Immediate next element sibling matching input, textarea, or select
+        if (!target && lbl.nextElementSibling) {
+          if (lbl.nextElementSibling.matches && lbl.nextElementSibling.matches(EDITABLE_CONTROL_SEL)) {
+            target = lbl.nextElementSibling;
+          } else if (lbl.nextElementSibling.querySelector) {
+            target = lbl.nextElementSibling.querySelector(EDITABLE_CONTROL_SEL);
+          }
+        }
+
+        // 3. Parent container query + header-wrapper sibling (e.g. .hp513-field__head + <input>)
         if (!target && lbl.parentElement) {
-          target = lbl.parentElement.querySelector('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]), textarea, select');
+          target = lbl.parentElement.querySelector(EDITABLE_CONTROL_SEL);
         }
+        if (!target && lbl.parentElement && lbl.parentElement.nextElementSibling) {
+          var pNext = lbl.parentElement.nextElementSibling;
+          if (pNext.matches && pNext.matches(EDITABLE_CONTROL_SEL)) target = pNext;
+          else if (pNext.querySelector) target = pNext.querySelector(EDITABLE_CONTROL_SEL);
+        }
+
+        // 4. Semantic field-wrapper ancestor (never stop at an inner header <div>)
         if (!target && lbl.closest) {
-          var fieldBox = lbl.closest('.hp513-field, .st523-field, .cso-field, .field, div, fieldset');
-          if (fieldBox) target = fieldBox.querySelector('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]), textarea, select');
+          var fieldBox = lbl.closest('.hp513-field, .st523-field, .cso-field, .field, fieldset');
+          if (fieldBox) target = fieldBox.querySelector(EDITABLE_CONTROL_SEL);
         }
+
         if (target && isEditableFieldEl(target) && document.body.contains(target)) return target;
       }
     }
@@ -224,13 +249,19 @@
 
   function readInputLabelText(inp) {
     if (!inp) return '';
+    if (inp.labels && inp.labels.length && inp.labels[0].textContent) {
+      return inp.labels[0].textContent.trim();
+    }
     if (inp.id) {
       var explicitLbl = document.querySelector('label[for="' + inp.id.replace(/"/g, '\\"') + '"]');
       if (explicitLbl && explicitLbl.textContent) return explicitLbl.textContent.trim();
     }
     var parentLbl = inp.closest ? inp.closest('label') : null;
     if (parentLbl && parentLbl.textContent) return parentLbl.textContent.trim();
-    var wrap = inp.closest ? inp.closest('.hp513-field, .st523-field, .cso-field, .field, div, fieldset') : null;
+    if (inp.previousElementSibling && inp.previousElementSibling.tagName === 'LABEL' && inp.previousElementSibling.textContent) {
+      return inp.previousElementSibling.textContent.trim();
+    }
+    var wrap = inp.closest ? (inp.closest('.hp513-field, .st523-field, .cso-field, .field, fieldset') || inp.parentElement) : null;
     if (wrap) {
       var lbl = wrap.querySelector('label');
       if (lbl && lbl.textContent) return lbl.textContent.trim();
@@ -610,7 +641,7 @@
           return nextAfter ? Object.assign({}, d, { after: nextAfter }) : null;
         }).filter(Boolean);
         state.detectResult = Object.assign({ fieldMap: cap.fieldMap, capturedCap: cap }, res, { diffs: cleanDiffs });
-        state.selectedDiffs = new Set(cleanDiffs.map(function (d) { return d.field; }));
+        state.selectedDiffs = new Set(cleanDiffs.map(function (_d, idx) { return idx; }));
         toast('Detected ' + cleanDiffs.length + ' auto-correction diff(s) via ' + (res.aiMeta ? res.aiMeta.provider : 'AI') + '.', 'ok');
         loadRouterStatus();
         drawDrawer();
@@ -623,21 +654,56 @@
 
     function applySelectedDiffs() {
       if (!state.detectResult || !Array.isArray(state.detectResult.diffs)) return;
+      var allDiffs = state.detectResult.diffs;
+      // Sync live checked indices from DOM [data-diff-idx] checkboxes if rendered
+      var domChks = drawer.querySelectorAll('input[type="checkbox"][data-diff-idx]');
+      if (domChks.length) {
+        state.selectedDiffs = new Set();
+        for (var c = 0; c < domChks.length; c++) {
+          if (domChks[c].checked) {
+            var idxVal = Number(domChks[c].getAttribute('data-diff-idx'));
+            if (!isNaN(idxVal)) state.selectedDiffs.add(idxVal);
+          }
+        }
+      }
+
+      var selectedList = allDiffs.filter(function (_d, idx) { return state.selectedDiffs.has(idx); });
+      if (!selectedList.length) {
+        toast('Select at least one diff checkbox to apply.', 'err');
+        return;
+      }
+
       var capturedCap = state.detectResult.capturedCap || { fieldMap: state.detectResult.fieldMap || {}, descriptors: [] };
       var liveCap = captureFormFields(state.activeFormRef);
-      var selectedList = state.detectResult.diffs.filter(function (d) { return state.selectedDiffs.has(d.field); });
       var allowSingleFallback = selectedList.length === 1;
       var applied = 0;
+      var unmatched = [];
+
       selectedList.forEach(function (d) {
         var cleanAfter = sanitizeDiffAfterValue(d, liveCap);
         if (!cleanAfter) return;
-        var inp = resolveLiveInputForKey(d.field, d.label, capturedCap, liveCap, allowSingleFallback);
-        if (inp && applyValueToInput(inp, cleanAfter)) applied += 1;
+        var keyCandidates = [d.field, d.key, d.label, d.target].filter(function (v) { return Boolean(String(v || '').trim()); });
+        var inp = null;
+        for (var k = 0; k < keyCandidates.length; k++) {
+          inp = resolveLiveInputForKey(keyCandidates[k], d.label || d.field, capturedCap, liveCap, false);
+          if (inp) break;
+        }
+        if (!inp && allowSingleFallback) {
+          inp = findPrimaryFallbackInput(liveCap);
+        }
+        if (inp && applyValueToInput(inp, cleanAfter)) {
+          applied += 1;
+        } else {
+          unmatched.push(String(d.field || d.key || d.label || d.target || 'unknown'));
+        }
       });
-      if (applied > 0) {
+
+      if (applied > 0 && !unmatched.length) {
         toast('Applied ' + applied + ' auto-correction(s) to the active form. Press Ctrl+S to save.', 'ok');
+      } else if (applied > 0 && unmatched.length) {
+        toast('Applied ' + applied + ' field(s). No matching field for: ' + unmatched.join(', '), 'ok');
       } else {
-        toast('No matching live inputs found for selected diffs.', 'err');
+        toast('Open an item in Edit mode first — no matching field for: ' + unmatched.join(', '), 'err');
       }
     }
 
@@ -886,16 +952,19 @@
             acCard.appendChild(el('div', 'ai533-empty', 'Zero errors detected in the open editor form. Odia Unicode NFC, slugs, URLs, and clarity look clean!'));
           } else {
             var diffList = el('div', 'ai533-list');
-            state.detectResult.diffs.forEach(function (d) {
+            var applyBtn = btn('Apply Selected Auto-Corrections (' + state.selectedDiffs.size + ')', 'ai533-btn--ok', applySelectedDiffs);
+            state.detectResult.diffs.forEach(function (d, idx) {
               var item = el('div', 'ai533-item');
               var top = el('div', 'ai533-card__head');
               var lblWrap = el('label', 'ai533-group');
               var chk = el('input', 'ai533-checkbox');
               chk.type = 'checkbox';
-              chk.checked = state.selectedDiffs.has(d.field);
+              chk.setAttribute('data-diff-idx', String(idx));
+              chk.checked = state.selectedDiffs.has(idx);
               chk.addEventListener('change', function () {
-                if (chk.checked) state.selectedDiffs.add(d.field);
-                else state.selectedDiffs.delete(d.field);
+                if (chk.checked) state.selectedDiffs.add(idx);
+                else state.selectedDiffs.delete(idx);
+                applyBtn.textContent = 'Apply Selected Auto-Corrections (' + state.selectedDiffs.size + ')';
               });
               lblWrap.append(chk, el('strong', 'ai533-mono', d.label || d.field));
               top.append(lblWrap, el('span', 'ai533-pill ai533-pill--info', d.severity || 'medium'));
@@ -908,7 +977,7 @@
               diffList.appendChild(item);
             });
             acCard.appendChild(diffList);
-            acCard.appendChild(btn('Apply Selected Auto-Corrections (' + state.selectedDiffs.size + ')', 'ai533-btn--ok', applySelectedDiffs));
+            acCard.appendChild(applyBtn);
           }
         } else {
           acCard.appendChild(el('div', 'ai533-empty', 'Click "Scan Open Editor Form" (or click ✦ AI Auto-Correct right inside any form) to inspect fields and review Before → After diffs.'));
