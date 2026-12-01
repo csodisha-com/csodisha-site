@@ -1,8 +1,9 @@
 /* ==========================================================================
-   Admin Studio — Security, Cache & Backups Studio (v530)
-   4-Tab Edge Cache Invalidator, Service Worker & Security Header Probe,
-   Endpoint 401 Auth Auditor, D1 Inventory & R2 Backup Snapshot Vault,
-   and Security Audit Log Command Center
+   Admin Studio — Security, Cache & Backups Studio (v556 Regulatory Edition)
+   Edge Cache & SW Isolation, 100/100 Compliance Checklist, Admin RFC 6238
+   TOTP 2FA + Email OTP, Edge Anti-Hack WAF & Blocked IPs, Candidate Account
+   Helpdesk, R2 .json.gz Backup Vault + Dry-Run Diff + Selective Table Restore,
+   and 365-Day CERT-In Tamper-Evident Audit Trail
    100% var(--cso-*) semantic tokens · Zero hardcoded hex colors · Strict CSP
    ========================================================================== */
 
@@ -10,7 +11,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.9rem;
-  padding-bottom: 2.5rem;
+  padding-bottom: 3rem;
 }
 
 .sec530-bar {
@@ -259,6 +260,39 @@
   color: var(--cso-info-fg);
 }
 
+/* Compliance Checklist Grid */
+.sec530-comp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 0.55rem;
+}
+
+.sec530-comp-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.68rem 0.78rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-alt);
+}
+
+.sec530-comp-item.is-pass {
+  border-left: 3px solid var(--cso-ok-fg);
+}
+
+.sec530-comp-item.is-warn {
+  border-left: 3px solid var(--cso-warn-fg);
+}
+
+.sec530-comp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
 .sec530-hub-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
@@ -323,7 +357,7 @@
 
 .sec530-split {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.98fr);
   gap: 0.9rem;
   align-items: start;
 }
@@ -413,8 +447,8 @@
   padding: 0.44rem 0.6rem;
   border-radius: 8px;
   border: 1px solid var(--cso-border);
-  background: var(--cso-surface-alt);
-  color: var(--cso-ink);
+  background: var(--cso-input-bg);
+  color: var(--cso-input-ink);
   font-size: 0.78rem;
 }
 
@@ -498,9 +532,37 @@
   max-width: 280px;
 }
 
+.sec530-inline-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.sec530-inline-row .sec530-input {
+  flex: 1 1 180px;
+}
+
+.sec530-codes-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+.sec530-code-chip {
+  padding: 0.3rem 0.45rem;
+  border-radius: 6px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface);
+  color: var(--cso-ink);
+  font-family: var(--cso-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.72rem;
+  text-align: center;
+}
+
 .sec530-val-code {
   display: block;
-  padding: 0.25rem 0.4rem;
+  padding: 0.28rem 0.45rem;
   border-radius: 6px;
   background: var(--cso-surface);
   border: 1px solid var(--cso-border);
@@ -508,6 +570,17 @@
   font-family: var(--cso-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 0.7rem;
   word-break: break-all;
+}
+
+.sec530-diff-box {
+  margin-top: 0.65rem;
+  padding: 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-info-fg);
+  background: var(--cso-surface-alt);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .sec530-empty {
@@ -529,12 +602,22 @@
   font-weight: 600;
 }
 
+.sec530-banner-ok {
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-ok-fg);
+  background: var(--cso-ok-bg);
+  color: var(--cso-ok-fg);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
 .sec530-toast {
   position: fixed;
   right: 1.1rem;
   bottom: 1.1rem;
   z-index: 9999;
-  max-width: 420px;
+  max-width: 440px;
   padding: 0.65rem 0.95rem;
   border-radius: 10px;
   border: 1px solid var(--cso-border);
@@ -570,7 +653,8 @@
   .sec530-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .sec530-form-grid {
+  .sec530-form-grid,
+  .sec530-codes-grid {
     grid-template-columns: 1fr;
   }
 }

@@ -220,6 +220,8 @@ import { handleAdminAboutStudioApi, handlePublicAboutLiveApi } from './functions
 import { handleAdminLmsStudioApi, handlePublicLmsLiveApi } from './functions/api/admin/lms-studio.js';
 import { handleAdminSeoStudioApi, handlePublicSeoOverridesApi, matchEdgeSeoRedirect } from './functions/api/admin/seo-studio.js';
 import { handleAdminSecurityStudioApi } from './functions/api/admin/security-studio.js';
+import { runEdgeWafGuard, handleCspReportPost } from './functions/_lib/security-waf-v556.js';
+import { handleCandidateAuthDpdpApi } from './functions/api/candidate/auth-dpdp-v556.js';
 import {
   handleAdminMediaStudioApi,
   handlePublicCloudRedirect,
@@ -724,6 +726,15 @@ export default {
       });
     }
 
+    // 0a-waf. v556: Edge Anti-Hack WAF (scanner/SQLi/XSS shield, blocked IPs, sliding rate limits, India geo-gate & lockdown)
+    const wafBlocked = await runEdgeWafGuard(request, env, ctx);
+    if (wafBlocked) return wafBlocked;
+
+    // 0a-csp. v556: Browser CSP violation report ingestion
+    if (pathname === '/api/security/csp-report' || pathname === '/api/security/csp-report/') {
+      return handleCspReportPost(request, env, ctx);
+    }
+
     // 0a. Never serve server source / schema / config files from the static asset bucket
     //     (the assets directory is the repo root).
     if (/^\/(functions|migrations|scripts|docs|\.wrangler|\.git)(\/|$)/i.test(pathname) ||
@@ -851,8 +862,13 @@ export default {
         pathname === '/api/admin/seo/'
       ) {
         adminRes = await handleAdminSeoStudioApi(request, env, ctx);
-      } else if (pathname === '/api/admin/security-studio' || pathname === '/api/admin/security-studio/') {
-        adminRes = await handleAdminSecurityStudioApi(request, env);
+      } else if (
+        pathname === '/api/admin/security-studio' ||
+        pathname === '/api/admin/security-studio/' ||
+        pathname === '/api/admin/security' ||
+        pathname === '/api/admin/security/'
+      ) {
+        adminRes = await handleAdminSecurityStudioApi(request, env, ctx);
       } else if (
         pathname === '/api/admin/media-studio' ||
         pathname === '/api/admin/media-studio/' ||
@@ -1932,6 +1948,12 @@ export default {
     }
     if (pathname === '/api/public/community-live' || pathname === '/api/public/community-live/') {
       return handlePublicCommunityLiveApi(request, env);
+    }
+
+    // 9a-dpdp. v556 Candidate Auth Hardening & DPDP Rules 2025 Self-Service Rights
+    if (/^\/api\/candidate\/(register|login|verify-email|forgot-password|reset-password|change-password|export-data|delete-account|compliance-state)\/?$/.test(pathname)) {
+      const sub = pathname.replace(/^\/api\/candidate\/|\/$/g, '');
+      return handleCandidateAuthDpdpApi(request, env, ctx, sub);
     }
 
     // 9a. /api/candidate/ai-assistant (v319 Free-Tier Candidate Study & Eligibility AI)

@@ -921,7 +921,7 @@
     }
     if (sectionKey === 'security' || sectionKey === 'security-backups') {
       if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Security, Cache & Backups Studio';
-      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v530 · Edge Cache, D1 Vault & Probe';
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v556 · WAF, 2FA, DPDP, CERT-In & R2 Vault';
       if (window.CSOSecurityStudioV530 && typeof window.CSOSecurityStudioV530.render === 'function') {
         window.CSOSecurityStudioV530.render(dom.workspaceRoot, dom.moduleHeaderActions, extraId);
         return;

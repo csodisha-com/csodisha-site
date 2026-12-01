@@ -22,6 +22,7 @@ import {
   invalidateEdgePaths
 } from '../../_lib/edge-cache-invalidator.js';
 import { requireCandidateSession } from '../../_lib/candidate-hub-governance.js';
+import { verifyMagicBytes } from '../../_lib/security-waf-v556.js';
 import { CSO_SHELL_HEAD_LINKS, CSO_SHELL_HEADER, CSO_SHELL_FOOTER } from '../../_lib/ssr-shell.js';
 import { invokeStudioAi } from '../../_lib/studio-ai-router.js';
 
@@ -987,6 +988,10 @@ export async function handleAdminMediaStudioApi(request, env, ctx) {
 
       const ab = await file.arrayBuffer();
       const bytes = new Uint8Array(ab);
+      const magicCheck = verifyMagicBytes(bytes, file.name, file.type);
+      if (!magicCheck.ok) {
+        return json({ ok: false, error: magicCheck.reason || 'File rejected by Magic-Byte Upload Guard.' }, 400);
+      }
       let validated;
       try {
         validated = validateUploadFile({ name: file.name, type: file.type, size: file.size, bytes });

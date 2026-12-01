@@ -1130,6 +1130,90 @@ body.cso-lms-page {
   font-size: 0.88rem;
 }
 
+/* ---------- v556 DPDP Rules 2025, Email OTP & Security Panels ---------- */
+.lms-dpdp-banner {
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--cso-warn-fg);
+  background: var(--cso-warn-bg);
+  color: var(--cso-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-bottom: 0.9rem;
+}
+
+.lms-dpdp-notice {
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--cso-info-border);
+  background: var(--cso-info-bg);
+  color: var(--cso-ink);
+  font-size: 0.82rem;
+  line-height: 1.48;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.lms-dpdp-notice ul {
+  margin: 0.15rem 0 0.2rem 1.1rem;
+  padding: 0;
+}
+
+.lms-dpdp-danger {
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--cso-err-fg);
+  background: var(--cso-err-bg);
+  color: var(--cso-ink);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.lms-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lms-inline-actions .lms-input {
+  flex: 1 1 180px;
+}
+
+.lms-btn--danger {
+  background: var(--cso-err-fg);
+  border-color: var(--cso-err-fg);
+  color: var(--cso-accent-ink);
+}
+
+.lms-dpdp-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: var(--cso-surface-elevated);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.lms-dpdp-modal {
+  width: 100%;
+  max-width: 480px;
+  padding: 1.15rem 1.25rem;
+  border-radius: 14px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface);
+  color: var(--cso-ink);
+  box-shadow: var(--cso-card-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
 /* ---------- Responsive Breakpoints ---------- */
 @media (max-width: 1099px) {
   .lms-shell {

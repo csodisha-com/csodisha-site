@@ -1209,6 +1209,362 @@
 
     card.appendChild(form);
     frag.appendChild(card);
+    renderSecurityAndDpdpCards(frag);
+  }
+
+  function renderDpdpConsentNoticeBox() {
+    const box = el('div', 'lms-dpdp-notice');
+    box.appendChild(el('strong', '', 'DPDP Rules 2025 (Rule 3) — Plain-Language Consent & Purpose Notice'));
+    box.appendChild(el('div', '', 'Common Sense Odisha (csodisha.com) collects only the minimum personal data needed for your student workspace:'));
+    const ul = document.createElement('ul');
+    [
+      'Account & Identity: Name, email address, optional district & mobile for exam alerts and OPSC/OSSC/OSSSC eligibility matching.',
+      'Learning Telemetry: Saved courses, study notes progress, mock test scores, and bookmarks.',
+      'Security Safeguards (DPDP Rule 6): Passwords hashed with PBKDF2-SHA256 (100,000 iterations), emit-time PII redaction in audit logs, and zero third-party data resale.',
+      'Your Rights (DPDP Rule 8 / Sections 11–12): Export all your personal data as JSON anytime or permanently erase your account below.'
+    ].forEach((txt) => ul.appendChild(el('li', '', txt)));
+    box.appendChild(ul);
+    const links = el('div', 'lms-inline-actions');
+    links.appendChild(el('span', 'lms-row__meta', 'Grievance Officer: grievance@csodisha.com ·'));
+    const privA = el('a', 'lms-btn lms-btn--sm', 'Privacy Policy ↗');
+    privA.href = '/about/privacy-policy';
+    const grvA = el('a', 'lms-btn lms-btn--sm', 'Grievance Desk ↗');
+    grvA.href = '/about/contact';
+    links.append(privA, grvA);
+    box.appendChild(links);
+    return box;
+  }
+
+  function openForgotPasswordModal() {
+    const prev = document.getElementById('csoForgotPwModal');
+    if (prev) prev.remove();
+    const back = el('div', 'lms-dpdp-modal-backdrop');
+    back.id = 'csoForgotPwModal';
+    const box = el('div', 'lms-dpdp-modal');
+
+    const head = el('div', 'lms-inline-actions');
+    head.appendChild(el('h2', 'lms-sec-title', 'Forgot Password — 6-Digit Email OTP Reset'));
+    const closeBtn = el('button', 'lms-btn lms-btn--sm', 'Close');
+    closeBtn.type = 'button';
+    closeBtn.addEventListener('click', () => back.remove());
+    head.appendChild(closeBtn);
+    box.appendChild(head);
+
+    const statusMsg = el('div', 'lms-toast', '');
+    statusMsg.hidden = true;
+
+    const reqForm = el('form', 'lms-form');
+    const emIn = el('input', 'lms-input');
+    emIn.type = 'email';
+    emIn.required = true;
+    emIn.placeholder = 'Registered email address';
+    emIn.value = (state.user && state.user.email) || '';
+    const sendBtn = el('button', 'lms-btn lms-btn--primary', '1. Send 6-Digit Reset OTP');
+    sendBtn.type = 'submit';
+    reqForm.append(emIn, sendBtn);
+    reqForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await fetch('/api/candidate/forgot-password', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: emIn.value.trim() })
+        });
+        const d = await res.json().catch(() => ({}));
+        statusMsg.className = res.ok && d.ok ? 'lms-toast' : 'lms-toast lms-toast--err';
+        statusMsg.textContent = d.message || d.error || 'OTP requested.';
+        statusMsg.hidden = false;
+      } catch {
+        statusMsg.className = 'lms-toast lms-toast--err';
+        statusMsg.textContent = 'Network error requesting password reset OTP.';
+        statusMsg.hidden = false;
+      }
+    });
+
+    const resetForm = el('form', 'lms-form');
+    const otpIn = el('input', 'lms-input');
+    otpIn.type = 'text';
+    otpIn.maxLength = 6;
+    otpIn.placeholder = 'Enter 6-digit Email OTP (15 min validity)';
+    const newPwIn = el('input', 'lms-input');
+    newPwIn.type = 'password';
+    newPwIn.placeholder = 'New strong password (8+ chars, A-Z, a-z, 0-9, symbol)';
+    const resetBtn = el('button', 'lms-btn lms-btn--primary', '2. Verify OTP & Reset Password');
+    resetBtn.type = 'submit';
+    resetForm.append(otpIn, newPwIn, resetBtn);
+    resetForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await fetch('/api/candidate/reset-password', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: emIn.value.trim(), code: otpIn.value.trim(), newPassword: newPwIn.value })
+        });
+        const d = await res.json().catch(() => ({}));
+        statusMsg.className = res.ok && d.ok ? 'lms-toast' : 'lms-toast lms-toast--err';
+        statusMsg.textContent = d.message || d.error || 'Reset complete.';
+        statusMsg.hidden = false;
+        if (res.ok && d.ok) {
+          otpIn.value = '';
+          newPwIn.value = '';
+        }
+      } catch {
+        statusMsg.className = 'lms-toast lms-toast--err';
+        statusMsg.textContent = 'Network error resetting password.';
+        statusMsg.hidden = false;
+      }
+    });
+
+    box.append(reqForm, resetForm, statusMsg);
+    back.appendChild(box);
+    back.addEventListener('click', (e) => { if (e.target === back) back.remove(); });
+    document.body.appendChild(back);
+  }
+
+  function renderSecurityAndDpdpCards(frag) {
+    const secCard = el('section', 'lms-card');
+    secCard.appendChild(el('h2', 'lms-sec-title', 'Account Security, Email Verification & DPDP Rights'));
+
+    const comp = state.compliance || { authenticated: Boolean(state.user), email_verified: false };
+    if (state.user && !comp.email_verified) {
+      const ban = el('div', 'lms-dpdp-banner');
+      ban.appendChild(el('strong', '', 'Verify Your Email Address (6-Digit OTP · 15-Minute Expiry)'));
+      ban.appendChild(el('div', 'lms-row__meta', 'Verifying your email unlocks instant self-service password reset and DPDP data recovery notifications.'));
+      const vMsg = el('div', 'lms-toast', '');
+      vMsg.hidden = true;
+      const vRow = el('form', 'lms-inline-actions');
+      const sendOtpBtn = el('button', 'lms-btn lms-btn--sm', 'Send 6-Digit OTP');
+      sendOtpBtn.type = 'button';
+      sendOtpBtn.addEventListener('click', async () => {
+        try {
+          const r = await fetch('/api/candidate/verify-email', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'send', email: state.user.email })
+          });
+          const d = await r.json().catch(() => ({}));
+          vMsg.className = r.ok && d.ok ? 'lms-toast' : 'lms-toast lms-toast--err';
+          vMsg.textContent = d.message || d.error || 'OTP issued.';
+          vMsg.hidden = false;
+        } catch {}
+      });
+      const otpInput = el('input', 'lms-input');
+      otpInput.type = 'text';
+      otpInput.maxLength = 6;
+      otpInput.placeholder = 'Enter 6-digit OTP';
+      const verifyBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', 'Verify Email');
+      verifyBtn.type = 'submit';
+      vRow.append(sendOtpBtn, otpInput, verifyBtn);
+      vRow.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const r = await fetch('/api/candidate/verify-email', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email: state.user.email, code: otpInput.value.trim() })
+          });
+          const d = await r.json().catch(() => ({}));
+          vMsg.className = r.ok && d.ok ? 'lms-toast' : 'lms-toast lms-toast--err';
+          vMsg.textContent = d.message || d.error || 'Verification checked.';
+          vMsg.hidden = false;
+          if (r.ok && d.ok) {
+            state.compliance = Object.assign({}, comp, { email_verified: true });
+            renderCenter();
+          }
+        } catch {}
+      });
+      ban.append(vRow, vMsg);
+      secCard.appendChild(ban);
+    } else if (state.user && comp.email_verified) {
+      const okPill = el('div', 'lms-inline-actions');
+      okPill.appendChild(el('span', 'lms-tag lms-tag--ok', '✓ Email Verified'));
+      if (comp.dpdp_consent_at) {
+        okPill.appendChild(el('span', 'lms-tag', 'DPDP Rule 3 Consent Recorded'));
+      }
+      secCard.appendChild(okPill);
+    }
+
+    secCard.appendChild(renderDpdpConsentNoticeBox());
+
+    const pwCard = el('div', 'lms-form');
+    pwCard.appendChild(el('strong', '', 'Password Management (PBKDF2-SHA256 · 100,000 iterations)'));
+    const pwToast = el('div', 'lms-toast', '');
+    pwToast.hidden = true;
+
+    if (state.user) {
+      const chForm = el('form', 'lms-form');
+      const curIn = el('input', 'lms-input');
+      curIn.type = 'password';
+      curIn.placeholder = 'Current password';
+      const newIn = el('input', 'lms-input');
+      newIn.type = 'password';
+      newIn.placeholder = 'New strong password (8+ chars, uppercase, lowercase, digit, symbol)';
+      const pwBtns = el('div', 'lms-inline-actions');
+      const chBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', 'Change Password');
+      chBtn.type = 'submit';
+      const fgBtn = el('button', 'lms-btn lms-btn--sm', 'Forgot Password? Reset via Email OTP');
+      fgBtn.type = 'button';
+      fgBtn.addEventListener('click', openForgotPasswordModal);
+      pwBtns.append(chBtn, fgBtn);
+      chForm.append(curIn, newIn, pwBtns);
+      chForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const r = await fetch('/api/candidate/change-password', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ currentPassword: curIn.value, newPassword: newIn.value })
+          });
+          const d = await r.json().catch(() => ({}));
+          pwToast.className = r.ok && d.ok ? 'lms-toast' : 'lms-toast lms-toast--err';
+          pwToast.textContent = d.message || d.error || 'Password updated.';
+          pwToast.hidden = false;
+          if (r.ok && d.ok) { curIn.value = ''; newIn.value = ''; }
+        } catch {}
+      });
+      pwCard.append(chForm, pwToast);
+    } else {
+      const guestBtns = el('div', 'lms-inline-actions');
+      const fgBtn = el('button', 'lms-btn lms-btn--sm', 'Forgot Password → Email OTP Reset');
+      fgBtn.type = 'button';
+      fgBtn.addEventListener('click', openForgotPasswordModal);
+      guestBtns.appendChild(fgBtn);
+      pwCard.appendChild(guestBtns);
+
+      const regForm = el('form', 'lms-form');
+      regForm.appendChild(el('strong', '', 'Create Student Account (DPDP Rule 3 Consent Required)'));
+      const rName = el('input', 'lms-input'); rName.type = 'text'; rName.required = true; rName.placeholder = 'Full Name';
+      const rEmail = el('input', 'lms-input'); rEmail.type = 'email'; rEmail.required = true; rEmail.placeholder = 'Email Address (non-disposable)';
+      const rPw = el('input', 'lms-input'); rPw.type = 'password'; rPw.required = true; rPw.placeholder = 'Strong Password (8+ chars, A-Z, a-z, 0-9, symbol)';
+      const rConsentLbl = el('label', 'lms-check-row');
+      const rConsentChk = document.createElement('input');
+      rConsentChk.type = 'checkbox';
+      rConsentChk.required = true;
+      rConsentLbl.append(rConsentChk, el('span', '', 'I have read the DPDP Rule 3 Consent Notice above and consent to CSOdisha processing my profile and learning progress (withdrawal & erasure available anytime).'));
+      const regBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', 'Register Student Account');
+      regBtn.type = 'submit';
+      regForm.append(rName, rEmail, rPw, rConsentLbl, regBtn, pwToast);
+      regForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const r = await fetch('/api/candidate/register', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fullName: rName.value.trim(), email: rEmail.value.trim(), password: rPw.value, dpdpConsent: rConsentChk.checked })
+          });
+          const d = await r.json().catch(() => ({}));
+          pwToast.className = r.ok && d.ok ? 'lms-toast' : 'lms-toast lms-toast--err';
+          pwToast.textContent = d.message || d.error || 'Registration response received.';
+          pwToast.hidden = false;
+          if (r.ok && d.ok && d.user) {
+            state.user = { id: d.user.id, name: d.user.fullName, email: d.user.email, district: d.user.district, role: 'candidate' };
+            state.compliance = { authenticated: true, email_verified: false, dpdp_consent_at: d.user.dpdp_consent_at };
+            renderAccountPopover();
+            renderCenter();
+          }
+        } catch {}
+      });
+      pwCard.appendChild(regForm);
+    }
+    secCard.appendChild(pwCard);
+
+    const rightsRow = el('div', 'lms-inline-actions');
+    const expBtn = el('button', 'lms-btn lms-btn--sm', 'Download My Data (DPDP JSON)');
+    expBtn.type = 'button';
+    expBtn.addEventListener('click', async () => {
+      if (!state.user) {
+        const localExport = {
+          exported_at: new Date().toISOString(),
+          mode: 'guest_local_storage',
+          prefs: safeGetJson(STORAGE_PREFS, {}),
+          account: safeGetJson(STORAGE_ACCOUNT, {}),
+          assignments: safeGetJson(STORAGE_ASSIGN, []),
+          courseProgress: safeGetJson(STORAGE_COURSE_PROGRESS, {}),
+          testAttempts: safeGetJson(STORAGE_TEST_ATTEMPTS, [])
+        };
+        const blob = new Blob([JSON.stringify(localExport, null, 2)], { type: 'application/json;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'csodisha-my-local-data.json';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+        return;
+      }
+      try {
+        const r = await fetch('/api/candidate/export-data', { credentials: 'include' });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok || !d.ok) {
+          pwToast.className = 'lms-toast lms-toast--err';
+          pwToast.textContent = d.error || 'Could not export data.';
+          pwToast.hidden = false;
+          return;
+        }
+        const blob = new Blob([JSON.stringify(d.data, null, 2)], { type: 'application/json;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = d.filename || 'csodisha-my-data.json';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+      } catch {}
+    });
+    rightsRow.appendChild(expBtn);
+    secCard.appendChild(rightsRow);
+
+    if (state.user) {
+      const danger = el('div', 'lms-dpdp-danger');
+      danger.appendChild(el('strong', '', 'DPDP Section 12 — Withdraw Consent & Permanently Delete My Account'));
+      danger.appendChild(el('div', 'lms-row__meta', 'Permanently erases your student profile, sessions, bookmarks, checklist and study progress from Cloudflare D1. Type DELETE below to confirm.'));
+      const delForm = el('form', 'lms-inline-actions');
+      const delIn = el('input', 'lms-input');
+      delIn.type = 'text';
+      delIn.placeholder = 'Type DELETE to confirm permanent erasure';
+      const delBtn = el('button', 'lms-btn lms-btn--danger lms-btn--sm', 'Permanently Delete My Account');
+      delBtn.type = 'submit';
+      delForm.append(delIn, delBtn);
+      delForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (delIn.value.trim().toUpperCase() !== 'DELETE') {
+          pwToast.className = 'lms-toast lms-toast--err';
+          pwToast.textContent = 'Please type DELETE in uppercase to confirm permanent account erasure.';
+          pwToast.hidden = false;
+          return;
+        }
+        if (!window.confirm('Are you sure? This permanently erases your CSOdisha student account and cannot be undone.')) return;
+        try {
+          const r = await fetch('/api/candidate/delete-account', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ confirm: true, confirmText: 'DELETE' })
+          });
+          const d = await r.json().catch(() => ({}));
+          if (r.ok && d.ok) {
+            try {
+              localStorage.removeItem(STORAGE_PREFS);
+              localStorage.removeItem(STORAGE_ACCOUNT);
+              localStorage.removeItem('cso_candidate_session_v1');
+            } catch {}
+            window.location.href = '/';
+          } else {
+            pwToast.className = 'lms-toast lms-toast--err';
+            pwToast.textContent = d.error || 'Unable to delete account.';
+            pwToast.hidden = false;
+          }
+        } catch {}
+      });
+      danger.appendChild(delForm);
+      secCard.appendChild(danger);
+    }
+
+    frag.appendChild(secCard);
   }
 
   function renderAccountSettings(frag) {
@@ -1304,6 +1660,7 @@
 
     card.appendChild(form);
     frag.appendChild(card);
+    renderSecurityAndDpdpCards(frag);
   }
 
   function renderSettings(frag) {
@@ -1329,6 +1686,7 @@
 
     card.appendChild(list);
     frag.appendChild(card);
+    renderSecurityAndDpdpCards(frag);
   }
 
   function renderCenter() {
@@ -1397,6 +1755,10 @@
         const me = await meRes.json();
         if (me && me.authenticated && me.user) {
           state.user = me.user;
+          try {
+            const cRes = await fetch('/api/candidate/compliance-state', { credentials: 'include' });
+            if (cRes.ok) state.compliance = await cRes.json();
+          } catch {}
           renderAccountPopover();
           renderCenter();
         }
