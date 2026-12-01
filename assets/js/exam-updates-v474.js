@@ -80,11 +80,121 @@
     return r;
   }
 
+  function istTodayIso() {
+    var d = new Date(Date.now() + 330 * 60 * 1000);
+    return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+  }
+
+  function istDaysLeft(iso) {
+    var clean = String(iso || '').trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
+    var tMs = Date.parse(clean + 'T00:00:00+05:30');
+    var nMs = Date.parse(istTodayIso() + 'T00:00:00+05:30');
+    if (!isFinite(tMs) || !isFinite(nMs)) return null;
+    return Math.round((tMs - nMs) / 86400000);
+  }
+
+  function downloadExamIcs(opts) {
+    var dateIso = String(opts.dateIso || '').trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) return;
+    var ymd = dateIso.replace(/-/g, '');
+    var nextDayMs = Date.parse(dateIso + 'T00:00:00Z') + 86400000;
+    var nextYmd = new Date(nextDayMs).toISOString().slice(0, 10).replace(/-/g, '');
+    var escIcs = function (s) {
+      return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+    };
+    var stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+    var lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Common Sense Odisha//Exam Updates//EN',
+      'CALSCALE:GREGORIAN',
+      'BEGIN:VEVENT',
+      'UID:cso-exam-' + ymd + '-' + Math.random().toString(36).slice(2, 8) + '@csodisha.com',
+      'DTSTAMP:' + stamp,
+      'DTSTART;VALUE=DATE:' + ymd,
+      'DTEND;VALUE=DATE:' + nextYmd,
+      'SUMMARY:' + escIcs(opts.title || 'Odisha Exam Date'),
+      'DESCRIPTION:' + escIcs((opts.body ? opts.body + ' — ' : '') + (opts.url || 'https://csodisha.com/exam-updates/')),
+      'URL:' + escIcs(opts.url || 'https://csodisha.com/exam-updates/'),
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ];
+    var blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+    var blobUrl = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = (String(opts.title || 'exam-date').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 48) || 'exam-date') + '.ics';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(blobUrl);
+  }
+
+  function mountDetailEnhancements() {
+    var bar = document.getElementById('cso-exam-countdown');
+    if (!bar) return;
+    var pill = document.getElementById('cso-exam-countdown-pill');
+    var icsBtn = document.getElementById('cso-exam-ics-btn');
+    var examDate = String(bar.getAttribute('data-exam-date') || '').trim().slice(0, 10);
+    var objEnd = String(bar.getAttribute('data-objection-end') || '').trim().slice(0, 10);
+    var resDate = String(bar.getAttribute('data-result-date') || '').trim().slice(0, 10);
+    var title = bar.getAttribute('data-title') || 'Odisha Exam Update';
+    var body = bar.getAttribute('data-body') || '';
+    var pageUrl = bar.getAttribute('data-url') || (win && win.location && win.location.href) || 'https://csodisha.com/exam-updates/';
+
+    var targetIso = examDate || objEnd || resDate;
+    var isObj = !examDate && Boolean(objEnd);
+    var targetTs = targetIso ? Date.parse(targetIso + (isObj ? 'T23:59:59+05:30' : 'T09:00:00+05:30')) : NaN;
+
+    function updateClock() {
+      if (!pill || !isFinite(targetTs)) return;
+      var diffMs = targetTs - Date.now();
+      if (diffMs <= 0) {
+        var calDays = istDaysLeft(targetIso);
+        if (calDays === 0) {
+          pill.textContent = isObj
+            ? t('⏳ Objection Window Closes Today (IST)', '⏳ ଆପତ୍ତି ସମୟସୀମା ଆଜି ଶେଷ (IST)')
+            : t('🎯 Exam Day Today (IST)', '🎯 ଆଜି ପରୀକ୍ଷା ଦିନ (IST)');
+        } else {
+          pill.textContent = isObj
+            ? t('Objection Window Closed', 'ଆପତ୍ତି ସମୟସୀମା ବନ୍ଦ')
+            : t('Event Date Passed (' + formatHumanDate(targetIso) + ')', 'ତାରିଖ ଅତିକ୍ରମ (' + formatHumanDate(targetIso) + ')');
+        }
+        return;
+      }
+      var totalHours = Math.floor(diffMs / 3600000);
+      var days = Math.floor(totalHours / 24);
+      var hours = totalHours % 24;
+      var prefix = isObj ? t('⏳ Objection Ends in ', '⏳ ଆପତ୍ତି ଶେଷ: ') : t('⏳ Starts in ', '⏳ ପରୀକ୍ଷା ବାକି: ');
+      pill.textContent = prefix + days + ' ' + t(days === 1 ? 'Day' : 'Days', 'ଦିନ') + ', ' + hours + ' ' + t(hours === 1 ? 'Hr' : 'Hrs', 'ଘଣ୍ଟା') + ' (IST)';
+    }
+
+    updateClock();
+    if (isFinite(targetTs) && targetTs > Date.now() && win && win.setInterval) {
+      win.setInterval(updateClock, 60000);
+    }
+
+    if (icsBtn && targetIso) {
+      icsBtn.addEventListener('click', function () {
+        downloadExamIcs({ dateIso: targetIso, title: title, body: body, url: pageUrl });
+      });
+    }
+  }
+
   function buildCard(u) {
     var card = el('article', 'jv-card');
     var top = el('div', 'jv-card-top');
     top.appendChild(el('span', 'jv-chip jv-chip--cat', catLabel(u.category)));
     if (u.conducting_body) top.appendChild(el('span', 'jv-chip', u.conducting_body));
+
+    var objDays = u.objection_end ? istDaysLeft(u.objection_end) : null;
+    var exDays = u.exam_event_date ? istDaysLeft(u.exam_event_date) : null;
+    if (objDays !== null && objDays >= 0) {
+      top.appendChild(el('span', 'jv-urgency', objDays === 0 ? t('Objection Closes Today', 'ଆଜି ଶେଷ') : t('Objection Closing in ' + objDays + 'd', 'ଆପତ୍ତି ' + objDays + ' ଦିନ ବାକି')));
+    } else if (exDays !== null && exDays >= 0) {
+      top.appendChild(el('span', exDays <= 7 ? 'jv-urgency' : 'jv-chip jv-chip--status', exDays === 0 ? t('Exam Today (IST)', 'ଆଜି ପରୀକ୍ଷା') : formatHumanDate(u.exam_event_date) + ' · ' + exDays + 'd left'));
+    }
 
     var corr = parseJsonSafe(u.corrigendum_json);
     var corrDate = corr && (corr.updated_date || corr.date || corr.corrigendum_date);
@@ -270,10 +380,16 @@
       });
   }
 
+  function boot() {
+    mountDetailEnhancements();
+    mountListing();
+  }
+
   return {
     CATEGORIES: CATEGORIES,
     RESERVED_SLUGS: RESERVED,
     resolveCategoryFromPage: resolveCategoryFromPage,
-    boot: mountListing
+    downloadExamIcs: downloadExamIcs,
+    boot: boot
   };
 });

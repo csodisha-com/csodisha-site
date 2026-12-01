@@ -1,11 +1,50 @@
 /**
- * Admin Studio & Public Sync — Exam Updates Studio API (v518)
+ * Admin Studio & Public Sync — Exam Updates Studio API (v546 Overhaul)
  * Routes:
- *   GET/POST /api/admin/exams-studio          (requireAdmin -> clean HTTP 401; CSRF enforced on POST)
- *   GET      /api/public/exam-updates-live    (public SWR, or ?preview=draft no-store for admins)
- * Non-destructive companion tables — never drops or truncates Bucket A `exam_updates`.
+ *   GET/POST /api/admin/exams-studio (also /api/admin/exam-updates-studio & /api/admin/exam-updates)
+ *   GET      /api/public/exam-updates-live (public SWR, or ?preview=draft no-store for admins)
+ * IST calendar-day countdown math, Multipart PDF-to-Post + R2 Auto-Attach, 100% SEO Auto-Fix ($0 AI),
+ * Parent Job Two-Way Lifecycle Sync, Inline Link Verification (4s HEAD->GET), Trash Restore/Empty.
+ * Non-destructive companion tables — never drops or truncates Bucket A `exam_updates` or R2 `CSO_FILES`.
  */
 import { requireAdmin } from './ai-providers.js';
+import { invokeStudioAi } from '../../_lib/studio-ai-router.js';
+import { invalidateAllPublicCaches } from '../../_lib/edge-cache-invalidator.js';
+
+const EXAMS_PURGE_PATHS = [
+  '/exam-updates/',
+  '/exam-updates/exam-dates/',
+  '/exam-updates/admit-cards/',
+  '/exam-updates/answer-keys/',
+  '/exam-updates/results/',
+  '/api/public/exam-updates-live',
+  '/api/public/exam-updates/list',
+  '/api/public/search-index',
+  '/sitemap.xml',
+  '/feed.xml',
+  '/'
+];
+
+function todayIsoIst() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+  } catch {
+    const d = new Date(Date.now() + 330 * 60 * 1000);
+    return d.toISOString().slice(0, 10);
+  }
+}
+
+async function purgeExamsCaches(request, ctx, extraPaths = []) {
+  try {
+    const paths = extraPaths.length ? [...EXAMS_PURGE_PATHS, ...extraPaths] : EXAMS_PURGE_PATHS;
+    await invalidateAllPublicCaches(request, paths, ctx);
+  } catch {}
+}
 
 const NO_STORE_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -22,6 +61,15 @@ function json(data, status = 200, headers = NO_STORE_HEADERS) {
 }
 
 const OFFICIAL_HOST_RE = /^https?:\/\/([^/]+\.)?(gov\.in|nic\.in|ac\.in|org\.in|digialm\.com)(\/|$)/i;
+const TYPE_LABEL_SERVER = {
+  admit_card: 'Admit Card',
+  city_slip: 'City Slip',
+  mock_test: 'Mock Test',
+  answer_key: 'Answer Key / Objection',
+  result: 'Result / Merit List',
+  exam_schedule: 'Exam Schedule',
+  dv_counselling: 'DV / Counselling'
+};
 
 async function safeAll(db, sql, params = []) {
   try {
@@ -108,22 +156,35 @@ function mapTypeToCategory(t) {
   return 'exam-dates';
 }
 
-function computeNewsArticleSeoScore(row, meta) {
-  let pts = 0;
-  if (String(row.title_en || '').trim().length >= 8) pts += 20;
-  if (String(row.title_or || '').trim().length >= 4) pts += 15;
-  if (String(row.created_at || row.updated_at || '').trim()) pts += 10;
-  if (String(row.updated_at || '').trim()) pts += 10;
-  if (String(meta.conducting_body || row.conducting_body || '').trim()) pts += 15;
-  if (String(meta.direct_portal_url || row.official_url || meta.official_pdf_url || row.pdf_url || '').trim()) pts += 15;
-  if (String(meta.exam_date || row.exam_event_date || meta.objection_end || meta.result_dv_date || '').trim()) pts += 15;
-  return Math.min(100, pts);
+function computeNewsArticleSeoEval(row, meta) {
+  const titleOk = String(row.title_en || '').trim().length >= 8;
+  const odiaOk = String(row.title_or || '').trim().length >= 4;
+  const sumOk = String(row.summary_en || '').trim().length >= 25;
+  const boardOk = Boolean(String(meta.conducting_body || row.conducting_body || '').trim());
+  const urlOk = Boolean(String(meta.direct_portal_url || row.official_url || meta.official_pdf_url || row.pdf_url || '').trim());
+  const dateOk = Boolean(String(meta.exam_date || row.exam_event_date || meta.objection_end || meta.result_dv_date || meta.admit_release_date || '').trim());
+  const tsOk = Boolean(String(row.updated_at || row.created_at || '').trim());
+
+  const checklist = [
+    { field: 'title_en', label: 'Headline / Title (EN) >= 8 chars', required: true, passed: titleOk, weight: 20, hint: 'Enter a clear official exam title.' },
+    { field: 'title_or', label: 'Odia Headline Parity (title_or)', required: false, passed: odiaOk, weight: 15, hint: 'Add Unicode Odia headline for bilingual reach.' },
+    { field: 'summary_en', label: 'NewsArticle Summary (EN >= 25 chars)', required: true, passed: sumOk, weight: 15, hint: 'Add a concise 1-2 sentence summary for search snippets.' },
+    { field: 'conducting_body', label: 'Conducting Body (OPSC / OSSC / OSSSC)', required: true, passed: boardOk, weight: 15, hint: 'Specify the exam authority or board.' },
+    { field: 'official_url', label: 'Official Portal or PDF URL', required: true, passed: urlOk, weight: 15, hint: 'Link verified .gov.in portal or R2 PDF.' },
+    { field: 'exam_date', label: 'Scheduled Exam / Objection / Result Date', required: false, passed: dateOk, weight: 15, hint: 'Set Exam Date, Objection End, or Result Date for Event JSON-LD.' },
+    { field: 'updated_at', label: 'Freshness & NewsArticle Timestamps', required: true, passed: tsOk, weight: 5, hint: 'Captured automatically on save.' }
+  ];
+  const score = Math.min(100, checklist.reduce((s, c) => s + (c.passed ? c.weight : 0), 0));
+  return { score, checklist };
 }
 
 function daysDiff(iso, todayIso) {
   if (!iso) return null;
-  const a = Date.parse(`${String(iso).slice(0, 10)}T00:00:00Z`);
-  const b = Date.parse(`${todayIso}T00:00:00Z`);
+  const cleanTarget = String(iso).trim().slice(0, 10);
+  const cleanToday = String(todayIso || todayIsoIst()).trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanTarget) || !/^\d{4}-\d{2}-\d{2}$/.test(cleanToday)) return null;
+  const a = Date.parse(`${cleanTarget}T00:00:00+05:30`);
+  const b = Date.parse(`${cleanToday}T00:00:00+05:30`);
   if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
   return Math.round((a - b) / 86400000);
 }
@@ -152,6 +213,7 @@ async function fetchEnrichedExams(db, todayIso) {
     const lifecycleStatus = m.lifecycle_status || (r.status === 'published' ? 'live' : 'draft');
     const verifiedGov = m.verified_gov === 1 || OFFICIAL_HOST_RE.test(directPortalUrl) || OFFICIAL_HOST_RE.test(officialPdfUrl);
     const deletedAt = m.deleted_at || r.deleted_at || '';
+    const seoEval = computeNewsArticleSeoEval(r, m);
     return {
       id: idStr,
       slug: r.slug || '',
@@ -184,7 +246,8 @@ async function fetchEnrichedExams(db, todayIso) {
       expire_at: m.expire_at || '',
       verified_gov: verifiedGov,
       deleted_at: deletedAt,
-      seo_score: computeNewsArticleSeoScore(r, m),
+      seo_score: seoEval.score,
+      seo_checklist: seoEval.checklist,
       exam_days_left: daysDiff(examDate, todayIso),
       objection_days_left: daysDiff(objectionEnd, todayIso),
       views_count: Number(r.views_count || 0),
@@ -211,7 +274,7 @@ export async function handlePublicExamUpdatesLiveApi(request, env) {
     } catch {}
   }
 
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = todayIsoIst();
   const [all, cfgRow] = await Promise.all([
     fetchEnrichedExams(env.DB, todayIso),
     env.DB.prepare("SELECT config_json FROM exams_portal_config WHERE config_key = 'portal'").first().catch(() => null)
@@ -230,7 +293,7 @@ export async function handlePublicExamUpdatesLiveApi(request, env) {
   return json({ ok: true, preview: isAdminPreview, items, portalConfig }, 200, isAdminPreview ? NO_STORE_HEADERS : PUBLIC_SWR_HEADERS);
 }
 
-export async function handleAdminExamsStudioApi(request, env) {
+export async function handleAdminExamsStudioApi(request, env, ctx = null) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: NO_STORE_HEADERS });
   if (!env || !env.DB) return json({ ok: false, error: 'Database unavailable' }, 500);
 
@@ -244,7 +307,7 @@ export async function handleAdminExamsStudioApi(request, env) {
 
   await ensureExamsStudioSchema(env.DB);
   const nowIso = new Date().toISOString();
-  const todayIso = nowIso.slice(0, 10);
+  const todayIso = todayIsoIst();
 
   if (request.method === 'GET') {
     const url = new URL(request.url);
@@ -252,7 +315,7 @@ export async function handleAdminExamsStudioApi(request, env) {
 
     const [all, parentJobs, revisions, cfgRow] = await Promise.all([
       fetchEnrichedExams(env.DB, todayIso),
-      safeAll(env.DB, 'SELECT id, title_en, advt_number FROM job_articles ORDER BY updated_at DESC LIMIT 100'),
+      safeAll(env.DB, 'SELECT id, title_en, title_or, organisation_en, advt_number, official_apply_url, official_website_url, lifecycle_stage FROM job_articles ORDER BY updated_at DESC LIMIT 120'),
       reqExamId
         ? safeAll(env.DB, 'SELECT * FROM exam_revisions WHERE exam_id = ? ORDER BY created_at DESC LIMIT 5', [reqExamId])
         : safeAll(env.DB, 'SELECT * FROM exam_revisions ORDER BY created_at DESC LIMIT 30'),
@@ -303,6 +366,118 @@ export async function handleAdminExamsStudioApi(request, env) {
   }
 
   if (request.method === 'POST') {
+    if (request.headers.get('X-CSO-CSRF') !== '1') {
+      return json({ ok: false, error: 'Missing X-CSO-CSRF header' }, 403);
+    }
+
+    // Multipart Upload PDF-to-Post + R2 CSO_FILES Auto-Attach (v546)
+    const contentType = String(request.headers.get('content-type') || '').toLowerCase();
+    if (contentType.includes('multipart/form-data')) {
+      const fd = await request.formData().catch(() => null);
+      const action = String((fd && fd.get('action')) || 'pdf_to_post').trim();
+      const file = fd && fd.get('file');
+      if (action !== 'pdf_to_post' || !file || typeof file.arrayBuffer !== 'function') {
+        return json({ ok: false, error: 'PDF file is required for pdf_to_post' }, 400);
+      }
+      const bytes = await file.arrayBuffer();
+      if (!bytes.byteLength || bytes.byteLength > 20 * 1024 * 1024) {
+        return json({ ok: false, error: 'PDF must be between 1 byte and 20 MB' }, 400);
+      }
+
+      const origName = String(file.name || 'exam-notice.pdf').trim();
+      const baseSlug = slugify(origName.replace(/\.pdf$/i, '')) || `exam-notice-${Date.now()}`;
+      const r2Key = `exams/${baseSlug}-${Date.now().toString(36)}.pdf`;
+      const pdfUrl = `/files/${r2Key}`;
+      const bucket = env.CSO_FILES || env.MEDIA;
+
+      if (bucket && typeof bucket.put === 'function') {
+        await bucket.put(r2Key, bytes, {
+          httpMetadata: { contentType: 'application/pdf' },
+          customMetadata: { source: 'exams_pdf_to_post', originalName: origName }
+        });
+      }
+
+      try {
+        await env.DB.prepare(`
+          INSERT OR IGNORE INTO media_files (id, file_key, original_name, title_en, mime_type, size_bytes, folder_slug, clean_url, created_at, updated_at)
+          VALUES (?, ?, ?, ?, 'application/pdf', ?, 'exams', ?, ?, ?)
+        `).bind(
+          `mf_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          r2Key,
+          origName,
+          origName.replace(/\.pdf$/i, '').replace(/[-_]+/g, ' ').slice(0, 120),
+          bytes.byteLength,
+          pdfUrl,
+          nowIso,
+          nowIso
+        ).run();
+      } catch {}
+
+      let extractedText = '';
+      if (env.AI && typeof env.AI.toMarkdown === 'function') {
+        try {
+          const mdRes = await env.AI.toMarkdown([{ name: origName, blob: new Blob([bytes], { type: 'application/pdf' }) }]);
+          const first = Array.isArray(mdRes) ? mdRes[0] : mdRes;
+          extractedText = String((first && (first.data || first.markdown || first.text)) || '').trim();
+        } catch {}
+      }
+      if (!extractedText) {
+        try {
+          const ascii = new TextDecoder('latin1').decode(bytes);
+          extractedText = (ascii.match(/[A-Za-z0-9][A-Za-z0-9 ,.:;/()\-₹%]{6,}/g) || []).join(' ').slice(0, 9000);
+        } catch {}
+      }
+
+      const aiRes = await invokeStudioAi(env, {
+        task: 'parse_and_structure',
+        structuredJson: true,
+        maxTokens: 1800,
+        systemPrompt: [
+          'You are CSOdisha Exam Updates PDF Extractor for Odisha & India exam calendars, admit cards, answer keys, and results.',
+          'Extract structured fields from the provided PDF text and filename.',
+          'Return STRICT JSON only: {"title_en":"","title_or":"","update_type":"admit_card","conducting_body":"OSSC","advt_no":"","exam_date":"","city_slip_date":"","admit_card_date":"","objection_start":"","objection_end":"","objection_fee":"","result_date":"","credentials_required":"","summary_en":"","summary_or":"","direct_portal_url":""}.',
+          'Valid update_type: admit_card, city_slip, mock_test, answer_key, result, exam_schedule, dv_counselling.',
+          'Use YYYY-MM-DD for dates, Unicode NFC for Odia (ଓଡ଼ିଆ), and NEVER invent fake URLs or bracketed placeholders.'
+        ].join(' '),
+        userPrompt: JSON.stringify({ filename: origName, extractedText: extractedText.slice(0, 11000) })
+      });
+
+      const p = (aiRes && aiRes.ok && aiRes.parsed && typeof aiRes.parsed === 'object') ? aiRes.parsed : {};
+      const fallbackTitle = origName.replace(/\.pdf$/i, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 115);
+      const validTypes = new Set(['admit_card', 'city_slip', 'mock_test', 'answer_key', 'result', 'exam_schedule', 'dv_counselling']);
+      const uType = validTypes.has(String(p.update_type || '').trim()) ? String(p.update_type).trim() : mapCategoryToType(`${origName} ${extractedText.slice(0, 400)}`);
+      const extracted = {
+        title_en: String(p.title_en || fallbackTitle).trim(),
+        title_or: String(p.title_or || '').trim().normalize('NFC'),
+        update_type: uType,
+        conducting_body: String(p.conducting_body || 'OSSC').trim(),
+        advt_no: String(p.advt_no || '').trim(),
+        exam_date: String(p.exam_date || '').trim().slice(0, 10),
+        city_slip_date: String(p.city_slip_date || '').trim().slice(0, 10),
+        admit_release_date: String(p.admit_card_date || p.admit_release_date || '').trim().slice(0, 10),
+        objection_start: String(p.objection_start || '').trim().slice(0, 10),
+        objection_end: String(p.objection_end || '').trim().slice(0, 10),
+        objection_fee: String(p.objection_fee || '').trim(),
+        result_dv_date: String(p.result_date || p.result_dv_date || '').trim().slice(0, 10),
+        login_credentials: String(p.credentials_required || p.login_credentials || '').trim(),
+        summary_en: String(p.summary_en || `Official ${TYPE_LABEL_SERVER[uType] || 'exam update'} notice for ${p.title_en || fallbackTitle}. Verify schedule, credentials & instructions in the attached PDF.`).trim(),
+        summary_or: String(p.summary_or || '').trim().normalize('NFC'),
+        direct_portal_url: /^https?:\/\//i.test(String(p.direct_portal_url || '')) ? String(p.direct_portal_url).trim() : '',
+        official_pdf_url: pdfUrl,
+        lifecycle_status: 'draft'
+      };
+
+      return json({
+        ok: true,
+        action: 'pdf_to_post',
+        pdfUrl,
+        r2Key,
+        extractedChars: extractedText.length,
+        provider: (aiRes && aiRes.providerLabel) || 'pdf_extractor',
+        extracted
+      });
+    }
+
     const body = await request.json().catch(() => null);
     if (!body || !body.action) return json({ ok: false, error: 'Missing action' }, 400);
 
@@ -316,9 +491,13 @@ export async function handleAdminExamsStudioApi(request, env) {
       const verifiedGov = (OFFICIAL_HOST_RE.test(String(body.direct_portal_url || '')) || OFFICIAL_HOST_RE.test(String(body.official_pdf_url || ''))) ? 1 : 0;
 
       let examId = body.id ? String(body.id).trim() : '';
+      let savedSlug = '';
       if (examId) {
         const cur = await env.DB.prepare('SELECT * FROM exam_updates WHERE id = ?').bind(examId).first().catch(() => null);
-        if (cur) await saveExamRevision(env.DB, examId, `Edit ${cur.title_en}`, cur);
+        if (cur) {
+          savedSlug = cur.slug || '';
+          await saveExamRevision(env.DB, examId, `Edit ${cur.title_en}`, cur);
+        }
         await env.DB.prepare(`
           UPDATE exam_updates
           SET category=?, title_en=?, title_or=?, conducting_body=?, advt_notice_no=?, exam_event_date=?,
@@ -331,12 +510,12 @@ export async function handleAdminExamsStudioApi(request, env) {
           pubStatus, nowIso, examId
         ).run();
       } else {
-        const slug = `${slugify(titleEn)}-${Date.now().toString(36).slice(-4)}`;
+        savedSlug = `${slugify(titleEn)}-${Date.now().toString(36).slice(-4)}`;
         const ins = await env.DB.prepare(`
           INSERT INTO exam_updates (slug, category, title_en, title_or, conducting_body, advt_notice_no, exam_event_date, summary_en, summary_or, official_url, pdf_url, status, created_at, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).bind(
-          slug, category, titleEn, String(body.title_or || '').trim(), String(body.conducting_body || 'OSSC'),
+          savedSlug, category, titleEn, String(body.title_or || '').trim(), String(body.conducting_body || 'OSSC'),
           String(body.advt_no || ''), String(body.exam_date || ''), String(body.summary_en || ''),
           String(body.summary_or || ''), String(body.direct_portal_url || ''), String(body.official_pdf_url || ''),
           pubStatus, nowIso, nowIso
@@ -368,16 +547,40 @@ export async function handleAdminExamsStudioApi(request, env) {
           String(body.publish_at || ''), String(body.expire_at || ''), verifiedGov, nowIso
         ).run();
       }
-      return json({ ok: true, id: examId });
+
+      // Two-Way Parent Job 7-Stage Lifecycle Sync (v546)
+      let parentSyncedStage = '';
+      const parentJobId = String(body.parent_job_id || '').trim();
+      const extraPurge = savedSlug ? [`/exam-updates/${encodeURIComponent(savedSlug)}`] : [];
+      if (parentJobId && body.sync_parent_job_stage) {
+        const stageMap = {
+          admit_card: 'admit_card_out',
+          city_slip: 'admit_card_out',
+          answer_key: 'answer_key',
+          result: 'result_dv',
+          dv_counselling: 'result_dv'
+        };
+        const mappedStage = stageMap[updateType] || '';
+        if (mappedStage) {
+          parentSyncedStage = mappedStage;
+          await env.DB.prepare('UPDATE job_articles SET lifecycle_stage=?, updated_at=? WHERE id=?').bind(mappedStage, nowIso, parentJobId).run().catch(() => {});
+          await env.DB.prepare('INSERT INTO job_studio_meta (job_id, lifecycle_stage, updated_at) VALUES (?, ?, ?) ON CONFLICT(job_id) DO UPDATE SET lifecycle_stage=excluded.lifecycle_stage, updated_at=excluded.updated_at').bind(parentJobId, mappedStage, nowIso).run().catch(() => {});
+          extraPurge.push('/jobs/', '/api/public/jobs-live', '/api/public/jobs/list');
+        }
+      }
+
+      await purgeExamsCaches(request, ctx, extraPurge);
+      return json({ ok: true, id: examId, slug: savedSlug, parentSyncedStage });
     }
 
     if (body.action === 'toggle_live' && body.id) {
-      const cur = await env.DB.prepare('SELECT status FROM exam_updates WHERE id = ?').bind(body.id).first();
+      const cur = await env.DB.prepare('SELECT status, slug FROM exam_updates WHERE id = ?').bind(body.id).first();
       if (!cur) return json({ ok: false, error: 'Exam update not found' }, 404);
       const nextPub = cur.status === 'published' ? 'draft' : 'published';
       const nextEn = nextPub === 'published' ? 1 : 0;
       await env.DB.prepare('UPDATE exam_updates SET status=?, updated_at=? WHERE id=?').bind(nextPub, nowIso, body.id).run();
       await env.DB.prepare('INSERT INTO exam_studio_meta (exam_id, is_enabled, lifecycle_status, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(exam_id) DO UPDATE SET is_enabled=excluded.is_enabled, lifecycle_status=excluded.lifecycle_status, updated_at=excluded.updated_at').bind(String(body.id), nextEn, nextEn ? 'live' : 'draft', nowIso).run();
+      await purgeExamsCaches(request, ctx, cur.slug ? [`/exam-updates/${encodeURIComponent(cur.slug)}`] : []);
       return json({ ok: true, status: nextPub });
     }
 
@@ -385,6 +588,7 @@ export async function handleAdminExamsStudioApi(request, env) {
       const cur = await env.DB.prepare('SELECT is_pinned FROM exam_studio_meta WHERE exam_id = ?').bind(String(body.id)).first();
       const next = Number(cur?.is_pinned || 0) === 1 ? 0 : 1;
       await env.DB.prepare('INSERT INTO exam_studio_meta (exam_id, is_pinned, updated_at) VALUES (?, ?, ?) ON CONFLICT(exam_id) DO UPDATE SET is_pinned=excluded.is_pinned, updated_at=excluded.updated_at').bind(String(body.id), next, nowIso).run();
+      await purgeExamsCaches(request, ctx);
       return json({ ok: true, is_pinned: next });
     }
 
@@ -392,11 +596,14 @@ export async function handleAdminExamsStudioApi(request, env) {
       const eid = String(body.id);
       if (body.mode === 'mark_closed') {
         await env.DB.prepare("INSERT INTO exam_studio_meta (exam_id, lifecycle_status, updated_at) VALUES (?, 'closed', ?) ON CONFLICT(exam_id) DO UPDATE SET lifecycle_status='closed', updated_at=excluded.updated_at").bind(eid, nowIso).run();
+        await purgeExamsCaches(request, ctx);
         return json({ ok: true, status: 'closed' });
       }
-      const d = new Date(); d.setUTCDate(d.getUTCDate() + 2);
+      const d = new Date(Date.now() + 330 * 60 * 1000);
+      d.setUTCDate(d.getUTCDate() + 2);
       const newEnd = String(body.newEnd || d.toISOString().slice(0, 10)).slice(0, 10);
       await env.DB.prepare("INSERT INTO exam_studio_meta (exam_id, objection_end, lifecycle_status, updated_at) VALUES (?, ?, 'live', ?) ON CONFLICT(exam_id) DO UPDATE SET objection_end=excluded.objection_end, lifecycle_status='live', updated_at=excluded.updated_at").bind(eid, newEnd, nowIso).run();
+      await purgeExamsCaches(request, ctx);
       return json({ ok: true, newEnd });
     }
 
@@ -407,25 +614,123 @@ export async function handleAdminExamsStudioApi(request, env) {
         INSERT INTO exam_updates (slug, category, title_en, title_or, conducting_body, advt_notice_no, exam_event_date, summary_en, summary_or, official_url, pdf_url, status, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)
       `).bind(`${cur.slug}-copy-${Date.now().toString(36).slice(-4)}`, cur.category, `${cur.title_en} (Copy)`, cur.title_or || '', cur.conducting_body || '', cur.advt_notice_no || '', cur.exam_event_date || '', cur.summary_en || '', cur.summary_or || '', cur.official_url || '', cur.pdf_url || '', nowIso, nowIso).run();
+      await purgeExamsCaches(request, ctx);
       return json({ ok: true, id: String(ins?.meta?.last_row_id || '') });
     }
 
     if (body.action === 'trash_exam' && body.id) {
+      const prev = await env.DB.prepare('SELECT slug FROM exam_updates WHERE id = ?').bind(body.id).first().catch(() => null);
       await env.DB.prepare("UPDATE exam_updates SET status='draft', deleted_at=?, updated_at=? WHERE id=?").bind(nowIso, nowIso, body.id).run();
       await env.DB.prepare('INSERT INTO exam_studio_meta (exam_id, is_enabled, deleted_at, updated_at) VALUES (?, 0, ?, ?) ON CONFLICT(exam_id) DO UPDATE SET is_enabled=0, deleted_at=excluded.deleted_at, updated_at=excluded.updated_at').bind(String(body.id), nowIso, nowIso).run();
+      await purgeExamsCaches(request, ctx, prev && prev.slug ? [`/exam-updates/${encodeURIComponent(prev.slug)}`] : []);
       return json({ ok: true });
     }
 
-    if (body.action === 'restore_exam' && body.id) {
-      await env.DB.prepare('UPDATE exam_updates SET deleted_at=NULL, updated_at=? WHERE id=?').bind(nowIso, body.id).run();
-      await env.DB.prepare("UPDATE exam_studio_meta SET deleted_at='', is_enabled=1, updated_at=? WHERE exam_id=?").bind(nowIso, String(body.id)).run();
+    if ((body.action === 'restore_exam' || body.action === 'restore_item') && body.id) {
+      await env.DB.prepare("UPDATE exam_updates SET deleted_at=NULL, status='draft', updated_at=? WHERE id=?").bind(nowIso, body.id).run();
+      await env.DB.prepare("UPDATE exam_studio_meta SET deleted_at='', is_enabled=0, lifecycle_status='draft', updated_at=? WHERE exam_id=?").bind(nowIso, String(body.id)).run();
+      await purgeExamsCaches(request, ctx);
       return json({ ok: true });
     }
 
     if (body.action === 'delete_permanent' && body.id) {
       await env.DB.prepare('DELETE FROM exam_studio_meta WHERE exam_id=?').bind(String(body.id)).run();
       await env.DB.prepare('DELETE FROM exam_updates WHERE id=?').bind(body.id).run();
+      await purgeExamsCaches(request, ctx);
       return json({ ok: true });
+    }
+
+    if (body.action === 'empty_trash') {
+      const trashed = await safeAll(env.DB, "SELECT id FROM exam_updates WHERE deleted_at IS NOT NULL UNION SELECT exam_id AS id FROM exam_studio_meta WHERE deleted_at != ''");
+      for (const row of trashed) {
+        const sid = String(row.id);
+        await env.DB.prepare('DELETE FROM exam_studio_meta WHERE exam_id=?').bind(sid).run().catch(() => {});
+        await env.DB.prepare('DELETE FROM exam_updates WHERE id=?').bind(row.id).run().catch(() => {});
+      }
+      await purgeExamsCaches(request, ctx);
+      return json({ ok: true, deleted: trashed.length });
+    }
+
+    if (body.action === 'auto_fix_seo') {
+      if (body.batch === true) {
+        const all = await fetchEnrichedExams(env.DB, todayIso);
+        const lowSeo = all.filter((x) => !x.deleted_at && x.seo_score < 100).slice(0, 12);
+        let fixedCount = 0;
+        let lastProvider = 'seo_helper';
+        for (const item of lowSeo) {
+          const aiRes = await invokeStudioAi(env, {
+            task: 'suggest_and_draft',
+            structuredJson: true,
+            maxTokens: 700,
+            systemPrompt: 'You are CSOdisha NewsArticle 100% SEO Auto-Fix AI. Fill missing fields for this Odisha exam update. Return STRICT JSON only: {"title_or":"","conducting_body":"","summary_en":"","summary_or":"","exam_date":"","login_credentials":""}. Use Unicode NFC Odia, YYYY-MM-DD dates, and NEVER invent fake URLs or bracketed placeholders.',
+            userPrompt: JSON.stringify({
+              title_en: item.title_en,
+              title_or: item.title_or,
+              conducting_body: item.conducting_body,
+              update_type: item.update_type,
+              exam_date: item.exam_date,
+              summary_en: item.summary_en
+            })
+          });
+          const p = (aiRes && aiRes.ok && aiRes.parsed && typeof aiRes.parsed === 'object') ? aiRes.parsed : {};
+          if (aiRes && aiRes.providerLabel) lastProvider = aiRes.providerLabel;
+          const nextTitleOr = String(item.title_or || p.title_or || `${item.title_en} (ଓଡ଼ିଶା ପରୀକ୍ଷା ସୂଚନା)`).trim().normalize('NFC');
+          const nextBoard = String(item.conducting_body || p.conducting_body || 'OSSC').trim();
+          const nextSumEn = String(item.summary_en || '').trim().length >= 25
+            ? item.summary_en
+            : String(p.summary_en || `${item.title_en} official notice by ${nextBoard}. Check verified schedule, required credentials, and official download portal on Common Sense Odisha.`).trim();
+          const nextSumOr = String(item.summary_or || p.summary_or || '').trim().normalize('NFC');
+          const nextDate = String(item.exam_date || p.exam_date || '').trim().slice(0, 10);
+          const nextCreds = String(item.login_credentials || p.login_credentials || '').trim();
+          await env.DB.prepare('UPDATE exam_updates SET title_or=?, conducting_body=?, summary_en=?, summary_or=?, exam_event_date=?, updated_at=? WHERE id=?')
+            .bind(nextTitleOr, nextBoard, nextSumEn, nextSumOr, nextDate, nowIso, item.id).run().catch(() => {});
+          await env.DB.prepare('INSERT INTO exam_studio_meta (exam_id, conducting_body, exam_date, login_credentials, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(exam_id) DO UPDATE SET conducting_body=excluded.conducting_body, exam_date=CASE WHEN COALESCE(exam_date, \'\') = \'\' THEN excluded.exam_date ELSE exam_date END, login_credentials=CASE WHEN COALESCE(login_credentials, \'\') = \'\' THEN excluded.login_credentials ELSE login_credentials END, updated_at=excluded.updated_at')
+            .bind(String(item.id), nextBoard, nextDate, nextCreds, nowIso).run().catch(() => {});
+          fixedCount += 1;
+        }
+        await purgeExamsCaches(request, ctx);
+        return json({ ok: true, batch: true, fixedCount, provider: lastProvider });
+      }
+
+      const draft = (body.exam && typeof body.exam === 'object') ? body.exam : {};
+      const titleEn = String(draft.title_en || '').trim();
+      if (!titleEn) return json({ ok: false, error: 'Enter Title (EN) before running SEO Auto-Fix.' }, 400);
+
+      const aiRes = await invokeStudioAi(env, {
+        task: 'suggest_and_draft',
+        structuredJson: true,
+        maxTokens: 900,
+        systemPrompt: [
+          'You are CSOdisha NewsArticle + Event + FAQPage 100% SEO Auto-Fix AI for Odisha & India Exam Updates.',
+          'Fill ONLY the missing metadata fields needed to bring this exam update to 100% NewsArticle SEO.',
+          'Return STRICT JSON only: {"title_or":"","conducting_body":"","summary_en":"","summary_or":"","exam_date":"","login_credentials":"","direct_portal_url":""}.',
+          'Use natural Unicode NFC Odia for *_or, YYYY-MM-DD for dates, and NEVER invent fake URLs or bracketed placeholders.'
+        ].join(' '),
+        userPrompt: JSON.stringify(draft)
+      });
+
+      const p = (aiRes && aiRes.ok && aiRes.parsed && typeof aiRes.parsed === 'object') ? aiRes.parsed : {};
+      const filled = {};
+      if (!String(draft.title_or || '').trim() && p.title_or) filled.title_or = String(p.title_or).trim().normalize('NFC');
+      if (!String(draft.conducting_body || '').trim()) filled.conducting_body = String(p.conducting_body || 'OSSC').trim();
+      if (String(draft.summary_en || '').trim().length < 25) {
+        filled.summary_en = String(p.summary_en || `${titleEn} official exam update by ${draft.conducting_body || p.conducting_body || 'Odisha Exam Authority'}. Check verified dates, required credentials, and official download portal on CSOdisha.`).trim();
+      }
+      if (!String(draft.summary_or || '').trim() && p.summary_or) filled.summary_or = String(p.summary_or).trim().normalize('NFC');
+      if (!String(draft.exam_date || '').trim() && /^\d{4}-\d{2}-\d{2}$/.test(String(p.exam_date || '').trim())) {
+        filled.exam_date = String(p.exam_date).trim().slice(0, 10);
+      }
+      if (!String(draft.login_credentials || '').trim()) {
+        filled.login_credentials = String(p.login_credentials || 'Application No. + DOB').trim();
+      }
+      if (!String(draft.direct_portal_url || '').trim() && /^https?:\/\//i.test(String(p.direct_portal_url || '').trim())) {
+        filled.direct_portal_url = String(p.direct_portal_url).trim();
+      }
+      return json({
+        ok: true,
+        filled,
+        provider: (aiRes && aiRes.providerLabel) || 'seo_helper'
+      });
     }
 
     if (body.action === 'bulk_action' && Array.isArray(body.ids)) {
@@ -443,6 +748,7 @@ export async function handleAdminExamsStudioApi(request, env) {
           await env.DB.prepare('INSERT INTO exam_studio_meta (exam_id, is_enabled, deleted_at, updated_at) VALUES (?, 0, ?, ?) ON CONFLICT(exam_id) DO UPDATE SET is_enabled=0, deleted_at=excluded.deleted_at, updated_at=excluded.updated_at').bind(sid, nowIso, nowIso).run();
         }
       }
+      await purgeExamsCaches(request, ctx);
       return json({ ok: true, count: body.ids.length });
     }
 
@@ -454,24 +760,47 @@ export async function handleAdminExamsStudioApi(request, env) {
         await env.DB.prepare('UPDATE exam_updates SET title_en=?, title_or=?, summary_en=?, official_url=?, status=?, updated_at=? WHERE id=?')
           .bind(s.title_en, s.title_or || '', s.summary_en || '', s.official_url || '', s.status || 'published', nowIso, rev.exam_id).run();
       }
+      await purgeExamsCaches(request, ctx);
       return json({ ok: true });
     }
 
     if (body.action === 'verify_links') {
-      const rows = await safeAll(env.DB, 'SELECT id, official_url, pdf_url FROM exam_updates WHERE deleted_at IS NULL ORDER BY updated_at DESC LIMIT 25');
+      const origin = new URL(request.url).origin;
+      const all = await fetchEnrichedExams(env.DB, todayIso);
+      const targets = all.filter((r) => !r.deleted_at && (r.direct_portal_url || r.official_pdf_url)).slice(0, 40);
       const results = {};
-      await Promise.all(rows.map(async (r) => {
-        const u = String(r.official_url || r.pdf_url || '').trim();
-        if (!u || !/^https?:\/\//i.test(u)) { results[String(r.id)] = { status: 0, ms: 0 }; return; }
+      let okCount = 0;
+      let brokenCount = 0;
+      await Promise.all(targets.map(async (r) => {
+        const u = String(r.direct_portal_url || r.official_pdf_url || '').trim();
+        const checkUrl = u.startsWith('/') ? `${origin}${u}` : u;
+        if (!/^https?:\/\//i.test(checkUrl)) {
+          results[String(r.id)] = { id: String(r.id), ok: false, status: 400, latencyMs: 1, ms: 1, url: u };
+          brokenCount += 1;
+          return;
+        }
         const t0 = Date.now();
+        const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
         try {
-          const resp = await fetch(u, { method: 'HEAD', redirect: 'follow' });
-          results[String(r.id)] = { status: resp.status, ms: Math.max(1, Date.now() - t0) };
+          let resp = await fetch(checkUrl, { method: 'HEAD', redirect: 'follow', signal: ctrl ? ctrl.signal : undefined });
+          if (resp.status === 405 || resp.status === 501) {
+            resp = await fetch(checkUrl, { method: 'GET', redirect: 'follow', signal: ctrl ? ctrl.signal : undefined });
+          }
+          const latencyMs = Math.max(1, Date.now() - t0);
+          const isOk = resp.status >= 200 && resp.status < 400;
+          results[String(r.id)] = { id: String(r.id), ok: isOk, status: resp.status, latencyMs, ms: latencyMs, url: u };
+          if (isOk) okCount += 1;
+          else brokenCount += 1;
         } catch {
-          results[String(r.id)] = { status: 0, ms: Math.max(1, Date.now() - t0) };
+          const latencyMs = Math.max(1, Date.now() - t0);
+          results[String(r.id)] = { id: String(r.id), ok: false, status: 0, latencyMs, ms: latencyMs, url: u };
+          brokenCount += 1;
+        } finally {
+          if (timer) clearTimeout(timer);
         }
       }));
-      return json({ ok: true, results });
+      return json({ ok: true, results, checked: targets.length, okCount, brokenCount });
     }
 
     if (body.action === 'save_portal_config' && body.config) {
@@ -480,6 +809,7 @@ export async function handleAdminExamsStudioApi(request, env) {
         VALUES ('portal', ?, ?)
         ON CONFLICT(config_key) DO UPDATE SET config_json=excluded.config_json, updated_at=excluded.updated_at
       `).bind(JSON.stringify(body.config), nowIso).run();
+      await purgeExamsCaches(request, ctx);
       return json({ ok: true });
     }
 

@@ -1,6 +1,8 @@
 /**
- * Admin Studio — Exam Updates Studio (v518)
- * 3-Tab Odisha Exam Lifecycle Command Center · Strict CSP · X-CSO-CSRF: 1
+ * Admin Studio — Exam Updates Studio (v546 Overhaul)
+ * 3-Tab Odisha Exam Lifecycle Command Center · IST Countdown Pills · Rich Mobile/Dark Preview
+ * Interactive 100% SEO Auto-Fix Checklist · Login Credential Presets · Upload PDF-to-Post R2
+ * Parent Job Two-Way Lifecycle Sync · Inline Link Verification · Strict CSP · X-CSO-CSRF: 1
  */
 (function () {
   'use strict';
@@ -11,6 +13,92 @@
     if (text !== undefined && text !== null) n.textContent = String(text);
     return n;
   }
+
+  const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  function todayIsoIst() {
+    try {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(new Date());
+    } catch {
+      const d = new Date(Date.now() + 330 * 60 * 1000);
+      return d.toISOString().slice(0, 10);
+    }
+  }
+
+  function istDaysRemaining(isoDate) {
+    const clean = String(isoDate || '').trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
+    const targetMs = Date.parse(`${clean}T00:00:00+05:30`);
+    const todayMs = Date.parse(`${todayIsoIst()}T00:00:00+05:30`);
+    if (!Number.isFinite(targetMs) || !Number.isFinite(todayMs)) return null;
+    return Math.round((targetMs - todayMs) / 86400000);
+  }
+
+  function formatShortDate(iso) {
+    const m = String(iso || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return String(iso || '');
+    const mon = MONTHS_SHORT[parseInt(m[2], 10) - 1] || m[2];
+    return `${parseInt(m[3], 10)} ${mon} ${m[1]}`;
+  }
+
+  function formatIstSync(isoStr) {
+    if (!isoStr) return '';
+    try {
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return `Synced ${String(isoStr).slice(11, 19)} IST`;
+      const formatted = new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      }).format(d);
+      return `Synced ${formatted} IST`;
+    } catch {
+      return `Synced ${String(isoStr).slice(11, 19)} IST`;
+    }
+  }
+
+  function buildCountdownBadgeSpec(item) {
+    const objEnd = String(item.objection_end || '').trim().slice(0, 10);
+    const examD = String(item.exam_date || '').trim().slice(0, 10);
+    const resD = String(item.result_dv_date || '').trim().slice(0, 10);
+    if (item.update_type === 'answer_key' && objEnd) {
+      const d = istDaysRemaining(objEnd);
+      if (d !== null) {
+        if (d < 0) return { text: 'Objection Closed', tone: 'err' };
+        if (d === 0) return { text: 'Objection Closes Today', tone: 'warn' };
+        return { text: `Objection Closing in ${d}d`, tone: d <= 3 ? 'warn' : 'ok' };
+      }
+    }
+    if (examD) {
+      const d = istDaysRemaining(examD);
+      const nice = formatShortDate(examD);
+      if (d !== null) {
+        if (d < 0) return { text: `${nice} · Completed`, tone: 'neutral' };
+        if (d === 0) return { text: `${nice} · Today (IST)`, tone: 'warn' };
+        return { text: `${nice} · ${d}d left`, tone: d <= 7 ? 'warn' : 'ok' };
+      }
+    }
+    if (item.update_type === 'result' || item.update_type === 'dv_counselling') {
+      return { text: resD ? `Result / DV · ${formatShortDate(resD)}` : 'Result Out', tone: 'ok' };
+    }
+    if (item.update_type === 'admit_card' || item.update_type === 'city_slip') {
+      return { text: 'Download Live', tone: 'ok' };
+    }
+    return null;
+  }
+
+  const LOGIN_CREDENTIAL_PRESETS = [
+    'Application No. + DOB',
+    'Roll No. + Password',
+    'OTR ID + Password',
+    'Registration No. + DOB + Captcha'
+  ];
 
   const TYPES = [
     ['admit_card', 'Admit Card'],
@@ -79,11 +167,16 @@
     mountEl: null,
     tab: 'updates', // updates | portal | seo
     queueTab: 'activeObjections',
+    windowFilter: '', // '' | activeObjections | upcomingExams7d | liveAdmitCards | recentResults
     typeFilter: 'all',
     boardFilter: 'All Boards',
     statusFilter: 'all',
     search: '',
     selectedId: null,
+    pdfDraft: null,
+    pdfUploading: false,
+    seoFixing: false,
+    seoChecklistOpen: false,
     checkedIds: new Set(),
     linkResults: {},
     previewLang: 'en',
@@ -137,8 +230,20 @@
         if (payload.action === 'verify_links' && res.results) {
           state.linkResults = res.results;
           state.toastKind = 'ok';
-          state.toast = 'Verified official portal & PDF server status.';
+          state.toast = `Verified ${res.checked || 0} portal & PDF links (${res.okCount || 0} OK · ${res.brokenCount || 0} broken).`;
           render();
+          return;
+        }
+        if (payload.action === 'empty_trash') {
+          state.toastKind = 'ok';
+          state.toast = `Permanently emptied ${res.deleted || 0} trashed exam update(s).`;
+          await loadStudio();
+          return;
+        }
+        if (payload.action === 'auto_fix_seo' && res.batch) {
+          state.toastKind = 'ok';
+          state.toast = `Batch SEO Auto-Fix upgraded ${res.fixedCount || 0} exam update(s) via ${res.provider || '$0 AI'}.`;
+          await loadStudio();
           return;
         }
         if (payload.action === 'ping_indexing') {
@@ -147,11 +252,15 @@
           render();
           return;
         }
+        if (payload.action === 'save_exam') {
+          state.pdfDraft = null;
+        }
         if (res.id) state.selectedId = res.id;
         state.checkedIds.clear();
         state.dirty = false;
         state.toastKind = 'ok';
-        state.toast = okMsg || 'Saved & synced live.';
+        const syncNote = res.parentSyncedStage ? ` · Parent Job stage synced to "${res.parentSyncedStage}".` : '';
+        state.toast = (okMsg || 'Saved & synced live.') + syncNote;
         await loadStudio();
       } else {
         state.toastKind = 'err';
@@ -161,6 +270,39 @@
     } catch {
       state.toastKind = 'err';
       state.toast = 'Network error saving to D1.';
+      render();
+    }
+  }
+
+  async function uploadPdfToPost(file) {
+    if (!file) return;
+    state.pdfUploading = true;
+    state.toastKind = 'ok';
+    state.toast = `Uploading "${file.name}" to R2 & extracting exam fields via $0 AI…`;
+    render();
+    try {
+      const fd = new FormData();
+      fd.append('action', 'pdf_to_post');
+      fd.append('file', file);
+      const r = await fetch('/api/admin/exams-studio', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-CSO-CSRF': '1' },
+        body: fd
+      });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok || !res.ok || !res.extracted) throw new Error((res && res.error) || `HTTP ${r.status}`);
+      state.pdfDraft = res.extracted;
+      state.tab = 'updates';
+      state.selectedId = '__new__';
+      state.dirty = true;
+      state.toastKind = 'ok';
+      state.toast = `PDF attached to R2 (${res.pdfUrl}) & extracted ${res.extractedChars || 0} chars via ${res.provider || '$0 AI'}. Review & Save.`;
+    } catch (err) {
+      state.toastKind = 'err';
+      state.toast = `PDF-to-Post failed: ${(err && err.message) || 'Unknown error'}`;
+    } finally {
+      state.pdfUploading = false;
       render();
     }
   }
@@ -195,9 +337,12 @@
         const o = document.createElement('option');
         o.value = v;
         o.textContent = l;
-        if (v === val) o.selected = true;
+        if (String(v) === String(val ?? '')) o.selected = true;
         inp.appendChild(o);
       });
+    } else if (type === 'textarea') {
+      inp = el('textarea', 'ex518-textarea');
+      inp.value = val || '';
     } else {
       inp = el('input', 'ex518-input');
       inp.type = type || 'text';
@@ -228,7 +373,7 @@
     });
     wrap.appendChild(kpis);
 
-    // Urgent Windows Health Strip
+    // Urgent Windows Health Strip (clicking filters list immediately)
     const qCard = el('section', 'ex518-card');
     const qTabs = el('div', 'ex518-group');
     qTabs.appendChild(el('strong', '', 'Urgent Exam Windows:'));
@@ -238,11 +383,23 @@
       ['liveAdmitCards', `Live Admit Cards (${d.queues.liveAdmitCards.length})`],
       ['recentResults', `Recent Results/DV (${d.queues.recentResults.length})`]
     ].forEach(([k, lbl]) => {
-      const b = el('button', `ex518-btn${state.queueTab === k ? ' is-active' : ''}`, lbl);
+      const activeWin = state.windowFilter === k || (!state.windowFilter && state.queueTab === k);
+      const b = el('button', `ex518-btn${activeWin ? ' is-active' : ''}`, lbl);
       b.type = 'button';
-      b.addEventListener('click', () => { state.queueTab = k; render(); });
+      b.addEventListener('click', () => {
+        state.queueTab = k;
+        state.windowFilter = state.windowFilter === k ? '' : k;
+        if (state.statusFilter === 'trash') state.statusFilter = 'all';
+        render();
+      });
       qTabs.appendChild(b);
     });
+    if (state.windowFilter) {
+      const clr = el('button', 'ex518-btn ex518-btn--sm', '✕ Clear Window Filter');
+      clr.type = 'button';
+      clr.addEventListener('click', () => { state.windowFilter = ''; render(); });
+      qTabs.appendChild(clr);
+    }
     qCard.appendChild(qTabs);
 
     const qRows = (d.queues[state.queueTab] || []).slice(0, 5);
@@ -252,7 +409,8 @@
         const row = el('div', 'ex518-row');
         const m = el('div', 'ex518-row__main');
         m.appendChild(el('div', 'ex518-row__title', it.title_en));
-        m.appendChild(el('div', 'ex518-row__meta', `${it.conducting_body} · Exam: ${it.exam_date || '—'} · Objection End: ${it.objection_end || '—'}`));
+        const cdSpec = buildCountdownBadgeSpec(it);
+        m.appendChild(el('div', 'ex518-row__meta', `${it.conducting_body} · Exam: ${it.exam_date || '—'} · Objection End: ${it.objection_end || '—'}${cdSpec ? ' · ' + cdSpec.text : ''}`));
         const acts = el('div', 'ex518-group');
         if (it.update_type === 'answer_key') {
           const ext = el('button', 'ex518-btn', '+2d Extend');
@@ -265,7 +423,7 @@
         }
         const ed = el('button', 'ex518-btn', 'Edit');
         ed.type = 'button';
-        ed.addEventListener('click', () => { state.selectedId = it.id; loadStudio(); });
+        ed.addEventListener('click', () => { state.selectedId = it.id; state.pdfDraft = null; loadStudio(); });
         acts.appendChild(ed);
         row.append(m, acts);
         ql.appendChild(row);
@@ -278,14 +436,18 @@
     const split = el('div', 'ex518-split');
     const left = el('div', 'ex518-card');
 
-    // Type Pills
+    // Type Pills + Dedicated Trash Bin Tab
     const tRow = el('div', 'ex518-group');
     [['all', 'All Types'], ...TYPES].forEach(([k, lbl]) => {
-      const b = el('button', `ex518-btn${state.typeFilter === k ? ' is-active' : ''}`, lbl);
+      const b = el('button', `ex518-btn${state.statusFilter !== 'trash' && state.typeFilter === k ? ' is-active' : ''}`, lbl);
       b.type = 'button';
-      b.addEventListener('click', () => { state.typeFilter = k; render(); });
+      b.addEventListener('click', () => { state.typeFilter = k; if (state.statusFilter === 'trash') state.statusFilter = 'all'; state.windowFilter = ''; render(); });
       tRow.appendChild(b);
     });
+    const trashTabBtn = el('button', `ex518-btn${state.statusFilter === 'trash' ? ' is-active' : ''}`, `Trash Bin (${d.kpis.trashCount})`);
+    trashTabBtn.type = 'button';
+    trashTabBtn.addEventListener('click', () => { state.statusFilter = state.statusFilter === 'trash' ? 'all' : 'trash'; state.windowFilter = ''; render(); });
+    tRow.appendChild(trashTabBtn);
     left.appendChild(tRow);
 
     // Board + Status + Search
@@ -343,25 +505,43 @@
       if (!d.trashedExams.length) {
         list.appendChild(el('div', 'ex518-empty', 'Trash Bin is empty.'));
       } else {
+        const trashHead = el('div', 'ex518-group');
+        trashHead.appendChild(el('span', 'ex518-row__meta', `${d.trashedExams.length} exam update(s) in Trash Bin.`));
+        const emptyBtn = el('button', 'ex518-btn ex518-btn--danger', `Empty Trash (${d.trashedExams.length})`);
+        emptyBtn.type = 'button';
+        emptyBtn.addEventListener('click', () => {
+          if (window.confirm(`Permanently delete all ${d.trashedExams.length} trashed exam update(s)?`)) {
+            postStudio({ action: 'empty_trash' });
+          }
+        });
+        trashHead.appendChild(emptyBtn);
+        list.appendChild(trashHead);
+
         d.trashedExams.forEach((it) => {
           const row = el('div', 'ex518-row');
-          row.appendChild(el('div', 'ex518-row__title', it.title_en));
+          const m = el('div', 'ex518-row__main');
+          m.appendChild(el('div', 'ex518-row__title', it.title_en));
+          m.appendChild(el('div', 'ex518-row__meta', `${it.conducting_body} · Trashed ${String(it.deleted_at || '').slice(0, 10)}`));
           const acts = el('div', 'ex518-group');
-          const res = el('button', 'ex518-btn ex518-btn--primary', 'Restore');
+          const res = el('button', 'ex518-btn ex518-btn--primary', 'Restore to Draft');
           res.type = 'button';
-          res.addEventListener('click', () => postStudio({ action: 'restore_exam', id: it.id }, 'Restored exam update.'));
+          res.addEventListener('click', () => postStudio({ action: 'restore_item', id: it.id }, 'Restored exam update to Draft.'));
           const del = el('button', 'ex518-btn ex518-btn--danger', 'Delete Permanently');
           del.type = 'button';
           del.addEventListener('click', () => {
             if (window.confirm(`Permanently delete "${it.title_en}"?`)) postStudio({ action: 'delete_permanent', id: it.id }, 'Permanently deleted.');
           });
           acts.append(res, del);
-          row.appendChild(acts);
+          row.append(m, acts);
           list.appendChild(row);
         });
       }
     } else {
+      const winIds = state.windowFilter && d.queues && Array.isArray(d.queues[state.windowFilter])
+        ? new Set(d.queues[state.windowFilter].map((x) => x.id))
+        : null;
       const filtered = d.items.filter((it) => {
+        if (winIds && !winIds.has(it.id)) return false;
         if (state.typeFilter !== 'all' && it.update_type !== state.typeFilter) return false;
         if (state.boardFilter !== 'All Boards' && String(it.conducting_body || '').toLowerCase() !== state.boardFilter.toLowerCase()) return false;
         if (state.statusFilter === 'live' && it.status !== 'published') return false;
@@ -390,12 +570,34 @@
           meta.append(
             el('span', 'ex518-pill', TYPE_LABEL[it.update_type] || it.update_type),
             el('span', 'ex518-pill', it.conducting_body),
-            el('span', 'ex518-pill', it.title_or ? 'EN+ଓଡ଼ିଆ' : 'EN only'),
-            el('span', `ex518-pill ${it.seo_score >= 70 ? 'ex518-pill--ok' : 'ex518-pill--warn'}`, `SEO ${it.seo_score}%`)
+            el('span', 'ex518-pill', it.title_or ? 'EN+ଓଡ଼ିଆ' : 'EN only')
           );
+          const cd = buildCountdownBadgeSpec(it);
+          if (cd) {
+            const toneCls = cd.tone === 'err' ? 'ex518-pill--err' : (cd.tone === 'warn' ? 'ex518-pill--warn' : (cd.tone === 'ok' ? 'ex518-pill--ok' : ''));
+            meta.appendChild(el('span', `ex518-pill ${toneCls}`.trim(), cd.text));
+          }
+          const seoBtn = el('button', `ex518-pill ex518-pill-btn ${it.seo_score >= 95 ? 'ex518-pill--ok' : 'ex518-pill--warn'}`, `SEO ${it.seo_score}%`);
+          seoBtn.type = 'button';
+          seoBtn.title = 'Click to inspect & auto-fix missing SEO fields to 100%';
+          seoBtn.addEventListener('click', () => {
+            state.selectedId = it.id;
+            state.pdfDraft = null;
+            state.seoChecklistOpen = true;
+            loadStudio();
+          });
+          meta.appendChild(seoBtn);
           if (state.linkResults[it.id]) {
             const lr = state.linkResults[it.id];
-            meta.appendChild(el('span', `ex518-pill ${lr.status >= 200 && lr.status < 400 ? 'ex518-pill--ok' : 'ex518-pill--err'}`, `HTTP ${lr.status} (${lr.ms}ms)`));
+            const okLink = lr.ok === true || (lr.status >= 200 && lr.status < 400);
+            const ms = lr.latencyMs || lr.ms || 1;
+            const lBadge = el(
+              'span',
+              `ex518-pill ${okLink ? 'ex518-pill--ok' : 'ex518-pill--err'}`,
+              okLink ? `✓ ${lr.status} · ${ms}ms` : `✕ Broken (${lr.status || 'ERR'})`
+            );
+            if (lr.url) lBadge.title = lr.url;
+            meta.appendChild(lBadge);
           }
           main.appendChild(meta);
 
@@ -428,47 +630,86 @@
     left.appendChild(list);
     split.appendChild(left);
 
-    // Right Pane: Sticky Exam Composer + Responsive Live Preview + Revisions
+    // Right Pane: Sticky Exam Composer + Rich Mobile/Dark Live Preview + Interactive 100% SEO Checklist
     const right = el('div', 'ex518-card ex518-sticky');
-    const active = d.items.find((x) => x.id === state.selectedId) || {
-      id: '', title_en: '', title_or: '', summary_en: '', update_type: 'admit_card', conducting_body: 'OSSC',
+    const blankExam = {
+      id: '', title_en: '', title_or: '', summary_en: '', summary_or: '', update_type: 'admit_card', conducting_body: 'OSSC',
       advt_no: '', parent_job_id: '', lifecycle_status: 'live', exam_date: '', city_slip_date: '',
       admit_release_date: '', objection_start: '', objection_end: '', objection_fee: '', result_dv_date: '',
       login_credentials: '', direct_portal_url: '', mirror_url: '', official_pdf_url: '', cutoffs_json: '[]', seo_score: 0
     };
+    const foundItem = d.items.find((x) => x.id === state.selectedId);
+    const active = foundItem || (state.pdfDraft ? { ...blankExam, ...state.pdfDraft } : blankExam);
 
     const pHead = el('div', 'ex518-group');
-    pHead.appendChild(el('strong', '', active.id ? 'Edit Exam Update' : 'New Exam Update'));
-    pHead.appendChild(el('span', `ex518-pill ${active.seo_score >= 70 ? 'ex518-pill--ok' : 'ex518-pill--warn'}`, `NewsArticle ${active.seo_score || 0}%`));
-    const pView = el('button', 'ex518-btn', state.previewViewport === 'mobile' ? 'Mobile 390px' : 'Desktop');
+    pHead.appendChild(el('strong', '', active.id ? 'Edit Exam Update' : (state.pdfDraft ? 'New Draft from PDF' : 'New Exam Update')));
+    const seoBadgeBtn = el('button', `ex518-pill ex518-pill-btn ${active.seo_score >= 95 ? 'ex518-pill--ok' : 'ex518-pill--warn'}`, `NewsArticle ${active.seo_score || 0}%`);
+    seoBadgeBtn.type = 'button';
+    seoBadgeBtn.title = 'Click to open interactive SEO checklist';
+    pHead.appendChild(seoBadgeBtn);
+    const pView = el('button', `ex518-btn${state.previewViewport === 'mobile' ? ' is-active' : ''}`, state.previewViewport === 'mobile' ? '📱 Mobile (390px)' : '🖥 Desktop');
     pView.type = 'button';
     pView.addEventListener('click', () => { state.previewViewport = state.previewViewport === 'mobile' ? 'desktop' : 'mobile'; render(); });
-    const pLang = el('button', 'ex518-btn', state.previewLang === 'or' ? 'ଓଡ଼ିଆ' : 'EN');
+    const pLang = el('button', `ex518-btn${state.previewLang === 'or' ? ' is-active' : ''}`, state.previewLang === 'or' ? 'ଓଡ଼ିଆ' : 'EN');
     pLang.type = 'button';
     pLang.addEventListener('click', () => { state.previewLang = state.previewLang === 'or' ? 'en' : 'or'; render(); });
-    const pTheme = el('button', 'ex518-btn', state.previewTheme === 'dark' ? 'Dark' : 'Light');
+    const pTheme = el('button', `ex518-btn${state.previewTheme === 'dark' ? ' is-active' : ''}`, state.previewTheme === 'dark' ? '🌙 Dark Mode' : '☀️ Light Mode');
     pTheme.type = 'button';
     pTheme.addEventListener('click', () => { state.previewTheme = state.previewTheme === 'dark' ? 'light' : 'dark'; render(); });
     pHead.append(pView, pLang, pTheme);
     right.appendChild(pHead);
 
+    // Rich Mini-Preview (Countdown Badge + Title + Login Credentials Callout + Portal/Mirror CTAs + Cut-Offs)
     const prev = el('div', `ex518-preview${state.previewTheme === 'dark' ? ' is-dark' : ''}${state.previewViewport === 'mobile' ? ' is-mobile' : ''}`);
-    const prevTitle = el('div', 'ex518-row__title', (state.previewLang === 'or' && active.title_or) ? active.title_or : (active.title_en || 'Untitled Exam Update'));
-    const prevMeta = el('div', 'ex518-row__meta', `${active.conducting_body} · ${TYPE_LABEL[active.update_type] || active.update_type}${active.login_credentials ? ' · 🔑 ' + active.login_credentials : ''}`);
+    const prevPills = el('div', 'ex518-row__meta');
+    const prevTitle = el('div', 'ex518-row__title');
+    const prevMeta = el('div', 'ex518-row__meta');
+    const prevCredsBox = el('div', 'ex518-prev-creds');
+    const prevCtas = el('div', 'ex518-prev-ctas');
     const prevCutoffsBox = el('div', 'ex518-prev-cutoffs');
-    prev.append(prevTitle, prevMeta, prevCutoffsBox);
+    prev.append(prevPills, prevTitle, prevMeta, prevCredsBox, prevCtas, prevCutoffsBox);
     right.appendChild(prev);
+
+    // Interactive NewsArticle SEO 100% Checklist + 1-Click Auto-Fix
+    const seoBar = el('div', 'ex518-seo-bar');
+    const seoHead = el('div', 'ex518-seo-head');
+    const seoDet = el('details', 'ex518-seo-det');
+    if (state.seoChecklistOpen) seoDet.open = true;
+    const seoSummary = el('summary', '', 'NewsArticle + Event + FAQPage SEO Checklist');
+    const seoList = el('ul', 'ex518-seo-list');
+    seoDet.append(seoSummary, seoList);
+    const autoFixSeoBtn = el('button', 'ex518-btn ex518-btn--ok', state.seoFixing ? 'Auto-Fixing…' : '✦ Auto-Fix SEO to 100%');
+    autoFixSeoBtn.type = 'button';
+    autoFixSeoBtn.disabled = state.seoFixing;
+    const seoToast = el('div', 'ex518-row__meta');
+    seoHead.append(seoDet, autoFixSeoBtn);
+    seoBar.append(seoHead, seoToast);
+    right.appendChild(seoBar);
+    seoBadgeBtn.addEventListener('click', () => {
+      seoDet.open = !seoDet.open;
+      state.seoChecklistOpen = seoDet.open;
+    });
 
     const form = el('form', 'ex518-form');
     form.setAttribute('data-cso-native-actions', '1');
     const fTitleEn = makeField('Title (EN) *', 'text', active.title_en, null, true);
     const fTitleOr = makeField('Title (ଓଡ଼ିଆ)', 'text', active.title_or, null, true);
+    const fSumEn = makeField('Summary (EN — NewsArticle Snippet)', 'textarea', active.summary_en || '', null, true);
+    const fSumOr = makeField('Summary (ଓଡ଼ିଆ)', 'textarea', active.summary_or || '', null, true);
     const fType = makeField('Update Type', 'select', active.update_type, TYPES);
     const fBoard = makeField('Conducting Body', 'text', active.conducting_body);
     const fAdvt = makeField('Advt. / Notice No.', 'text', active.advt_no);
     const fStatus = makeField('Lifecycle Status', 'select', active.lifecycle_status, [['live', 'Live'], ['draft', 'Draft'], ['scheduled', 'Scheduled'], ['closed', 'Closed']]);
     const parentOpts = [['', 'None'], ...(d.parentJobs || []).map((j) => [j.id, `${j.title_en}${j.advt_number ? ' (' + j.advt_number + ')' : ''}`])];
     const fParent = makeField('Link Parent Job Drive', 'select', active.parent_job_id, parentOpts, true);
+
+    // Two-Way Parent Job Sync Toggle
+    const syncParentWrap = el('label', 'ex518-sync-check ex518-field--full');
+    const syncParentChk = document.createElement('input');
+    syncParentChk.type = 'checkbox';
+    syncParentChk.checked = Boolean(active.parent_job_id);
+    syncParentWrap.append(syncParentChk, document.createTextNode('Also advance linked Parent Job 7-Stage Lifecycle (Admit Card Out / Answer Key / Result Out) on Save'));
+
     const fExamDate = makeField('Exam Date', 'date', active.exam_date);
     const fCityDate = makeField('City Slip Date', 'date', active.city_slip_date);
     const fAdmitDate = makeField('Admit Card Release', 'date', active.admit_release_date);
@@ -477,8 +718,39 @@
     const fObjFee = makeField('Objection Fee (e.g. ₹100/Q)', 'text', active.objection_fee);
     const fResDate = makeField('Result / DV Date', 'date', active.result_dv_date);
     const fLogin = makeField('Login Credentials Required', 'text', active.login_credentials, null, true);
+    // 1-Click Login Credentials Quick-Preset Chips
+    const credPresetsRow = el('div', 'ex518-presets');
+    LOGIN_CREDENTIAL_PRESETS.forEach((preset) => {
+      const chip = el('button', 'ex518-btn ex518-btn--sm', `+ ${preset}`);
+      chip.type = 'button';
+      chip.addEventListener('click', () => {
+        fLogin.inp.value = preset;
+        state.dirty = true;
+        syncPreviewLive();
+      });
+      credPresetsRow.appendChild(chip);
+    });
+    fLogin.f.appendChild(credPresetsRow);
+
     const fPortal = makeField('Direct Official Portal URL', 'url', active.direct_portal_url, null, true);
     const fMirror = makeField('Backup Mirror URL', 'url', active.mirror_url, null, true);
+
+    // Two-Way Auto-Fill when selecting a Link Parent Job Drive
+    fParent.inp.addEventListener('change', () => {
+      const chosen = (d.parentJobs || []).find((j) => String(j.id) === String(fParent.inp.value));
+      if (!chosen) return;
+      if (!fBoard.inp.value.trim() || fBoard.inp.value.trim() === 'OSSC') {
+        if (chosen.organisation_en) fBoard.inp.value = chosen.organisation_en;
+      }
+      if (!fAdvt.inp.value.trim() && chosen.advt_number) fAdvt.inp.value = chosen.advt_number;
+      if (!fTitleOr.inp.value.trim() && chosen.title_or) fTitleOr.inp.value = chosen.title_or;
+      if (!fPortal.inp.value.trim() && (chosen.official_apply_url || chosen.official_website_url)) {
+        fPortal.inp.value = chosen.official_apply_url || chosen.official_website_url;
+      }
+      syncParentChk.checked = true;
+      state.dirty = true;
+      syncPreviewLive();
+    });
 
     // Official Notice / Result PDF URL + Direct R2 Upload
     const fPdfWrap = el('div', 'ex518-field ex518-field--full');
@@ -572,33 +844,124 @@
     const cutoffsBody = el('div', 'ex518-cutoffs__rows');
     cutoffsWrap.append(cutoffsHead, cutoffsBody);
 
+    const seoTargets = {
+      title_en: fTitleEn,
+      title_or: fTitleOr,
+      summary_en: fSumEn,
+      conducting_body: fBoard,
+      official_url: fPortal,
+      exam_date: fExamDate
+    };
+
+    function focusSeoField(key) {
+      const target = seoTargets[key];
+      if (!target) return;
+      target.f.classList.remove('is-seo-focus');
+      void target.f.offsetWidth;
+      target.f.classList.add('is-seo-focus');
+      target.f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      window.setTimeout(() => target.f.classList.remove('is-seo-focus'), 2200);
+      if (target.inp && typeof target.inp.focus === 'function') target.inp.focus();
+    }
+
+    function refreshSeoChecklist() {
+      const items = [
+        { field: 'title_en', label: 'Headline / Title (EN) >= 8 chars', passed: fTitleEn.inp.value.trim().length >= 8, weight: 20 },
+        { field: 'title_or', label: 'Odia Headline Parity (title_or)', passed: fTitleOr.inp.value.trim().length >= 4, weight: 15 },
+        { field: 'summary_en', label: 'NewsArticle Summary (EN >= 25 chars)', passed: fSumEn.inp.value.trim().length >= 25, weight: 15 },
+        { field: 'conducting_body', label: 'Conducting Body (OPSC / OSSC / OSSSC)', passed: Boolean(fBoard.inp.value.trim()), weight: 15 },
+        { field: 'official_url', label: 'Official Portal or PDF URL', passed: Boolean(fPortal.inp.value.trim() || pdfInp.value.trim()), weight: 15 },
+        { field: 'exam_date', label: 'Exam / Objection / Result Date (Event JSON-LD)', passed: Boolean(fExamDate.inp.value || fObjEnd.inp.value || fResDate.inp.value || fAdmitDate.inp.value), weight: 15 },
+        { field: 'updated_at', label: 'Freshness & NewsArticle Timestamps', passed: true, weight: 5 }
+      ];
+      const passedCount = items.filter((c) => c.passed).length;
+      const missingCount = items.length - passedCount;
+      const liveScore = Math.min(100, items.reduce((s, c) => s + (c.passed ? c.weight : 0), 0));
+
+      seoBadgeBtn.className = `ex518-pill ex518-pill-btn ${liveScore >= 95 ? 'ex518-pill--ok' : 'ex518-pill--warn'}`;
+      seoBadgeBtn.textContent = `NewsArticle ${liveScore}%`;
+      seoSummary.textContent = `NewsArticle SEO Checklist (${passedCount}/${items.length} passed${missingCount ? ` · ${missingCount} missing` : ' · 100% Ready'})`;
+      autoFixSeoBtn.disabled = state.seoFixing || missingCount === 0;
+
+      seoList.replaceChildren();
+      items.forEach((c) => {
+        const li = document.createElement('li');
+        if (c.passed) {
+          li.textContent = `✅ ${c.label}`;
+        } else {
+          const btn = el('button', 'ex518-seo-item-btn', `⚠️ ${c.label} — Click to highlight field`);
+          btn.type = 'button';
+          btn.addEventListener('click', () => focusSeoField(c.field));
+          li.appendChild(btn);
+        }
+        seoList.appendChild(li);
+      });
+    }
+
     function syncPreviewLive() {
       const t = (state.previewLang === 'or' && fTitleOr.inp.value.trim()) ? fTitleOr.inp.value.trim() : (fTitleEn.inp.value.trim() || 'Untitled Exam Update');
       prevTitle.textContent = t;
       const bVal = fBoard.inp.value.trim() || 'OSSC';
       const tpVal = TYPE_LABEL[fType.inp.value] || fType.inp.value;
       const lgVal = fLogin.inp.value.trim();
-      prevMeta.textContent = `${bVal} · ${tpVal}${lgVal ? ' · 🔑 ' + lgVal : ''}`;
+
+      const liveCd = buildCountdownBadgeSpec({
+        update_type: fType.inp.value,
+        exam_date: fExamDate.inp.value,
+        objection_end: fObjEnd.inp.value,
+        result_dv_date: fResDate.inp.value
+      });
+      prevPills.replaceChildren(
+        el('span', 'ex518-pill', tpVal),
+        el('span', 'ex518-pill', bVal)
+      );
+      if (liveCd) {
+        const tCls = liveCd.tone === 'err' ? 'ex518-pill--err' : (liveCd.tone === 'warn' ? 'ex518-pill--warn' : (liveCd.tone === 'ok' ? 'ex518-pill--ok' : ''));
+        prevPills.appendChild(el('span', `ex518-pill ${tCls}`.trim(), liveCd.text));
+      }
+      prevMeta.textContent = [
+        fAdvt.inp.value.trim() ? `Advt: ${fAdvt.inp.value.trim()}` : '',
+        fExamDate.inp.value ? `Exam: ${formatShortDate(fExamDate.inp.value)}` : '',
+        fObjEnd.inp.value ? `Objection End: ${formatShortDate(fObjEnd.inp.value)}` : ''
+      ].filter(Boolean).join(' · ') || 'Live public card preview';
+
+      if (lgVal) {
+        prevCredsBox.classList.remove('is-hidden');
+        prevCredsBox.textContent = `🔑 Login Credentials Required: ${lgVal}`;
+      } else {
+        prevCredsBox.classList.add('is-hidden');
+        prevCredsBox.textContent = '';
+      }
+
+      prevCtas.replaceChildren();
+      prevCtas.appendChild(el('span', 'ex518-btn ex518-btn--primary ex518-btn--sm', fPortal.inp.value.trim() ? 'Direct Official Portal ↗' : 'Official Portal ↗'));
+      if (fMirror.inp.value.trim()) {
+        prevCtas.appendChild(el('span', 'ex518-btn ex518-btn--sm', 'Backup Mirror ↗'));
+      }
+      if (pdfInp.value.trim()) {
+        prevCtas.appendChild(el('span', 'ex518-btn ex518-btn--sm', '📄 Official PDF ↗'));
+      }
 
       const populated = cutoffRows.filter((r) => r.category.trim() || r.marks.trim() || r.remarks.trim());
       prevCutoffsBox.replaceChildren();
       if (!populated.length) {
         prevCutoffsBox.classList.add('is-hidden');
-        return;
+      } else {
+        prevCutoffsBox.classList.remove('is-hidden');
+        prevCutoffsBox.appendChild(el('div', 'ex518-prev-cutoffs__lbl', 'Category Cut-Off Marks'));
+        const grid = el('div', 'ex518-prev-cutoffs__grid');
+        populated.forEach((r) => {
+          const chip = el('div', 'ex518-prev-cutoffs__item');
+          chip.append(
+            el('span', 'ex518-prev-cutoffs__cat', r.category || 'Category'),
+            el('strong', 'ex518-prev-cutoffs__val', r.marks || 'TBA')
+          );
+          if (r.remarks) chip.appendChild(el('span', 'ex518-prev-cutoffs__rem', r.remarks));
+          grid.appendChild(chip);
+        });
+        prevCutoffsBox.appendChild(grid);
       }
-      prevCutoffsBox.classList.remove('is-hidden');
-      prevCutoffsBox.appendChild(el('div', 'ex518-prev-cutoffs__lbl', 'Category Cut-Off Marks'));
-      const grid = el('div', 'ex518-prev-cutoffs__grid');
-      populated.forEach((r) => {
-        const chip = el('div', 'ex518-prev-cutoffs__item');
-        chip.append(
-          el('span', 'ex518-prev-cutoffs__cat', r.category || 'Category'),
-          el('strong', 'ex518-prev-cutoffs__val', r.marks || 'TBA')
-        );
-        if (r.remarks) chip.appendChild(el('span', 'ex518-prev-cutoffs__rem', r.remarks));
-        grid.appendChild(chip);
-      });
-      prevCutoffsBox.appendChild(grid);
+      refreshSeoChecklist();
     }
 
     function renderCutoffRows() {
@@ -665,24 +1028,30 @@
       renderCutoffRows();
     });
 
-    [fTitleEn.inp, fTitleOr.inp, fType.inp, fBoard.inp, fLogin.inp].forEach((inp) => {
+    [
+      fTitleEn.inp, fTitleOr.inp, fSumEn.inp, fSumOr.inp, fType.inp, fBoard.inp, fAdvt.inp,
+      fExamDate.inp, fAdmitDate.inp, fObjEnd.inp, fResDate.inp, fLogin.inp, fPortal.inp, fMirror.inp, pdfInp
+    ].forEach((inp) => {
       inp.addEventListener('input', syncPreviewLive);
       inp.addEventListener('change', syncPreviewLive);
     });
     renderCutoffRows();
 
-    form.append(fTitleEn.f, fTitleOr.f, fType.f, fBoard.f, fAdvt.f, fStatus.f, fParent.f, fExamDate.f, fCityDate.f, fAdmitDate.f, fObjStart.f, fObjEnd.f, fObjFee.f, fResDate.f, fLogin.f, fPortal.f, fMirror.f, fPdfWrap, cutoffsWrap);
+    form.append(fTitleEn.f, fTitleOr.f, fSumEn.f, fSumOr.f, fType.f, fBoard.f, fAdvt.f, fStatus.f, fParent.f, syncParentWrap, fExamDate.f, fCityDate.f, fAdmitDate.f, fObjStart.f, fObjEnd.f, fObjFee.f, fResDate.f, fLogin.f, fPortal.f, fMirror.f, fPdfWrap, cutoffsWrap);
 
     const buildPayload = (overrideStatus) => ({
       action: 'save_exam',
       id: active.id || undefined,
       title_en: fTitleEn.inp.value.trim(),
       title_or: fTitleOr.inp.value.trim(),
+      summary_en: fSumEn.inp.value.trim(),
+      summary_or: fSumOr.inp.value.trim(),
       update_type: fType.inp.value,
       conducting_body: fBoard.inp.value.trim() || 'OSSC',
       advt_no: fAdvt.inp.value.trim(),
       lifecycle_status: overrideStatus || fStatus.inp.value,
       parent_job_id: fParent.inp.value,
+      sync_parent_job_stage: Boolean(syncParentChk.checked && fParent.inp.value),
       exam_date: fExamDate.inp.value,
       city_slip_date: fCityDate.inp.value,
       admit_release_date: fAdmitDate.inp.value,
@@ -695,6 +1064,44 @@
       mirror_url: fMirror.inp.value.trim(),
       official_pdf_url: pdfInp.value.trim(),
       cutoffs_json: serializeCutoffs(cutoffRows)
+    });
+
+    autoFixSeoBtn.addEventListener('click', async () => {
+      if (!fTitleEn.inp.value.trim()) {
+        seoToast.textContent = '✕ Enter Title (EN) first before auto-fixing SEO.';
+        return;
+      }
+      state.seoFixing = true;
+      autoFixSeoBtn.disabled = true;
+      autoFixSeoBtn.textContent = 'Auto-Fixing…';
+      try {
+        const r = await fetch('/api/admin/exams-studio', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
+          body: JSON.stringify({ action: 'auto_fix_seo', exam: buildPayload(fStatus.inp.value) })
+        });
+        const res = await r.json().catch(() => ({}));
+        if (!r.ok || !res.ok || !res.filled) throw new Error((res && res.error) || `HTTP ${r.status}`);
+        const fl = res.filled;
+        let count = 0;
+        if (fl.title_or && !fTitleOr.inp.value.trim()) { fTitleOr.inp.value = fl.title_or; count += 1; }
+        if (fl.conducting_body && !fBoard.inp.value.trim()) { fBoard.inp.value = fl.conducting_body; count += 1; }
+        if (fl.summary_en && fSumEn.inp.value.trim().length < 25) { fSumEn.inp.value = fl.summary_en; count += 1; }
+        if (fl.summary_or && !fSumOr.inp.value.trim()) { fSumOr.inp.value = fl.summary_or; count += 1; }
+        if (fl.exam_date && !fExamDate.inp.value) { fExamDate.inp.value = fl.exam_date; count += 1; }
+        if (fl.login_credentials && !fLogin.inp.value.trim()) { fLogin.inp.value = fl.login_credentials; count += 1; }
+        if (fl.direct_portal_url && !fPortal.inp.value.trim()) { fPortal.inp.value = fl.direct_portal_url; count += 1; }
+        if (count > 0) state.dirty = true;
+        syncPreviewLive();
+        seoToast.textContent = `✓ Auto-filled ${count} SEO field(s) via ${res.provider || '$0 AI'}. Click Save & Sync Live.`;
+      } catch (err) {
+        seoToast.textContent = `✕ Auto-Fix failed: ${(err && err.message) || 'Unknown error'}`;
+      } finally {
+        state.seoFixing = false;
+        autoFixSeoBtn.textContent = '✦ Auto-Fix SEO to 100%';
+        refreshSeoChecklist();
+      }
     });
 
     const acts = el('div', 'ex518-form-actions ex518-field--full');
@@ -779,9 +1186,10 @@
 
   function renderSeoTab(wrap, d) {
     const card = el('section', 'ex518-card');
-    card.appendChild(el('h2', '', 'NewsArticle SEO & Instant Indexing'));
+    card.appendChild(el('h2', '', 'NewsArticle + Event + FAQPage SEO & Instant Indexing'));
     const avgSeo = d.items.length ? Math.round(d.items.reduce((s, x) => s + (x.seo_score || 0), 0) / d.items.length) : 0;
-    card.appendChild(el('p', 'ex518-row__meta', `Average NewsArticle + BreadcrumbList Readiness: ${avgSeo}% across ${d.items.length} exam updates.`));
+    const lowCount = d.items.filter((x) => (x.seo_score || 0) < 100).length;
+    card.appendChild(el('p', 'ex518-row__meta', `Average NewsArticle + Event + FAQPage Readiness: ${avgSeo}% across ${d.items.length} exam updates (${lowCount} below 100%).`));
     const g = el('div', 'ex518-group');
     [['Sitemap XML', '/sitemap.xml'], ['RSS Feed', '/feed.xml']].forEach(([lbl, href]) => {
       const a = el('a', 'ex518-btn', `${lbl} ↗`);
@@ -790,6 +1198,12 @@
       a.rel = 'noopener noreferrer';
       g.appendChild(a);
     });
+    if (lowCount > 0) {
+      const fixAll = el('button', 'ex518-btn ex518-btn--ok', `✦ Batch Auto-Fix ${lowCount} Updates to 100% SEO`);
+      fixAll.type = 'button';
+      fixAll.addEventListener('click', () => postStudio({ action: 'auto_fix_seo', batch: true }));
+      g.appendChild(fixAll);
+    }
     const ping = el('button', 'ex518-btn ex518-btn--primary', 'Ping IndexNow for Active Exam Updates');
     ping.type = 'button';
     ping.addEventListener('click', () => postStudio({ action: 'ping_indexing' }));
@@ -802,6 +1216,7 @@
     const root = state.mountEl;
     if (!root) return;
     const wrap = el('div', 'ex518-wrap');
+    wrap.setAttribute('data-cso-active-view', 'exams-v546');
     const d = state.data;
 
     // Sticky Top Action Bar
@@ -809,7 +1224,19 @@
     const barL = el('div', 'ex518-group');
     const addBtn = el('button', 'ex518-btn ex518-btn--primary', '+ Add Exam Update');
     addBtn.type = 'button';
-    addBtn.addEventListener('click', () => { state.tab = 'updates'; state.selectedId = '__new__'; render(); });
+    addBtn.addEventListener('click', () => { state.tab = 'updates'; state.selectedId = '__new__'; state.pdfDraft = null; render(); });
+    const pdfPostInput = el('input', 'ex518-file-hidden');
+    pdfPostInput.type = 'file';
+    pdfPostInput.accept = 'application/pdf,.pdf';
+    pdfPostInput.addEventListener('change', () => {
+      const f = pdfPostInput.files && pdfPostInput.files[0];
+      pdfPostInput.value = '';
+      if (f) uploadPdfToPost(f);
+    });
+    const pdfPostBtn = el('button', 'ex518-btn ex518-btn--info', state.pdfUploading ? '📄 Extracting PDF…' : '📄 Upload PDF-to-Post');
+    pdfPostBtn.type = 'button';
+    pdfPostBtn.disabled = state.pdfUploading;
+    pdfPostBtn.addEventListener('click', () => pdfPostInput.click());
     const verBtn = el('button', 'ex518-btn', 'Verify Portal & PDF Links');
     verBtn.type = 'button';
     verBtn.addEventListener('click', () => postStudio({ action: 'verify_links' }));
@@ -821,10 +1248,14 @@
     liveUrl.href = 'https://csodisha.com/exam-updates/';
     liveUrl.target = '_blank';
     liveUrl.rel = 'noopener noreferrer';
-    barL.append(addBtn, verBtn, prevDraft, liveUrl);
+    barL.append(addBtn, pdfPostInput, pdfPostBtn, verBtn, prevDraft, liveUrl);
 
     const barR = el('div', 'ex518-group');
-    if (d && d.syncedAt) barR.appendChild(el('span', 'ex518-pill', `Synced ${d.syncedAt.slice(11, 19)} UTC`));
+    if (d && d.syncedAt) {
+      const syncPill = el('span', 'ex518-pill', formatIstSync(d.syncedAt));
+      syncPill.title = `Raw UTC: ${d.syncedAt}`;
+      barR.appendChild(syncPill);
+    }
     const refBtn = el('button', 'ex518-btn', '↻ Refresh');
     refBtn.type = 'button';
     refBtn.addEventListener('click', loadStudio);

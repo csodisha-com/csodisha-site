@@ -212,6 +212,19 @@ body[data-cso-job-detail="1"] #cso-jobs-v466-root { display: none; }
 .jv-age-result--err { background: var(--cso-danger-bg, var(--cso-card-subtle)); color: var(--cso-danger-fg, var(--cso-ink)); border-color: var(--cso-danger-fg, var(--cso-border)); }
 .jv-study-links { display: flex; flex-wrap: wrap; gap: 8px; }
 
+/* ---- Public /exam-updates/<slug> IST Countdown, .ics, Credentials & Cut-Offs (v546) ---- */
+.eu-countdown-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; margin-bottom: 14px; border-radius: 14px; border: 1px solid var(--cso-border); background: var(--cso-surface); }
+.eu-countdown-info { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.eu-countdown-sub { font-size: 0.88rem; font-weight: 600; color: var(--cso-ink-secondary, var(--cso-ink)); }
+.eu-creds-box { margin: 12px 0; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--cso-warn-fg, var(--cso-border)); background: var(--cso-warn-bg, var(--cso-card-subtle)); color: var(--cso-warn-fg, var(--cso-ink)); display: grid; gap: 4px; }
+.eu-creds-val { margin: 0; font-size: 0.96rem; font-weight: 800; color: var(--cso-ink); }
+.eu-creds-hint { margin: 0; font-size: 0.82rem; color: var(--cso-ink-secondary, var(--cso-ink)); }
+.eu-cutoffs-card { margin: 14px 0; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--cso-border); background: var(--cso-surface); display: grid; gap: 10px; }
+.eu-cutoffs-scroll { overflow-x: auto; }
+.eu-cutoffs-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.eu-cutoffs-table th, .eu-cutoffs-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--cso-border); color: var(--cso-ink); }
+.eu-cutoffs-table th { font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; background: var(--cso-card-subtle, var(--cso-surface)); color: var(--cso-ink-secondary, var(--cso-ink)); }
+
 /* ---- Study sections + generic editorial hub grids ---- */
 .ss-hero { padding: 1.25rem 1.5rem; border-radius: 16px; border: 1px solid var(--cso-border); background: var(--cso-hero-gradient, var(--cso-surface)); color: var(--cso-hero-ink, var(--cso-ink)); margin-bottom: 14px; }
 .ss-hero h1 { margin: 0 0 6px; font-size: clamp(1.35rem, 2.4vw, 1.9rem); }

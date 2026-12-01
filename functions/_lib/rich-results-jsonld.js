@@ -329,6 +329,136 @@ export function buildJobDetailJsonLdBlocks(row, origin = SITE_ORIGIN) {
   return [jobPostingLd, newsArticleLd, breadcrumbLd, faqPageLd];
 }
 
+/**
+ * v546: Build valid NewsArticle + Event + FAQPage + BreadcrumbList JSON-LD blocks
+ * for public /exam-updates/<slug> pages.
+ */
+export function buildExamUpdateJsonLdBlocks(item, meta = {}, origin = SITE_ORIGIN) {
+  const cleanOrigin = String(origin || SITE_ORIGIN).replace(/\/+$/, '');
+  const slug = String((item && item.slug) || '').trim();
+  const canonical = `${cleanOrigin}/exam-updates/${encodeURIComponent(slug)}`;
+  const title = cleanHeadline((item && item.title_en) || 'Odisha Exam Update', 110);
+  const summary = String((item && item.summary_en) || `${title} official exam notification, schedule, admit card, answer key & result details on Common Sense Odisha.`).trim();
+  const board = String((meta && meta.conducting_body) || (item && item.conducting_body) || 'Government of Odisha Exam Authority').trim();
+  const examDate = String((meta && meta.exam_date) || (item && item.exam_event_date) || '').trim().slice(0, 10);
+  const objectionEnd = String((meta && meta.objection_end) || '').trim().slice(0, 10);
+  const creds = String((meta && meta.login_credentials) || '').trim();
+  const officialUrl = toAbsoluteHttpsUrl((meta && meta.direct_portal_url) || (item && item.official_url) || '', cleanOrigin);
+  const pdfUrl = toAbsoluteHttpsUrl((meta && meta.official_pdf_url) || (item && item.pdf_url) || '', cleanOrigin);
+  const datePublished = toIso8601Ist((item && item.created_at) || (item && item.updated_at) || new Date().toISOString()) || new Date().toISOString();
+  const dateModified = toIso8601Ist((item && item.updated_at) || (item && item.created_at) || new Date().toISOString()) || datePublished;
+  const cat = String((item && item.category) || 'exam-dates').trim();
+  const catNames = {
+    'exam-dates': 'Exam Dates',
+    'admit-cards': 'Admit Cards',
+    'answer-keys': 'Answer Keys',
+    results: 'Results'
+  };
+  const catLabel = catNames[cat] || 'Exam Updates';
+
+  const breadcrumbLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+      { '@type': 'ListItem', position: 2, name: 'Exam Updates', item: `${cleanOrigin}/exam-updates/` },
+      { '@type': 'ListItem', position: 3, name: catLabel, item: `${cleanOrigin}/exam-updates/${cat}/` },
+      { '@type': 'ListItem', position: 4, name: title, item: canonical }
+    ]
+  };
+
+  const newsArticleLd = {
+    '@context': 'https://schema.org',
+    '@type': 'NewsArticle',
+    headline: title,
+    description: summary,
+    image: [FALLBACK_COVER_URL],
+    datePublished,
+    dateModified,
+    author: {
+      '@type': 'Organization',
+      name: 'Common Sense Odisha Editorial Desk',
+      url: `${cleanOrigin}/about/`
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: 'Common Sense Odisha',
+      url: `${cleanOrigin}/`,
+      logo: {
+        '@type': 'ImageObject',
+        url: PUBLISHER_LOGO_URL
+      }
+    },
+    mainEntityOfPage: {
+      '@type': 'WebPage',
+      '@id': canonical
+    }
+  };
+  if (pdfUrl || officialUrl) {
+    newsArticleLd.isBasedOn = pdfUrl || officialUrl;
+    newsArticleLd.citation = officialUrl || pdfUrl;
+  }
+
+  const blocks = [newsArticleLd];
+
+  if (examDate && /^\d{4}-\d{2}-\d{2}$/.test(examDate)) {
+    blocks.push({
+      '@context': 'https://schema.org',
+      '@type': 'Event',
+      name: title,
+      description: summary,
+      startDate: `${examDate}T09:00:00+05:30`,
+      endDate: `${examDate}T18:00:00+05:30`,
+      eventStatus: 'https://schema.org/EventScheduled',
+      eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+      location: {
+        '@type': 'Place',
+        name: 'Examination Centres across Odisha',
+        address: {
+          '@type': 'PostalAddress',
+          addressRegion: 'Odisha',
+          addressCountry: 'IN'
+        }
+      },
+      organizer: {
+        '@type': 'Organization',
+        name: board,
+        url: officialUrl || `${cleanOrigin}/exam-updates/`
+      },
+      url: canonical
+    });
+  }
+
+  blocks.push({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: [
+      {
+        '@type': 'Question',
+        name: `What is the official date for ${title}?`,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: examDate
+            ? `The scheduled date for ${title} by ${board} is ${examDate} (IST).${objectionEnd ? ` Answer key objection window closes on ${objectionEnd}.` : ''}`
+            : `Verify the exact schedule in the official ${board} notification PDF linked on this page.`
+        }
+      },
+      {
+        '@type': 'Question',
+        name: `What login credentials are required to download ${title}?`,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: creds
+            ? `Candidates need ${creds} to sign in on the official ${board} portal.`
+            : `Keep your Application / Registration Number, Date of Birth, and OTR Password ready before opening the official ${board} portal.`
+        }
+      }
+    ]
+  });
+  blocks.push(breadcrumbLd);
+  return blocks;
+}
+
 export function buildJobSsrFallbackArticleHtml(row, origin = SITE_ORIGIN) {
   if (!row || typeof row !== 'object') return '';
   const cleanOrigin = String(origin || SITE_ORIGIN).replace(/\/+$/, '');

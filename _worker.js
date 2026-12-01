@@ -791,8 +791,15 @@ export default {
         pathname === '/api/admin/jobs/'
       ) {
         adminRes = await handleAdminJobsStudioApi(request, env, ctx);
-      } else if (pathname === '/api/admin/exams-studio' || pathname === '/api/admin/exams-studio/') {
-        adminRes = await handleAdminExamsStudioApi(request, env);
+      } else if (
+        pathname === '/api/admin/exams-studio' ||
+        pathname === '/api/admin/exams-studio/' ||
+        pathname === '/api/admin/exam-updates-studio' ||
+        pathname === '/api/admin/exam-updates-studio/' ||
+        pathname === '/api/admin/exam-updates' ||
+        pathname === '/api/admin/exam-updates/'
+      ) {
+        adminRes = await handleAdminExamsStudioApi(request, env, ctx);
       } else if (pathname === '/api/admin/careers-studio' || pathname === '/api/admin/careers-studio/') {
         adminRes = await handleAdminCareersStudioApi(request, env);
       } else if (pathname === '/api/admin/schemes-studio' || pathname === '/api/admin/schemes-studio/') {

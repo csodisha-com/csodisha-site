@@ -8,6 +8,7 @@ import { STAFF_ROLES, requireRole, verifyCsrf, audit } from './rbac.js';
 import { invalidateAllPublicCaches } from './edge-cache-invalidator.js';
 import { CSO_SHELL_HEAD_LINKS, CSO_SHELL_HEADER, CSO_SHELL_FOOTER, renderCommunityDiscussBar } from './ssr-shell.js';
 import { extractJobMetadataFromPdfBytes } from './jobs-publishing-house.js';
+import { buildExamUpdateJsonLdBlocks, serializeJsonLd } from './rich-results-jsonld.js';
 
 export const RESERVED_EXAM_CATEGORIES = ['exam-dates', 'admit-cards', 'answer-keys', 'results'];
 
@@ -167,7 +168,26 @@ export async function handlePublicExamUpdatesApi(request, env, subPath = '') {
       [slug]
     );
     if (!item) return json({ ok: false, error: 'Exam update not found' }, 404);
-    return json({ ok: true, article: item }, 200, { 'Cache-Control': 'public, max-age=30, s-maxage=120' });
+    const meta = await safeFirst(env.DB, 'SELECT * FROM exam_studio_meta WHERE exam_id = ? LIMIT 1', [String(item.id)]) || {};
+    return json({
+      ok: true,
+      article: {
+        ...item,
+        update_type: meta.update_type || '',
+        exam_date: meta.exam_date || item.exam_event_date || '',
+        city_slip_date: meta.city_slip_date || '',
+        admit_release_date: meta.admit_release_date || '',
+        objection_start: meta.objection_start || '',
+        objection_end: meta.objection_end || '',
+        objection_fee: meta.objection_fee || '',
+        result_dv_date: meta.result_dv_date || '',
+        login_credentials: meta.login_credentials || '',
+        direct_portal_url: meta.direct_portal_url || item.official_url || '',
+        mirror_url: meta.mirror_url || '',
+        official_pdf_url: meta.official_pdf_url || item.pdf_url || '',
+        cutoffs_json: meta.cutoffs_json || '[]'
+      }
+    }, 200, { 'Cache-Control': 'public, max-age=30, s-maxage=120' });
   }
 
   // Default: list
@@ -187,9 +207,30 @@ export async function handlePublicExamUpdatesApi(request, env, subPath = '') {
   }
   sql += ` ORDER BY updated_at DESC, id DESC LIMIT 200`;
 
-  let items = await safeAll(env.DB, sql, binds);
+  let [items, metaRows] = await Promise.all([
+    safeAll(env.DB, sql, binds),
+    safeAll(env.DB, 'SELECT * FROM exam_studio_meta')
+  ]);
+  const metaMap = new Map(metaRows.map((m) => [String(m.exam_id), m]));
+  items = items.map((it) => {
+    const m = metaMap.get(String(it.id)) || {};
+    return {
+      ...it,
+      update_type: m.update_type || '',
+      exam_event_date: m.exam_date || it.exam_event_date || '',
+      objection_end: m.objection_end || '',
+      result_dv_date: m.result_dv_date || '',
+      login_credentials: m.login_credentials || '',
+      direct_portal_url: m.direct_portal_url || it.official_url || '',
+      official_url: m.direct_portal_url || it.official_url || '',
+      pdf_url: m.official_pdf_url || it.pdf_url || '',
+      mirror_url: m.mirror_url || '',
+      cutoffs_json: m.cutoffs_json || '[]',
+      is_pinned: Number(m.is_pinned || 0) === 1 ? 1 : 0
+    };
+  });
   if (activeOnly) {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     items = items.filter((it) => !it.exam_event_date || String(it.exam_event_date).slice(0, 10) >= today);
   }
   return json({ ok: true, count: items.length, items }, 200, { 'Cache-Control': 'public, max-age=30, s-maxage=120' });
@@ -434,6 +475,28 @@ export async function renderExamUpdateDetailPage(request, env, slug) {
   );
   if (!item) return null;
 
+  const meta = (await safeFirst(env.DB, 'SELECT * FROM exam_studio_meta WHERE exam_id = ? LIMIT 1', [String(item.id)])) || {};
+  const examDate = String(meta.exam_date || item.exam_event_date || '').trim().slice(0, 10);
+  const objectionEnd = String(meta.objection_end || '').trim().slice(0, 10);
+  const objectionStart = String(meta.objection_start || '').trim().slice(0, 10);
+  const objectionFee = String(meta.objection_fee || '').trim();
+  const citySlipDate = String(meta.city_slip_date || '').trim().slice(0, 10);
+  const admitDate = String(meta.admit_release_date || '').trim().slice(0, 10);
+  const resultDate = String(meta.result_dv_date || '').trim().slice(0, 10);
+  const loginCreds = String(meta.login_credentials || '').trim();
+  const officialUrl = String(meta.direct_portal_url || item.official_url || '').trim();
+  const mirrorUrl = String(meta.mirror_url || '').trim();
+  const pdfUrl = String(meta.official_pdf_url || item.pdf_url || '').trim();
+  const board = String(meta.conducting_body || item.conducting_body || '').trim();
+
+  let cutoffs = [];
+  try {
+    const parsedCut = JSON.parse(meta.cutoffs_json || '[]');
+    if (Array.isArray(parsedCut)) {
+      cutoffs = parsedCut.filter((r) => r && (r.category || r.marks || r.remarks));
+    }
+  } catch {}
+
   const catInfo = CATEGORY_LABELS[item.category] || { en: 'Exam Update', or: 'ପରୀକ୍ଷା ସୂଚନା', icon: '📅' };
   const canonical = `https://csodisha.com/exam-updates/${encodeURIComponent(item.slug)}`;
   let corr = {};
@@ -442,11 +505,16 @@ export async function renderExamUpdateDetailPage(request, env, slug) {
 
   const waText = [
     item.title_en,
-    item.conducting_body ? `Authority: ${item.conducting_body}` : '',
-    item.exam_event_date ? `Date: ${item.exam_event_date}` : '',
+    board ? `Authority: ${board}` : '',
+    examDate ? `Date: ${examDate}` : '',
+    loginCreds ? `Credentials: ${loginCreds}` : '',
     canonical
   ].filter(Boolean).join('\n');
   const waHref = `https://wa.me/?text=${encodeURIComponent(waText)}`;
+
+  const jsonLdHtml = buildExamUpdateJsonLdBlocks(item, meta, 'https://csodisha.com')
+    .map((blk) => `<script type="application/ld+json">${serializeJsonLd(blk)}</script>`)
+    .join('\n  ');
 
   const corrBannerHtml = hasCorr
     ? `<div class="jv-expired-banner" role="status">
@@ -455,13 +523,51 @@ export async function renderExamUpdateDetailPage(request, env, slug) {
       </div>`
     : '';
 
-  const pdfSectionHtml = item.pdf_url
+  const countdownHtml = (examDate || objectionEnd || resultDate)
+    ? `<section class="eu-countdown-bar" id="cso-exam-countdown" data-exam-date="${escHtml(examDate)}" data-objection-end="${escHtml(objectionEnd)}" data-result-date="${escHtml(resultDate)}" data-title="${escHtml(item.title_en)}" data-body="${escHtml(board)}" data-url="${escHtml(canonical)}">
+        <div class="eu-countdown-info">
+          <span class="jv-chip jv-chip--status" id="cso-exam-countdown-pill">⏳ Calculating IST Countdown…</span>
+          <span class="eu-countdown-sub">${examDate ? `Exam Date: ${escHtml(examDate)} (IST)` : (objectionEnd ? `Objection Closes: ${escHtml(objectionEnd)} (IST)` : `Result / DV: ${escHtml(resultDate)}`)}</span>
+        </div>
+        <button type="button" class="jv-btn jv-btn--primary" id="cso-exam-ics-btn">📅 Add Exam Date to Calendar (.ics)</button>
+      </section>`
+    : '';
+
+  const credsHtml = loginCreds
+    ? `<section class="eu-creds-box" aria-label="Credentials Needed to Download">
+        <h2 class="jv-h2">🔑 Credentials Needed to Download / ଡାଉନଲୋଡ୍ ପାଇଁ ଆବଶ୍ୟକ ତଥ୍ୟ</h2>
+        <p class="eu-creds-val">${escHtml(loginCreds)}</p>
+        <p class="eu-creds-hint">Keep these details ready before clicking the official ${escHtml(board || 'board')} portal link below.</p>
+      </section>`
+    : '';
+
+  const cutoffsHtml = cutoffs.length
+    ? `<section class="eu-cutoffs-card" aria-label="Category Cut-Off Marks">
+        <h2 class="jv-h2">📊 Category Cut-Off Marks / ବର୍ଗ ଅନୁଯାୟୀ କଟ୍-ଅଫ୍ ମାର୍କ</h2>
+        <div class="eu-cutoffs-scroll">
+          <table class="eu-cutoffs-table">
+            <thead>
+              <tr>
+                <th scope="col">Category / ବର୍ଗ</th>
+                <th scope="col">Cut-Off Marks / ମାର୍କ</th>
+                <th scope="col">Remarks / ବିବରଣୀ</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${cutoffs.map((r) => `<tr><td><strong>${escHtml(r.category || 'Category')}</strong></td><td>${escHtml(r.marks || 'TBA')}</td><td>${escHtml(r.remarks || '—')}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+      </section>`
+    : '';
+
+  const pdfSectionHtml = pdfUrl
     ? `<section class="eu-detail-pdf">
         <div class="eu-detail-pdf-head">
           <h2>Official Notice / Result PDF</h2>
-          <a class="jv-btn jv-btn--primary" href="${escHtml(item.pdf_url)}" target="_blank" rel="noopener noreferrer">↗ Open PDF in New Tab</a>
+          <a class="jv-btn jv-btn--primary" href="${escHtml(pdfUrl)}" target="_blank" rel="noopener noreferrer">↗ Open PDF in New Tab</a>
         </div>
-        <iframe class="eu-detail-pdf-frame" src="${escHtml(item.pdf_url)}" title="${escHtml(item.title_en)} PDF"></iframe>
+        <iframe class="eu-detail-pdf-frame" src="${escHtml(pdfUrl)}" title="${escHtml(item.title_en)} PDF"></iframe>
       </section>`
     : '';
 
@@ -474,6 +580,8 @@ export async function renderExamUpdateDetailPage(request, env, slug) {
   <meta name="description" content="${escHtml(item.summary_en || item.title_en)}">
   <link rel="canonical" href="${canonical}">
   ${CSO_SHELL_HEAD_LINKS}
+  <script src="/assets/js/exam-updates-v474.js?v=20261201v546" defer></script>
+  ${jsonLdHtml}
 </head>
 <body class="cso-portal-page" data-cso-portal="exam-updates" data-cso-exam-cat="${escHtml(item.category)}">
 ${CSO_SHELL_HEADER}
@@ -484,28 +592,36 @@ ${CSO_SHELL_HEADER}
     <span>${escHtml(item.title_en)}</span>
   </nav>
   ${corrBannerHtml}
+  ${countdownHtml}
   <article class="eu-detail-card">
     <div class="jv-card-top">
       <span class="jv-chip jv-chip--cat">${escHtml(catInfo.icon)} ${escHtml(catInfo.en)} / ${escHtml(catInfo.or)}</span>
-      ${item.conducting_body ? `<span class="jv-chip jv-chip--dist">${escHtml(item.conducting_body)}</span>` : ''}
-      ${item.exam_event_date ? `<span class="jv-chip jv-chip--status">${escHtml(item.exam_event_date)}</span>` : ''}
+      ${board ? `<span class="jv-chip jv-chip--dist">${escHtml(board)}</span>` : ''}
+      ${examDate ? `<span class="jv-chip jv-chip--status">${escHtml(examDate)}</span>` : ''}
     </div>
     <h1 class="eu-detail-h1">${escHtml(item.title_en)}</h1>
     ${item.title_or ? `<p class="eu-detail-or">${escHtml(item.title_or)}</p>` : ''}
     <div class="jv-meta">
       ${item.advt_notice_no ? `<div class="jv-meta-row"><span class="jv-meta-k">Notice / Advt. No.</span><span class="jv-meta-v">${escHtml(item.advt_notice_no)}</span></div>` : ''}
+      ${citySlipDate ? `<div class="jv-meta-row"><span class="jv-meta-k">City Intimation Slip</span><span class="jv-meta-v">${escHtml(citySlipDate)}</span></div>` : ''}
+      ${admitDate ? `<div class="jv-meta-row"><span class="jv-meta-k">Admit Card Release</span><span class="jv-meta-v">${escHtml(admitDate)}</span></div>` : ''}
+      ${objectionStart || objectionEnd ? `<div class="jv-meta-row"><span class="jv-meta-k">Objection Window</span><span class="jv-meta-v">${escHtml(objectionStart || 'Open')} → ${escHtml(objectionEnd || 'See Notice')}${objectionFee ? ` (${escHtml(objectionFee)})` : ''}</span></div>` : ''}
+      ${resultDate ? `<div class="jv-meta-row"><span class="jv-meta-k">Result / DV Date</span><span class="jv-meta-v">${escHtml(resultDate)}</span></div>` : ''}
       ${item.stage_status_en ? `<div class="jv-meta-row"><span class="jv-meta-k">Status</span><span class="jv-meta-v">${escHtml(item.stage_status_en)}${item.stage_status_or ? ` · ${escHtml(item.stage_status_or)}` : ''}</span></div>` : ''}
       ${item.key_action_en ? `<div class="jv-meta-row"><span class="jv-meta-k">Key Action</span><span class="jv-meta-v">${escHtml(item.key_action_en)}${item.key_action_or ? ` · ${escHtml(item.key_action_or)}` : ''}</span></div>` : ''}
     </div>
     ${item.summary_en ? `<p class="eu-detail-sum">${escHtml(item.summary_en)}</p>` : ''}
     ${item.summary_or ? `<p class="eu-detail-sum">${escHtml(item.summary_or)}</p>` : ''}
+    ${credsHtml}
     <div class="jv-card-foot">
-      ${item.official_url ? `<a class="jv-btn jv-btn--primary" href="${escHtml(item.official_url)}" target="_blank" rel="noopener noreferrer">Official Portal ↗</a>` : ''}
+      ${officialUrl ? `<a class="jv-btn jv-btn--primary" href="${escHtml(officialUrl)}" target="_blank" rel="noopener noreferrer">Official Portal ↗</a>` : ''}
+      ${mirrorUrl ? `<a class="jv-btn" href="${escHtml(mirrorUrl)}" target="_blank" rel="noopener noreferrer">Backup Mirror ↗</a>` : ''}
       <a class="jv-btn jv-btn--wa" href="${escHtml(waHref)}" target="_blank" rel="noopener noreferrer">🟢 Share on WhatsApp</a>
       <a class="jv-btn" href="/exam-updates/${escHtml(item.category)}/">← Back to ${escHtml(catInfo.en)}</a>
     </div>
   </article>
-  ${renderCommunityDiscussBar(item.conducting_body || item.slug || 'EXAM', item.conducting_body || item.title_en)}
+  ${cutoffsHtml}
+  ${renderCommunityDiscussBar(board || item.slug || 'EXAM', board || item.title_en)}
   ${pdfSectionHtml}
 </main>
 ${CSO_SHELL_FOOTER}
