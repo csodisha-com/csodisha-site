@@ -12,7 +12,7 @@
 import { CSO_SHELL_HEAD_LINKS, CSO_SHELL_HEADER, CSO_SHELL_FOOTER } from './ssr-shell.js';
 import { RESERVED_STUDY_SLUGS } from './study-library-v477.js';
 
-const V535 = '20261201v537';
+const V535 = '20261201v538';
 const SITE_ORIGIN = 'https://csodisha.com';
 
 const PUBLIC_HTML_HEADERS = {
@@ -447,7 +447,7 @@ function renderSafeArticleBody(rawText) {
       tocIdx += 1;
       const id = `sec-${tocIdx}-${slugifyHierarchy(text, 'section').slice(0, 40)}`;
       toc.push({ id, level, text });
-      htmlParts.push(`<h${level} id="${esc(id)}" class="sn-h${level}">${esc(text)}</h${level}>`);
+      htmlParts.push(`<h${level} id="${esc(id)}" class="sn-h${level}"><span>${esc(text)}</span><button type="button" class="sn-anchor-btn" data-sn-copy-anchor="${esc(id)}" aria-label="Copy link to ${esc(text)}">#</button></h${level}>`);
       continue;
     }
     const lim = line.match(/^[-*•]\s+(.+)$/) || line.match(/^\d+\.\s+(.+)$/);
@@ -655,7 +655,7 @@ function buildBreadcrumbJsonLd(crumbs, origin) {
 function renderAttachmentCardHtml(att, liteKeysSet, pagePath) {
   const hasLite = Boolean(att.r2_key && liteKeysSet.has(att.r2_key));
   const liteBtn = hasLite
-    ? `<button type="button" class="sn-btn sn-btn--lite" data-sn-lite-key="${esc(att.r2_key)}" data-sn-lite-title="${esc(att.title_en)}">📖 Lite Reader</button>`
+    ? `<button type="button" class="sn-btn sn-btn--lite" data-sn-lite-key="${esc(att.r2_key)}" data-sn-lite-title="${esc(att.title_en)}" data-sn-lite-format="${esc(att.format)}">📖 Lite Reader</button>`
     : '';
   const cloudSlug = att.url.startsWith('/go/cloud/') ? att.url.slice('/go/cloud/'.length).replace(/\/+$/, '') : '';
   return `<article class="sn-att-card" data-sn-format="${esc(att.filterKey)}" data-sn-search="${esc((att.title_en + ' ' + att.title_or + ' ' + att.badge).toLowerCase())}">
@@ -1006,8 +1006,22 @@ async function renderStandaloneNoteView(db, origin, note, catInfo, subInfo) {
           </div>
         </div>
       </header>
+      <div class="sn-reader-bar" role="toolbar" aria-label="Student reader comfort controls">
+        <div class="sn-reader-group">
+          <span class="sn-meta-pill">Font</span>
+          <button type="button" class="sn-btn sn-btn--sm" data-sn-font-step="-1" aria-label="Decrease font size">A-</button>
+          <button type="button" class="sn-btn sn-btn--sm" data-sn-font-step="0" aria-label="Reset font size">A</button>
+          <button type="button" class="sn-btn sn-btn--sm" data-sn-font-step="1" aria-label="Increase font size">A+</button>
+        </div>
+        <button type="button" class="sn-btn sn-btn--sm" data-sn-sepia-toggle="1" aria-pressed="false">📜 Sepia Paper</button>
+        <div class="sn-reader-group">
+          <button type="button" class="sn-btn sn-btn--sm" data-sn-tts="play">🔊 Listen (TTS)</button>
+          <button type="button" class="sn-btn sn-btn--sm sn-is-hidden" data-sn-tts="pause">⏸ Pause</button>
+          <button type="button" class="sn-btn sn-btn--sm sn-is-hidden" data-sn-tts="stop">⏹ Stop</button>
+        </div>
+      </div>
       <div class="sn-article-layout">
-        <article class="sn-prose">
+        <article class="sn-prose sn-font-md">
           <div class="sn-lang-en">${bodyEn.html}</div>
           <div class="sn-lang-or">${note.body_or || note.summary_or ? bodyOr.html : bodyEn.html}</div>
         </article>
@@ -1021,6 +1035,44 @@ async function renderStandaloneNoteView(db, origin, note, catInfo, subInfo) {
       ${prevNextHtml}
       ${renderDisclaimerHtml()}
     </div>`;
+
+  // v538: Valid FAQPage JSON-LD enrichment when stored MCQs or Q&A headings exist
+  const faqEntities = [];
+  if (Array.isArray(mcqs) && mcqs.length) {
+    for (const q of mcqs.slice(0, 8)) {
+      const qTxt = String(q?.q_en || q?.question || '').trim();
+      const opts = Array.isArray(q?.options_en) ? q.options_en : (Array.isArray(q?.options) ? q.options : []);
+      const ansIdx = Number(q?.answer_index ?? q?.answer ?? 0);
+      const ansOpt = opts[ansIdx] ? `Correct Answer: ${opts[ansIdx]}. ` : '';
+      const expTxt = String(q?.explanation_en || q?.explanation || '').trim();
+      const aTxt = `${ansOpt}${expTxt}`.trim();
+      if (qTxt && aTxt) {
+        faqEntities.push({
+          '@type': 'Question',
+          name: qTxt,
+          acceptedAnswer: { '@type': 'Answer', text: aTxt }
+        });
+      }
+    }
+  }
+  if (!faqEntities.length && bodyEn.toc.length) {
+    const rawBody = String(note.body_en || '');
+    for (const h of bodyEn.toc) {
+      if (!h.text.includes('?')) continue;
+      const idxPos = rawBody.indexOf(h.text);
+      if (idxPos >= 0) {
+        const after = rawBody.slice(idxPos + h.text.length).split(/\n##/)[0].replace(/[#*`]/g, '').trim().slice(0, 320);
+        if (after.length >= 12) {
+          faqEntities.push({
+            '@type': 'Question',
+            name: h.text,
+            acceptedAnswer: { '@type': 'Answer', text: after }
+          });
+        }
+      }
+      if (faqEntities.length >= 6) break;
+    }
+  }
 
   const jsonLd = [
     {
@@ -1040,6 +1092,13 @@ async function renderStandaloneNoteView(db, origin, note, catInfo, subInfo) {
     },
     buildBreadcrumbJsonLd(crumbs, origin)
   ];
+  if (faqEntities.length) {
+    jsonLd.push({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: faqEntities
+    });
+  }
 
   return buildSsrDocument({
     title: note.title_en || note.slug,

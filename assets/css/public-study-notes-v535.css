@@ -824,6 +824,111 @@ body[data-sn-lang="or"] div.sn-lang-or {
   flex: 1 1 260px;
 }
 
+/* v538: Student Reader Comfort Controls, Sepia Paper Tint, Font Steps, Anchor Links & Slide Cards */
+.sn-reader-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 12px;
+  background: var(--cso-surface);
+  border: 1px solid var(--cso-border);
+}
+
+.sn-reader-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.sn-btn--sm {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.78rem;
+}
+
+.sn-btn.is-active {
+  background: var(--cso-accent);
+  color: var(--cso-accent-ink);
+  border-color: var(--cso-accent);
+}
+
+.sn-prose.sn-font-sm { font-size: 0.9rem; }
+.sn-prose.sn-font-md { font-size: 1rem; }
+.sn-prose.sn-font-lg { font-size: 1.12rem; }
+.sn-prose.sn-font-xl { font-size: 1.24rem; }
+
+.sn-shell.sn-sepia-paper .sn-prose {
+  background: var(--cso-warn-bg);
+  color: var(--cso-ink);
+  border-color: var(--cso-warn-border);
+}
+
+.sn-prose .sn-h2,
+.sn-prose .sn-h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.sn-anchor-btn {
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-alt);
+  color: var(--cso-ink-muted);
+  border-radius: 6px;
+  padding: 0.1rem 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sn-anchor-btn:hover,
+.sn-anchor-btn:focus-visible {
+  border-color: var(--cso-accent);
+  color: var(--cso-accent);
+}
+
+.sn-lite-table-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin: 0.75rem 0;
+}
+
+.sn-lite-table-search {
+  max-width: 340px;
+}
+
+.sn-slide-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 0.85rem;
+}
+
+.sn-slide-card {
+  background: var(--cso-surface-alt);
+  border: 1px solid var(--cso-border);
+  border-radius: 12px;
+  padding: 0.95rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sn-slide-badge {
+  align-self: flex-start;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: var(--cso-accent);
+  color: var(--cso-accent-ink);
+}
+
 /* Dedicated @media print Revision Sheet */
 @media print {
   header.top,
@@ -831,6 +936,8 @@ body[data-sn-lang="or"] div.sn-lang-or {
   footer,
   .sn-breadcrumb,
   .sn-hero-actions,
+  .sn-reader-bar,
+  .sn-anchor-btn,
   .sn-toc,
   .sn-toolbar,
   .sn-att-actions,

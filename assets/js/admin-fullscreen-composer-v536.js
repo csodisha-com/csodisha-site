@@ -577,6 +577,48 @@
     activeSession = null;
   }
 
+  var SLASH_COMMANDS = [
+    { cmd: '/h2', label: 'H2 Section Heading', insert: '## Section Heading\n' },
+    { cmd: '/h3', label: 'H3 Sub-Heading', insert: '### Sub-Section\n' },
+    { cmd: '/table', label: 'Comparison Table', insert: '| Aspect | Details | Odisha Exam Relevance |\n| --- | --- | --- |\n| Key Point | Verified detail | OPSC / OSSC / OSSSC |\n' },
+    { cmd: '/callout', label: 'Exam Tip Callout', insert: '### Odisha Exam Tip\n- High-yield takeaway for OPSC, OSSC & OSSSC revision.\n' },
+    { cmd: '/vault', label: 'Insert from R2 / Cloud Vault', action: 'vault' },
+    { cmd: '/mcq', label: 'Generate 5 MCQs + Flashcards ($0 AI)', action: 'mcq' }
+  ];
+
+  function buildLineDiffView(beforeText, afterText) {
+    var box = el('div', 'fc536-diff-box');
+    var bLines = String(beforeText || '').split(/\r?\n/);
+    var aLines = String(afterText || '').split(/\r?\n/);
+    var aSet = new Set(aLines.map(function (l) { return l.trim(); }).filter(Boolean));
+    var bSet = new Set(bLines.map(function (l) { return l.trim(); }).filter(Boolean));
+    var rendered = 0;
+
+    bLines.slice(0, 60).forEach(function (line) {
+      var trimmed = line.trim();
+      if (!trimmed) return;
+      if (!aSet.has(trimmed)) {
+        box.appendChild(el('div', 'fc536-diff-line fc536-diff-del', '− ' + line));
+        rendered += 1;
+      }
+    });
+    aLines.slice(0, 80).forEach(function (line) {
+      var trimmed = line.trim();
+      if (!trimmed) return;
+      if (!bSet.has(trimmed)) {
+        box.appendChild(el('div', 'fc536-diff-line fc536-diff-add', '+ ' + line));
+        rendered += 1;
+      } else if (rendered < 12) {
+        box.appendChild(el('div', 'fc536-diff-line', '  ' + line));
+        rendered += 1;
+      }
+    });
+    if (!rendered) {
+      box.appendChild(el('div', 'fc536-diff-line', 'No line differences detected.'));
+    }
+    return box;
+  }
+
   function openFullscreen(form, opts) {
     if (!form || !form.parentNode) return;
     if (activeSession && activeSession.form === form) return;
@@ -742,16 +784,19 @@
             });
           } else if (mode === 'extensive_write') {
             var resW = await callStudioAi({ mode: 'extensive_write', hubSlug: hubSlug, title_en: v.title_en, outline: v.body_en || v.summary_en, writeMode: 'replace' });
-            showAiPanel('✦ Extensive Bilingual Write Ready (' + ((resW.aiMeta && resW.aiMeta.provider) || '$0 AI') + ')', function (panel) {
+            showAiPanel('✦ Extensive Bilingual Write — Line-by-Line Diff Preview (' + ((resW.aiMeta && resW.aiMeta.provider) || '$0 AI') + ')', function (panel) {
+              panel.appendChild(el('span', 'fc536-trigger-meta', 'Review Before → After changes before overwriting your active draft:'));
+              panel.appendChild(buildLineDiffView(v.body_en, resW.content_en || ''));
               var prevBox = el('textarea', 'fc536-textarea');
               prevBox.value = (resW.content_en || '') + (resW.content_or ? '\n\n---\nଓଡ଼ିଆ:\n' + resW.content_or : '');
               var acts = el('div', 'fc536-topbar-left');
-              var repBtn = el('button', 'fc536-btn fc536-btn--primary', 'Replace Body (EN + ଓଡ଼ିଆ)');
+              var repBtn = el('button', 'fc536-btn fc536-btn--primary', 'Apply Changes (Replace EN + ଓଡ଼ିଆ)');
               repBtn.type = 'button';
               repBtn.addEventListener('click', function () {
                 var liveF = collectFormSnapshot(currentForm()).fields;
                 if (resW.content_en) setInputValue(liveF.bodyEn, resW.content_en);
                 if (resW.content_or) setInputValue(liveF.bodyOr, resW.content_or);
+                syncOdiaPaneFromForm();
                 schedulePreview();
                 aiPanel.classList.add('fc536-is-hidden');
               });
@@ -761,10 +806,14 @@
                 var liveSnap = collectFormSnapshot(currentForm());
                 if (resW.content_en) setInputValue(liveSnap.fields.bodyEn, (liveSnap.values.body_en ? liveSnap.values.body_en + '\n\n' : '') + resW.content_en);
                 if (resW.content_or) setInputValue(liveSnap.fields.bodyOr, (liveSnap.values.body_or ? liveSnap.values.body_or + '\n\n' : '') + resW.content_or);
+                syncOdiaPaneFromForm();
                 schedulePreview();
                 aiPanel.classList.add('fc536-is-hidden');
               });
-              acts.append(repBtn, appBtn);
+              var keepBtn = el('button', 'fc536-btn', 'Keep Original');
+              keepBtn.type = 'button';
+              keepBtn.addEventListener('click', function () { aiPanel.classList.add('fc536-is-hidden'); });
+              acts.append(repBtn, appBtn, keepBtn);
               panel.append(prevBox, acts);
             });
           } else if (mode === 'summarize_content') {
@@ -830,7 +879,7 @@
           } else if (mode === 'detect_and_autocorrect') {
             var resAc = await callStudioAi({ mode: 'detect_and_autocorrect', hubSlug: hubSlug, record: v });
             var diffs = resAc.diffs || [];
-            showAiPanel('✦ Auto-Correct Findings (' + diffs.length + ')', function (panel) {
+            showAiPanel('✦ Auto-Correct — Line-by-Line Diff Preview (' + diffs.length + ')', function (panel) {
               if (!diffs.length) {
                 panel.appendChild(el('p', 'fc536-trigger-meta', '✓ Zero grammar, Unicode NFC, or link issues detected!'));
                 return;
@@ -840,10 +889,10 @@
                 var c = el('div', 'fc536-ai-card');
                 c.append(
                   el('strong', '', (df.label || df.field) + ': ' + (df.reason || '')),
-                  el('span', 'fc536-trigger-meta', 'Before: ' + String(df.before || '(empty)').slice(0, 120)),
-                  el('span', 'fc536-trigger-meta', 'After: ' + String(df.after || '').slice(0, 140))
+                  buildLineDiffView(df.before || '', df.after || '')
                 );
-                var ap = el('button', 'fc536-btn fc536-btn--primary', 'Apply Fix');
+                var rowBtns = el('div', 'fc536-topbar-left');
+                var ap = el('button', 'fc536-btn fc536-btn--primary', 'Apply Changes');
                 ap.type = 'button';
                 ap.addEventListener('click', function () {
                   var liveF = collectFormSnapshot(currentForm()).fields;
@@ -856,9 +905,16 @@
                   if (mapField[df.field]) setInputValue(mapField[df.field], df.after);
                   ap.disabled = true;
                   ap.textContent = '✓ Applied';
+                  syncOdiaPaneFromForm();
                   schedulePreview();
                 });
-                c.appendChild(ap);
+                var kp = el('button', 'fc536-btn', 'Keep Original');
+                kp.type = 'button';
+                kp.addEventListener('click', function () {
+                  if (c.parentNode) c.parentNode.removeChild(c);
+                });
+                rowBtns.append(ap, kp);
+                c.appendChild(rowBtns);
                 cards.appendChild(c);
               });
               panel.appendChild(cards);
@@ -934,14 +990,92 @@
       downloadShareCardPng(collectFormSnapshot(currentForm()), hubSlug);
     });
 
-    // Split Workspace
+    // Split / 3-Col Bilingual / Focus / Full Preview Workspace
+    var layoutMode = 'split'; // split | 3col | focus | preview
     var split = el('div', 'fc536-split');
     var leftPane = el('div', 'fc536-pane-left');
     leftPane.appendChild(form);
 
-    var rightPane = el('div', 'fc536-pane-right');
-    var pvBar = el('div', 'fc536-preview-bar');
+    // v538: Dedicated Synchronized Odia (ଓଡ଼ିଆ) Middle Column for 3-Col Bilingual Mode
+    var odiaPane = el('div', 'fc536-pane-odia fc536-is-hidden');
+    odiaPane.setAttribute('aria-label', 'Odia Bilingual Editor Column');
+    odiaPane.appendChild(el('strong', 'fc536-title', 'ଓଡ଼ିଆ Bilingual Side-by-Side Column'));
+    odiaPane.appendChild(el('span', 'fc536-trigger-meta', 'Two-way synced with the form Odia fields + synchronized scrolling.'));
 
+    var orTitleWrap = el('div', 'fc536-odia-field');
+    orTitleWrap.appendChild(el('label', '', 'ଶୀର୍ଷକ (Title — ଓଡ଼ିଆ)'));
+    var orTitleIn = el('input', 'fc536-odia-input');
+    orTitleIn.type = 'text';
+    orTitleIn.placeholder = 'ଓଡ଼ିଆ ଶୀର୍ଷକ ଲେଖନ୍ତୁ…';
+    orTitleWrap.appendChild(orTitleIn);
+
+    var orSumWrap = el('div', 'fc536-odia-field');
+    orSumWrap.appendChild(el('label', '', 'ସାରାଂଶ (Summary — ଓଡ଼ିଆ)'));
+    var orSumIn = el('textarea', 'fc536-odia-input');
+    orSumIn.rows = 3;
+    orSumIn.placeholder = 'ସଂକ୍ଷିପ୍ତ ଓଡ଼ିଆ ବିବରଣୀ…';
+    orSumWrap.appendChild(orSumIn);
+
+    var orBodyWrap = el('div', 'fc536-odia-field');
+    orBodyWrap.appendChild(el('label', '', 'ସମ୍ପୂର୍ଣ୍ଣ ନୋଟ୍ସ / ବିଷୟବସ୍ତୁ (Full Body — ଓଡ଼ିଆ)'));
+    var orBodyIn = el('textarea', 'fc536-odia-input fc536-odia-body');
+    orBodyIn.placeholder = '## ମୁଖ୍ୟ ବିଷୟ\n- ଗୁରୁତ୍ୱପୂର୍ଣ୍ଣ ତଥ୍ୟ…';
+    orBodyWrap.appendChild(orBodyIn);
+
+    odiaPane.append(orTitleWrap, orSumWrap, orBodyWrap);
+
+    function syncOdiaPaneFromForm() {
+      var snap = collectFormSnapshot(currentForm());
+      if (document.activeElement !== orTitleIn) orTitleIn.value = snap.values.title_or || '';
+      if (document.activeElement !== orSumIn) orSumIn.value = snap.values.summary_or || '';
+      if (document.activeElement !== orBodyIn) orBodyIn.value = snap.values.body_or || '';
+    }
+
+    orTitleIn.addEventListener('input', function () {
+      var f = collectFormSnapshot(currentForm()).fields;
+      if (f.titleOr) setInputValue(f.titleOr, orTitleIn.value.normalize('NFC'));
+      schedulePreview();
+    });
+    orSumIn.addEventListener('input', function () {
+      var f = collectFormSnapshot(currentForm()).fields;
+      if (f.sumOr) setInputValue(f.sumOr, orSumIn.value.normalize('NFC'));
+      schedulePreview();
+    });
+    orBodyIn.addEventListener('input', function () {
+      var f = collectFormSnapshot(currentForm()).fields;
+      if (f.bodyOr) setInputValue(f.bodyOr, orBodyIn.value.normalize('NFC'));
+      schedulePreview();
+    });
+
+    // Synchronized scrolling between EN left pane & Odia middle pane
+    var scrollLock = false;
+    function syncScroll(src, dst) {
+      if (scrollLock || layoutMode !== '3col') return;
+      var maxSrc = src.scrollHeight - src.clientHeight;
+      var maxDst = dst.scrollHeight - dst.clientHeight;
+      if (maxSrc <= 0 || maxDst <= 0) return;
+      scrollLock = true;
+      dst.scrollTop = Math.round((src.scrollTop / maxSrc) * maxDst);
+      window.setTimeout(function () { scrollLock = false; }, 24);
+    }
+    leftPane.addEventListener('scroll', function () { syncScroll(leftPane, odiaPane); });
+    odiaPane.addEventListener('scroll', function () { syncScroll(odiaPane, leftPane); });
+
+    function applyLayoutMode(nextMode) {
+      layoutMode = nextMode;
+      split.classList.remove('is-mode-3col', 'is-mode-focus', 'is-mode-preview');
+      if (nextMode === '3col') {
+        split.classList.add('is-mode-3col');
+        odiaPane.classList.remove('fc536-is-hidden');
+        syncOdiaPaneFromForm();
+      } else {
+        odiaPane.classList.add('fc536-is-hidden');
+        if (nextMode === 'focus') split.classList.add('is-mode-focus');
+        else if (nextMode === 'preview') split.classList.add('is-mode-preview');
+      }
+    }
+
+    // Add 4-Mode Layout Toggle into topRight right before Clean Paste
     function mkSeg(items, getCur, onPick) {
       var seg = el('div', 'fc536-seg');
       var btns = [];
@@ -959,6 +1093,224 @@
       return seg;
     }
 
+    var layoutSeg = mkSeg(
+      [['split', 'Split View'], ['3col', 'Bilingual 3-Col'], ['focus', 'Focus Writing'], ['preview', 'Full Preview']],
+      function () { return layoutMode; },
+      function (m) { applyLayoutMode(m); }
+    );
+    topRight.insertBefore(layoutSeg, cleanPasteBtn);
+
+    // v538: Slash Command Popover Bar (/) & Selection Quick-Format Mini-Toolbar
+    var slashBar = el('div', 'fc536-slash-bar fc536-is-hidden');
+    slashBar.setAttribute('role', 'listbox');
+    slashBar.setAttribute('aria-label', 'Slash commands');
+    var slashState = { activeTa: null, lineStart: 0, tokenEnd: 0, items: [], selectedIdx: 0 };
+
+    function hideSlashBar() {
+      slashBar.classList.add('fc536-is-hidden');
+      slashState.activeTa = null;
+      slashState.items = [];
+    }
+
+    function executeSlashItem(item) {
+      var ta = slashState.activeTa;
+      if (!ta || !item) return;
+      var before = ta.value.slice(0, slashState.lineStart);
+      var after = ta.value.slice(slashState.tokenEnd);
+      hideSlashBar();
+
+      if (item.action === 'vault') {
+        ta.value = before + after;
+        dispatchFieldChange(ta);
+        if (win.CSOVaultPicker && typeof win.CSOVaultPicker.open === 'function') {
+          win.CSOVaultPicker.open({
+            onSelect: function (pickedUrl, meta) {
+              var u = typeof pickedUrl === 'string' ? pickedUrl : (pickedUrl && pickedUrl.url) || '';
+              if (!u) return;
+              var lbl = (meta && (meta.title_en || meta.original_name)) || u.split('/').pop() || 'Study Resource';
+              ta.value = before + '- [' + lbl + '](' + u + ')\n' + after;
+              dispatchFieldChange(ta);
+              schedulePreview();
+            }
+          });
+        }
+        return;
+      }
+      if (item.action === 'mcq') {
+        ta.value = before + after;
+        dispatchFieldChange(ta);
+        var mcqBtn = Array.prototype.slice.call(aiDeck.querySelectorAll('button')).find(function (b) {
+          return (b.textContent || '').indexOf('MCQs') !== -1;
+        });
+        if (mcqBtn) mcqBtn.click();
+        return;
+      }
+      ta.value = before + item.insert + after;
+      var caret = before.length + item.insert.length;
+      ta.focus();
+      if (typeof ta.setSelectionRange === 'function') ta.setSelectionRange(caret, caret);
+      dispatchFieldChange(ta);
+      schedulePreview();
+    }
+
+    function drawSlashBar() {
+      slashBar.replaceChildren();
+      slashBar.appendChild(el('span', 'fc536-ai-label', '/ Slash Command:'));
+      slashState.items.forEach(function (it, idx) {
+        var b = el('button', 'fc536-slash-item' + (idx === slashState.selectedIdx ? ' is-selected' : ''), it.cmd + ' — ' + it.label);
+        b.type = 'button';
+        b.setAttribute('role', 'option');
+        b.setAttribute('aria-selected', idx === slashState.selectedIdx ? 'true' : 'false');
+        b.addEventListener('mousedown', function (ev) {
+          ev.preventDefault();
+          executeSlashItem(it);
+        });
+        slashBar.appendChild(b);
+      });
+      slashBar.classList.remove('fc536-is-hidden');
+    }
+
+    var selBar = el('div', 'fc536-sel-bar fc536-is-hidden');
+    var selState = { ta: null, start: 0, end: 0 };
+
+    function replaceSelectionInTa(transformFn) {
+      var ta = selState.ta;
+      if (!ta) return;
+      var s = selState.start;
+      var e = selState.end;
+      if (e <= s) return;
+      var chosen = ta.value.slice(s, e);
+      var nextChunk = transformFn(chosen);
+      ta.value = ta.value.slice(0, s) + nextChunk + ta.value.slice(e);
+      dispatchFieldChange(ta);
+      selBar.classList.add('fc536-is-hidden');
+      schedulePreview();
+    }
+
+    selBar.appendChild(el('span', 'fc536-ai-label', '✦ Quick Format:'));
+    [
+      ['Bold', function (t) { return '**' + t + '**'; }],
+      ['H2', function (t) { return '## ' + t.replace(/^#+\s*/, ''); }],
+      ['H3', function (t) { return '### ' + t.replace(/^#+\s*/, ''); }],
+      ['Bullet List', function (t) { return t.split(/\r?\n/).map(function (l) { return l.trim() ? ('- ' + l.trim().replace(/^[-*]\s*/, '')) : ''; }).join('\n'); }],
+      ['Exam Tip Callout', function (t) { return '### Odisha Exam Tip\n- ' + t.trim(); }]
+    ].forEach(function (pair) {
+      var fb = el('button', 'fc536-btn', pair[0]);
+      fb.type = 'button';
+      fb.addEventListener('mousedown', function (ev) {
+        ev.preventDefault();
+        replaceSelectionInTa(pair[1]);
+      });
+      selBar.appendChild(fb);
+    });
+    var trSelBtn = el('button', 'fc536-btn fc536-btn--primary', '✦ Translate Selection → ଓଡ଼ିଆ');
+    trSelBtn.type = 'button';
+    trSelBtn.addEventListener('mousedown', function (ev) {
+      ev.preventDefault();
+      var ta = selState.ta;
+      if (!ta || selState.end <= selState.start) return;
+      var snippet = ta.value.slice(selState.start, selState.end).trim();
+      if (!snippet) return;
+      trSelBtn.disabled = true;
+      trSelBtn.textContent = '⏳ Translating…';
+      callStudioAi({ mode: 'translate_bilingual', hubSlug: hubSlug, direction: 'en_to_or', text: snippet })
+        .then(function (out) {
+          var trObj = out.translated || {};
+          var outText = trObj.text || Object.values(trObj)[0] || '';
+          if (outText) {
+            var liveSnap = collectFormSnapshot(currentForm());
+            if (liveSnap.fields.bodyOr) {
+              setInputValue(liveSnap.fields.bodyOr, (liveSnap.values.body_or ? liveSnap.values.body_or + '\n\n' : '') + outText);
+              syncOdiaPaneFromForm();
+              schedulePreview();
+            }
+            showAiPanel('✦ Translated Selection → ଓଡ଼ିଆ (Appended to ଓଡ଼ିଆ Body)', function (panel) {
+              panel.appendChild(el('p', '', outText));
+            });
+          }
+        })
+        .catch(function (err) {
+          showAiPanel('Translation Notice', function (panel) {
+            panel.appendChild(el('p', 'fc536-trigger-meta', err.message));
+          });
+        })
+        .finally(function () {
+          trSelBtn.disabled = false;
+          trSelBtn.textContent = '✦ Translate Selection → ଓଡ଼ିଆ';
+          selBar.classList.add('fc536-is-hidden');
+        });
+    });
+    selBar.appendChild(trSelBtn);
+
+    function handleTextareaSlashInput(ev) {
+      var ta = ev.target;
+      if (!ta || ta.tagName !== 'TEXTAREA') return;
+      var pos = Number(ta.selectionStart || 0);
+      var lineStart = ta.value.lastIndexOf('\n', pos - 1) + 1;
+      var linePrefix = ta.value.slice(lineStart, pos);
+      var m = linePrefix.match(/^\/([a-z0-9]*)$/i);
+      if (!m) {
+        hideSlashBar();
+        return;
+      }
+      var query = '/' + m[1].toLowerCase();
+      var matched = SLASH_COMMANDS.filter(function (c) { return c.cmd.indexOf(query) === 0; });
+      if (!matched.length) {
+        hideSlashBar();
+        return;
+      }
+      slashState.activeTa = ta;
+      slashState.lineStart = lineStart;
+      slashState.tokenEnd = pos;
+      slashState.items = matched;
+      slashState.selectedIdx = 0;
+      drawSlashBar();
+    }
+
+    function handleTextareaKeydown(ev) {
+      if (slashBar.classList.contains('fc536-is-hidden') || !slashState.items.length) return;
+      if (ev.key === 'ArrowDown') {
+        ev.preventDefault();
+        slashState.selectedIdx = (slashState.selectedIdx + 1) % slashState.items.length;
+        drawSlashBar();
+      } else if (ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        slashState.selectedIdx = (slashState.selectedIdx - 1 + slashState.items.length) % slashState.items.length;
+        drawSlashBar();
+      } else if (ev.key === 'Enter' || ev.key === 'Tab') {
+        ev.preventDefault();
+        executeSlashItem(slashState.items[slashState.selectedIdx]);
+      } else if (ev.key === 'Escape') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        hideSlashBar();
+      }
+    }
+
+    function handleSelectionCheck(ev) {
+      var ta = ev.target;
+      if (!ta || ta.tagName !== 'TEXTAREA') {
+        selBar.classList.add('fc536-is-hidden');
+        return;
+      }
+      var s = Number(ta.selectionStart || 0);
+      var e = Number(ta.selectionEnd || 0);
+      if (e - s >= 2) {
+        selState = { ta: ta, start: s, end: e };
+        selBar.classList.remove('fc536-is-hidden');
+      } else {
+        selBar.classList.add('fc536-is-hidden');
+      }
+    }
+
+    overlay.addEventListener('input', handleTextareaSlashInput);
+    overlay.addEventListener('keydown', handleTextareaKeydown, true);
+    overlay.addEventListener('mouseup', handleSelectionCheck);
+    overlay.addEventListener('keyup', handleSelectionCheck);
+
+    var rightPane = el('div', 'fc536-pane-right');
+    var pvBar = el('div', 'fc536-preview-bar');
+
     pvBar.append(
       el('strong', 'fc536-title', '👁️ Live Public Preview'),
       mkSeg([['desktop', '🖥️ Desktop'], ['mobile', '📱 Mobile 390px']], function () { return pvState.viewport; }, function (v) { pvState.viewport = v; }),
@@ -970,12 +1322,32 @@
     var pvFrame = el('article', 'fc536-preview-frame');
     pvScroll.appendChild(pvFrame);
     rightPane.append(pvBar, pvScroll);
-    split.append(leftPane, rightPane);
+    split.append(leftPane, odiaPane, rightPane);
 
-    overlay.append(topbar, aiDeck, recoveryBanner, aiPanel, split);
+    overlay.append(topbar, aiDeck, slashBar, selBar, recoveryBanner, aiPanel, split);
     document.body.appendChild(overlay);
+    syncOdiaPaneFromForm();
+
+    // v538: Auto-prefill when launched from Command Overview -> Topic Requests -> 'Draft Note with AI'
+    try {
+      var prefillTopic = sessionStorage.getItem('cso_fc536_prefill_topic');
+      if (prefillTopic) {
+        sessionStorage.removeItem('cso_fc536_prefill_topic');
+        var snapPre = collectFormSnapshot(currentForm());
+        if (snapPre.fields.titleEn && !snapPre.values.title_en) {
+          setInputValue(snapPre.fields.titleEn, prefillTopic);
+        }
+        var afBtn = aiDeck.querySelector('button');
+        if (afBtn) {
+          afBtn.click();
+          var afTa = aiPanel.querySelector('textarea');
+          if (afTa) afTa.value = prefillTopic;
+        }
+      }
+    } catch (_) {}
 
     function renderPreview() {
+      if (layoutMode === '3col') syncOdiaPaneFromForm();
       var curF = currentForm();
       var snap = collectFormSnapshot(curF);
       var v = snap.values;

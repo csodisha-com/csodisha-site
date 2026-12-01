@@ -537,13 +537,23 @@
   display: none !important;
 }
 
-/* v537: Topbar '+ New ⌄' Dropdown Layering & Scroll Safety (100% var(--cso-*) semantic tokens) */
-.cso-topbar {
-  z-index: 1100;
+/* v537/v538: Topbar '+ New ⌄' Dropdown Layering, Overflow & Scroll Safety (100% var(--cso-*) semantic tokens) */
+html.cso-studio-html .cso-topbar {
+  z-index: 1200;
+  overflow: visible !important;
 }
 
-#createNewDropdown.cso-create-dropdown {
-  z-index: 1200;
+html.cso-studio-html .cso-topbar-right,
+html.cso-studio-html #createNewWrap {
+  position: relative;
+  overflow: visible !important;
+}
+
+html.cso-studio-html #createNewDropdown.cso-create-dropdown {
+  z-index: 1300;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
   width: min(320px, calc(100vw - 1.5rem));
   max-height: min(76vh, 580px);
   overflow-y: auto;
@@ -554,6 +564,10 @@
   opacity: 1;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+}
+
+html.cso-studio-html #createNewDropdown.cso-create-dropdown[hidden] {
+  display: none !important;
 }
 
 #createNewDropdown .cso-create-item {
@@ -572,4 +586,137 @@
 #createNewDropdown .cso-create-item:focus-visible {
   background: var(--cso-surface-alt);
   outline: 1px solid var(--cso-accent);
+}
+
+/* v538: 4-Mode Composer Layout (Split, Bilingual 3-Col, Focus Writing, Full Preview) */
+.fc536-split.is-mode-3col {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr) minmax(0, 0.95fr);
+}
+
+@media (max-width: 1279px) {
+  .fc536-split.is-mode-3col {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+.fc536-split.is-mode-focus {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.fc536-split.is-mode-focus .fc536-pane-odia,
+.fc536-split.is-mode-focus .fc536-pane-right {
+  display: none;
+}
+
+.fc536-split.is-mode-preview {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.fc536-split.is-mode-preview .fc536-pane-left,
+.fc536-split.is-mode-preview .fc536-pane-odia {
+  display: none;
+}
+
+.fc536-pane-odia {
+  height: 100%;
+  overflow-y: auto;
+  padding: 1rem 1.15rem 2.5rem;
+  border-right: 1px solid var(--cso-border);
+  background: var(--cso-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.fc536-odia-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.fc536-odia-field label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--cso-accent);
+}
+
+.fc536-odia-input {
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-input-bg);
+  color: var(--cso-input-ink);
+  font-family: inherit;
+  font-size: 0.88rem;
+}
+
+.fc536-odia-body {
+  min-height: 300px;
+  line-height: 1.65;
+  resize: vertical;
+}
+
+/* v538: Slash Command Popover & Selection Mini-Toolbar */
+.fc536-slash-bar,
+.fc536-sel-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.45rem 1rem;
+  background: var(--cso-surface);
+  border-bottom: 1px solid var(--cso-accent);
+  flex-shrink: 0;
+}
+
+.fc536-slash-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-alt);
+  color: var(--cso-ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fc536-slash-item.is-selected,
+.fc536-slash-item:hover {
+  background: var(--cso-accent);
+  border-color: var(--cso-accent);
+  color: var(--cso-accent-ink);
+}
+
+/* v538: Line-by-Line Diff Preview Before AI Overwrite */
+.fc536-diff-box {
+  border: 1px solid var(--cso-border);
+  border-radius: 9px;
+  background: var(--cso-bg);
+  max-height: 220px;
+  overflow-y: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  padding: 0.4rem 0;
+}
+
+.fc536-diff-line {
+  padding: 0.12rem 0.65rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--cso-ink-muted);
+}
+
+.fc536-diff-del {
+  background: var(--cso-err-bg);
+  color: var(--cso-err-fg);
+}
+
+.fc536-diff-add {
+  background: var(--cso-ok-bg);
+  color: var(--cso-ok-fg);
 }

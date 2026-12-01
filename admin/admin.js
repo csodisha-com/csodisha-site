@@ -1834,8 +1834,10 @@
   }
 
   function wireTopbarEvents() {
-    if (dom.btnCreateNewMenu && dom.createNewDropdown) {
+    if (dom.btnCreateNewMenu && dom.createNewDropdown && dom.btnCreateNewMenu.dataset.csoDropdownBound !== '1') {
+      dom.btnCreateNewMenu.dataset.csoDropdownBound = '1';
       dom.btnCreateNewMenu.addEventListener('click', function (e) {
+        e.preventDefault();
         e.stopPropagation();
         closeAdminUserMenu();
         closeThemePopover();

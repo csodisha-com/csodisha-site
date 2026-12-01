@@ -1,6 +1,13 @@
 /**
- * Admin Studio — Overview & Live Monitor (v509)
+ * Admin Studio — Overview & Live Monitor (v538 High-Speed Ops Upgrade)
  * 100% Real D1/R2 Operational Command Center · Strict CSP (safe DOM APIs only)
+ * Features:
+ *  - Reconciled Needs Review / Drafts KPI & Queue parity + interactive KPI scroll/navigation
+ *  - Actionable Queues Power Bar (6 tabs incl. Topic Requests, Hub Filter Pills, Live Search,
+ *    Multi-Select Checkboxes & Bulk Approve/Archive via X-CSO-CSRF: 1)
+ *  - Clickable 10-Hub Live Matrix with '+' direct Full-Screen Composer launch, Odia % & DRAFT/EXP badges
+ *  - Cron & Edge Quick-Actions Strip (0 2 * * * UTC status, R2 Free Tier Quota, Purge Edge Cache, Ping IndexNow)
+ *  - Human-readable IST timestamps & safe Preview Draft links in Recent D1 Activity
  */
 (function () {
   'use strict';
@@ -16,8 +23,43 @@
     const b = Number(bytes || 0);
     if (b < 1024) return `${b} B`;
     if (b < 1048576) return `${(b / 1024).toFixed(1)} KB`;
-    return `${(b / 1048576).toFixed(2)} MB`;
+    if (b < 1073741824) return `${(b / 1048576).toFixed(2)} MB`;
+    return `${(b / 1073741824).toFixed(2)} GB`;
   }
+
+  function formatIst(rawIso) {
+    if (!rawIso) return '—';
+    const s = String(rawIso).trim();
+    const norm = /[zZ]|[+-]\d{2}:?\d{2}$/.test(s) ? s : (s.includes('T') ? `${s}Z` : s.replace(' ', 'T') + 'Z');
+    const d = new Date(norm);
+    if (isNaN(d.getTime())) return s.slice(0, 16);
+    try {
+      return d.toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true
+      }) + ' IST';
+    } catch {
+      return s.slice(0, 16) + ' UTC';
+    }
+  }
+
+  const HUB_CREATE_ROUTE = {
+    jobs: 'jobs/new',
+    'exam-updates': 'exam-updates/new',
+    careers: 'careers/new',
+    schemes: 'schemes/new',
+    'study-library': 'study/new',
+    utilities: 'utilities/new',
+    community: 'community/new',
+    about: 'about/new',
+    'student-lms': 'lms/new',
+    homepage: 'banner'
+  };
 
   const state = {
     mountEl: null,
@@ -27,6 +69,10 @@
     error: '',
     toast: '',
     queueTab: 'needsReview',
+    hubFilter: 'all',
+    searchQ: '',
+    selectedKeys: new Set(),
+    busy: false,
     autoMonitor: true,
     timerId: null
   };
@@ -36,17 +82,45 @@
     return state.mountEl.getAttribute('data-cso-active-view') === 'overview-v509';
   }
 
+  function itemSelectionKey(item) {
+    return `${item.hub || ''}::${item.tbl || ''}::${item.id || ''}`;
+  }
+
+  function launchHubFullscreen(hubKey, prefillTopic) {
+    const route = HUB_CREATE_ROUTE[hubKey];
+    if (prefillTopic) {
+      try { sessionStorage.setItem('cso_fc536_prefill_topic', String(prefillTopic)); } catch {}
+    }
+    if (route && window.CSOStudio && typeof window.CSOStudio.openRoute === 'function') {
+      window.CSOStudio.openRoute(route);
+      if (window.CSOFullscreenComposerV536 && typeof window.CSOFullscreenComposerV536.launchAfterRoute === 'function') {
+        window.CSOFullscreenComposerV536.launchAfterRoute(hubKey);
+      }
+      return;
+    }
+    if (state.onNavigateHub) {
+      state.onNavigateHub(hubKey);
+      if (window.CSOFullscreenComposerV536 && typeof window.CSOFullscreenComposerV536.launchAfterRoute === 'function') {
+        window.CSOFullscreenComposerV536.launchAfterRoute(hubKey);
+      }
+    }
+  }
+
   async function loadOverview() {
     state.error = '';
     try {
-      const r = await fetch('/api/admin/overview-live', { credentials: 'include' });
+      const r = await fetch('/api/admin/overview-live', { credentials: 'same-origin', cache: 'no-store' });
       if (!isOverviewStillActive()) return;
       if (!r.ok) {
         state.error = `Overview API returned HTTP ${r.status}.`;
       } else {
         const d = await r.json();
-        if (d && d.ok) state.data = d;
-        else state.error = (d && d.error) || 'Failed to load live overview.';
+        if (d && d.ok) {
+          state.data = d;
+          state.selectedKeys.clear();
+        } else {
+          state.error = (d && d.error) || 'Failed to load live overview.';
+        }
       }
     } catch {
       if (!isOverviewStillActive()) return;
@@ -57,7 +131,7 @@
 
   async function runProbes() {
     try {
-      const r = await fetch('/api/admin/overview-probe', { credentials: 'include' });
+      const r = await fetch('/api/admin/overview-probe', { credentials: 'same-origin', cache: 'no-store' });
       if (!isOverviewStillActive()) return;
       if (r.ok) {
         const d = await r.json();
@@ -67,7 +141,10 @@
     if (isOverviewStillActive()) render();
   }
 
-  async function postAction(payload) {
+  async function postAction(payload, successMsg) {
+    state.busy = true;
+    state.error = '';
+    render();
     try {
       const r = await fetch('/api/admin/overview-live', {
         method: 'POST',
@@ -75,11 +152,46 @@
         headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
         body: JSON.stringify(payload)
       });
-      if (r.ok) {
-        state.toast = payload.action === 'archive_expired' ? 'Expired items archived.' : `Action "${payload.action}" applied.`;
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.ok) {
+        state.toast = successMsg || (payload.action === 'archive_expired' ? `Archived ${d.archived || 0} expired item(s).` : `Action "${payload.action}" applied.`);
+        state.selectedKeys.clear();
         await loadOverview();
+      } else {
+        state.error = d.error || `HTTP ${r.status}`;
       }
-    } catch {}
+    } catch {
+      state.error = 'Network error applying action.';
+    } finally {
+      state.busy = false;
+      if (isOverviewStillActive()) render();
+    }
+  }
+
+  async function runEdgeQuickAction(endpoint, payload, label) {
+    state.busy = true;
+    state.error = '';
+    state.toast = '';
+    render();
+    try {
+      const r = await fetch(endpoint, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
+        body: JSON.stringify(payload)
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.ok !== false) {
+        state.toast = `${label} completed successfully.`;
+      } else {
+        state.error = d.error || `${label} failed (HTTP ${r.status}).`;
+      }
+    } catch {
+      state.error = `${label} network error.`;
+    } finally {
+      state.busy = false;
+      if (isOverviewStillActive()) render();
+    }
   }
 
   function stopAutoMonitor() {
@@ -102,33 +214,62 @@
     }, 60000);
   }
 
+  function scrollToSection(id) {
+    const target = document.getElementById(id);
+    if (target && typeof target.scrollIntoView === 'function') {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+
   function render() {
     const root = state.mountEl;
     if (!root) return;
     const wrap = el('div', 'ov509-wrap');
-
     const d = state.data;
 
-    // Band 1: Live System & Sync Header Strip
+    // Band 1: Live System, Cron, R2 Quota & Edge Quick-Actions Strip
     const b1 = el('section', 'ov509-strip');
     const b1L = el('div', 'ov509-strip__left');
-    b1L.appendChild(el('span', 'ov509-pill ov509-pill--ok', d ? `D1 Healthy · ${d.d1.latencyMs}ms` : 'D1 Connecting...'));
+    b1L.appendChild(el('span', 'ov509-pill ov509-pill--ok', d ? `D1 Batched · ${d.d1.latencyMs}ms` : 'D1 Connecting...'));
     if (d && d.r2) {
-      b1L.appendChild(el('span', 'ov509-pill', `R2: ${d.r2.totalObjects} objects (${formatBytes(d.r2.totalBytes)})`));
+      const quotaLabel = formatBytes(d.r2.quotaBytes || 10737418240);
+      b1L.appendChild(el('span', 'ov509-pill', `R2: ${formatBytes(d.r2.totalBytes)} / ${quotaLabel} Free Tier (${d.r2.totalObjects} objs)`));
+    }
+    if (d && d.cronHealth) {
+      const cronTxt = d.cronHealth.lastRunAt
+        ? `Cron 02:00 UTC · Last ${formatIst(d.cronHealth.lastRunAt)}`
+        : 'Cron 02:00 UTC · Scheduled';
+      const cronPill = el('span', 'ov509-pill', cronTxt);
+      if (d.cronHealth.lastRunAt) cronPill.title = d.cronHealth.lastRunAt;
+      b1L.appendChild(cronPill);
     }
     b1L.appendChild(el('span', 'ov509-pill', `SW: ${(state.probes && state.probes.swVersion) || (d && d.swCacheVersion) || '—'}`));
     if (d && d.syncedAt) {
-      b1L.appendChild(el('span', 'ov509-row__meta', `Synced: ${d.syncedAt.slice(11, 19)} UTC`));
+      const syncSpan = el('span', 'ov509-row__meta', `Synced: ${formatIst(d.syncedAt)}`);
+      syncSpan.title = d.syncedAt;
+      b1L.appendChild(syncSpan);
     }
 
     const b1R = el('div', 'ov509-strip__right');
+    const purgeBtn = el('button', 'ov509-btn', '⚡ Purge Edge Cache');
+    purgeBtn.type = 'button';
+    purgeBtn.disabled = state.busy;
+    purgeBtn.addEventListener('click', () => runEdgeQuickAction('/api/admin/purge-caches', { scope: 'all' }, 'Edge cache purge'));
+
+    const pingBtn = el('button', 'ov509-btn', '📡 Ping IndexNow');
+    pingBtn.type = 'button';
+    pingBtn.disabled = state.busy;
+    pingBtn.addEventListener('click', () => runEdgeQuickAction('/api/admin/seo/ping-indexnow', { mode: 'all_active' }, 'IndexNow ping'));
+
     const autoBtn = el('button', `ov509-btn${state.autoMonitor ? ' ov509-btn--primary' : ''}`, state.autoMonitor ? '● Live 60s' : '❚❚ Paused');
     autoBtn.type = 'button';
     autoBtn.addEventListener('click', () => { state.autoMonitor = !state.autoMonitor; render(); });
+
     const refBtn = el('button', 'ov509-btn', '↻ Refresh');
     refBtn.type = 'button';
     refBtn.addEventListener('click', loadOverview);
-    b1R.append(autoBtn, refBtn);
+
+    b1R.append(purgeBtn, pingBtn, autoBtn, refBtn);
     b1.append(b1L, b1R);
     wrap.appendChild(b1);
 
@@ -153,7 +294,7 @@
     wrap.appendChild(b2);
 
     if (!d) {
-      const emptyBox = el('div', 'ov509-empty', state.error ? state.error : 'Loading live D1 & R2 telemetry...');
+      const emptyBox = el('div', 'ov509-empty', state.error ? state.error : 'Loading batched live D1 & R2 telemetry...');
       if (state.error) {
         const retryBtn = el('button', 'ov509-btn ov509-btn--primary', '↻ Retry');
         retryBtn.type = 'button';
@@ -166,13 +307,14 @@
       return;
     }
 
-    // Band 3: 4-Card Actionable KPI Strip
+    // Band 3: 4-Card Actionable KPI Strip (Exact Parity with Queues)
+    const needsReviewCount = Number(d.needsReviewTotal ?? (d.queues && d.queues.needsReview ? d.queues.needsReview.length : d.totals.drafts));
     const b3 = el('section', 'ov509-kpis');
     [
-      ['Live Published Content', String(d.totals.published), 'Across 10 Website Hubs', () => { state.queueTab = 'needsReview'; render(); }],
-      ['Needs Review / Drafts', String(d.totals.drafts), 'Click to inspect drafts', () => { state.queueTab = 'needsReview'; render(); }],
-      ['Expiring / Stale Alerts', String(d.totals.expiring), 'Due <= 72h or expired', () => { state.queueTab = 'expiringOrExpired'; render(); }],
-      ['Students & R2 Vault', `${d.totals.students} / ${d.r2.totalObjects}`, `${formatBytes(d.r2.totalBytes)} in R2`, () => { if (state.onNavigateHub) state.onNavigateHub('student-lms'); }]
+      ['Live Published Content', String(d.totals.published), 'Click to inspect 10-Hub Matrix', () => scrollToSection('ov509MatrixCard')],
+      ['Needs Review / Drafts', String(needsReviewCount), 'Matches Actionable Queues 1:1', () => { state.queueTab = 'needsReview'; render(); scrollToSection('ov509QueuesCard'); }],
+      ['Expiring / Stale Alerts', String(d.totals.expiring), 'Due <= 72h or expired', () => { state.queueTab = 'expiringOrExpired'; render(); scrollToSection('ov509QueuesCard'); }],
+      ['Students & R2 Vault', `${d.totals.students} / ${d.r2.totalObjects}`, `${formatBytes(d.r2.totalBytes)} in R2 · Open Vault`, () => { if (state.onNavigateHub) state.onNavigateHub('media'); }]
     ].forEach(([lbl, val, sub, onClick]) => {
       const k = el('button', 'ov509-kpi');
       k.type = 'button';
@@ -185,8 +327,9 @@
     // Band 4: 2-Column Command Grid
     const b4 = el('section', 'ov509-grid');
 
-    // Left: Actionable Queue (5 Tabs)
+    // Left: Actionable Queues (6 Tabs + Hub Filter Pills + Search + Bulk Approve/Archive)
     const qCard = el('div', 'ov509-card');
+    qCard.id = 'ov509QueuesCard';
     const qHead = el('div', 'ov509-card__head');
     qHead.appendChild(el('h2', 'ov509-card__title', 'Actionable Queues'));
     if (state.queueTab === 'expiringOrExpired' && d.queues.expiringOrExpired.length) {
@@ -197,9 +340,11 @@
     }
     qCard.appendChild(qHead);
 
+    const topicReqs = Array.isArray(d.queues.topicRequests) ? d.queues.topicRequests : [];
     const qTabs = el('div', 'ov509-tabs');
     [
       ['needsReview', `Needs Review (${d.queues.needsReview.length})`],
+      ['topicRequests', `Topic Requests (${topicReqs.length})`],
       ['expiringOrExpired', `Expiring (${d.queues.expiringOrExpired.length})`],
       ['missingOdia', `Missing ଓଡ଼ିଆ (${d.queues.missingOdia.length})`],
       ['missingMedia', `Missing Media (${d.queues.missingMedia.length})`],
@@ -207,37 +352,144 @@
     ].forEach(([key, label]) => {
       const tBtn = el('button', `ov509-tab${state.queueTab === key ? ' is-active' : ''}`, label);
       tBtn.type = 'button';
-      tBtn.addEventListener('click', () => { state.queueTab = key; render(); });
+      tBtn.addEventListener('click', () => {
+        state.queueTab = key;
+        state.selectedKeys.clear();
+        render();
+      });
       qTabs.appendChild(tBtn);
     });
     qCard.appendChild(qTabs);
 
-    const qItems = d.queues[state.queueTab] || [];
-    if (!qItems.length) {
-      qCard.appendChild(el('div', 'ov509-empty', 'Queue is completely clear (0 pending items).'));
+    // Power Bar: Hub Filter Pills + Keyword Search
+    const filterBar = el('div', 'ov509-powerbar');
+    const hubPills = el('div', 'ov509-hub-pills');
+    [
+      ['all', 'All'],
+      ['community', 'Community'],
+      ['schemes', 'Schemes'],
+      ['jobs', 'Jobs'],
+      ['exam-updates', 'Exams'],
+      ['study-library', 'Study Library']
+    ].forEach(([hk, hLbl]) => {
+      const pb = el('button', `ov509-tab ov509-tab--sm${state.hubFilter === hk ? ' is-active' : ''}`, hLbl);
+      pb.type = 'button';
+      pb.addEventListener('click', () => { state.hubFilter = hk; render(); });
+      hubPills.appendChild(pb);
+    });
+    const searchInp = el('input', 'ov509-search');
+    searchInp.type = 'search';
+    searchInp.placeholder = 'Filter queue items by title or hub…';
+    searchInp.value = state.searchQ;
+    searchInp.addEventListener('input', () => { state.searchQ = searchInp.value; render(); });
+    filterBar.append(hubPills, searchInp);
+    qCard.appendChild(filterBar);
+
+    const rawItems = state.queueTab === 'topicRequests' ? topicReqs : (d.queues[state.queueTab] || []);
+    const qLow = state.searchQ.trim().toLowerCase();
+    const filteredItems = rawItems.filter((it) => {
+      if (state.hubFilter !== 'all' && String(it.hub || '') !== state.hubFilter) return false;
+      if (qLow) {
+        const hay = `${it.title || ''} ${it.topic_text || ''} ${it.hub || ''} ${it.category_slug || ''}`.toLowerCase();
+        if (!hay.includes(qLow)) return false;
+      }
+      return true;
+    });
+
+    // Collapsible Bulk Approve / Archive Bar (for Needs Review)
+    if (state.queueTab === 'needsReview' && filteredItems.length) {
+      const bulkBar = el('div', 'ov509-bulkbar');
+      const selAllLbl = el('label', 'ov509-check-lbl');
+      const selAllCb = el('input', '');
+      selAllCb.type = 'checkbox';
+      const selectable = filteredItems.filter((it) => it.tbl && it.id);
+      selAllCb.checked = selectable.length > 0 && selectable.every((it) => state.selectedKeys.has(itemSelectionKey(it)));
+      selAllCb.addEventListener('change', () => {
+        if (selAllCb.checked) selectable.forEach((it) => state.selectedKeys.add(itemSelectionKey(it)));
+        else state.selectedKeys.clear();
+        render();
+      });
+      selAllLbl.append(selAllCb, el('span', '', `Select All (${selectable.length})`));
+
+      const bulkActs = el('div', 'ov509-row__acts');
+      const selItems = selectable.filter((it) => state.selectedKeys.has(itemSelectionKey(it)));
+      const bulkPubBtn = el('button', 'ov509-btn ov509-btn--primary', `✓ Bulk Approve & Publish (${selItems.length})`);
+      bulkPubBtn.type = 'button';
+      bulkPubBtn.disabled = !selItems.length || state.busy;
+      bulkPubBtn.addEventListener('click', () => {
+        postAction(
+          { action: 'bulk_publish', items: selItems.map((x) => ({ hub: x.hub, table: x.tbl, id: x.id })) },
+          `Approved & published ${selItems.length} item(s).`
+        );
+      });
+      const bulkArchBtn = el('button', 'ov509-btn ov509-btn--danger', `Archive (${selItems.length})`);
+      bulkArchBtn.type = 'button';
+      bulkArchBtn.disabled = !selItems.length || state.busy;
+      bulkArchBtn.addEventListener('click', () => {
+        postAction(
+          { action: 'bulk_archive', items: selItems.map((x) => ({ hub: x.hub, table: x.tbl, id: x.id })) },
+          `Archived ${selItems.length} item(s).`
+        );
+      });
+      bulkActs.append(bulkPubBtn, bulkArchBtn);
+      bulkBar.append(selAllLbl, bulkActs);
+      qCard.appendChild(bulkBar);
+    }
+
+    if (!filteredItems.length) {
+      qCard.appendChild(el('div', 'ov509-empty', 'Queue is completely clear (0 matching items).'));
     } else {
       const list = el('div', 'ov509-list');
-      qItems.forEach((item) => {
+      filteredItems.slice(0, 40).forEach((item) => {
         const row = el('div', 'ov509-row');
+        const left = el('div', 'ov509-row__left');
+
+        if (state.queueTab === 'needsReview' && item.tbl && item.id) {
+          const cb = el('input', 'ov509-row-cb');
+          cb.type = 'checkbox';
+          const k = itemSelectionKey(item);
+          cb.checked = state.selectedKeys.has(k);
+          cb.setAttribute('aria-label', `Select ${item.title || item.id}`);
+          cb.addEventListener('change', () => {
+            if (cb.checked) state.selectedKeys.add(k);
+            else state.selectedKeys.delete(k);
+            render();
+          });
+          left.appendChild(cb);
+        }
+
         const info = el('div');
-        info.appendChild(el('div', 'ov509-row__title', item.title || '(Untitled)'));
-        info.appendChild(el('div', 'ov509-row__meta', `${item.hub || ''} · ${item.last_date || item.updated_at || ''}`));
-        row.appendChild(info);
+        info.appendChild(el('div', 'ov509-row__title', item.title || item.topic_text || '(Untitled)'));
+        const tsRaw = item.last_date || item.updated_at || '';
+        const metaEl = el('div', 'ov509-row__meta', `${item.hub || ''}${item.category_slug ? ` · ${item.category_slug}` : ''}${tsRaw ? ` · ${formatIst(tsRaw)}` : ''}`);
+        if (tsRaw) metaEl.title = tsRaw;
+        info.appendChild(metaEl);
+        left.appendChild(info);
+        row.appendChild(left);
 
         const acts = el('div', 'ov509-row__acts');
-        const editBtn = el('button', 'ov509-btn', 'Edit');
-        editBtn.type = 'button';
-        editBtn.addEventListener('click', () => { if (state.onNavigateHub) state.onNavigateHub(item.hub); });
-        acts.appendChild(editBtn);
+        if (state.queueTab === 'topicRequests') {
+          const aiDraftBtn = el('button', 'ov509-btn ov509-btn--primary', '✦ Draft Note with AI');
+          aiDraftBtn.type = 'button';
+          aiDraftBtn.addEventListener('click', () => launchHubFullscreen('study-library', item.topic_text || item.title));
+          acts.appendChild(aiDraftBtn);
+        } else {
+          const editBtn = el('button', 'ov509-btn', 'Edit');
+          editBtn.type = 'button';
+          editBtn.addEventListener('click', () => launchHubFullscreen(item.hub));
+          acts.appendChild(editBtn);
 
-        if (item.tbl) {
-          const pubBtn = el('button', 'ov509-btn ov509-btn--primary', 'Publish');
-          pubBtn.type = 'button';
-          pubBtn.addEventListener('click', () => postAction({ action: 'publish', table: item.tbl, id: item.id }));
-          const archBtn = el('button', 'ov509-btn', 'Archive');
-          archBtn.type = 'button';
-          archBtn.addEventListener('click', () => postAction({ action: 'archive', table: item.tbl, id: item.id }));
-          acts.append(pubBtn, archBtn);
+          if (item.tbl) {
+            const pubBtn = el('button', 'ov509-btn ov509-btn--primary', 'Publish');
+            pubBtn.type = 'button';
+            pubBtn.disabled = state.busy;
+            pubBtn.addEventListener('click', () => postAction({ action: 'publish', table: item.tbl, hub: item.hub, id: item.id }, 'Item approved & published live.'));
+            const archBtn = el('button', 'ov509-btn', 'Archive');
+            archBtn.type = 'button';
+            archBtn.disabled = state.busy;
+            archBtn.addEventListener('click', () => postAction({ action: 'archive', table: item.tbl, hub: item.hub, id: item.id }, 'Item archived.'));
+            acts.append(pubBtn, archBtn);
+          }
         }
         row.appendChild(acts);
         list.appendChild(row);
@@ -246,14 +498,15 @@
     }
     b4.appendChild(qCard);
 
-    // Right: Website Hubs Live Matrix
+    // Right: Clickable Website Hubs Live Matrix (10 Hubs) + '+' Quick-Create + ଓଡ଼ିଆ %
     const hCard = el('div', 'ov509-card');
+    hCard.id = 'ov509MatrixCard';
     hCard.appendChild(el('h2', 'ov509-card__title', 'Website Hubs Live Matrix (10 Hubs)'));
     const tblWrap = el('div', 'ov509-table-wrap');
     const tbl = el('table', 'ov509-table');
     const thead = document.createElement('thead');
     const hr = document.createElement('tr');
-    ['Hub', 'Pub', 'Draft', 'Exp', 'Updated'].forEach((h) => hr.appendChild(el('th', '', h)));
+    ['Hub', 'Pub', 'Draft', 'Exp', 'ଓଡ଼ିଆ %', 'Updated', '+'].forEach((h) => hr.appendChild(el('th', '', h)));
     thead.appendChild(hr);
     tbl.appendChild(thead);
 
@@ -266,12 +519,40 @@
         if (h.key === 'student-lms' && typeof window.CSOStudio.setStudentLmsCount === 'function') window.CSOStudio.setStudentLmsCount(Number(h.published || 0));
       }
       const tr = el('tr', 'ov509-hub-row');
+      const tdDraft = document.createElement('td');
+      if (Number(h.draft || 0) > 0) tdDraft.appendChild(el('span', 'ov509-pill ov509-pill--warn', String(h.draft)));
+      else tdDraft.textContent = '0';
+
+      const tdExp = document.createElement('td');
+      if (Number(h.expiring || 0) > 0) tdExp.appendChild(el('span', 'ov509-pill ov509-pill--err', String(h.expiring)));
+      else tdExp.textContent = '0';
+
+      const tdOdia = document.createElement('td');
+      const odiaPct = Number(h.odiaCoveragePct ?? 100);
+      tdOdia.appendChild(el('span', `ov509-pill ${odiaPct >= 85 ? 'ov509-pill--ok' : 'ov509-pill--warn'}`, `${odiaPct}%`));
+
+      const tdUpd = el('td', '', h.lastUpdated ? formatIst(h.lastUpdated).split(',')[0] : '—');
+      if (h.lastUpdated) tdUpd.title = h.lastUpdated;
+
+      const tdAdd = document.createElement('td');
+      const addBtn = el('button', 'ov509-btn ov509-btn--icon', '+');
+      addBtn.type = 'button';
+      addBtn.title = `Create new in ${h.name} (Full-Screen Studio)`;
+      addBtn.setAttribute('aria-label', `Create new in ${h.name}`);
+      addBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        launchHubFullscreen(h.key);
+      });
+      tdAdd.appendChild(addBtn);
+
       tr.append(
-        el('td', '', h.name),
+        el('td', 'ov509-hub-name', h.name),
         el('td', '', String(h.published)),
-        el('td', '', String(h.draft)),
-        el('td', '', String(h.expiring)),
-        el('td', '', h.lastUpdated ? String(h.lastUpdated).slice(0, 10) : '—')
+        tdDraft,
+        tdExp,
+        tdOdia,
+        tdUpd,
+        tdAdd
       );
       tr.addEventListener('click', () => { if (state.onNavigateHub) state.onNavigateHub(h.key); });
       tbody.appendChild(tr);
@@ -282,7 +563,7 @@
     b4.appendChild(hCard);
     wrap.appendChild(b4);
 
-    // Band 5: Recent D1 Activity Feed
+    // Band 5: Recent D1 Activity Feed (IST Timestamps + Safe Preview Draft links)
     const b5 = el('section', 'ov509-card');
     b5.appendChild(el('h2', 'ov509-card__title', 'Recent D1 Activity'));
     if (!d.recentActivity.length) {
@@ -293,14 +574,23 @@
         const row = el('div', 'ov509-row');
         const info = el('div');
         info.appendChild(el('div', 'ov509-row__title', a.title || '(Untitled)'));
-        info.appendChild(el('div', 'ov509-row__meta', `${a.hub} · ${a.status} · ${a.updated_at || ''}`));
+        const meta = el('div', 'ov509-row__meta', `${a.hub} · ${a.status} · ${formatIst(a.updated_at)}`);
+        if (a.updated_at) meta.title = a.updated_at;
+        info.appendChild(meta);
         row.appendChild(info);
-        if (a.live_url) {
+
+        const isPub = a.status === 'published' || a.status === 'approved';
+        if (isPub && a.live_url) {
           const link = el('a', 'ov509-btn', 'View Live ↗');
           link.href = a.live_url;
           link.target = '_blank';
           link.rel = 'noopener noreferrer';
           row.appendChild(link);
+        } else {
+          const prevBtn = el('button', 'ov509-btn', 'Preview Draft ↗');
+          prevBtn.type = 'button';
+          prevBtn.addEventListener('click', () => launchHubFullscreen(a.hub));
+          row.appendChild(prevBtn);
         }
         list.appendChild(row);
       });

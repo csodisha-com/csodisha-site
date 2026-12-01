@@ -174,13 +174,116 @@
     });
   }
 
-  function renderLiteMarkdown(container, mdText) {
+  function appendSearchableTable(parent, tableRows) {
+    var cleanRows = tableRows.filter(function (cells) {
+      return !cells.every(function (c) { return /^[-:]+$/.test(c); });
+    });
+    if (!cleanRows.length) return;
+    var block = el('div', 'sn-lite-table-block');
+    var searchInp = el('input', 'sn-search-input sn-lite-table-search');
+    searchInp.type = 'search';
+    searchInp.placeholder = 'Search table rows (' + Math.max(0, cleanRows.length - 1) + ' rows)…';
+    var wrap = el('div', 'sn-table-wrap');
+    var tbl = el('table', 'sn-table');
+    var thead = document.createElement('thead');
+    var hr = document.createElement('tr');
+    cleanRows[0].forEach(function (c) { hr.appendChild(el('th', '', c)); });
+    thead.appendChild(hr);
+    tbl.appendChild(thead);
+
+    var tbody = document.createElement('tbody');
+    var trNodes = [];
+    cleanRows.slice(1).forEach(function (row) {
+      var tr = document.createElement('tr');
+      row.forEach(function (c) { tr.appendChild(el('td', '', c)); });
+      tr.setAttribute('data-sn-row-hay', row.join(' ').toLowerCase());
+      trNodes.push(tr);
+      tbody.appendChild(tr);
+    });
+    tbl.appendChild(tbody);
+    wrap.appendChild(tbl);
+
+    searchInp.addEventListener('input', function () {
+      var q = searchInp.value.trim().toLowerCase();
+      trNodes.forEach(function (tr) {
+        var hay = tr.getAttribute('data-sn-row-hay') || '';
+        tr.classList.toggle('sn-is-hidden', Boolean(q) && hay.indexOf(q) === -1);
+      });
+    });
+
+    if (cleanRows.length > 2) block.appendChild(searchInp);
+    block.appendChild(wrap);
+    parent.appendChild(block);
+  }
+
+  function renderLiteMarkdown(container, mdText, formatHint) {
     container.replaceChildren();
-    var lines = String(mdText || '').split(/\r?\n/);
+    var text = String(mdText || '');
+    var lines = text.split(/\r?\n/);
+
+    // v538: Detect PPT / PPTX slides and render numbered Slide Cards
+    var hasSlideHeaders = /^#{1,3}\s*slide\s*\d+/im.test(text) || /^slide\s*\d+[:.\-]/im.test(text);
+    if (formatHint === 'ppt' || hasSlideHeaders) {
+      var slides = [];
+      var curSlide = null;
+      lines.forEach(function (raw) {
+        var line = raw.trim();
+        if (!line) return;
+        var sm = line.match(/^(?:#{1,3}\s*)?(slide\s*\d+.*)$/i) || (formatHint === 'ppt' && line.match(/^#{1,3}\s+(.+)$/));
+        if (sm) {
+          curSlide = { title: sm[1].trim(), bullets: [] };
+          slides.push(curSlide);
+        } else {
+          if (!curSlide) {
+            curSlide = { title: 'Slide 1', bullets: [] };
+            slides.push(curSlide);
+          }
+          curSlide.bullets.push(line.replace(/^[-*•]\s+/, ''));
+        }
+      });
+      if (slides.length) {
+        var grid = el('div', 'sn-slide-grid');
+        slides.forEach(function (sl, idx) {
+          var card = el('article', 'sn-slide-card');
+          var badge = el('span', 'sn-slide-badge', 'Slide ' + String(idx + 1).padStart(2, '0'));
+          card.append(badge, el('h4', 'sn-note-title', sl.title));
+          if (sl.bullets.length) {
+            var ul = el('ul', 'sn-prose-list');
+            sl.bullets.forEach(function (b) { ul.appendChild(el('li', '', b)); });
+            card.appendChild(ul);
+          }
+          grid.appendChild(card);
+        });
+        container.appendChild(grid);
+        return;
+      }
+    }
+
     var ul = null;
+    var tableRows = [];
+    function flushTable() {
+      if (!tableRows.length) return;
+      appendSearchableTable(container, tableRows);
+      tableRows = [];
+    }
+
     lines.forEach(function (raw) {
       var line = raw.trim();
-      if (!line) { ul = null; return; }
+      if (!line) {
+        ul = null;
+        flushTable();
+        return;
+      }
+      if (/^\|.+\|$/.test(line)) {
+        ul = null;
+        var cells = line.slice(1, -1).split('|').map(function (c) { return c.trim(); });
+        if (cells.length >= 2) {
+          tableRows.push(cells);
+          return;
+        }
+      } else {
+        flushTable();
+      }
       if (line.indexOf('### ') === 0) {
         ul = null;
         container.appendChild(el('h4', '', line.slice(4)));
@@ -201,6 +304,7 @@
         container.appendChild(el('p', '', line));
       }
     });
+    flushTable();
   }
 
   function initLiteReaderAndReports() {
@@ -209,6 +313,7 @@
       if (liteBtn) {
         var key = liteBtn.getAttribute('data-sn-lite-key') || '';
         var title = liteBtn.getAttribute('data-sn-lite-title') || 'Lite Reader';
+        var formatHint = liteBtn.getAttribute('data-sn-lite-format') || '';
         if (!key) return;
         var backdrop = el('div', 'sn-modal-backdrop');
         backdrop.setAttribute('role', 'dialog');
@@ -238,7 +343,7 @@
               body.replaceChildren(el('p', 'sn-note-sum', data && data.error ? data.error : 'Lite Reader preview not extracted yet. Use Open / Download instead.'));
               return;
             }
-            renderLiteMarkdown(body, data.markdown_text);
+            renderLiteMarkdown(body, data.markdown_text, formatHint);
             if (data.authenticity_note) {
               body.appendChild(el('p', 'sn-meta-pill', data.authenticity_note));
             }
@@ -538,12 +643,142 @@
     }
   }
 
+  function initReaderControls() {
+    var shell = document.querySelector('.sn-shell[data-sn-view="note"]');
+    var prose = document.querySelector('.sn-prose');
+
+    // 1. Font Size A- / A / A+ (strict CSP: CSS class toggles only)
+    var FONT_CLASSES = ['sn-font-sm', 'sn-font-md', 'sn-font-lg', 'sn-font-xl'];
+    var fontIdx = 1;
+    try {
+      var savedF = Number(localStorage.getItem('cso_sn_font_idx'));
+      if (!isNaN(savedF) && savedF >= 0 && savedF < FONT_CLASSES.length) fontIdx = savedF;
+    } catch (_) {}
+
+    function applyFontIdx(next) {
+      fontIdx = Math.max(0, Math.min(FONT_CLASSES.length - 1, next));
+      if (prose) {
+        FONT_CLASSES.forEach(function (cls, idx) {
+          prose.classList.toggle(cls, idx === fontIdx);
+        });
+      }
+      try { localStorage.setItem('cso_sn_font_idx', String(fontIdx)); } catch (_) {}
+    }
+    applyFontIdx(fontIdx);
+
+    document.querySelectorAll('[data-sn-font-step]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var step = Number(btn.getAttribute('data-sn-font-step') || 0);
+        if (step === 0) applyFontIdx(1);
+        else applyFontIdx(fontIdx + step);
+      });
+    });
+
+    // 2. Sepia Paper Reading Tint Toggle
+    var sepiaBtn = document.querySelector('[data-sn-sepia-toggle]');
+    var isSepia = false;
+    try { isSepia = localStorage.getItem('cso_sn_sepia') === '1'; } catch (_) {}
+    function applySepia(on) {
+      isSepia = Boolean(on);
+      if (shell) shell.classList.toggle('sn-sepia-paper', isSepia);
+      if (sepiaBtn) {
+        sepiaBtn.classList.toggle('is-active', isSepia);
+        sepiaBtn.setAttribute('aria-pressed', isSepia ? 'true' : 'false');
+      }
+      try { localStorage.setItem('cso_sn_sepia', isSepia ? '1' : '0'); } catch (_) {}
+    }
+    applySepia(isSepia);
+    if (sepiaBtn) {
+      sepiaBtn.addEventListener('click', function () { applySepia(!isSepia); });
+    }
+
+    // 3. Browser Web Speech Listen (TTS) with en-IN / or-IN fallback + Play / Pause / Stop
+    var playBtn = document.querySelector('[data-sn-tts="play"]');
+    var pauseBtn = document.querySelector('[data-sn-tts="pause"]');
+    var stopBtn = document.querySelector('[data-sn-tts="stop"]');
+    if (playBtn) {
+      if (typeof window.speechSynthesis === 'undefined') {
+        playBtn.disabled = true;
+        playBtn.textContent = '🔇 TTS Unavailable';
+      } else {
+        function resetTtsUi() {
+          playBtn.classList.remove('sn-is-hidden');
+          playBtn.textContent = '🔊 Listen (TTS)';
+          if (pauseBtn) { pauseBtn.classList.add('sn-is-hidden'); pauseBtn.textContent = '⏸ Pause'; }
+          if (stopBtn) stopBtn.classList.add('sn-is-hidden');
+        }
+        playBtn.addEventListener('click', function () {
+          var isOr = document.body.getAttribute('data-sn-lang') === 'or';
+          var langBlock = prose ? prose.querySelector(isOr ? '.sn-lang-or' : '.sn-lang-en') : null;
+          var textToRead = (langBlock ? langBlock.textContent : (prose ? prose.textContent : '')).replace(/\s+/g, ' ').trim();
+          if (!textToRead) {
+            showToast('No text available to read aloud.');
+            return;
+          }
+          window.speechSynthesis.cancel();
+          var utt = new SpeechSynthesisUtterance(textToRead.slice(0, 6000));
+          utt.lang = isOr ? 'or-IN' : 'en-IN';
+          var voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+          var matched = voices.find(function (v) { return v.lang && v.lang.toLowerCase().indexOf(isOr ? 'or' : 'en-in') === 0; })
+            || voices.find(function (v) { return v.lang && v.lang.toLowerCase().indexOf('en-in') === 0; });
+          if (matched) utt.voice = matched;
+          utt.rate = 0.96;
+          utt.onend = resetTtsUi;
+          utt.onerror = resetTtsUi;
+          window.speechSynthesis.speak(utt);
+          playBtn.classList.add('sn-is-hidden');
+          if (pauseBtn) pauseBtn.classList.remove('sn-is-hidden');
+          if (stopBtn) stopBtn.classList.remove('sn-is-hidden');
+        });
+        if (pauseBtn) {
+          pauseBtn.addEventListener('click', function () {
+            if (window.speechSynthesis.paused) {
+              window.speechSynthesis.resume();
+              pauseBtn.textContent = '⏸ Pause';
+            } else if (window.speechSynthesis.speaking) {
+              window.speechSynthesis.pause();
+              pauseBtn.textContent = '▶ Resume';
+            }
+          });
+        }
+        if (stopBtn) {
+          stopBtn.addEventListener('click', function () {
+            window.speechSynthesis.cancel();
+            resetTtsUi();
+          });
+        }
+        window.addEventListener('beforeunload', function () {
+          try { window.speechSynthesis.cancel(); } catch (_) {}
+        });
+      }
+    }
+
+    // 4. '#' Heading Anchor Copy Links
+    document.addEventListener('click', function (ev) {
+      var aBtn = ev.target && ev.target.closest ? ev.target.closest('[data-sn-copy-anchor]') : null;
+      if (!aBtn) return;
+      var secId = aBtn.getAttribute('data-sn-copy-anchor') || '';
+      if (!secId) return;
+      var url = window.location.origin + window.location.pathname + '#' + secId;
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        navigator.clipboard.writeText(url).then(function () {
+          showToast('✓ Section link copied!');
+        }).catch(function () {
+          showToast('Section anchor: #' + secId);
+        });
+      } else {
+        showToast('Section anchor: #' + secId);
+      }
+    });
+  }
+
   function boot() {
     initLangToggle();
     initCollectionFilters();
     initLightbox();
     initLiteReaderAndReports();
     initTocScrollSpy();
+    initReaderControls();
     initMcqSelfTest();
     initFlashcards();
     initOfflineAndPrint();

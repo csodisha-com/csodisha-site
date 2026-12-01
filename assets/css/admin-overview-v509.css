@@ -266,3 +266,81 @@
 @media (max-width: 600px) {
   .ov509-kpis { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* v538: Actionable Queues Power Bar, Bulk Triage & Clickable Matrix '+' Icons */
+.ov509-powerbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+
+.ov509-hub-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.ov509-tab--sm {
+  padding: 0.24rem 0.55rem;
+  font-size: 0.72rem;
+}
+
+.ov509-search {
+  flex: 1 1 180px;
+  min-width: 150px;
+  padding: 0.36rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-input-bg);
+  color: var(--cso-input-ink);
+  font-size: 0.8rem;
+}
+
+.ov509-bulkbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  margin-bottom: 0.65rem;
+  border-radius: 9px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-alt);
+}
+
+.ov509-check-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--cso-ink);
+  cursor: pointer;
+}
+
+.ov509-row__left {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+
+.ov509-row-cb {
+  margin-top: 0.2rem;
+  flex-shrink: 0;
+}
+
+.ov509-hub-name {
+  font-weight: 700;
+}
+
+.ov509-btn--icon {
+  padding: 0.22rem 0.55rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
