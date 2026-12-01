@@ -805,6 +805,123 @@ export function buildSchemeDetailJsonLdBlocks(row, metaOrOrigin = SITE_ORIGIN, o
   return [govServiceLd, articleLd, howToLd, faqLd, breadcrumbLd];
 }
 
+/**
+ * v549: Build valid LearningResource + Quiz + BreadcrumbList (+ FAQPage) JSON-LD blocks
+ * for public /study-library/:category/:subcategory/:slug/ detail pages.
+ */
+export function buildStudyNoteJsonLdBlocks(note, crumbs = [], origin = SITE_ORIGIN) {
+  const cleanOrigin = String(origin || SITE_ORIGIN).replace(/\/+$/, '');
+  const slug = String((note && note.slug) || '').trim();
+  const cat = String((note && note.category_slug) || '').trim();
+  const sub = String((note && note.subcategory_slug) || '').trim();
+  const canonical = (cat && cat !== 'general-notes')
+    ? (sub
+        ? `${cleanOrigin}/study-library/${encodeURIComponent(cat)}/${encodeURIComponent(sub)}/${encodeURIComponent(slug)}/`
+        : `${cleanOrigin}/study-library/${encodeURIComponent(cat)}/${encodeURIComponent(slug)}/`)
+    : `${cleanOrigin}/study-library/${encodeURIComponent(slug)}`;
+  const title = cleanHeadline((note && note.title_en) || slug || 'Odisha Study Note', 110);
+  const summary = String((note && note.summary_en) || `Bilingual Odisha exam study note on ${title} — Common Sense Odisha.`).trim();
+  const mins = Math.max(1, Math.min(120, Number((note && note.reading_minutes) || 5)));
+
+  const learningLd = {
+    '@context': 'https://schema.org',
+    '@type': 'LearningResource',
+    name: title,
+    alternateName: (note && note.title_or) || undefined,
+    description: summary,
+    url: canonical,
+    datePublished: toIso8601Ist((note && (note.created_at || note.updated_at)) || '2026-01-01T00:00:00Z', false),
+    dateModified: toIso8601Ist((note && note.updated_at) || new Date().toISOString(), false),
+    inLanguage: (note && note.title_or) ? ['en', 'or'] : ['en'],
+    educationalLevel: String((note && note.exam_board) || 'Odisha Competitive Exams').trim(),
+    learningResourceType: 'StudyGuide',
+    timeRequired: `PT${mins}M`,
+    isAccessibleForFree: true,
+    publisher: {
+      '@type': 'Organization',
+      name: 'Common Sense Odisha',
+      url: `${cleanOrigin}/`,
+      logo: { '@type': 'ImageObject', url: PUBLISHER_LOGO_URL }
+    }
+  };
+
+  const breadcrumbLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: (Array.isArray(crumbs) && crumbs.length ? crumbs : [
+      { label: 'Home', href: '/' },
+      { label: 'Study Library', href: '/study-library/' },
+      { label: title, href: canonical }
+    ]).map((c, idx) => ({
+      '@type': 'ListItem',
+      position: idx + 1,
+      name: String(c.label || c.name || 'Study Library'),
+      item: String(c.href || c.item || '').startsWith('http') ? String(c.href || c.item) : `${cleanOrigin}${c.href || '/'}`
+    }))
+  };
+
+  const blocks = [learningLd, breadcrumbLd];
+
+  let mcqs = [];
+  if (note && Array.isArray(note.mcqs)) mcqs = note.mcqs;
+  else if (note && typeof note.mcqs_json === 'string') {
+    try { const parsed = JSON.parse(note.mcqs_json); if (Array.isArray(parsed)) mcqs = parsed; } catch {}
+  }
+
+  if (mcqs.length) {
+    const quizParts = [];
+    const faqEntities = [];
+    for (const q of mcqs.slice(0, 10)) {
+      const qTxt = String(q?.q_en || q?.question || '').trim();
+      if (!qTxt) continue;
+      const opts = Array.isArray(q?.options_en) ? q.options_en : (Array.isArray(q?.options) ? q.options : []);
+      const ansIdx = Math.max(0, Math.min(3, Number(q?.answer_index ?? q?.answer ?? 0)));
+      const ansText = String(opts[ansIdx] || '').trim();
+      const expTxt = String(q?.explanation_en || q?.explanation || '').trim();
+      const combinedAns = `${ansText ? `Correct Answer: ${ansText}. ` : ''}${expTxt}`.trim();
+      if (ansText) {
+        quizParts.push({
+          '@type': 'Question',
+          eduQuestionType: 'Multiple choice',
+          text: qTxt,
+          acceptedAnswer: { '@type': 'Answer', text: ansText },
+          suggestedAnswer: opts.filter((_, oi) => oi !== ansIdx).map((o) => ({ '@type': 'Answer', text: String(o) }))
+        });
+      }
+      if (combinedAns) {
+        faqEntities.push({
+          '@type': 'Question',
+          name: qTxt,
+          acceptedAnswer: { '@type': 'Answer', text: combinedAns }
+        });
+      }
+    }
+    if (quizParts.length) {
+      blocks.push({
+        '@context': 'https://schema.org',
+        '@type': 'Quiz',
+        name: `${title} — Practice Quiz`,
+        about: { '@type': 'Thing', name: title },
+        educationalAlignment: {
+          '@type': 'AlignmentObject',
+          alignmentType: 'educationalSubject',
+          targetName: String((note && note.subject_tag) || (note && note.exam_board) || 'Odisha Competitive Exams')
+        },
+        hasPart: quizParts
+      });
+    }
+    if (faqEntities.length) {
+      blocks.push({
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: faqEntities
+      });
+    }
+  }
+
+  return blocks;
+}
+
 export function buildSchemeSsrFallbackArticleHtml(row, origin = SITE_ORIGIN) {
   if (!row || typeof row !== 'object') return '';
   const cleanOrigin = String(origin || SITE_ORIGIN).replace(/\/+$/, '');

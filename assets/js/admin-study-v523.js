@@ -1,7 +1,8 @@
 /**
- * CSOdisha Studio — Module 8: Study Library Studio (v523)
+ * CSOdisha Studio — Module 8: Study Library Studio (study-v549)
  * 4-Tab Odisha Academic, Competitive Study & Vidya Daan Command Center
- * 1:1 parity with https://csodisha.com/study-library/ & Study Library dropdown.
+ * Multi-Format Importer (PDF, PPTX, DOCX, XLSX, CSV, Photos), 1-Click $0 AI Complete Study Pack Generator,
+ * Bottom-Scroll Fix, IST Sync Timestamp, Live Canonical Path Pill, Trash Bin Restore/Empty & Starter Pack Seeder.
  * Strict CSP: DOM APIs only, zero innerHTML/outerHTML/insertAdjacentHTML, zero .style.*
  * Every mutation sends `'X-CSO-CSRF': '1'` + `credentials: 'same-origin'`.
  * Every native <form> carries `data-cso-native-actions="1"`.
@@ -10,6 +11,50 @@
   'use strict';
 
   const API = '/api/admin/study-studio';
+
+  function formatIstSync(isoStr) {
+    if (!isoStr) return '';
+    try {
+      const dt = new Date(isoStr);
+      if (Number.isNaN(dt.getTime())) return String(isoStr).slice(11, 19);
+      return new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      }).format(dt) + ' IST';
+    } catch {
+      return String(isoStr).slice(11, 19) + ' UTC';
+    }
+  }
+
+  function makeLinkHealthPill(lh) {
+    if (!lh) return null;
+    if (!lh.hasUrl) return el('span', 'st523-pill st523-pill--ok', '✓ Web Guide');
+    const ms = lh.latencyMs ?? lh.ms ?? 0;
+    const isOk = Boolean(lh.ok);
+    const label = isOk
+      ? `✓ ${lh.status || 200} · ${ms}ms`
+      : (lh.status ? `✕ Broken (HTTP ${lh.status})` : '✕ Broken');
+    const pill = el('span', 'st523-pill ' + (isOk ? 'st523-pill--ok' : 'st523-pill--err'), label);
+    if (lh.url) pill.title = lh.url;
+    return pill;
+  }
+
+  function computeCanonicalStudyPath(d) {
+    const slug = String(d.slug || d.title_en || 'new-study-note')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 80) || 'study-note';
+    const cat = String(d.category_slug || d.pillar_slug || 'notes').trim();
+    const sub = String(d.subcategory_slug || '').trim();
+    if (cat && cat !== 'general-notes') {
+      return sub ? `/study-library/${cat}/${sub}/${slug}/` : `/study-library/${cat}/${slug}/`;
+    }
+    return `/study-library/${d.pillar_slug || 'notes'}/${slug}/`;
+  }
 
   const PILLARS = [
     { key: 'all', label: 'All', full: 'All Study Resources', icon: '📚', href: '/study-library/' },
@@ -321,20 +366,138 @@
       dlg.setAttribute('aria-modal', 'true');
 
       const hd = el('div', 'st523-modal__head');
-      hd.appendChild(el('h3', '', '📦 Bulk R2 PDF-to-Library Importer'));
+      hd.appendChild(el('h3', '', '📦 Bulk Multi-Format Importer (PDF, PPTX, DOCX, XLSX, CSV, Photos)'));
       const closeBtn = el('button', 'st523-btn st523-btn--sm', '✕ Close');
       closeBtn.type = 'button';
       closeBtn.addEventListener('click', () => bd.remove());
       hd.appendChild(closeBtn);
 
-      const hint = el('p', 'st523-muted', 'Paste 1 PDF entry per line: Title | Pillar (school/notes/gk/current-affairs/syllabus/pyqs) | R2 PDF URL (/files/...) | Board or Class | Edition Tag');
+      // v549: Multi-Format Direct R2 File Uploader + env.AI.toMarkdown() + $0 AI Bilingual Extractor
+      const dropBox = el('div', 'st523-import-drop');
+      dropBox.appendChild(el('strong', '', 'Upload Study Files (.pdf, .pptx, .docx, .xlsx, .csv, .jpg, .png, .webp)'));
+      dropBox.appendChild(el('span', 'st523-muted', 'Stores in Cloudflare R2 (/files/study/...), registers in media_files, extracts text via env.AI.toMarkdown(), and auto-generates bilingual Notes + Flashcards + MCQs via $0 AI.'));
+
+      const cfgRow = el('div', 'st523-hier-grid');
+      const mfPillar = el('select', 'st523-select');
+      PILLARS.filter((p) => p.key !== 'all').forEach((p) => mfPillar.appendChild(new Option(`${p.icon} ${p.label}`, p.key)));
+      mfPillar.value = state.draft.pillar_slug || 'notes';
+
+      const mfMode = el('select', 'st523-select');
+      mfMode.appendChild(new Option('Create Separate Live Study Resource per File', 'create_resource'));
+      mfMode.appendChild(new Option('Attach Multi-File Bundle to Active Composer Draft', 'attach_to_composer'));
+
+      const mfBoard = el('input', 'st523-input');
+      mfBoard.placeholder = 'Board / Exam Target (e.g. OPSC OAS, OSSC, BSE Odisha)';
+      mfBoard.value = state.draft.board_exam || 'Odisha & Central';
+
+      const mfInput = el('input', 'st523-input');
+      mfInput.type = 'file';
+      mfInput.multiple = true;
+      mfInput.accept = '.pdf,.pptx,.ppt,.docx,.doc,.xlsx,.xls,.csv,.jpg,.jpeg,.png,.webp';
+
+      cfgRow.append(mfPillar, mfMode, mfBoard, mfInput);
+
+      const statusList = el('div', 'st523-import-status-list');
+      const uploadActRow = el('div', 'st523-group');
+      const mfRunBtn = el('button', 'st523-btn st523-btn--primary', '⬆ Upload, Extract & Auto-Generate ($0 AI)');
+      mfRunBtn.type = 'button';
+
+      mfRunBtn.addEventListener('click', async () => {
+        const files = mfInput.files ? Array.from(mfInput.files) : [];
+        if (!files.length) { showToast('Select at least 1 PDF, PPTX, DOCX, XLSX, CSV, or Photo file.', 'err'); return; }
+        mfRunBtn.disabled = true;
+        mfRunBtn.textContent = `⏳ Processing ${files.length} file(s)…`;
+        statusList.replaceChildren();
+        let okCount = 0;
+
+        for (const file of files) {
+          const row = el('div', 'st523-import-status-row');
+          row.appendChild(el('span', '', `${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`));
+          const pill = el('span', 'st523-pill st523-pill--info', '⏳ Uploading to R2 & Extracting…');
+          row.appendChild(pill);
+          statusList.appendChild(row);
+
+          try {
+            const fd = new FormData();
+            fd.append('action', 'multi_format_import');
+            fd.append('file', file);
+            fd.append('pillar_slug', mfPillar.value);
+            fd.append('board_exam', mfBoard.value.trim() || 'Odisha & Central');
+            fd.append('mode', mfMode.value);
+
+            const res = await fetch(API, {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'X-CSO-CSRF': '1' },
+              body: fd
+            });
+            const out = await res.json().catch(() => ({}));
+            if (!res.ok || !out.ok) throw new Error(out.error || `HTTP ${res.status}`);
+
+            if (mfMode.value === 'attach_to_composer' && out.file) {
+              const d = state.draft;
+              if (out.file.isImage) {
+                d.attached_photos = Array.isArray(d.attached_photos) ? d.attached_photos : [];
+                d.attached_photos.push({ url: out.file.url, caption_en: out.extracted?.title_en || file.name, caption_or: out.extracted?.title_or || '' });
+              } else {
+                d.attached_files = Array.isArray(d.attached_files) ? d.attached_files : [];
+                d.attached_files.push({ title_en: file.name, title_or: out.extracted?.title_or || '', url: out.file.url, format: out.file.format || 'pdf', size_label: out.file.size_label || '' });
+                if (out.file.format === 'pdf' && !d.pdf_url) {
+                  d.pdf_url = out.file.url;
+                  d.pdf_size_label = out.file.size_label || '';
+                }
+              }
+              if (out.extracted) {
+                if (!String(d.title_en || '').trim()) d.title_en = out.extracted.title_en || '';
+                if (!String(d.title_or || '').trim()) d.title_or = out.extracted.title_or || '';
+                if (!String(d.summary_en || '').trim()) d.summary_en = out.extracted.summary_en || '';
+                if (!String(d.summary_or || '').trim()) d.summary_or = out.extracted.summary_or || '';
+                if (!String(d.body_en || '').trim()) d.body_en = out.extracted.body_en || '';
+                if (!String(d.body_or || '').trim()) d.body_or = out.extracted.body_or || '';
+                if (!Array.isArray(d.flashcards) || !d.flashcards.length) d.flashcards = out.extracted.flashcards || [];
+                if (!Array.isArray(d.mcqs) || !d.mcqs.length) d.mcqs = out.extracted.mcqs || [];
+              }
+              state.dirty = true;
+            }
+
+            okCount += 1;
+            pill.className = 'st523-pill st523-pill--ok';
+            pill.textContent = `✓ ${out.file?.size_label || 'OK'} · ${out.provider || '$0 AI'}`;
+          } catch (err) {
+            pill.className = 'st523-pill st523-pill--err';
+            pill.textContent = `✕ ${err && err.message ? err.message : 'Failed'}`;
+          }
+        }
+
+        mfRunBtn.disabled = false;
+        mfRunBtn.textContent = '⬆ Upload, Extract & Auto-Generate ($0 AI)';
+        if (okCount > 0) {
+          showToast(
+            mfMode.value === 'attach_to_composer'
+              ? `Attached ${okCount} file(s) & extracted bilingual study fields into the active composer!`
+              : `Imported ${okCount} multi-format study resource(s) live to D1 & R2!`,
+            'ok'
+          );
+          if (mfMode.value === 'attach_to_composer') {
+            paint();
+          } else {
+            await loadStudio();
+          }
+        }
+      });
+
+      uploadActRow.appendChild(mfRunBtn);
+      dropBox.append(cfgRow, uploadActRow, statusList);
+
+      // Preserved Bulk Pipe-Separated URL Importer below
+      const hint = el('p', 'st523-muted', 'Or paste bulk existing R2 URLs (1 per line): Title | Pillar (school/notes/gk/current-affairs/syllabus/pyqs) | R2 URL (/files/...) | Board or Class | Edition Tag');
       const ta = el('textarea', 'st523-textarea');
-      ta.rows = 7;
-      ta.placeholder = 'Class 10 Sahitya Sindhu SCERT Textbook | school | /files/study-library/class10-odia.pdf | Class 10 | 2026–27 Verified\nOPSC OAS Prelims 2025 GS Paper-1 PYQ | pyqs | /files/study-library/opsc-oas-2025-gs1.pdf | OPSC | 2026–27 Verified';
+      ta.rows = 4;
+      ta.placeholder = 'Class 10 Sahitya Sindhu SCERT Textbook | school | /files/study-library/class10-odia.pdf | Class 10 | 2026–27 Verified';
 
       const form = el('form', '');
       form.setAttribute('data-cso-native-actions', '1');
-      const runBtn = el('button', 'st523-btn st523-btn--primary', '⬆ Import PDFs into Study Library');
+      const runBtn = el('button', 'st523-btn', '⬆ Import URL List into Study Library');
       runBtn.type = 'submit';
       form.append(ta, el('div', 'st523-composer-foot'));
       form.lastChild.append(el('span', 'st523-muted', 'Auto-verifies /files/ R2 links & purges public caches immediately.'), runBtn);
@@ -357,7 +520,7 @@
         runBtn.disabled = true;
         try {
           const out = await apiPost({ action: 'bulk_import_pdfs', items });
-          showToast(`Imported ${out.imported} PDF study resources live to D1.`, 'ok');
+          showToast(`Imported ${out.imported} study resources live to D1.`, 'ok');
           bd.remove();
           await loadStudio();
         } catch (err) {
@@ -367,9 +530,70 @@
         }
       });
 
-      dlg.append(hd, hint, form);
+      dlg.append(hd, dropBox, hint, form);
       bd.appendChild(dlg);
       doc.body.appendChild(bd);
+    }
+
+    async function runGenerateCompleteStudyPack(triggerBtn) {
+      const d = state.draft;
+      const title = String(d.title_en || '').trim();
+      if (!title) {
+        showToast('Enter a Study Resource Title (English) first before generating a Complete Study Pack.', 'err');
+        return;
+      }
+      const hasCustom = Boolean(String(d.body_en || '').trim() || String(d.body_or || '').trim());
+      const allowOverwrite = !hasCustom || win.confirm('Replace existing Notes Body & Summary with the AI-generated Complete Study Pack? Click Cancel to fill ONLY empty sections + add Flashcards & MCQs.');
+      if (triggerBtn) {
+        triggerBtn.disabled = true;
+        triggerBtn.textContent = '⏳ Generating Complete Study Pack…';
+      }
+      try {
+        const out = await apiPost({
+          action: 'generate_complete_study_pack',
+          title_en: title,
+          pillar_slug: d.pillar_slug || 'notes',
+          board_exam: d.board_exam || 'OPSC / OSSC / OSSSC / BSE Odisha',
+          subject_name: d.subject_name || '',
+          summary_en: d.summary_en || '',
+          body_en: d.body_en || '',
+          pdf_url: d.pdf_url || ''
+        });
+        const pack = out.pack || {};
+        if (allowOverwrite || !String(d.title_or || '').trim()) d.title_or = pack.title_or || d.title_or;
+        if (allowOverwrite || !String(d.summary_en || '').trim()) d.summary_en = pack.summary_en || d.summary_en;
+        if (allowOverwrite || !String(d.summary_or || '').trim()) d.summary_or = pack.summary_or || d.summary_or;
+        if (allowOverwrite || !String(d.body_en || '').trim()) d.body_en = pack.content_en || pack.body_en || d.body_en;
+        if (allowOverwrite || !String(d.body_or || '').trim()) d.body_or = pack.content_or || pack.body_or || d.body_or;
+        if (Array.isArray(pack.key_topics_en_or) && pack.key_topics_en_or.length && (allowOverwrite || !d.key_topics_en_or || !d.key_topics_en_or.some((t) => t.en))) {
+          d.key_topics_en_or = pack.key_topics_en_or;
+        }
+        if (Array.isArray(pack.flashcards) && pack.flashcards.length) d.flashcards = pack.flashcards;
+        if (Array.isArray(pack.mcqs) && pack.mcqs.length) d.mcqs = pack.mcqs;
+        state.dirty = true;
+        showToast(`✦ Complete Study Pack ready via ${out.provider || '$0 AI'} (${d.flashcards.length} flashcards · ${d.mcqs.length} MCQs)! Click Save to publish.`, 'ok');
+        paint();
+      } catch (err) {
+        showToast('Complete Study Pack failed: ' + err.message, 'err');
+      } finally {
+        if (triggerBtn) {
+          triggerBtn.disabled = false;
+          triggerBtn.textContent = '✦ Generate Complete Study Pack';
+        }
+      }
+    }
+
+    async function runSeedStarterPack(triggerBtn) {
+      if (triggerBtn) { triggerBtn.disabled = true; triggerBtn.textContent = '⏳ Seeding 6 Bilingual Starter Notes…'; }
+      try {
+        const out = await apiPost({ action: 'seed_starter_pack' });
+        showToast(out.skipped ? out.message : `✦ Seeded ${out.seeded} flagship bilingual starter study packs across all 6 pillars!`, 'ok');
+        await loadStudio();
+      } catch (err) {
+        showToast('Starter Pack seed failed: ' + err.message, 'err');
+      } finally {
+        if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.textContent = '✦ Seed 6 Bilingual Starter Notes'; }
+      }
     }
 
     async function runVerifyLinks() {
@@ -377,7 +601,7 @@
       try {
         const out = await apiPost({ action: 'verify_links' });
         state.linkHealth = out.results || {};
-        showToast(`Verified ${out.checked} study resource links.`, 'ok');
+        showToast(`Verified ${out.checked} study resource links (${out.okCount ?? 0} OK · ${out.brokenCount ?? 0} Broken).`, 'ok');
         paint();
       } catch (err) {
         showToast('Link verification failed: ' + err.message, 'err');
@@ -529,7 +753,7 @@
         state.tab = 'resources';
         selectResourceForEdit(null);
       });
-      const bulkPdfBtn = el('button', 'st523-btn', '📦 Bulk R2 PDF Importer');
+      const bulkPdfBtn = el('button', 'st523-btn', '📦 Bulk Multi-Format Importer (PDF, PPTX, DOCX, XLSX, CSV, Photos)');
       bulkPdfBtn.type = 'button';
       bulkPdfBtn.addEventListener('click', openBulkPdfModal);
 
@@ -537,6 +761,13 @@
       verBtn.type = 'button';
       verBtn.addEventListener('click', runVerifyLinks);
       left.append(addBtn, bulkPdfBtn, verBtn);
+
+      if (Number((state.data.kpis || {}).totalResources || 0) === 0) {
+        const seedTopBtn = el('button', 'st523-btn st523-btn--ok', '✦ Seed 6 Bilingual Starter Notes');
+        seedTopBtn.type = 'button';
+        seedTopBtn.addEventListener('click', () => runSeedStarterPack(seedTopBtn));
+        left.appendChild(seedTopBtn);
+      }
 
       const right = el('div', 'st523-group');
       const prevA = el('a', 'st523-btn', '👁️ Preview Draft Portal ↗');
@@ -549,7 +780,8 @@
       liveA.target = '_blank';
       liveA.rel = 'noopener noreferrer';
 
-      const syncBadge = el('span', 'st523-pill', 'Synced ' + formatUtc(state.data.syncedAt));
+      const syncBadge = el('span', 'st523-pill', 'Synced ' + formatIstSync(state.data.syncedAt));
+      if (state.data.syncedAt) syncBadge.title = 'UTC: ' + state.data.syncedAt;
       const refBtn = el('button', 'st523-btn', '↻ Refresh');
       refBtn.type = 'button';
       refBtn.addEventListener('click', () => loadStudio(state.activeKey));
@@ -674,7 +906,14 @@
       const d = state.draft;
       const head = el('div', 'st523-modal__head');
       head.appendChild(el('h3', '', d.resource_key ? `Edit Study Resource (${d.source === 'cso_current_affairs' ? 'CA Capsule' : 'Guide'})` : '✨ New Study Resource'));
-      if (state.dirty) head.appendChild(el('span', 'st523-pill st523-pill--warn', '● Unsaved Changes'));
+      const headRight = el('div', 'st523-group');
+      const genPackHeadBtn = el('button', 'st523-btn st523-btn--ok st523-btn--sm', '✦ Generate Complete Study Pack');
+      genPackHeadBtn.type = 'button';
+      genPackHeadBtn.title = '+ AI Co-Pilot ($0): Generates bilingual Notes + Key Takeaways + 6-8 Flashcards + 8-10 MCQs';
+      genPackHeadBtn.addEventListener('click', () => runGenerateCompleteStudyPack(genPackHeadBtn));
+      headRight.appendChild(genPackHeadBtn);
+      if (state.dirty) headRight.appendChild(el('span', 'st523-pill st523-pill--warn', '● Unsaved Changes'));
+      head.appendChild(headRight);
       pane.appendChild(head);
 
       pane.appendChild(drawLivePreviewCard());
@@ -736,15 +975,23 @@
       const sourceOpts = SOURCES.map((s) => [s, s]);
       if (d.source_attribution && !SOURCES.includes(d.source_attribution)) sourceOpts.unshift([d.source_attribution, d.source_attribution]);
 
+      const titleEnInp = mkInput('title_en', 'e.g. Odisha History Milestone Capsule / Class 10 Odia Grammar');
+      const titleEnField = mkField('Title (English) *', titleEnInp, true);
+      const canonPill = el('div', 'st523-canon-pill', 'Path: ' + computeCanonicalStudyPath(d));
+      titleEnInp.addEventListener('input', () => {
+        canonPill.textContent = 'Path: ' + computeCanonicalStudyPath(d);
+      });
+      titleEnField.appendChild(canonPill);
+
       grid.append(
-        mkField('Title (English) *', mkInput('title_en', 'e.g. Odisha History Milestone Capsule / Class 10 Odia Grammar'), true),
+        titleEnField,
         mkField('Title (ଓଡ଼ିଆ — Bilingual)', mkInput('title_or', 'ଓଡ଼ିଆ ଶୀର୍ଷକ'), true),
         mkField('Study Pillar *', mkSelect('pillar_slug', pillarOpts, true)),
         mkField('Board / Exam Target', mkInput('board_exam', 'e.g. OPSC, OSSC, OSSSC, BSE Odisha, NCERT')),
         mkField('Academic Edition', mkInput('academic_edition', '2026–27 Verified')),
         mkField('Medium / Language', mkSelect('medium_lang', mediumOpts)),
         mkField('Subject / Topic', mkInput('subject_name', 'e.g. Odisha GK, Odia Grammar, Mathematics')),
-        mkField('PYQ Year / Issue Year', mkInput('pyq_year', 'e.g. 2025, 2026'))
+        mkField('PYQ Year / Issue Month', mkInput('pyq_year', 'e.g. 2025, Nov 2026'))
       );
 
       // v535: Cascading Hierarchical Category & Sub-Category Box + Live URL Preview
@@ -1150,6 +1397,10 @@
       const drillsField = el('div', 'st523-field st523-field--full');
       const dHead = el('div', 'st523-modal__head');
       dHead.appendChild(el('label', '', `🧠 Interactive Self-Test & Flashcards (${d.mcqs.length} MCQs · ${d.flashcards.length} Flip Cards)`));
+      const dHeadBtns = el('div', 'st523-group');
+      const genFullPackBtn = el('button', 'st523-btn st523-btn--sm st523-btn--ok', '✦ Generate Complete Study Pack');
+      genFullPackBtn.type = 'button';
+      genFullPackBtn.addEventListener('click', () => runGenerateCompleteStudyPack(genFullPackBtn));
       const genDrillsBtn = el('button', 'st523-btn st523-btn--sm st523-btn--primary', '✦ AI Generate 5 MCQs + Flashcards');
       genDrillsBtn.type = 'button';
       genDrillsBtn.addEventListener('click', async () => {
@@ -1176,7 +1427,8 @@
           genDrillsBtn.textContent = '✦ AI Generate 5 MCQs + Flashcards';
         }
       });
-      dHead.appendChild(genDrillsBtn);
+      dHeadBtns.append(genFullPackBtn, genDrillsBtn);
+      dHead.appendChild(dHeadBtns);
       const dSummary = el('span', 'st523-muted', d.mcqs.length || d.flashcards.length
         ? `Ready for live reader: ${d.mcqs.length} bilingual practice MCQ(s) & ${d.flashcards.length} flip card(s) attached.`
         : 'No MCQs or flashcards attached yet — generate in 1 click using the $0 AI Suite.');
@@ -1424,12 +1676,63 @@
       bulkBar.append(bLeft, bRight);
       box.appendChild(bulkBar);
 
+      // v549: Dedicated Trash Bin Restore Selected & Empty Trash Bar
+      const trashedAll = state.data.trashedItems || [];
+      if (state.pillarFilter === 'trash') {
+        const tBar = el('div', 'st523-trash-bar');
+        tBar.appendChild(el('strong', '', `🗑️ Trash Bin (${trashedAll.length} item${trashedAll.length === 1 ? '' : 's'}) — Restore selected to Draft or Empty Trash permanently.`));
+        const tActs = el('div', 'st523-group');
+        const restSelBtn = el('button', 'st523-btn st523-btn--ok st523-btn--sm', `↺ Restore Selected to Draft (${state.selectedKeys.size || trashedAll.length})`);
+        restSelBtn.type = 'button';
+        restSelBtn.disabled = !trashedAll.length;
+        restSelBtn.addEventListener('click', async () => {
+          const keys = state.selectedKeys.size ? Array.from(state.selectedKeys) : trashedAll.map((x) => x.resource_key);
+          if (!keys.length) return;
+          try {
+            const out = await apiPost({ action: 'restore_item', keys });
+            state.selectedKeys.clear();
+            showToast(`Restored ${out.restoredCount || keys.length} resource(s) to Draft.`, 'ok');
+            await loadStudio();
+          } catch (err) {
+            showToast(err.message, 'err');
+          }
+        });
+        const emptyTrashBtn = el('button', 'st523-btn st523-btn--danger st523-btn--sm', `🔥 Empty Trash Permanently (${trashedAll.length})`);
+        emptyTrashBtn.type = 'button';
+        emptyTrashBtn.disabled = !trashedAll.length;
+        emptyTrashBtn.addEventListener('click', async () => {
+          if (!win.confirm(`Permanently delete ALL ${trashedAll.length} trashed study resources from D1? This cannot be undone.`)) return;
+          try {
+            const out = await apiPost({ action: 'empty_trash', confirm: true });
+            state.selectedKeys.clear();
+            showToast(`Emptied Trash Bin (${out.purged || 0} resources permanently deleted).`, 'ok');
+            await loadStudio();
+          } catch (err) {
+            showToast(err.message, 'err');
+          }
+        });
+        tActs.append(restSelBtn, emptyTrashBtn);
+        tBar.appendChild(tActs);
+        box.appendChild(tBar);
+      }
+
+      // v549: Non-destructive Starter Pack Seeder Callout when Total Resources === 0
+      if (state.pillarFilter !== 'trash' && Number(k.totalResources || 0) === 0) {
+        const sCall = el('div', 'st523-starter-callout');
+        sCall.appendChild(el('span', '', `0 active Study Library resources published yet (${trashedAll.length} in Trash Bin). Seed 6 flagship bilingual starter notes across School Desk, Notes, GK, Current Affairs, Syllabus & PYQs:`));
+        const seedBtn = el('button', 'st523-btn st523-btn--ok st523-btn--sm', '✦ Seed 6 Bilingual Starter Notes');
+        seedBtn.type = 'button';
+        seedBtn.addEventListener('click', () => runSeedStarterPack(seedBtn));
+        sCall.appendChild(seedBtn);
+        box.appendChild(sCall);
+      }
+
       // Split-Screen Master-Detail
       const split = el('div', 'st523-split');
       const leftPane = el('div', 'st523-list');
 
       if (!filtered.length) {
-        leftPane.appendChild(el('div', 'st523-empty', 'No study resources match the active filters. Click "+ Add New Resource" or clear filters.'));
+        leftPane.appendChild(el('div', 'st523-empty', 'No study resources match the active filters. Click "+ Add New Resource", "Seed 6 Bilingual Starter Notes", or clear filters.'));
       } else {
         filtered.forEach((it) => {
           const isTrash = state.pillarFilter === 'trash';
@@ -1462,10 +1765,8 @@
           const seoCls = it.seoScore >= 80 ? ' st523-pill--ok' : (it.seoScore >= 55 ? ' st523-pill--warn' : ' st523-pill--err');
           pills.appendChild(el('span', 'st523-pill' + seoCls, `SEO ${it.seoScore}%`));
 
-          const lh = state.linkHealth[it.resource_key];
-          if (lh) {
-            pills.appendChild(el('span', 'st523-pill ' + (lh.ok ? 'st523-pill--ok' : 'st523-pill--err'), lh.hasUrl ? `Link ${lh.status || 'ERR'} · ${lh.ms}ms` : 'Web Guide'));
-          }
+          const lhPill = makeLinkHealthPill(state.linkHealth[it.resource_key]);
+          if (lhPill) pills.appendChild(lhPill);
           const tel = it.telemetry || { views: 0, pdfDownloads: 0 };
           pills.appendChild(el('span', 'st523-pill', `👁️ ${tel.views} · ↓ ${tel.pdfDownloads}`));
           if (it.isMisfiledExam) {
@@ -1476,12 +1777,12 @@
 
           const acts = el('div', 'st523-row__acts');
           if (isTrash) {
-            const restBtn = el('button', 'st523-btn st523-btn--act st523-btn--ok', '↺ Restore');
+            const restBtn = el('button', 'st523-btn st523-btn--act st523-btn--ok', '↺ Restore to Draft');
             restBtn.type = 'button';
             restBtn.addEventListener('click', async () => {
               try {
-                await apiPost({ action: 'restore_resource', resource_key: it.resource_key });
-                showToast('Restored from Trash.', 'ok');
+                await apiPost({ action: 'restore_item', resource_key: it.resource_key });
+                showToast('Restored from Trash to Draft.', 'ok');
                 await loadStudio();
               } catch (err) { showToast(err.message, 'err'); }
             });

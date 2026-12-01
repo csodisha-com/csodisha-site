@@ -572,8 +572,8 @@ export async function renderCareerDetailPage(request, env, slug) {
   <meta name="description" content="${escHtml(item.summary_en || item.title_en)}">
   <link rel="canonical" href="${canonical}">
   ${CSO_SHELL_HEAD_LINKS}
-  <link rel="stylesheet" href="/assets/css/careers-v475.css?v=20261201v548">
-  <script src="/assets/js/careers-hub-v475.js?v=20261201v548" defer></script>
+  <link rel="stylesheet" href="/assets/css/careers-v475.css?v=20261201v549">
+  <script src="/assets/js/careers-hub-v475.js?v=20261201v549" defer></script>
   ${jsonLdHtml}
 </head>
 <body class="cso-portal-page" data-cso-portal="careers">

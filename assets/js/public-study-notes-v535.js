@@ -409,35 +409,81 @@
   }
 
   function initMcqSelfTest() {
+    var root = document.querySelector('[data-sn-quiz-root]');
     var cards = Array.prototype.slice.call(document.querySelectorAll('[data-sn-mcq-card]'));
     if (!cards.length) return;
-    var answered = 0;
-    var correctCount = 0;
+    var scoreBadge = root ? root.querySelector('[data-sn-quiz-score]') : null;
+    var summaryBox = root ? root.querySelector('[data-sn-quiz-summary]') : null;
+    var retryWrongBtn = root ? root.querySelector('[data-sn-retry-wrong]') : null;
+    var resetBtn = root ? root.querySelector('[data-sn-quiz-reset]') : null;
+    var cardStates = cards.map(function () { return { answered: false, correct: false }; });
 
-    var section = cards[0].closest('.sn-drills-section');
-    var scoreBadge = null;
-    if (section) {
-      var title = section.querySelector('.sn-sec-title');
-      if (title) {
-        scoreBadge = el('span', 'sn-mcq-score', 'Score: 0 / ' + cards.length);
-        title.appendChild(document.createTextNode(' '));
-        title.appendChild(scoreBadge);
+    if (!scoreBadge) {
+      var section = cards[0].closest('.sn-drills-section');
+      if (section) {
+        var title = section.querySelector('.sn-sec-title');
+        if (title) {
+          scoreBadge = el('span', 'sn-mcq-score', 'Score: 0 / ' + cards.length);
+          title.appendChild(document.createTextNode(' '));
+          title.appendChild(scoreBadge);
+        }
       }
     }
 
-    cards.forEach(function (card) {
+    function refreshQuizSummary() {
+      var total = cards.length;
+      var answered = 0;
+      var correct = 0;
+      var wrong = 0;
+      cardStates.forEach(function (st) {
+        if (st.answered) {
+          answered += 1;
+          if (st.correct) correct += 1;
+          else wrong += 1;
+        }
+      });
+      var pct = total ? Math.round((correct / total) * 100) : 0;
+      if (scoreBadge) {
+        scoreBadge.textContent = 'Score: ' + correct + ' / ' + total + (answered === total ? (' (' + pct + '% ✓)') : '');
+      }
+      if (retryWrongBtn) retryWrongBtn.classList.toggle('sn-is-hidden', wrong === 0);
+      if (resetBtn) resetBtn.classList.toggle('sn-is-hidden', answered === 0);
+      if (summaryBox) {
+        if (answered === total && total > 0) {
+          summaryBox.classList.remove('sn-is-hidden');
+          summaryBox.textContent = wrong === 0
+            ? ('🏆 Perfect Score! You answered all ' + total + ' / ' + total + ' questions correctly (100%).')
+            : ('Practice Summary: ' + correct + ' / ' + total + ' correct (' + pct + '%) · ' + wrong + ' missed. Click "↺ Retry Incorrect Only" to master your mistakes.');
+        } else {
+          summaryBox.classList.add('sn-is-hidden');
+        }
+      }
+    }
+
+    function resetCard(idx) {
+      var card = cards[idx];
+      var opts = Array.prototype.slice.call(card.querySelectorAll('[data-sn-mcq-opt]'));
+      var exp = card.querySelector('[data-sn-mcq-exp]');
+      cardStates[idx] = { answered: false, correct: false };
+      card.classList.remove('sn-is-hidden');
+      opts.forEach(function (b) {
+        b.disabled = false;
+        b.classList.remove('is-correct', 'is-wrong');
+      });
+      if (exp) exp.classList.add('sn-is-hidden');
+    }
+
+    cards.forEach(function (card, cardIdx) {
       var ansIdx = Number(card.getAttribute('data-sn-answer') || 0);
       var opts = Array.prototype.slice.call(card.querySelectorAll('[data-sn-mcq-opt]'));
       var exp = card.querySelector('[data-sn-mcq-exp]');
-      var locked = false;
 
       opts.forEach(function (optBtn) {
         optBtn.addEventListener('click', function () {
-          if (locked) return;
-          locked = true;
+          if (cardStates[cardIdx].answered) return;
           var chosen = Number(optBtn.getAttribute('data-sn-mcq-opt') || -1);
-          answered += 1;
-          if (chosen === ansIdx) correctCount += 1;
+          var isRight = chosen === ansIdx;
+          cardStates[cardIdx] = { answered: true, correct: isRight };
           opts.forEach(function (b) {
             var idx = Number(b.getAttribute('data-sn-mcq-opt') || -1);
             b.disabled = true;
@@ -445,17 +491,71 @@
             else if (idx === chosen) b.classList.add('is-wrong');
           });
           if (exp) exp.classList.remove('sn-is-hidden');
-          if (scoreBadge) {
-            scoreBadge.textContent = 'Score: ' + correctCount + ' / ' + cards.length + (answered === cards.length ? ' ✓ Complete' : '');
-          }
+          refreshQuizSummary();
         });
       });
     });
+
+    if (retryWrongBtn) {
+      retryWrongBtn.addEventListener('click', function () {
+        cards.forEach(function (card, idx) {
+          if (cardStates[idx].answered && !cardStates[idx].correct) {
+            resetCard(idx);
+          } else if (cardStates[idx].correct) {
+            card.classList.add('sn-is-hidden');
+          }
+        });
+        refreshQuizSummary();
+        showToast('Showing only missed questions — retry until 100% mastered!');
+      });
+    }
+
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () {
+        cards.forEach(function (_card, idx) { resetCard(idx); });
+        refreshQuizSummary();
+        showToast('Practice quiz reset.');
+      });
+    }
   }
 
   function initFlashcards() {
+    var root = document.querySelector('[data-sn-flash-root]');
     var cards = Array.prototype.slice.call(document.querySelectorAll('[data-sn-flip-card]'));
     if (!cards.length) return;
+    var slug = (root && root.getAttribute('data-sn-note-slug')) || window.location.pathname;
+    var storageKey = 'cso_sn_flash_v549:' + slug;
+    var mastery = {};
+    try { mastery = JSON.parse(localStorage.getItem(storageKey) || '{}') || {}; } catch (_) { mastery = {}; }
+
+    var progBadge = root ? root.querySelector('[data-sn-flash-progress]') : null;
+    var filterBtn = root ? root.querySelector('[data-sn-flash-filter]') : null;
+    var resetBtn = root ? root.querySelector('[data-sn-flash-reset]') : null;
+    var items = Array.prototype.slice.call(document.querySelectorAll('[data-sn-flash-item]'));
+    var reviewOnly = false;
+
+    function syncDeck() {
+      var known = 0;
+      var review = 0;
+      items.forEach(function (item) {
+        var idx = item.getAttribute('data-sn-flash-item') || '';
+        var st = mastery[idx] || '';
+        if (st === 'known') known += 1;
+        if (st === 'review') review += 1;
+        item.classList.toggle('is-known', st === 'known');
+        item.classList.toggle('is-review', st === 'review');
+        item.classList.toggle('sn-is-hidden', reviewOnly && st !== 'review');
+      });
+      if (progBadge) {
+        progBadge.textContent = 'Mastered ' + known + ' / ' + cards.length + (review ? (' · Review Again: ' + review) : '');
+      }
+      if (filterBtn) {
+        filterBtn.classList.toggle('is-active', reviewOnly);
+        filterBtn.textContent = reviewOnly ? 'Show All Cards' : ('Review Again Only (' + review + ')');
+      }
+      try { localStorage.setItem(storageKey, JSON.stringify(mastery)); } catch (_) {}
+    }
+
     cards.forEach(function (card) {
       card.addEventListener('click', function () {
         var next = !card.classList.contains('is-flipped');
@@ -463,6 +563,38 @@
         card.setAttribute('aria-pressed', next ? 'true' : 'false');
       });
     });
+
+    document.querySelectorAll('[data-sn-flash-mark]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var idx = btn.getAttribute('data-sn-flash-idx') || '';
+        var mark = btn.getAttribute('data-sn-flash-mark') || '';
+        if (!idx) return;
+        mastery[idx] = mastery[idx] === mark ? '' : mark;
+        syncDeck();
+      });
+    });
+
+    if (filterBtn) {
+      filterBtn.addEventListener('click', function () {
+        reviewOnly = !reviewOnly;
+        syncDeck();
+      });
+    }
+
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () {
+        mastery = {};
+        reviewOnly = false;
+        cards.forEach(function (c) {
+          c.classList.remove('is-flipped');
+          c.setAttribute('aria-pressed', 'false');
+        });
+        syncDeck();
+        showToast('Flashcard deck progress reset.');
+      });
+    }
+
+    syncDeck();
   }
 
   function initOfflineAndPrint() {

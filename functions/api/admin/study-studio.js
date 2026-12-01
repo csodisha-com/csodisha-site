@@ -1,12 +1,15 @@
 /**
- * Admin Studio & Public Sync — Study Library Studio API (v523)
+ * Admin Studio & Public Sync — Study Library Studio API (v549)
  * Routes:
+ *   GET/POST /api/admin/study-library  (requireAdmin -> clean HTTP 401; CSRF enforced on POST)
  *   GET/POST /api/admin/study-studio   (requireAdmin -> clean HTTP 401; CSRF enforced on POST)
  *   GET      /api/public/study-live    (public SWR, or ?preview=draft no-store for authenticated admins)
  * Non-destructive companion tables — preserves 100% of Bucket A `informative_guides`,
- * `cso_current_affairs`, `study_presets`, and `study_submissions` rows.
+ * `cso_current_affairs`, `study_presets`, `study_submissions`, `media_files` & R2 `CSO_FILES`.
  */
 import { requireAdmin } from './ai-providers.js';
+import { ensureMediaFilesSchema } from './files.js';
+import { invokeStudioAi } from '../../_lib/studio-ai-router.js';
 import { invalidateAllPublicCaches } from '../../_lib/edge-cache-invalidator.js';
 import { pingIndexNowUrls } from '../../_lib/indexnow-pinger.js';
 import {
@@ -124,6 +127,209 @@ function slugify(raw, fallback = 'study-resource') {
 function getBucket(env) {
   return (env && (env.CSO_FILES || env.MEDIA)) || null;
 }
+
+const STUDY_PURGE_BASE_PATHS = [
+  '/',
+  '/study-library/',
+  '/study-library/school/',
+  '/study-library/notes/',
+  '/study-library/gk/',
+  '/study-library/current-affairs/',
+  '/study-library/syllabus/',
+  '/study-library/pyqs/',
+  '/study-library/share/',
+  '/api/public/study-live',
+  '/api/public/study-library/list',
+  '/api/public/study-library/categories',
+  '/api/public/study-library/bootstrap'
+];
+
+async function purgeStudyCaches(request, extraPaths = []) {
+  try {
+    await invalidateAllPublicCaches(request, [...STUDY_PURGE_BASE_PATHS, ...(Array.isArray(extraPaths) ? extraPaths : [])]);
+  } catch { /* non-fatal */ }
+}
+
+function fmtFileSize(bytes) {
+  const n = Number(bytes || 0);
+  if (!Number.isFinite(n) || n <= 0) return '';
+  if (n >= 1048576) return `${(n / 1048576).toFixed(2)} MB`;
+  if (n >= 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
+  return `${n} B`;
+}
+
+const ALLOWED_STUDY_EXTS = {
+  pdf: { mime: 'application/pdf', format: 'pdf', isImage: false },
+  pptx: { mime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', format: 'ppt', isImage: false },
+  ppt: { mime: 'application/vnd.ms-powerpoint', format: 'ppt', isImage: false },
+  docx: { mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', format: 'doc', isImage: false },
+  doc: { mime: 'application/msword', format: 'doc', isImage: false },
+  xlsx: { mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', format: 'excel', isImage: false },
+  xls: { mime: 'application/vnd.ms-excel', format: 'excel', isImage: false },
+  csv: { mime: 'text/csv', format: 'csv', isImage: false },
+  jpg: { mime: 'image/jpeg', format: 'photo', isImage: true },
+  jpeg: { mime: 'image/jpeg', format: 'photo', isImage: true },
+  png: { mime: 'image/png', format: 'photo', isImage: true },
+  webp: { mime: 'image/webp', format: 'photo', isImage: true }
+};
+
+function extractXmlOrTextFallback(buf, ext, origName) {
+  try {
+    const raw = new TextDecoder('utf-8', { fatal: false }).decode(buf);
+    if (ext === 'csv') {
+      const rows = raw.split(/\r?\n/).map((r) => r.trim()).filter(Boolean).slice(0, 80);
+      if (rows.length) {
+        const parsed = rows.map((r) => r.split(',').map((c) => c.replace(/^"|"$/g, '').trim()));
+        const hdr = parsed[0];
+        const md = [
+          `| ${hdr.join(' | ')} |`,
+          `| ${hdr.map(() => '---').join(' | ')} |`,
+          ...parsed.slice(1).map((r) => `| ${hdr.map((_, i) => r[i] || '').join(' | ')} |`)
+        ];
+        return md.join('\n').slice(0, 12000);
+      }
+    }
+    const xmlNodes = raw.match(/<(?:a:t|w:t|t)(?:\s[^>]*)?>([^<]{2,400})<\/(?:a:t|w:t|t)>/g);
+    if (xmlNodes && xmlNodes.length) {
+      return xmlNodes
+        .map((n) => n.replace(/<[^>]+>/g, '').trim())
+        .filter(Boolean)
+        .join(' ')
+        .slice(0, 12000);
+    }
+    const ascii = new TextDecoder('latin1').decode(buf);
+    const chunks = ascii.match(/[A-Za-z0-9][A-Za-z0-9 ,.:;/()\-₹%]{6,}/g) || [];
+    if (chunks.length) return chunks.join(' ').slice(0, 10000);
+  } catch { /* fallback */ }
+  return `Study file uploaded: ${origName}`;
+}
+
+function buildFallbackStudyPack(titleEn, pillarSlug = 'notes', boardExam = 'OPSC / OSSC / OSSSC / BSE Odisha') {
+  const cleanTitle = String(titleEn || 'Odisha Competitive Study Note').trim();
+  return {
+    title_or: `${cleanTitle} — ଓଡ଼ିଆ ଅଧ୍ୟୟନ ନୋଟ୍ସ`.normalize('NFC'),
+    summary_en: `Verified bilingual 2026–27 study guide on ${cleanTitle} for ${boardExam} with structured revision points, flashcards, and exam practice MCQs.`,
+    summary_or: `${boardExam} ପାଇଁ ${cleanTitle} ଉପରେ ସମ୍ପୂର୍ଣ୍ଣ ଓଡ଼ିଆ ଓ ଇଂରାଜୀ ଅଧ୍ୟୟନ ନୋଟ୍ସ, ଫ୍ଲାସ୍ କାର୍ଡ ଓ ଅଭ୍ୟାସ ପ୍ରଶ୍ନୋତ୍ତର।`.normalize('NFC'),
+    content_en: [
+      `## Overview of ${cleanTitle}`,
+      `This verified 2026–27 Common Sense Odisha study note covers high-yield concepts, statutory facts, and previous year question trends for **${boardExam}**.`,
+      '',
+      '## Key Exam Highlights & Revision Points',
+      `- Focus on core definitions, Odisha-specific context, and chronological milestones linked to **${cleanTitle}**.`,
+      '- Cross-check dates, constitutional articles, official portals, and institutional names frequently tested in OPSC, OSSC, and OSSSC prelims.',
+      '- Revise the bilingual flashcards and solve all 8 self-scoring MCQs below before exam day.',
+      '',
+      '## Quick Comparison Matrix',
+      '| Parameter | High-Yield Fact | Exam Relevance |',
+      '| --- | --- | --- |',
+      `| Core Focus | ${cleanTitle} | Prelims & Mains |`,
+      `| Target Track | ${boardExam} | 2026–27 Syllabus |`,
+      '| Revision Format | Bilingual Notes + Flashcards + MCQs | Rapid Recall |'
+    ].join('\n'),
+    content_or: [
+      `## ${cleanTitle} — ମୁଖ୍ୟ ବିଷୟବସ୍ତୁ`,
+      `ଏହି ୨୦୨୬–୨୭ ସତ୍ୟାପିତ ଅଧ୍ୟୟନ ନୋଟ୍ ${boardExam} ପରୀକ୍ଷାର୍ଥୀମାନଙ୍କ ପାଇଁ ପ୍ରସ୍ତୁତ କରାଯାଇଛି।`,
+      '',
+      '## ଗୁରୁତ୍ୱପୂର୍ଣ୍ଣ ପରୀକ୍ଷା ପଏଣ୍ଟ',
+      '- ମୁଖ୍ୟ ତଥ୍ୟ, ଓଡ଼ିଶା ସମ୍ବନ୍ଧିତ ବିଷୟ ଏବଂ ଗୁରୁତ୍ୱପୂର୍ଣ୍ଣ ତାରିଖ ନିୟମିତ ଅଭ୍ୟାସ କରନ୍ତୁ।',
+      '- ତଳେ ଥିବା ଫ୍ଲାସ୍ କାର୍ଡ ଓ ବହୁ-ବିକଳ୍ପ ପ୍ରଶ୍ନ (MCQ) ଦ୍ୱାରା ନିଜ ପ୍ରସ୍ତୁତି ଯାଞ୍ଚ କରନ୍ତୁ।'
+    ].join('\n').normalize('NFC'),
+    key_topics_en_or: [
+      { en: `Core concepts & definitions of ${cleanTitle}`, or: `${cleanTitle} ର ମୌଳିକ ଧାରଣା ଓ ସଂଜ୍ଞା` },
+      { en: `Odisha state context & ${boardExam} syllabus linkage`, or: `ଓଡ଼ିଶା ପରିପ୍ରେକ୍ଷୀ ଓ ${boardExam} ସିଲାବସ୍` },
+      { en: 'High-yield dates, numbers & institutional facts', or: 'ଗୁରୁତ୍ୱପୂର୍ଣ୍ଣ ତାରିଖ, ସଂଖ୍ୟା ଓ ଅନୁଷ୍ଠାନ' },
+      { en: 'Previous Year Question (PYQ) trends & common traps', or: 'ପୂର୍ବ ବର୍ଷ ପ୍ରଶ୍ନ ଧାରା ଓ ସତର୍କତା' },
+      { en: 'Rapid one-liner revision checklist', or: 'ଦ୍ରୁତ ସମୀକ୍ଷା ତାଲିକା' },
+      { en: 'Self-assessment flashcards & practice quiz', or: 'ସ୍ୱ-ମୂଲ୍ୟାୟନ ଫ୍ଲାସ୍ କାର୍ଡ ଓ କୁଇଜ୍' }
+    ],
+    flashcards: [
+      { front_en: `What is the primary exam focus of ${cleanTitle}?`, front_or: `${cleanTitle} ର ମୁଖ୍ୟ ପରୀକ୍ଷା ଉଦ୍ଦେଶ୍ୟ କଣ?`, back_en: `Covers high-yield factual recall, conceptual clarity, and Odisha-specific application for ${boardExam}.`, back_or: `${boardExam} ପାଇଁ ମୁଖ୍ୟ ତଥ୍ୟ, ଧାରଣାଗତ ସ୍ପଷ୍ଟତା ଓ ଓଡ଼ିଶା ସମ୍ବନ୍ଧିତ ପ୍ରଶ୍ନ।` },
+      { front_en: 'Which study pillar hosts this resource?', front_or: 'ଏହି ସମ୍ବଳ କେଉଁ ଅଧ୍ୟୟନ ସ୍ତମ୍ଭରେ ଅଛି?', back_en: `${pillarSlug} — verified under CSOdisha 2026–27 Study Library.`, back_or: `${pillarSlug} — CSOdisha ୨୦୨୬–୨୭ ଅଧ୍ୟୟନ ପାଠାଗାର।` },
+      { front_en: 'Best revision strategy before Prelims?', front_or: 'ପ୍ରିଲିମ୍ସ ପୂର୍ବରୁ ସର୍ବୋତ୍ତମ ଅଭ୍ୟାସ କୌଶଳ?', back_en: 'Review key comparison tables, flip all revision cards until mastered, and retry wrong MCQs.', back_or: 'ତୁଳନାତ୍ମକ ସାରଣୀ, ଫ୍ଲାସ୍ କାର୍ଡ ଓ ଭୁଲ୍ MCQ ପୁନର୍ବାର ଅଭ୍ୟାସ କରନ୍ତୁ।' },
+      { front_en: 'How to avoid negative marking in OSSC / OSSSC / OPSC?', front_or: 'OSSC / OSSSC / OPSC ରେ ନେଗେଟିଭ୍ ମାର୍କିଂ କିପରି ଏଡାଇବେ?', back_en: 'Eliminate clearly false options first and verify exact years, articles, and Odisha district names.', back_or: 'ପ୍ରଥମେ ଭୁଲ୍ ବିକଳ୍ପ ବାଦ୍ ଦିଅନ୍ତୁ ଏବଂ ସଠିକ୍ ବର୍ଷ ଓ ତଥ୍ୟ ଯାଞ୍ଚ କରନ୍ତୁ।' },
+      { front_en: 'How does bilingual study help Odisha aspirants?', front_or: 'ଦ୍ୱିଭାଷୀ ଅଧ୍ୟୟନ କିପରି ସାହାଯ୍ୟ କରେ?', back_en: 'Reading EN + ଓଡ଼ିଆ side-by-side improves comprehension in Odia language papers and GS Mains.', back_or: 'ଇଂରାଜୀ ଓ ଓଡ଼ିଆ ଏକାସାଙ୍ଗରେ ପଢିଲେ ଉଭୟ ପେପରରେ ସ୍ପଷ୍ଟତା ବଢେ।' },
+      { front_en: 'When should you save this study note offline?', front_or: 'ଏହି ନୋଟ୍ କେବେ ଅଫଲାଇନ୍ ସେଭ୍ କରିବେ?', back_en: 'Use Save Note Offline before exam travel or low-network revision sessions.', back_or: 'ପରୀକ୍ଷା ଯାତ୍ରା କିମ୍ବା କମ୍ ନେଟୱାର୍କ ସମୟ ପୂର୍ବରୁ ଅଫଲାଇନ୍ ସେଭ୍ କରନ୍ତୁ।' }
+    ],
+    mcqs: [
+      { q_en: `Which examination track directly aligns with "${cleanTitle}"?`, q_or: `"${cleanTitle}" କେଉଁ ପରୀକ୍ଷା ସହିତ ସିଧାସଳଖ ସମ୍ବନ୍ଧିତ?`, options_en: [boardExam, 'Unrelated International Licensing', 'Non-Academic Sports Trial', 'None of the above'], options_or: [boardExam, 'ଅସମ୍ବନ୍ଧିତ ଆନ୍ତର୍ଜାତୀୟ ପରୀକ୍ଷା', 'କ୍ରୀଡ଼ା ପରୀକ୍ଷା', 'ଉପରୋକ୍ତ ମଧ୍ୟରୁ କେହି ନୁହେଁ'], answer_index: 0, explanation_en: `This verified CSOdisha study guide is curated specifically for ${boardExam}.`, explanation_or: `ଏହି ନୋଟ୍ ବିଶେଷ ଭାବରେ ${boardExam} ପରୀକ୍ଷାର୍ଥୀଙ୍କ ପାଇଁ ପ୍ରସ୍ତୁତ।` },
+      { q_en: 'Which active-recall technique gives the highest retention for Odisha GK & syllabus revision?', q_or: 'ଓଡ଼ିଶା GK ଓ ସିଲାବସ୍ ସମୀକ୍ଷା ପାଇଁ କେଉଁ କୌଶଳ ସର୍ବାଧିକ ଫଳପ୍ରଦ?', options_en: ['Passive rereading once', 'Spaced repetition with flashcards + MCQs', 'Skipping practice questions', 'Memorizing without understanding'], options_or: ['ଥରେ ମାତ୍ର ପଢିବା', 'ଫ୍ଲାସ୍ କାର୍ଡ ଓ MCQ ସହିତ ନିୟମିତ ଅଭ୍ୟାସ', 'ଅଭ୍ୟାସ ପ୍ରଶ୍ନ ଛାଡିଦେବା', 'ନ ବୁଝି ଘୋଷିବା'], answer_index: 1, explanation_en: 'Active recall via flip cards and self-scoring MCQs significantly boosts exam-day recall.', explanation_or: 'ଫ୍ଲାସ୍ କାର୍ଡ ଓ MCQ ଅଭ୍ୟାସ ପରୀକ୍ଷା ଦିନ ସ୍ମରଣଶକ୍ତି ବଢାଏ।' },
+      { q_en: 'What should every Odisha state exam candidate verify before finalizing syllabus notes?', q_or: 'ସିଲାବସ୍ ନୋଟ୍ସ ଚୂଡାନ୍ତ କରିବା ପୂର୍ବରୁ ପ୍ରାର୍ଥୀ କଣ ଯାଞ୍ଚ କରିବା ଉଚିତ୍?', options_en: ['Official .gov.in / .nic.in syllabus edition', 'Unverified social media rumors', 'Outdated 2010 patterns only', 'Random blog guesses'], options_or: ['ସରକାରୀ .gov.in / .nic.in ସିଲାବସ୍', 'ଅସତ୍ୟାପିତ ସୋସିଆଲ୍ ମିଡିଆ ଖବର', 'ପୁରୁଣା ୨୦୧୦ ପ୍ୟାଟର୍ଣ୍ଣ', 'ଅନୁମାନ'], answer_index: 0, explanation_en: 'Always cross-verify exam patterns against official OPSC, OSSC, OSSSC, or BSE/CHSE Odisha notices.', explanation_or: 'ସର୍ବଦା OPSC, OSSC, OSSSC କିମ୍ବା BSE/CHSE ସରକାରୀ ବିଜ୍ଞପ୍ତି ସହିତ ମିଳାଇ ନିଅନ୍ତୁ।' },
+      { q_en: 'Which section of a CSOdisha Study Note helps verify difficult MCQs immediately?', q_or: 'CSOdisha ନୋଟର କେଉଁ ଅଂଶ କଠିନ ପ୍ରଶ୍ନ ତୁରନ୍ତ ବୁଝିବାରେ ସାହାଯ୍ୟ କରେ?', options_en: ['Bilingual Answer Explanations & Retry Incorrect mode', 'Blank margins', 'External ads', 'Unstructured text dumps'], options_or: ['ଦ୍ୱିଭାଷୀ ବ୍ୟାଖ୍ୟା ଓ ଭୁଲ୍ ପ୍ରଶ୍ନ ପୁନଃ-ଅଭ୍ୟାସ', 'ଖାଲି ପୃଷ୍ଠା', 'ବିଜ୍ଞାପନ', 'ଅସଜଡା ଲେଖା'], answer_index: 0, explanation_en: 'Immediate bilingual explanations clarify why an option is right and let you retry missed items.', explanation_or: 'ତୁରନ୍ତ ଦ୍ୱିଭାଷୀ ବ୍ୟାଖ୍ୟା ଭୁଲ୍ ସୁଧାରିବାରେ ସାହାଯ୍ୟ କରେ।' },
+      { q_en: 'Which language pair is officially supported across CSOdisha 2026–27 study packs?', q_or: 'CSOdisha ୨୦୨୬–୨୭ ଅଧ୍ୟୟନ ପ୍ୟାକରେ କେଉଁ ଦୁଇଟି ଭାଷା ଉପଲବ୍ଧ?', options_en: ['English and Odia (ଓଡ଼ିଆ)', 'French and German', 'Spanish only', 'Latin only'], options_or: ['ଇଂରାଜୀ ଓ ଓଡ଼ିଆ', 'ଫରାସୀ ଓ ଜର୍ମାନ', 'କେବଳ ସ୍ପାନିଶ୍', 'କେବଳ ଲାଟିନ୍'], answer_index: 0, explanation_en: 'Every verified CSOdisha study resource supports English and Unicode Odia (ଓଡ଼ିଆ).', explanation_or: 'CSOdisha ର ପ୍ରତ୍ୟେକ ଅଧ୍ୟୟନ ସମ୍ବଳ ଇଂରାଜୀ ଓ ଓଡ଼ିଆ ଭାଷାରେ ଉପଲବ୍ଧ।' },
+      { q_en: 'What is the recommended way to revise a multi-chapter Odisha exam topic in 15 minutes?', q_or: '୧୫ ମିନିଟରେ ବଡ଼ ବିଷୟ କିପରି ଦ୍ରୁତ ସମୀକ୍ଷା କରିବେ?', options_en: ['Read comparison table + flip cards + 5–8 MCQs', 'Start a brand new textbook from page 1', 'Ignore previous year questions', 'Avoid summary notes'], options_or: ['ସାରଣୀ + ଫ୍ଲାସ୍ କାର୍ଡ + MCQ ଅଭ୍ୟାସ', 'ନୂଆ ବହି ପ୍ରଥମ ପୃଷ୍ଠାରୁ ପଢିବା', 'PYQ ଛାଡିଦେବା', 'ସାରାଂଶ ନ ପଢିବା'], answer_index: 0, explanation_en: 'Structured tables, flashcards, and targeted MCQs condense high-yield facts into rapid revision.', explanation_or: 'ସାରଣୀ, ଫ୍ଲାସ୍ କାର୍ଡ ଓ MCQ ଦ୍ରୁତ ସମୀକ୍ଷା ପାଇଁ ସର୍ବୋତ୍ତମ।' },
+      { q_en: 'Which tool inside the CSOdisha Study Reader assists audio-based revision on mobile?', q_or: 'ମୋବାଇଲରେ ଶୁଣି ଅଭ୍ୟାସ କରିବା ପାଇଁ କେଉଁ ସୁବିଧା ଅଛି?', options_en: ['Listen (TTS) voice reader + Sepia Paper mode', 'Pop-up banners', 'Manual zoom only', 'None'], options_or: ['Listen (TTS) ଅଡିଓ ଓ ସେପିଆ ପେପର୍ ମୋଡ୍', 'ପପ୍-ଅପ୍ ବ୍ୟାନର୍', 'କେବଳ ଜୁମ୍', 'କୌଣସିଟି ନୁହେଁ'], answer_index: 0, explanation_en: 'Built-in Web Speech TTS reads English or Odia notes aloud alongside A-/A+ and Sepia controls.', explanation_or: 'TTS ସୁବିଧା ଇଂରାଜୀ ଓ ଓଡ଼ିଆ ନୋଟ୍ ପଢି ଶୁଣାଏ।' },
+      { q_en: 'Why should candidates track "Review Again" flashcards separately from "Know It" cards?', q_or: '"Review Again" ଓ "Know It" ଫ୍ଲାସ୍ କାର୍ଡ କାହିଁକି ଅଲଗା ରଖିବା ଉଚିତ୍?', options_en: ['To focus revision time on weaker facts', 'To delete all notes', 'To skip the exam', 'No practical benefit'], options_or: ['ଦୁର୍ବଳ ତଥ୍ୟ ଉପରେ ଅଧିକ ଧ୍ୟାନ ଦେବା ପାଇଁ', 'ସବୁ ନୋଟ୍ ଡିଲିଟ୍ କରିବା ପାଇଁ', 'ପରୀକ୍ଷା ଛାଡିବା ପାଇଁ', 'କୌଣସି ଲାଭ ନାହିଁ'], answer_index: 0, explanation_en: 'Tracking mastery lets you concentrate repeat practice on facts you have not yet memorized.', explanation_or: 'ଏହା ଦ୍ୱାରା ଅଜଣା ତଥ୍ୟ ଉପରେ ଅଧିକ ଅଭ୍ୟାସ କରିହୁଏ।' }
+    ]
+  };
+}
+
+const STARTER_STUDY_PACK_SEEDS = [
+  {
+    slug: 'bse-odisha-class-10-odia-grammar-sahitya-revision-guide',
+    pillar_slug: 'school',
+    category_slug: 'odia-english-grammar',
+    subcategory_slug: 'odia-grammar',
+    school_stage: 'secondary-9-12',
+    class_grade: 'Class 10',
+    school_board: 'scert-bse',
+    school_resource_kind: 'notes',
+    board_exam: 'BSE Odisha (Class 10 HSC)',
+    subject_name: 'Odia Grammar & Sahitya',
+    title_en: 'BSE Odisha Class 10 Odia Grammar & Sahitya Revision Guide (2026–27)',
+    title_or: 'BSE ଓଡ଼ିଶା ଦଶମ ଶ୍ରେଣୀ ଓଡ଼ିଆ ବ୍ୟାକରଣ ଓ ସାହିତ୍ୟ ସମୀକ୍ଷା ନୋଟ୍ସ (୨୦୨୬–୨୭)'
+  },
+  {
+    slug: 'odisha-history-paika-rebellion-1817-freedom-struggle-notes',
+    pillar_slug: 'notes',
+    category_slug: 'odisha-history-culture',
+    subcategory_slug: 'paika-rebellion',
+    board_exam: 'OPSC OAS / OSSC CGL / OSSSC',
+    subject_name: 'Odisha History',
+    title_en: 'Odisha History: Paika Rebellion 1817 & Freedom Struggle Master Notes',
+    title_or: 'ଓଡ଼ିଶା ଇତିହାସ: ପାଇକ ବିଦ୍ରୋହ ୧୮୧୭ ଓ ସ୍ୱାଧୀନତା ସଂଗ୍ରାମ ମାଷ୍ଟର ନୋଟ୍ସ'
+  },
+  {
+    slug: 'odisha-geography-rivers-dams-national-parks-mineral-belts-gk',
+    pillar_slug: 'gk',
+    category_slug: 'odisha-geography-economy',
+    subcategory_slug: 'rivers-dams',
+    board_exam: 'OPSC / OSSC / OSSSC / Odisha Police',
+    subject_name: 'Odisha Geography GK',
+    title_en: 'Odisha Geography GK: Rivers, Dams, National Parks & Mineral Belts',
+    title_or: 'ଓଡ଼ିଶା ଭୂଗୋଳ GK: ନଦୀ, ବନ୍ଧ, ଜାତୀୟ ଉଦ୍ୟାନ ଓ ଖଣିଜ ସମ୍ପଦ'
+  },
+  {
+    slug: 'odisha-national-current-affairs-monthly-capsule-2026-27',
+    pillar_slug: 'current-affairs',
+    category_slug: 'current-affairs-notes',
+    subcategory_slug: 'odisha-current-affairs',
+    board_exam: 'OPSC OAS / OSSC / OSSSC / Banking',
+    subject_name: 'Odisha & National Current Affairs',
+    title_en: 'Odisha & National Current Affairs Monthly Revision Capsule (2026–27)',
+    title_or: 'ଓଡ଼ିଶା ଓ ଜାତୀୟ ସାମ୍ପ୍ରତିକ ଘଟଣାବଳୀ ମାସିକ କ୍ୟାପସୁଲ୍ (୨୦୨୬–୨୭)'
+  },
+  {
+    slug: 'opsc-oas-ossc-cgl-2026-27-complete-exam-syllabus-pattern',
+    pillar_slug: 'syllabus',
+    category_slug: 'indian-polity-governance',
+    subcategory_slug: 'exam-syllabus',
+    board_exam: 'OPSC OAS & OSSC CGL',
+    subject_name: 'Exam Syllabus & Pattern',
+    title_en: 'OPSC OAS & OSSC CGL 2026–27 Complete Exam Pattern & Syllabus Guide',
+    title_or: 'OPSC OAS ଓ OSSC CGL ୨୦୨୬–୨୭ ସମ୍ପୂର୍ଣ୍ଣ ପରୀକ୍ଷା ସିଲାବସ୍ ଓ ପ୍ୟାଟର୍ଣ୍ଣ'
+  },
+  {
+    slug: 'osssc-ri-ari-amin-forest-guard-high-yield-pyq-analysis',
+    pillar_slug: 'pyqs',
+    category_slug: 'arithmetic-reasoning',
+    subcategory_slug: 'osssc-pyqs',
+    board_exam: 'OSSSC RI / ARI / Amin / Forest Guard',
+    subject_name: 'OSSSC Previous Year Papers',
+    pyq_year: '2025–26',
+    title_en: 'OSSSC RI, ARI, Amin & Forest Guard High-Yield PYQ Analysis Pack',
+    title_or: 'OSSSC RI, ARI, ଅମିନ ଓ ଫରେଷ୍ଟ ଗାର୍ଡ ପୂର୍ବ ବର୍ଷ ପ୍ରଶ୍ନ ବିଶ୍ଳେଷଣ ପ୍ୟାକ୍'
+  }
+];
 
 export async function ensureStudyStudioSchema(db) {
   if (!db) return;
@@ -776,9 +982,407 @@ export async function handleAdminStudyStudioApi(request, env, ctx = null) {
     if (request.headers.get('X-CSO-CSRF') !== '1') {
       return json({ ok: false, error: 'Missing X-CSO-CSRF header' }, 403);
     }
+
+    // v549: Multipart Multi-Format Importer (PDF, PPTX, DOCX, XLSX, CSV, JPG/PNG/WEBP) -> R2 + media_files + env.AI.toMarkdown + $0 AI
+    const ctype = String(request.headers.get('Content-Type') || '').toLowerCase();
+    if (ctype.includes('multipart/form-data')) {
+      try {
+        const fd = await request.formData();
+        const act = String(fd.get('action') || 'multi_format_import');
+        if (act !== 'multi_format_import' && act !== 'upload_extract') {
+          return json({ ok: false, error: `Unsupported multipart action: ${act}` }, 400);
+        }
+        const file = fd.get('file');
+        if (!file || typeof file.arrayBuffer !== 'function') {
+          return json({ ok: false, error: 'Please select a study file (PDF, PPTX, DOCX, XLSX, CSV, or Photo).' }, 400);
+        }
+        const origName = String(file.name || 'study-material.pdf').trim();
+        const extMatch = origName.toLowerCase().match(/\.([a-z0-9]{2,5})$/);
+        const ext = extMatch ? extMatch[1] : '';
+        const extInfo = ALLOWED_STUDY_EXTS[ext];
+        if (!extInfo) {
+          return json({ ok: false, error: `Unsupported file format ".${ext || 'unknown'}". Allowed: PDF, PPTX, DOCX, XLSX, CSV, JPG, PNG, WEBP.` }, 400);
+        }
+        const buf = await file.arrayBuffer();
+        if (buf.byteLength > 20 * 1024 * 1024) {
+          return json({ ok: false, error: 'File exceeds 20 MB upload limit.' }, 413);
+        }
+
+        const requestedPillar = String(fd.get('pillar_slug') || 'notes').trim().toLowerCase();
+        const pillarSlug = STUDY_SECTIONS[requestedPillar] ? requestedPillar : 'notes';
+        const mode = String(fd.get('mode') || 'create_resource').trim();
+        const boardHint = String(fd.get('board_exam') || 'Odisha & Central').trim().slice(0, 80);
+        const baseName = origName.replace(/\.[^.]+$/, '');
+        const cleanSlug = sanitizeStudySlug(baseName, `study-${Date.now().toString(36)}`);
+        const tsSuffix = Date.now().toString(36);
+        const r2Key = `study/${pillarSlug}/${cleanSlug}-${tsSuffix}.${ext}`;
+        const fileUrl = `/files/${r2Key}`;
+        const sizeLabel = fmtFileSize(buf.byteLength);
+        const bucket = getBucket(env);
+
+        if (bucket && typeof bucket.put === 'function') {
+          await bucket.put(r2Key, buf, {
+            httpMetadata: {
+              contentType: extInfo.mime,
+              contentDisposition: `inline; filename="${cleanSlug}.${ext}"`,
+              cacheControl: 'public, max-age=31536000, immutable'
+            },
+            customMetadata: {
+              source: 'study_multi_format_importer',
+              original_name: origName.slice(0, 200),
+              pillar_slug: pillarSlug,
+              folder: 'StudyLibrary'
+            }
+          });
+          try {
+            const schema = await ensureMediaFilesSchema(env.DB);
+            const fileId = `mf_${tsSuffix}_${Math.random().toString(36).slice(2, 6)}`;
+            const uploadedBy = String(actor.email || actor.username || 'admin');
+            const fileCat = extInfo.isImage ? 'image' : (ext === 'pdf' ? 'pdf' : 'document');
+            if (schema.hasLegacyCols) {
+              await env.DB.prepare(
+                `INSERT INTO media_files (
+                  id, slug, file_category, storage_provider, r2_key, public_url, original_filename,
+                  title_en, mime_type, file_size_bytes, status, uploaded_by, created_at, updated_at,
+                  file_key, original_name, folder, size_bytes
+                ) VALUES (?, ?, ?, 'r2_primary', ?, ?, ?, ?, ?, ?, 'published', ?, ?, ?, ?, ?, 'StudyLibrary', ?)`
+              ).bind(
+                fileId, fileId, fileCat, r2Key, fileUrl, origName.slice(0, 200),
+                baseName.replace(/[-_]+/g, ' ').slice(0, 160), extInfo.mime, buf.byteLength,
+                uploadedBy, nowIso, nowIso, r2Key, origName.slice(0, 200), buf.byteLength
+              ).run();
+            } else {
+              await env.DB.prepare(
+                `INSERT INTO media_files (id, file_key, original_name, folder, mime_type, size_bytes, uploaded_by, created_at)
+                 VALUES (?, ?, ?, 'StudyLibrary', ?, ?, ?, ?)`
+              ).bind(fileId, r2Key, origName.slice(0, 200), extInfo.mime, buf.byteLength, uploadedBy, nowIso).run();
+            }
+          } catch { /* non-fatal media_files sync */ }
+        }
+
+        // Extract Markdown via Cloudflare env.AI.toMarkdown() + lightweight XML/CSV/text fallback
+        let extractedText = '';
+        if (!extInfo.isImage && env.AI && typeof env.AI.toMarkdown === 'function') {
+          try {
+            const mdRes = await env.AI.toMarkdown([{
+              name: origName,
+              blob: new Blob([buf], { type: extInfo.mime })
+            }]);
+            const first = Array.isArray(mdRes) ? mdRes[0] : mdRes;
+            extractedText = String((first && (first.data || first.markdown || first.text)) || '').trim().slice(0, 24000);
+          } catch { /* fallback below */ }
+        }
+        if (!extractedText) {
+          extractedText = extractXmlOrTextFallback(buf, ext, origName);
+        }
+
+        // Persist low-data Markdown into media_extracted_text so public Lite Reader works immediately
+        if (!extInfo.isImage && extractedText) {
+          try {
+            await env.DB.prepare(
+              `CREATE TABLE IF NOT EXISTS media_extracted_text (
+                asset_key TEXT PRIMARY KEY,
+                source_kind TEXT NOT NULL DEFAULT 'r2',
+                markdown_text TEXT NOT NULL DEFAULT '',
+                byte_length INTEGER NOT NULL DEFAULT 0,
+                pii_warning TEXT NOT NULL DEFAULT '',
+                authenticity_note TEXT NOT NULL DEFAULT '',
+                updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+              )`
+            ).run();
+            const cleanMd = extractedText.slice(0, 24000);
+            await env.DB.prepare(
+              `INSERT INTO media_extracted_text (asset_key, source_kind, markdown_text, byte_length, pii_warning, authenticity_note, updated_at)
+               VALUES (?, 'r2', ?, ?, '', 'Uploaded via CSOdisha Study Library Multi-Format Importer.', ?)
+               ON CONFLICT(asset_key) DO UPDATE SET markdown_text = excluded.markdown_text, byte_length = excluded.byte_length, updated_at = excluded.updated_at`
+            ).bind(r2Key, cleanMd, cleanMd.length, nowIso).run();
+          } catch { /* non-fatal */ }
+        }
+
+        // Auto-generate bilingual Study Metadata + Flashcards + MCQs via $0 AI Router
+        const fallbackTitle = baseName.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 140) || 'Odisha Study Material';
+        const fbPack = buildFallbackStudyPack(fallbackTitle, pillarSlug, boardHint);
+        let parsedAi = null;
+        let provider = 'Local Rule Engine';
+        try {
+          const aiRes = await invokeStudioAi(env, {
+            task: 'parse_and_structure',
+            systemPrompt: [
+              'You are CSOdisha Study Library Multi-Format Curriculum Editor for Odisha exams (OPSC, OSSC, OSSSC, BSE/CHSE Odisha, NCERT).',
+              'Extract structured bilingual (English + Unicode NFC Odia) study metadata, flashcards & MCQs from the uploaded file excerpt.',
+              'Return STRICT JSON ONLY with keys: title_en, title_or, pillar_slug (one of: school, notes, gk, current-affairs, syllabus, pyqs), category_slug, subcategory_slug, board_exam, subject_name, summary_en, summary_or, content_en, content_or, tags (string[]), key_topics_en_or ([{en,or}]), flashcards ([{front_en,front_or,back_en,back_or}] x6), mcqs ([{q_en,q_or,options_en,options_or,answer_index,explanation_en,explanation_or}] x8).'
+            ].join(' '),
+            userPrompt: JSON.stringify({
+              filename: origName,
+              format: extInfo.format,
+              pillarHint: pillarSlug,
+              boardHint,
+              excerpt: extractedText.slice(0, 9500)
+            }),
+            structuredJson: true,
+            maxTokens: 2800,
+            temperature: 0.2
+          });
+          if (aiRes && aiRes.parsed && typeof aiRes.parsed === 'object') {
+            parsedAi = aiRes.parsed;
+            provider = aiRes.providerLabel || aiRes.provider || '$0 Free AI';
+          }
+        } catch { /* deterministic fallback */ }
+
+        const finalPillar = STUDY_SECTIONS[parsedAi?.pillar_slug] ? parsedAi.pillar_slug : pillarSlug;
+        const finalTitleEn = String(parsedAi?.title_en || fallbackTitle).trim().slice(0, 220);
+        const finalTitleOr = String(parsedAi?.title_or || fbPack.title_or).trim().normalize('NFC').slice(0, 240);
+        const finalCat = slugifyHierarchy(parsedAi?.category_slug || 'odisha-history-culture', 'general-notes');
+        const canonCat = getCanonicalCategory(finalCat);
+        const finalSub = parsedAi?.subcategory_slug ? slugifyHierarchy(parsedAi.subcategory_slug, '') : '';
+        const canonSub = finalSub ? getCanonicalSubcategory(finalCat, finalSub) : null;
+        const finalBoard = String(parsedAi?.board_exam || boardHint || 'Odisha & Central').trim().slice(0, 80);
+        const finalSubject = String(parsedAi?.subject_name || '').trim().slice(0, 100);
+        const finalSummaryEn = String(parsedAi?.summary_en || fbPack.summary_en).trim().slice(0, 1000);
+        const finalSummaryOr = String(parsedAi?.summary_or || fbPack.summary_or).trim().normalize('NFC').slice(0, 1000);
+        const finalBodyEn = String(parsedAi?.content_en || parsedAi?.body_en || fbPack.content_en).trim().slice(0, 45000);
+        const finalBodyOr = String(parsedAi?.content_or || parsedAi?.body_or || fbPack.content_or).trim().normalize('NFC').slice(0, 45000);
+        const finalTopics = Array.isArray(parsedAi?.key_topics_en_or) && parsedAi.key_topics_en_or.length ? parsedAi.key_topics_en_or.slice(0, 10) : fbPack.key_topics_en_or;
+        const finalFlashcards = Array.isArray(parsedAi?.flashcards) && parsedAi.flashcards.length ? parsedAi.flashcards.slice(0, 12) : fbPack.flashcards;
+        const finalMcqs = Array.isArray(parsedAi?.mcqs) && parsedAi.mcqs.length ? parsedAi.mcqs.slice(0, 10) : fbPack.mcqs;
+        const finalTags = Array.isArray(parsedAi?.tags) ? parsedAi.tags.map(String).slice(0, 10) : [finalPillar, finalBoard, extInfo.format];
+
+        const fileAttachment = extInfo.isImage
+          ? { url: fileUrl, caption_en: finalTitleEn, caption_or: finalTitleOr, format: 'photo', size_label: sizeLabel }
+          : { title_en: origName, title_or: finalTitleOr, url: fileUrl, format: extInfo.format, size_label: sizeLabel };
+
+        const extractedPayload = {
+          title_en: finalTitleEn,
+          title_or: finalTitleOr,
+          pillar_slug: finalPillar,
+          category_slug: finalCat,
+          category_title_en: (canonCat && canonCat.title_en) || humanizeSlug(finalCat),
+          category_title_or: (canonCat && canonCat.title_or) || 'ଅଧ୍ୟୟନ ନୋଟ୍ସ',
+          subcategory_slug: finalSub,
+          subcategory_title_en: (canonSub && canonSub.title_en) || (finalSub ? humanizeSlug(finalSub) : ''),
+          subcategory_title_or: (canonSub && canonSub.title_or) || '',
+          board_exam: finalBoard,
+          subject_name: finalSubject,
+          summary_en: finalSummaryEn,
+          summary_or: finalSummaryOr,
+          body_en: finalBodyEn,
+          body_or: finalBodyOr,
+          content_en: finalBodyEn,
+          content_or: finalBodyOr,
+          tags: finalTags,
+          key_topics_en_or: finalTopics,
+          flashcards: finalFlashcards,
+          mcqs: finalMcqs,
+          pdf_url: ext === 'pdf' ? fileUrl : '',
+          pdf_size_label: sizeLabel,
+          attached_files: extInfo.isImage ? [] : [fileAttachment],
+          attached_photos: extInfo.isImage ? [fileAttachment] : []
+        };
+
+        if (mode === 'extract_only' || mode === 'attach_to_composer') {
+          return json({
+            ok: true,
+            file: { url: fileUrl, r2_key: r2Key, original_name: origName, format: extInfo.format, isImage: extInfo.isImage, size_bytes: buf.byteLength, size_label: sizeLabel },
+            extracted: extractedPayload,
+            provider,
+            textLength: extractedText.length
+          });
+        }
+
+        // Create live study resource directly in D1
+        const gid = `ig_sl_${tsSuffix}_${Math.random().toString(36).slice(2, 6)}`;
+        const finalSlug = sanitizeStudySlug(finalTitleEn, `study-${tsSuffix}`);
+        const topicsFlat = finalTopics.map((t) => (t && (t.en || t.or)) || '').filter(Boolean);
+        await env.DB.prepare(`
+          INSERT INTO informative_guides (
+            id, slug, category, title_en, title_or, summary_en, summary_or, body_en, body_or,
+            study_section, edition_tag, exam_board, subject_tag, file_size_label, pdf_url, topics_json,
+            category_slug, category_title_en, category_title_or, subcategory_slug, subcategory_title_en, subcategory_title_or,
+            attached_files_json, attached_photos_json, mcqs_json, flashcards_json, reading_minutes,
+            status, author_email, updated_at
+          ) VALUES (?, ?, 'study-library', ?, ?, ?, ?, ?, ?, ?, '2026–27 Verified', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 6, 'published', ?, ?)
+        `).bind(
+          gid, finalSlug, finalTitleEn, finalTitleOr, finalSummaryEn, finalSummaryOr, finalBodyEn, finalBodyOr,
+          finalPillar, finalBoard, finalSubject, sizeLabel, ext === 'pdf' ? fileUrl : '', JSON.stringify(topicsFlat),
+          finalCat, extractedPayload.category_title_en, extractedPayload.category_title_or,
+          finalSub, extractedPayload.subcategory_title_en, extractedPayload.subcategory_title_or,
+          JSON.stringify(extractedPayload.attached_files), JSON.stringify(extractedPayload.attached_photos),
+          JSON.stringify(finalMcqs), JSON.stringify(finalFlashcards),
+          actor.email || 'admin', nowIso
+        ).run();
+
+        await env.DB.prepare(`
+          INSERT INTO study_studio_meta (
+            resource_key, pillar_slug, board_exam, medium_lang, subject_name, academic_edition,
+            pdf_url, pdf_size_label, key_topics_en_or_json, source_attribution, is_enabled, verified_official, deleted_at, updated_at
+          ) VALUES (?, ?, ?, 'bilingual', ?, '2026–27 Verified', ?, ?, ?, 'CSO Editorial', 1, 1, '', ?)
+        `).bind(
+          gid, finalPillar, finalBoard, finalSubject, ext === 'pdf' ? fileUrl : '', sizeLabel,
+          JSON.stringify(finalTopics), nowIso
+        ).run();
+
+        await purgeStudyCaches(request, [normalizeNotePath({ slug: finalSlug, category_slug: finalCat, subcategory_slug: finalSub })]);
+        return json({
+          ok: true,
+          resource_key: gid,
+          slug: finalSlug,
+          file: { url: fileUrl, r2_key: r2Key, original_name: origName, format: extInfo.format, size_bytes: buf.byteLength, size_label: sizeLabel },
+          extracted: extractedPayload,
+          provider
+        });
+      } catch (err) {
+        return json({ ok: false, error: err?.message || 'Multi-format upload & extraction failed' }, 500);
+      }
+    }
+
     const body = await request.json().catch(() => null);
     if (!body || !body.action) return json({ ok: false, error: 'Missing action' }, 400);
     const action = String(body.action);
+
+    // v549: 1-Click $0 AI Complete Study Pack Generator (Bilingual Notes + Key Takeaways + 6-8 Flashcards + 8-10 MCQs)
+    if (action === 'generate_complete_study_pack') {
+      const titleEn = String(body.title_en || 'Odisha Competitive Study Note').trim();
+      const pillarSlug = STUDY_SECTIONS[body.pillar_slug] ? body.pillar_slug : 'notes';
+      const boardExam = String(body.board_exam || 'OPSC / OSSC / OSSSC / BSE Odisha').trim();
+      const subjectName = String(body.subject_name || '').trim();
+      const existingSummary = String(body.summary_en || '').trim();
+      const existingBody = String(body.body_en || body.content_en || '').trim();
+      const attachedUrl = String(body.pdf_url || '').trim();
+
+      const fb = buildFallbackStudyPack(titleEn, pillarSlug, boardExam);
+      let parsed = null;
+      let provider = 'Local Rule Engine';
+
+      try {
+        const aiRes = await invokeStudioAi(env, {
+          task: 'suggest_and_draft',
+          systemPrompt: [
+            'You are Common Sense Odisha Senior Academic Editor (OPSC OAS, OSSC CGL, OSSSC RI/ARI/Amin, BSE/CHSE Odisha, NCERT).',
+            'Generate a COMPLETE bilingual (English + Unicode NFC Odia) exam-ready study pack.',
+            'Return STRICT JSON ONLY with exact keys:',
+            '{"title_or":"...","summary_en":"...","summary_or":"...","content_en":"Structured Markdown with ## headings, bullet points & a Markdown comparison table","content_or":"Structured Odia Markdown","key_takeaways":[{"en":"...","or":"..."}],"flashcards":[{"front_en":"...","front_or":"...","back_en":"...","back_or":"..."}],"mcqs":[{"q_en":"...","q_or":"...","options_en":["A","B","C","D"],"options_or":["A","B","C","D"],"answer_index":0,"explanation_en":"...","explanation_or":"..."}]}.',
+            'Include 6 key_takeaways, 6–8 flashcards, and 8–10 high-yield MCQs with bilingual explanations. Never use bracketed placeholders.'
+          ].join(' '),
+          userPrompt: JSON.stringify({
+            title_en: titleEn,
+            pillar_slug: pillarSlug,
+            board_exam: boardExam,
+            subject_name: subjectName,
+            attached_url: attachedUrl,
+            existing_summary: existingSummary.slice(0, 600),
+            existing_notes_excerpt: existingBody.slice(0, 3500)
+          }),
+          structuredJson: true,
+          maxTokens: 3200,
+          temperature: 0.25
+        });
+        if (aiRes && aiRes.parsed && typeof aiRes.parsed === 'object') {
+          parsed = aiRes.parsed;
+          provider = aiRes.providerLabel || aiRes.provider || '$0 Free AI';
+        }
+      } catch { /* fallback below */ }
+
+      const titleOr = String(parsed?.title_or || fb.title_or).trim().normalize('NFC');
+      const summaryEn = String(parsed?.summary_en || fb.summary_en).trim();
+      const summaryOr = String(parsed?.summary_or || fb.summary_or).trim().normalize('NFC');
+      const contentEn = String(parsed?.content_en || parsed?.body_en || fb.content_en).trim();
+      const contentOr = String(parsed?.content_or || parsed?.body_or || fb.content_or).trim().normalize('NFC');
+      const rawTopics = Array.isArray(parsed?.key_takeaways) ? parsed.key_takeaways : (Array.isArray(parsed?.key_topics_en_or) ? parsed.key_topics_en_or : []);
+      const keyTopics = rawTopics.length
+        ? rawTopics.filter((t) => t && (t.en || t.or)).slice(0, 10).map((t) => ({ en: String(t.en || '').trim(), or: String(t.or || '').trim().normalize('NFC') }))
+        : fb.key_topics_en_or;
+      const rawFlash = Array.isArray(parsed?.flashcards) ? parsed.flashcards : [];
+      const flashcards = rawFlash.length >= 4
+        ? rawFlash.slice(0, 12).map((fc) => ({
+            front_en: String(fc.front_en || fc.front || fc.q || '').trim(),
+            front_or: String(fc.front_or || '').trim().normalize('NFC'),
+            back_en: String(fc.back_en || fc.back || fc.a || '').trim(),
+            back_or: String(fc.back_or || '').trim().normalize('NFC')
+          })).filter((fc) => fc.front_en && fc.back_en)
+        : fb.flashcards;
+      const rawMcqs = Array.isArray(parsed?.mcqs) ? parsed.mcqs : [];
+      const mcqs = rawMcqs.length >= 4
+        ? rawMcqs.slice(0, 12).map((q) => ({
+            q_en: String(q.q_en || q.question || '').trim(),
+            q_or: String(q.q_or || '').trim().normalize('NFC'),
+            options_en: Array.isArray(q.options_en) ? q.options_en.slice(0, 4).map(String) : (Array.isArray(q.options) ? q.options.slice(0, 4).map(String) : ['Option A', 'Option B', 'Option C', 'Option D']),
+            options_or: Array.isArray(q.options_or) ? q.options_or.slice(0, 4).map((s) => String(s).normalize('NFC')) : [],
+            answer_index: Math.max(0, Math.min(3, Number(q.answer_index ?? q.answer ?? 0))),
+            explanation_en: String(q.explanation_en || q.explanation || 'Verified exam answer.').trim(),
+            explanation_or: String(q.explanation_or || '').trim().normalize('NFC')
+          })).filter((q) => q.q_en)
+        : fb.mcqs;
+
+      return json({
+        ok: true,
+        provider,
+        pack: {
+          title_or: titleOr,
+          summary_en: summaryEn,
+          summary_or: summaryOr,
+          content_en: contentEn,
+          content_or: contentOr,
+          body_en: contentEn,
+          body_or: contentOr,
+          key_takeaways_json: keyTopics,
+          key_topics_en_or: keyTopics,
+          flashcards_json: flashcards,
+          flashcards,
+          mcqs_json: mcqs,
+          mcqs
+        }
+      });
+    }
+
+    // v549: Non-destructive Starter Pack Seeder (ONLY when active Total Resources === 0)
+    if (action === 'seed_starter_pack') {
+      const { active } = await loadHydratedStudyLibrary(env.DB);
+      if (active.length > 0) {
+        return json({ ok: true, seeded: 0, skipped: true, message: `Skipped: ${active.length} active study resources already exist.` });
+      }
+      const seededItems = [];
+      for (let i = 0; i < STARTER_STUDY_PACK_SEEDS.length; i += 1) {
+        const s = STARTER_STUDY_PACK_SEEDS[i];
+        const exists = await safeFirst(env.DB, 'SELECT id FROM informative_guides WHERE slug = ? LIMIT 1', [s.slug]);
+        if (exists) continue;
+        const pack = buildFallbackStudyPack(s.title_en, s.pillar_slug, s.board_exam);
+        const gid = `ig_sl_seed_${Date.now().toString(36)}_${i}`;
+        const canonCat = getCanonicalCategory(s.category_slug);
+        const canonSub = s.subcategory_slug ? getCanonicalSubcategory(s.category_slug, s.subcategory_slug) : null;
+        const topicsFlat = pack.key_topics_en_or.map((t) => t.en).filter(Boolean);
+        await env.DB.prepare(`
+          INSERT INTO informative_guides (
+            id, slug, category, title_en, title_or, summary_en, summary_or, body_en, body_or,
+            study_section, school_stage, school_class_label, school_board, school_resource_kind,
+            edition_tag, exam_board, subject_tag, paper_year, topics_json,
+            category_slug, category_title_en, category_title_or, subcategory_slug, subcategory_title_en, subcategory_title_or,
+            attached_files_json, attached_photos_json, mcqs_json, flashcards_json, reading_minutes,
+            status, author_email, updated_at
+          ) VALUES (?, ?, 'study-library', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '2026–27 Verified', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', '[]', ?, ?, 6, 'published', ?, ?)
+        `).bind(
+          gid, s.slug, s.title_en, s.title_or, pack.summary_en, pack.summary_or, pack.content_en, pack.content_or,
+          s.pillar_slug, s.school_stage || '', s.class_grade || '', s.school_board || '', s.school_resource_kind || '',
+          s.board_exam, s.subject_name, s.pyq_year || '', JSON.stringify(topicsFlat),
+          s.category_slug, (canonCat && canonCat.title_en) || humanizeSlug(s.category_slug), (canonCat && canonCat.title_or) || 'ଅଧ୍ୟୟନ ନୋଟ୍ସ',
+          s.subcategory_slug || '', (canonSub && canonSub.title_en) || humanizeSlug(s.subcategory_slug || ''), (canonSub && canonSub.title_or) || '',
+          JSON.stringify(pack.mcqs), JSON.stringify(pack.flashcards),
+          actor.email || 'admin', nowIso
+        ).run();
+
+        await env.DB.prepare(`
+          INSERT INTO study_studio_meta (
+            resource_key, pillar_slug, school_stage, class_grade, board_exam, medium_lang, subject_name,
+            academic_edition, pyq_year, key_topics_en_or_json, source_attribution, is_featured, is_enabled, verified_official, deleted_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, 'bilingual', ?, '2026–27 Verified', ?, ?, 'CSO Editorial', 1, 1, 1, '', ?)
+        `).bind(
+          gid, s.pillar_slug, s.school_stage || '', s.class_grade || '', s.board_exam, s.subject_name,
+          s.pyq_year || '', JSON.stringify(pack.key_topics_en_or), nowIso
+        ).run();
+        seededItems.push({ resource_key: gid, slug: s.slug, title_en: s.title_en, pillar_slug: s.pillar_slug });
+      }
+      await purgeStudyCaches(request);
+      return json({ ok: true, seeded: seededItems.length, items: seededItems });
+    }
 
     // 1. SAVE RESOURCE (Create or Update + study_studio_meta + 5-version snapshot)
     if (action === 'save_resource') {
@@ -1061,6 +1665,7 @@ export async function handleAdminStudyStudioApi(request, env, ctx = null) {
           INSERT INTO study_studio_meta (resource_key, is_enabled, updated_at) VALUES (?, ?, ?)
           ON CONFLICT(resource_key) DO UPDATE SET is_enabled = excluded.is_enabled, updated_at = excluded.updated_at
         `).bind(rk, nextEnabled, nowIso).run();
+        await purgeStudyCaches(request);
         return json({ ok: true, resource_key: rk, is_enabled: nextEnabled });
       }
 
@@ -1073,6 +1678,7 @@ export async function handleAdminStudyStudioApi(request, env, ctx = null) {
         if (!isCa) {
           await env.DB.prepare('UPDATE informative_guides SET is_pinned = ?, updated_at = ? WHERE id = ?').bind(nextPin, nowIso, rk).run().catch(() => {});
         }
+        await purgeStudyCaches(request);
         return json({ ok: true, resource_key: rk, is_pinned: nextPin });
       }
 
@@ -1082,6 +1688,7 @@ export async function handleAdminStudyStudioApi(request, env, ctx = null) {
           INSERT INTO study_studio_meta (resource_key, is_featured, updated_at) VALUES (?, ?, ?)
           ON CONFLICT(resource_key) DO UPDATE SET is_featured = excluded.is_featured, updated_at = excluded.updated_at
         `).bind(rk, nextFeat, nowIso).run();
+        await purgeStudyCaches(request);
         return json({ ok: true, resource_key: rk, is_featured: nextFeat });
       }
     }
@@ -1293,22 +1900,49 @@ export async function handleAdminStudyStudioApi(request, env, ctx = null) {
         INSERT INTO study_studio_meta (resource_key, is_enabled, deleted_at, updated_at) VALUES (?, 0, ?, ?)
         ON CONFLICT(resource_key) DO UPDATE SET is_enabled = 0, deleted_at = excluded.deleted_at, updated_at = excluded.updated_at
       `).bind(rk, nowIso, nowIso).run();
+      await purgeStudyCaches(request);
       return json({ ok: true, trashed: true, resource_key: rk });
     }
 
-    if (action === 'restore_resource' && body.resource_key) {
-      const rk = String(body.resource_key);
-      const isCa = rk.startsWith('ca_');
-      if (isCa) {
-        await env.DB.prepare("UPDATE cso_current_affairs SET status = 'published', updated_at = ? WHERE id = ?").bind(nowIso, rk.slice(3)).run();
-      } else {
-        await env.DB.prepare("UPDATE informative_guides SET deleted_at = NULL, status = 'draft', updated_at = ? WHERE id = ?").bind(nowIso, rk).run();
+    if ((action === 'restore_resource' || action === 'restore_item') && (body.resource_key || (Array.isArray(body.keys) && body.keys.length))) {
+      const keysToRestore = Array.isArray(body.keys) && body.keys.length
+        ? body.keys.map(String).filter(Boolean).slice(0, 60)
+        : [String(body.resource_key)];
+      let restoredCount = 0;
+      for (const rk of keysToRestore) {
+        const isCa = rk.startsWith('ca_');
+        if (isCa) {
+          await env.DB.prepare("UPDATE cso_current_affairs SET status = 'draft', updated_at = ? WHERE id = ?").bind(nowIso, rk.slice(3)).run();
+        } else {
+          await env.DB.prepare("UPDATE informative_guides SET deleted_at = NULL, status = 'draft', updated_at = ? WHERE id = ?").bind(nowIso, rk).run();
+        }
+        await env.DB.prepare(`
+          INSERT INTO study_studio_meta (resource_key, is_enabled, deleted_at, updated_at) VALUES (?, 0, '', ?)
+          ON CONFLICT(resource_key) DO UPDATE SET is_enabled = 0, deleted_at = '', updated_at = excluded.updated_at
+        `).bind(rk, nowIso).run();
+        restoredCount += 1;
       }
-      await env.DB.prepare(`
-        INSERT INTO study_studio_meta (resource_key, is_enabled, deleted_at, updated_at) VALUES (?, 1, '', ?)
-        ON CONFLICT(resource_key) DO UPDATE SET is_enabled = 1, deleted_at = '', updated_at = excluded.updated_at
-      `).bind(rk, nowIso).run();
-      return json({ ok: true, restored: true, resource_key: rk });
+      await purgeStudyCaches(request);
+      return json({ ok: true, restored: true, restoredCount, status: 'draft', resource_key: keysToRestore[0] });
+    }
+
+    if (action === 'empty_trash') {
+      if (body.confirm !== true) return json({ ok: false, error: 'Explicit confirmation required to empty Trash Bin.' }, 400);
+      const { trashed } = await loadHydratedStudyLibrary(env.DB);
+      let purged = 0;
+      for (const item of trashed) {
+        const rk = String(item.resource_key || '');
+        if (!rk) continue;
+        if (rk.startsWith('ca_')) {
+          await env.DB.prepare('DELETE FROM cso_current_affairs WHERE id = ?').bind(rk.slice(3)).run();
+        } else {
+          await env.DB.prepare('DELETE FROM informative_guides WHERE id = ?').bind(rk).run();
+        }
+        await env.DB.prepare('DELETE FROM study_studio_meta WHERE resource_key = ?').bind(rk).run();
+        purged += 1;
+      }
+      await purgeStudyCaches(request);
+      return json({ ok: true, purged });
     }
 
     if (action === 'delete_permanent' && body.resource_key) {
@@ -1320,6 +1954,7 @@ export async function handleAdminStudyStudioApi(request, env, ctx = null) {
         await env.DB.prepare('DELETE FROM informative_guides WHERE id = ?').bind(rk).run();
       }
       await env.DB.prepare('DELETE FROM study_studio_meta WHERE resource_key = ?').bind(rk).run();
+      await purgeStudyCaches(request);
       return json({ ok: true, deleted: true, resource_key: rk });
     }
 
@@ -1377,6 +2012,7 @@ export async function handleAdminStudyStudioApi(request, env, ctx = null) {
           affected++;
         }
       }
+      await purgeStudyCaches(request);
       return json({ ok: true, bulkOp: op, affected });
     }
 
@@ -1416,6 +2052,7 @@ export async function handleAdminStudyStudioApi(request, env, ctx = null) {
         `).bind(gid, sec, classGrade, board, edition, pdfUrl, verified, nowIso).run();
         created.push({ resource_key: gid, slug, title_en: titleEn });
       }
+      await purgeStudyCaches(request);
       return json({ ok: true, imported: created.length, items: created });
     }
 
@@ -1644,21 +2281,26 @@ export async function handleAdminStudyStudioApi(request, env, ctx = null) {
           m.publish_at || '', m.expire_at || '', Number(m.verified_official || 0), nowIso
         ).run();
       }
+      await purgeStudyCaches(request);
       return json({ ok: true, restored: true, resource_key: rk });
     }
 
-    // 10. VERIFY PDFS & LINKS (Server-side R2 + HTTP HEAD check with content-type, size & latency ms)
+    // 10. VERIFY PDFS & LINKS (v549: 4s AbortController timeout + HEAD -> GET fallback + R2 head)
     if (action === 'verify_links') {
       const { active } = await loadHydratedStudyLibrary(env.DB);
       const origin = new URL(request.url).origin;
       const bucket = getBucket(env);
       const targets = active.slice(0, 40);
       const results = {};
+      let okCount = 0;
+      let brokenCount = 0;
 
       await Promise.all(targets.map(async (it) => {
-        const u = String(it.pdf_url || '').trim();
+        const firstAttUrl = Array.isArray(it.attached_files) && it.attached_files[0] && it.attached_files[0].url ? String(it.attached_files[0].url) : '';
+        const u = String(it.pdf_url || firstAttUrl || '').trim();
         if (!u) {
-          results[it.resource_key] = { hasUrl: false, status: 0, ok: true, note: 'Web Study Guide (No PDF attached)', ms: 0, official: Boolean(it.verified_official) };
+          okCount += 1;
+          results[it.resource_key] = { id: it.resource_key, hasUrl: false, status: 200, ok: true, note: 'Web Study Guide (No PDF attached)', latencyMs: 1, ms: 1, official: Boolean(it.verified_official) };
           return;
         }
         const t0 = Date.now();
@@ -1667,51 +2309,85 @@ export async function handleAdminStudyStudioApi(request, env, ctx = null) {
           try {
             const key = decodeURIComponent(u.slice('/files/'.length));
             const head = await bucket.head(key);
-            const ms = Math.max(1, Date.now() - t0);
+            const latencyMs = Math.max(1, Date.now() - t0);
             if (head) {
               const ct = (head.httpMetadata && head.httpMetadata.contentType) || 'application/pdf';
-              const kb = Math.round(Number(head.size || 0) / 1024);
-              const sizeLabel = kb >= 1024 ? `${(kb / 1024).toFixed(2)} MB` : `${kb} KB`;
-              results[it.resource_key] = { hasUrl: true, url: u, status: 200, ok: true, contentType: ct, sizeLabel, ms, official: true };
+              const sizeLabel = fmtFileSize(head.size || 0);
+              okCount += 1;
+              results[it.resource_key] = { id: it.resource_key, hasUrl: true, url: u, status: 200, ok: true, contentType: ct, sizeLabel, latencyMs, ms: latencyMs, official: true };
               return;
             }
           } catch {}
         }
         const checkUrl = u.startsWith('/') ? `${origin}${u}` : u;
         if (!/^https?:\/\//i.test(checkUrl)) {
-          results[it.resource_key] = { hasUrl: true, url: u, status: 0, ok: false, contentType: '', sizeLabel: '', ms: 0, official: false };
+          brokenCount += 1;
+          results[it.resource_key] = { id: it.resource_key, hasUrl: true, url: u, status: 0, ok: false, contentType: '', sizeLabel: '', latencyMs: 0, ms: 0, official: false };
           return;
         }
+        const probe = async (method) => {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 4000);
+          try {
+            return await fetch(checkUrl, {
+              method,
+              redirect: 'follow',
+              signal: ctrl.signal,
+              headers: { 'User-Agent': 'CSOdisha-StudyLinkVerifier/1.0 (+https://csodisha.com)' }
+            });
+          } finally {
+            clearTimeout(timer);
+          }
+        };
+        let resp = null;
         try {
-          const resp = await fetch(checkUrl, { method: 'HEAD', redirect: 'follow' });
-          const ms = Math.max(1, Date.now() - t0);
+          resp = await probe('HEAD');
+          if (resp.status === 405 || resp.status === 403 || resp.status === 400 || resp.status >= 500) {
+            resp = await probe('GET');
+          }
+        } catch {
+          try {
+            resp = await probe('GET');
+          } catch {
+            resp = null;
+          }
+        }
+        const latencyMs = Math.max(1, Date.now() - t0);
+        if (resp) {
+          const ok = resp.status >= 200 && resp.status < 400;
+          if (ok) okCount += 1;
+          else brokenCount += 1;
           const ct = resp.headers.get('Content-Type') || '';
           const cl = Number(resp.headers.get('Content-Length') || 0);
-          const sizeLabel = cl > 0 ? (cl >= 1048576 ? `${(cl / 1048576).toFixed(2)} MB` : `${Math.round(cl / 1024)} KB`) : '';
           results[it.resource_key] = {
+            id: it.resource_key,
             hasUrl: true,
             url: u,
             status: resp.status,
-            ok: resp.status >= 200 && resp.status < 400,
+            ok,
             contentType: ct.split(';')[0],
-            sizeLabel,
-            ms,
+            sizeLabel: cl > 0 ? fmtFileSize(cl) : '',
+            latencyMs,
+            ms: latencyMs,
             official: VERIFIED_OFFICIAL_RE.test(u)
           };
-        } catch {
+        } else {
+          brokenCount += 1;
           results[it.resource_key] = {
+            id: it.resource_key,
             hasUrl: true,
             url: u,
             status: 0,
             ok: false,
             contentType: '',
             sizeLabel: '',
-            ms: Math.max(1, Date.now() - t0),
+            latencyMs,
+            ms: latencyMs,
             official: VERIFIED_OFFICIAL_RE.test(u)
           };
         }
       }));
-      return json({ ok: true, checked: targets.length, results, checkedAt: nowIso });
+      return json({ ok: true, checked: targets.length, okCount, brokenCount, results, checkedAt: nowIso });
     }
 
     // 11. PORTAL CONFIG SAVE / EXPORT / IMPORT
@@ -1722,6 +2398,7 @@ export async function handleAdminStudyStudioApi(request, env, ctx = null) {
         VALUES ('portal_settings', ?, ?)
         ON CONFLICT(config_key) DO UPDATE SET config_json = excluded.config_json, updated_at = excluded.updated_at
       `).bind(JSON.stringify(cfg), nowIso).run();
+      await purgeStudyCaches(request);
       return json({ ok: true, portalConfig: await loadPortalConfig(env.DB) });
     }
 

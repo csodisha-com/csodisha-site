@@ -710,6 +710,7 @@
       ['detect_and_autocorrect', '✦ Auto-Correct'],
       ['diagnose_error', '✦ Find Errors'],
       ['make_tags', '✦ Make Tags'],
+      ['generate_complete_study_pack', '✦ Generate Complete Study Pack'],
       ['generate_note_drills', '✦ 5 MCQs + Flashcards'],
       ['translate_bilingual', '✦ EN ⇄ ଓଡ଼ିଆ Translate']
     ];
@@ -896,6 +897,42 @@
             win.dispatchEvent(new CustomEvent('cso:apply-note-drills', { detail: pvState.drills }));
             showAiPanel('✦ Generated ' + pvState.drills.mcqs.length + ' Bilingual MCQs & ' + pvState.drills.flashcards.length + ' Flashcards', function (panel) {
               panel.appendChild(el('p', 'fc536-trigger-meta', 'Attached to the active Study Note draft and rendered interactively in the Live Preview pane on the right. Click Save / Publish to store in D1!'));
+            });
+            schedulePreview();
+          } else if (mode === 'generate_complete_study_pack') {
+            var spRes = await fetch('/api/admin/study-studio', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
+              body: JSON.stringify({
+                action: 'generate_complete_study_pack',
+                title_en: v.title_en || 'Odisha Competitive Study Note',
+                summary_en: v.summary_en || '',
+                body_en: v.body_en || ''
+              })
+            });
+            var spOut = await spRes.json().catch(function () { return { ok: false }; });
+            if (!spRes.ok || !spOut.ok || !spOut.pack) throw new Error((spOut && spOut.error) || 'Complete Study Pack generation failed');
+            var pk = spOut.pack;
+            var liveF = collectFormSnapshot(currentForm()).fields;
+            if (pk.title_or && (!v.title_or || !v.title_or.trim())) setInputValue(liveF.titleOr, pk.title_or);
+            if (pk.summary_en && (!v.summary_en || !v.summary_en.trim())) setInputValue(liveF.sumEn, pk.summary_en);
+            if (pk.summary_or && (!v.summary_or || !v.summary_or.trim())) setInputValue(liveF.sumOr, pk.summary_or);
+            if (pk.content_en && (!v.body_en || !v.body_en.trim())) setInputValue(liveF.bodyEn, pk.content_en);
+            if (pk.content_or && (!v.body_or || !v.body_or.trim())) setInputValue(liveF.bodyOr, pk.content_or);
+            pvState.drills = {
+              mcqs: Array.isArray(pk.mcqs) ? pk.mcqs : [],
+              flashcards: Array.isArray(pk.flashcards) ? pk.flashcards : []
+            };
+            var cf = currentForm();
+            if (cf) {
+              cf.dataset.csoMcqs = JSON.stringify(pvState.drills.mcqs);
+              cf.dataset.csoFlashcards = JSON.stringify(pvState.drills.flashcards);
+            }
+            win.dispatchEvent(new CustomEvent('cso:apply-note-drills', { detail: pvState.drills }));
+            syncOdiaPaneFromForm();
+            showAiPanel('✦ Complete Study Pack Ready (' + (spOut.provider || '$0 AI') + ')', function (panel) {
+              panel.appendChild(el('p', 'fc536-trigger-meta', 'Populated bilingual Notes + Summary + ' + pvState.drills.flashcards.length + ' Flashcards + ' + pvState.drills.mcqs.length + ' MCQs. Review Live Preview and click Save / Publish!'));
             });
             schedulePreview();
           } else if (mode === 'translate_bilingual') {

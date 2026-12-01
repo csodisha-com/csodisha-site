@@ -814,7 +814,12 @@ export default {
         pathname === '/api/admin/schemes/'
       ) {
         adminRes = await handleAdminSchemesStudioApi(request, env, ctx);
-      } else if (pathname === '/api/admin/study-studio' || pathname === '/api/admin/study-studio/') {
+      } else if (
+        pathname === '/api/admin/study-studio' ||
+        pathname === '/api/admin/study-studio/' ||
+        pathname === '/api/admin/study-library' ||
+        pathname === '/api/admin/study-library/'
+      ) {
         adminRes = await handleAdminStudyStudioApi(request, env, ctx);
       } else if (pathname === '/api/admin/utilities-studio' || pathname === '/api/admin/utilities-studio/') {
         adminRes = await handleAdminUtilitiesStudioApi(request, env);

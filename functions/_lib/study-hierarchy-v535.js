@@ -11,8 +11,9 @@
  */
 import { CSO_SHELL_HEAD_LINKS, CSO_SHELL_HEADER, CSO_SHELL_FOOTER } from './ssr-shell.js';
 import { RESERVED_STUDY_SLUGS } from './study-library-v477.js';
+import { buildStudyNoteJsonLdBlocks } from './rich-results-jsonld.js';
 
-const V535 = '20261201v548';
+const V535 = '20261201v549';
 const SITE_ORIGIN = 'https://csodisha.com';
 
 const PUBLIC_HTML_HEADERS = {
@@ -902,12 +903,20 @@ async function renderStandaloneNoteView(db, origin, note, catInfo, subInfo) {
       </nav>`
     : '';
 
-  // v536: Interactive 5-MCQ Self-Test & Bilingual Key-Fact Flip Cards
+  // v549: Interactive Self-Scoring Practice Quiz (with Retry Incorrect Only) & 3D-Flip Flashcards (Know It / Review Again)
   const mcqs = parseJson(note.mcqs_json, []);
   const mcqSection = Array.isArray(mcqs) && mcqs.length
-    ? `<section class="sn-section sn-drills-section" aria-label="Practice MCQ Self-Test">
-        <h2 class="sn-sec-title">🧠 Quick Exam Practice (${mcqs.length} Bilingual MCQs)</h2>
-        <div class="sn-mcq-list">${mcqs.slice(0, 10).map((q, qi) => {
+    ? `<section class="sn-section sn-drills-section" data-sn-quiz-root="1" data-sn-note-slug="${esc(note.slug || '')}" aria-label="Practice MCQ Self-Test">
+        <div class="sn-drill-head">
+          <h2 class="sn-sec-title">🧠 Quick Exam Practice (${mcqs.length} Bilingual MCQs)</h2>
+          <div class="sn-quiz-controls">
+            <span class="sn-mcq-score" data-sn-quiz-score="1">Score: 0 / ${mcqs.length}</span>
+            <button type="button" class="sn-btn sn-btn--sm sn-is-hidden" data-sn-retry-wrong="1">↺ Retry Incorrect Only</button>
+            <button type="button" class="sn-btn sn-btn--sm sn-is-hidden" data-sn-quiz-reset="1">↻ Restart Quiz</button>
+          </div>
+        </div>
+        <div class="sn-quiz-summary sn-is-hidden" data-sn-quiz-summary="1" role="status" aria-live="polite"></div>
+        <div class="sn-mcq-list">${mcqs.slice(0, 12).map((q, qi) => {
           const optsEn = Array.isArray(q.options_en) ? q.options_en : (Array.isArray(q.options) ? q.options : []);
           const optsOr = Array.isArray(q.options_or) ? q.options_or : [];
           const ansIdx = Number(q.answer_index ?? q.answer ?? 0);
@@ -934,21 +943,34 @@ async function renderStandaloneNoteView(db, origin, note, catInfo, subInfo) {
 
   const flashcards = parseJson(note.flashcards_json, []);
   const flashSection = Array.isArray(flashcards) && flashcards.length
-    ? `<section class="sn-section sn-drills-section" aria-label="Key-Fact Revision Flip Cards">
-        <h2 class="sn-sec-title">⚡ Rapid Revision Flip Cards (${flashcards.length})</h2>
-        <div class="sn-flash-grid">${flashcards.slice(0, 12).map((fc, fi) => `
-          <button type="button" class="sn-flash-card" data-sn-flip-card="${fi}" aria-pressed="false">
-            <span class="sn-flash-side sn-flash-front">
-              <span class="sn-meta-pill">Tap to flip</span>
-              <strong class="sn-lang-en">${esc(fc.front_en || fc.front || fc.q || '')}</strong>
-              ${fc.front_or ? `<strong class="sn-lang-or">${esc(fc.front_or)}</strong>` : ''}
-            </span>
-            <span class="sn-flash-side sn-flash-back">
-              <span class="sn-meta-pill">Key Fact</span>
-              <span class="sn-lang-en">${esc(fc.back_en || fc.back || fc.a || '')}</span>
-              ${fc.back_or ? `<span class="sn-lang-or">${esc(fc.back_or)}</span>` : ''}
-            </span>
-          </button>`).join('')}</div>
+    ? `<section class="sn-section sn-drills-section" data-sn-flash-root="1" data-sn-note-slug="${esc(note.slug || '')}" aria-label="Key-Fact Revision Flip Cards">
+        <div class="sn-drill-head">
+          <h2 class="sn-sec-title">⚡ Rapid Revision Flip Cards (${flashcards.length})</h2>
+          <div class="sn-flash-bar">
+            <span class="sn-mcq-score" data-sn-flash-progress="1">Mastered 0 / ${flashcards.length}</span>
+            <button type="button" class="sn-btn sn-btn--sm" data-sn-flash-filter="review">Review Again Only</button>
+            <button type="button" class="sn-btn sn-btn--sm" data-sn-flash-reset="1">↻ Reset Deck</button>
+          </div>
+        </div>
+        <div class="sn-flash-grid">${flashcards.slice(0, 16).map((fc, fi) => `
+          <div class="sn-flash-item" data-sn-flash-item="${fi}">
+            <button type="button" class="sn-flash-card" data-sn-flip-card="${fi}" aria-pressed="false">
+              <span class="sn-flash-side sn-flash-front">
+                <span class="sn-meta-pill">Tap to flip · Card ${fi + 1}</span>
+                <strong class="sn-lang-en">${esc(fc.front_en || fc.front || fc.q || '')}</strong>
+                ${fc.front_or ? `<strong class="sn-lang-or">${esc(fc.front_or)}</strong>` : ''}
+              </span>
+              <span class="sn-flash-side sn-flash-back">
+                <span class="sn-meta-pill">Key Fact · Answer</span>
+                <span class="sn-lang-en">${esc(fc.back_en || fc.back || fc.a || '')}</span>
+                ${fc.back_or ? `<span class="sn-lang-or">${esc(fc.back_or)}</span>` : ''}
+              </span>
+            </button>
+            <div class="sn-flash-actions">
+              <button type="button" class="sn-btn sn-btn--sm sn-flash-mark-know" data-sn-flash-mark="known" data-sn-flash-idx="${fi}">✓ Know It</button>
+              <button type="button" class="sn-btn sn-btn--sm sn-flash-mark-rev" data-sn-flash-mark="review" data-sn-flash-idx="${fi}">↺ Review Again</button>
+            </div>
+          </div>`).join('')}</div>
       </section>`
     : '';
 
@@ -1036,27 +1058,15 @@ async function renderStandaloneNoteView(db, origin, note, catInfo, subInfo) {
       ${renderDisclaimerHtml()}
     </div>`;
 
-  // v538: Valid FAQPage JSON-LD enrichment when stored MCQs or Q&A headings exist
-  const faqEntities = [];
-  if (Array.isArray(mcqs) && mcqs.length) {
-    for (const q of mcqs.slice(0, 8)) {
-      const qTxt = String(q?.q_en || q?.question || '').trim();
-      const opts = Array.isArray(q?.options_en) ? q.options_en : (Array.isArray(q?.options) ? q.options : []);
-      const ansIdx = Number(q?.answer_index ?? q?.answer ?? 0);
-      const ansOpt = opts[ansIdx] ? `Correct Answer: ${opts[ansIdx]}. ` : '';
-      const expTxt = String(q?.explanation_en || q?.explanation || '').trim();
-      const aTxt = `${ansOpt}${expTxt}`.trim();
-      if (qTxt && aTxt) {
-        faqEntities.push({
-          '@type': 'Question',
-          name: qTxt,
-          acceptedAnswer: { '@type': 'Answer', text: aTxt }
-        });
-      }
-    }
-  }
-  if (!faqEntities.length && bodyEn.toc.length) {
+  // v549: Emit valid LearningResource + Quiz + BreadcrumbList (+ FAQPage) JSON-LD
+  const jsonLd = buildStudyNoteJsonLdBlocks(
+    { ...note, reading_minutes: mins, mcqs },
+    crumbs,
+    origin
+  );
+  if (!jsonLd.some((b) => b && b['@type'] === 'FAQPage') && bodyEn.toc.length) {
     const rawBody = String(note.body_en || '');
+    const faqEntities = [];
     for (const h of bodyEn.toc) {
       if (!h.text.includes('?')) continue;
       const idxPos = rawBody.indexOf(h.text);
@@ -1072,32 +1082,13 @@ async function renderStandaloneNoteView(db, origin, note, catInfo, subInfo) {
       }
       if (faqEntities.length >= 6) break;
     }
-  }
-
-  const jsonLd = [
-    {
-      '@context': 'https://schema.org',
-      '@type': 'LearningResource',
-      name: note.title_en || note.slug,
-      alternateName: note.title_or || undefined,
-      description: note.summary_en || `Bilingual Odisha exam study note on ${note.title_en || note.slug}.`,
-      url: canonicalUrl,
-      datePublished: note.created_at || note.updated_at || '2026-01-01T00:00:00Z',
-      dateModified: note.updated_at || new Date().toISOString(),
-      inLanguage: note.title_or ? ['en', 'or'] : ['en'],
-      educationalLevel: note.exam_board || 'Odisha Competitive Exams',
-      timeRequired: `PT${mins}M`,
-      isAccessibleForFree: true,
-      publisher: { '@type': 'Organization', name: 'Common Sense Odisha', url: `${origin}/` }
-    },
-    buildBreadcrumbJsonLd(crumbs, origin)
-  ];
-  if (faqEntities.length) {
-    jsonLd.push({
-      '@context': 'https://schema.org',
-      '@type': 'FAQPage',
-      mainEntity: faqEntities
-    });
+    if (faqEntities.length) {
+      jsonLd.push({
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: faqEntities
+      });
+    }
   }
 
   return buildSsrDocument({
