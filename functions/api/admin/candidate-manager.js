@@ -77,8 +77,47 @@ export async function ensureCandidateManagerSchema(db) {
           assigned_by TEXT DEFAULT 'Admin',
           created_at TEXT NOT NULL
         )`),
-        db.prepare(`CREATE INDEX IF NOT EXISTS idx_cand_direct_mat_email ON candidate_direct_materials(candidate_email, created_at DESC)`)
+        db.prepare(`CREATE INDEX IF NOT EXISTS idx_cand_direct_mat_email ON candidate_direct_materials(candidate_email, created_at DESC)`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS candidate_dashboard_blueprints (
+          candidate_id TEXT PRIMARY KEY,
+          hero_title_en TEXT DEFAULT '',
+          hero_title_or TEXT DEFAULT '',
+          subtitle_en TEXT DEFAULT '',
+          subtitle_or TEXT DEFAULT '',
+          widget_order_json TEXT DEFAULT '[]',
+          priority_tags_json TEXT DEFAULT '[]',
+          daily_roadmap_json TEXT DEFAULT '[]',
+          career_bridge_json TEXT DEFAULT '[]',
+          eligibility_summary_en TEXT DEFAULT '',
+          eligibility_summary_or TEXT DEFAULT '',
+          ai_provider TEXT DEFAULT 'deterministic',
+          generated_at TEXT NOT NULL
+        )`)
       ]);
+
+      // v561: Idempotent PRAGMA table_info + ALTER TABLE column extensions on candidate_preferences
+      const info = await db.prepare('PRAGMA table_info(candidate_preferences)').all().catch(() => ({ results: [] }));
+      const existing = new Set((info?.results || []).map((r) => String(r.name || '').trim()));
+      const requiredCols = [
+        ['onboarding_completed', 'INTEGER DEFAULT 0'],
+        ['qualification', "TEXT DEFAULT ''"],
+        ['stream', "TEXT DEFAULT ''"],
+        ['category', "TEXT DEFAULT 'UR'"],
+        ['birth_date', "TEXT DEFAULT ''"],
+        ['birth_year', 'INTEGER'],
+        ['home_district', "TEXT DEFAULT ''"],
+        ['target_exams_json', "TEXT DEFAULT '[]'"],
+        ['language_mode', "TEXT DEFAULT 'bilingual'"],
+        ['daily_study_hours', "TEXT DEFAULT '2-4 hrs'"],
+        ['weak_subjects_json', "TEXT DEFAULT '[]'"],
+        ['workspace_mode', "TEXT DEFAULT 'balanced'"],
+        ['ai_personalization_consent', 'INTEGER DEFAULT 1']
+      ];
+      for (const [col, def] of requiredCols) {
+        if (!existing.has(col)) {
+          await db.prepare(`ALTER TABLE candidate_preferences ADD COLUMN ${col} ${def}`).run().catch(() => {});
+        }
+      }
     })().catch((e) => { schemaReady = null; throw e; });
   }
   return schemaReady;
@@ -158,7 +197,7 @@ export async function handleAdminCandidateManagerApi(request, env) {
     if (!body || !body.action) return json({ ok: false, error: 'Missing action' }, 400);
     const action = String(body.action);
 
-    // 1. LOAD STUDENT 360° INSPECTOR DETAILS
+    // 1. LOAD STUDENT 360° INSPECTOR DETAILS (with v561 AI Blueprint & Eligibility Profile)
     if (action === 'get_student_360') {
       const email = String(body.email || '').trim().toLowerCase();
       if (!email) return json({ ok: false, error: 'Student email is required.' }, 400);
@@ -176,28 +215,60 @@ export async function handleAdminCandidateManagerApi(request, env) {
         safeAll(env.DB, "SELECT id, title_en, body_en, status, official_reply, created_at FROM community_posts WHERE LOWER(COALESCE(author_email, '')) = ? ORDER BY created_at DESC LIMIT 30", [email]),
         safeAll(env.DB, "SELECT id, tracking_code, subject, message, status, response_text, created_at FROM about_public_inquiries WHERE LOWER(COALESCE(email, '')) = ? ORDER BY created_at DESC LIMIT 20", [email])
       ]);
-      return json({ ok: true, student, preferences, materials, posts, inquiries });
+      const candId = (student && student.id) || (preferences && preferences.candidate_id) || '';
+      let blueprint = null;
+      if (candId) {
+        const bp = await safeFirst(env.DB, 'SELECT * FROM candidate_dashboard_blueprints WHERE candidate_id = ?', [candId]);
+        if (bp) {
+          const parseArr = (s) => { try { const v = JSON.parse(s || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+          blueprint = {
+            ...bp,
+            widget_order: parseArr(bp.widget_order_json),
+            priority_tags: parseArr(bp.priority_tags_json),
+            daily_roadmap: parseArr(bp.daily_roadmap_json),
+            career_bridge: parseArr(bp.career_bridge_json)
+          };
+        }
+      }
+      return json({ ok: true, student, preferences, blueprint, materials, posts, inquiries });
     }
 
-    // 2. CUSTOMIZE STUDENT DASHBOARD PREFERENCES
+    // 2. CUSTOMIZE STUDENT DASHBOARD PREFERENCES (v561 2-Way Mentor Sync)
     if (action === 'save_student_preferences') {
       const email = String(body.email || '').trim().toLowerCase();
       if (!email) return json({ ok: false, error: 'Student email is required.' }, 400);
       const examTrack = String(body.exam_track || 'OSSC / OSSSC').trim().slice(0, 80);
-      const district = String(body.district || 'Khordha').trim().slice(0, 80);
+      const district = String(body.district || body.home_district || 'Khordha').trim().slice(0, 80);
       const prefLang = body.preferred_lang === 'or' ? 'or' : 'en';
       const dashFocus = ['overview', 'courses', 'notices', 'materials', 'tests'].includes(String(body.dashboard_focus || '')) ? String(body.dashboard_focus) : 'overview';
       const mentorBanner = String(body.mentor_banner || '').replace(/[<>]/g, '').trim().slice(0, 320);
+      const qualification = String(body.qualification || '').trim().slice(0, 80);
+      const stream = String(body.stream || '').trim().slice(0, 80);
+      const category = ['UR', 'SEBC', 'SC', 'ST', 'Women', 'PwD', 'Ex-Serviceman'].includes(String(body.category || '')) ? String(body.category) : 'UR';
+      const workspaceMode = ['study', 'balanced', 'application'].includes(String(body.workspace_mode || '')) ? String(body.workspace_mode) : 'balanced';
 
       await env.DB.batch([
         env.DB.prepare(`
-          INSERT INTO candidate_preferences (candidate_email, candidate_id, exam_track, district, preferred_lang, dashboard_focus, mentor_banner, updated_by, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          INSERT INTO candidate_preferences (
+            candidate_email, candidate_id, exam_track, district, home_district,
+            preferred_lang, dashboard_focus, mentor_banner, qualification, stream,
+            category, workspace_mode, updated_by, updated_at
+          )
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(candidate_email) DO UPDATE SET
-            exam_track = excluded.exam_track, district = excluded.district, preferred_lang = excluded.preferred_lang,
-            dashboard_focus = excluded.dashboard_focus, mentor_banner = excluded.mentor_banner,
-            updated_by = excluded.updated_by, updated_at = excluded.updated_at
-        `).bind(email, String(body.candidate_id || ''), examTrack, district, prefLang, dashFocus, mentorBanner, actorLabel, nowIso),
+            exam_track = excluded.exam_track,
+            district = excluded.district,
+            home_district = excluded.home_district,
+            preferred_lang = excluded.preferred_lang,
+            dashboard_focus = excluded.dashboard_focus,
+            mentor_banner = excluded.mentor_banner,
+            qualification = CASE WHEN excluded.qualification != '' THEN excluded.qualification ELSE candidate_preferences.qualification END,
+            stream = CASE WHEN excluded.stream != '' THEN excluded.stream ELSE candidate_preferences.stream END,
+            category = excluded.category,
+            workspace_mode = excluded.workspace_mode,
+            updated_by = excluded.updated_by,
+            updated_at = excluded.updated_at
+        `).bind(email, String(body.candidate_id || ''), examTrack, district, district, prefLang, dashFocus, mentorBanner, qualification, stream, category, workspaceMode, actorLabel, nowIso),
         env.DB.prepare('UPDATE candidates SET district = ? WHERE LOWER(email) = ?').bind(district, email)
       ]);
       await invalidateAllPublicCaches(request, ['/api/candidate/lms-feed']).catch(() => {});
@@ -207,9 +278,18 @@ export async function handleAdminCandidateManagerApi(request, env) {
         actor: actorLabel,
         ip,
         targetPath: email,
-        summary: `Customized student dashboard preferences (track=${examTrack}, district=${district}, lang=${prefLang}).`
+        summary: `Customized student dashboard preferences (track=${examTrack}, district=${district}, lang=${prefLang}, mode=${workspaceMode}, cat=${category}).`
       });
       return json({ ok: true, email });
+    }
+
+    if (action === 'reset_student_onboarding') {
+      const email = String(body.email || '').trim().toLowerCase();
+      if (!email) return json({ ok: false, error: 'Student email is required.' }, 400);
+      await env.DB.prepare('UPDATE candidate_preferences SET onboarding_completed = 0, updated_by = ?, updated_at = ? WHERE LOWER(candidate_email) = ?')
+        .bind(actorLabel, nowIso, email).run();
+      await invalidateAllPublicCaches(request, ['/api/candidate/lms-feed']).catch(() => {});
+      return json({ ok: true, email, onboarding_completed: 0 });
     }
 
     // 3. ASSIGN / REMOVE DIRECT STUDY MATERIALS, PDFs & COURSES

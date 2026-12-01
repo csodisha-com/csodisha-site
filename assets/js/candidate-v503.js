@@ -184,6 +184,19 @@
     view: 'overview',
     search: '',
     user: null,
+    onboardingCompleted: 0,
+    studentPreferences: null,
+    blueprint: null,
+    ageProfile: null,
+    homeDistrict: 'Khordha',
+    neighboringDistricts: [],
+    eligibleJobs: [],
+    eligibleExams: [],
+    districtRadar: [],
+    careerBridge: [],
+    directMaterials: [],
+    workspaceMode: 'balanced',
+    wizardPrompted: false,
     calDate: new Date(),
     selectedDate: null,
     readNotices: new Set(safeGetJson(STORAGE_READ_NOTICES, [])),
@@ -575,6 +588,417 @@
     return t('guestName');
   }
 
+  const V561_DISTRICTS = [
+    'Angul', 'Balangir', 'Balasore', 'Bargarh', 'Bhadrak', 'Boudh', 'Cuttack', 'Deogarh',
+    'Dhenkanal', 'Gajapati', 'Ganjam', 'Jagatsinghpur', 'Jajpur', 'Jharsuguda', 'Kalahandi',
+    'Kandhamal', 'Kendrapara', 'Kendujhar', 'Khordha', 'Koraput', 'Malkangiri', 'Mayurbhanj',
+    'Nabarangpur', 'Nayagarh', 'Nuapada', 'Puri', 'Rayagada', 'Sambalpur', 'Subarnapur', 'Sundargarh'
+  ];
+  const V561_QUALS = ['10th / Matric', '12th / +2 (Higher Secondary)', 'ITI / Diploma', 'Graduate (+3 / Degree)', 'B.Tech / Professional', 'Post-Graduate (PG)'];
+  const V561_STREAMS = ['Arts / Humanities', 'Science / PCM-PCB', 'Commerce / Accounting', 'Engineering / IT', 'Education / B.Ed / D.El.Ed', 'General / Multi-Stream'];
+  const V561_CATEGORIES = ['UR', 'SEBC', 'SC', 'ST', 'Women', 'PwD', 'Ex-Serviceman'];
+  const V561_EXAMS = ['OPSC OAS', 'OSSC CGLRE', 'OSSSC RI / ARI / Amin', 'Odisha Police / Forest', 'OTET / OSSTET / OAVS', 'SSC / Railway / Banking', 'UPSC / Central Govt'];
+  const V561_WEAK = ['Odisha GK & History', 'Quantitative Aptitude', 'English Grammar', 'Odia Grammar', 'Reasoning & DI', 'Computer Awareness', 'Current Affairs'];
+
+  function safeJsonArray(raw, fallback) {
+    if (Array.isArray(raw)) return raw;
+    try {
+      const p = JSON.parse(String(raw || '[]'));
+      return Array.isArray(p) ? p : (fallback || []);
+    } catch {
+      return fallback || [];
+    }
+  }
+
+  function applyPersonalizedFeedPayload(pFeed) {
+    if (!pFeed || typeof pFeed !== 'object') return;
+    if (pFeed.onboarding_completed !== undefined) {
+      state.onboardingCompleted = Number(pFeed.onboarding_completed || 0);
+    }
+    const prefs = pFeed.preferences || pFeed.studentPreferences;
+    if (prefs) {
+      state.studentPreferences = prefs;
+      if (prefs.workspace_mode && ['study', 'balanced', 'application'].includes(prefs.workspace_mode)) {
+        state.workspaceMode = prefs.workspace_mode;
+      }
+      if (prefs.preferred_lang && prefs.preferred_lang !== state.lang) {
+        state.lang = prefs.preferred_lang === 'or' ? 'or' : 'en';
+        syncLangUI();
+      }
+    }
+    if (pFeed.blueprint) state.blueprint = pFeed.blueprint;
+    if (pFeed.ageProfile) state.ageProfile = pFeed.ageProfile;
+    if (pFeed.homeDistrict) state.homeDistrict = pFeed.homeDistrict;
+    if (Array.isArray(pFeed.neighboringDistricts)) state.neighboringDistricts = pFeed.neighboringDistricts;
+    if (Array.isArray(pFeed.eligibleJobs)) state.eligibleJobs = pFeed.eligibleJobs;
+    if (Array.isArray(pFeed.eligibleExams)) state.eligibleExams = pFeed.eligibleExams;
+    if (Array.isArray(pFeed.districtRadar)) state.districtRadar = pFeed.districtRadar;
+    if (Array.isArray(pFeed.careerBridge)) state.careerBridge = pFeed.careerBridge;
+    if (Array.isArray(pFeed.directMaterials)) state.directMaterials = pFeed.directMaterials;
+  }
+
+  async function switchWorkspaceMode(nextMode) {
+    if (!['study', 'balanced', 'application'].includes(nextMode)) return;
+    state.workspaceMode = nextMode;
+    if (state.studentPreferences) state.studentPreferences.workspace_mode = nextMode;
+    renderCenter();
+    if (!state.user) return;
+    try {
+      const r = await fetch('/api/candidate/workspace-mode', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workspace_mode: nextMode })
+      });
+      const d = await r.json().catch(() => null);
+      if (r.ok && d && d.ok && state.blueprint && Array.isArray(d.widget_order)) {
+        state.blueprint.widget_order = d.widget_order;
+        renderCenter();
+      }
+    } catch {}
+  }
+
+  async function toggleRoadmapTask(taskId, nextDone) {
+    if (state.blueprint && Array.isArray(state.blueprint.daily_roadmap)) {
+      state.blueprint.daily_roadmap = state.blueprint.daily_roadmap.map((item) => (
+        String(item.id) === String(taskId) ? Object.assign({}, item, { done: nextDone }) : item
+      ));
+      renderCenter();
+    }
+    if (!state.user) return;
+    try {
+      const r = await fetch('/api/candidate/roadmap-toggle', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ task_id: taskId, done: nextDone })
+      });
+      const d = await r.json().catch(() => null);
+      if (r.ok && d && d.ok && Array.isArray(d.daily_roadmap) && state.blueprint) {
+        state.blueprint.daily_roadmap = d.daily_roadmap;
+        renderCenter();
+      }
+    } catch {}
+  }
+
+  function openPreferenceWizardModal() {
+    if (document.getElementById('lms-v561-wizard-backdrop')) return;
+    const prefs = state.studentPreferences || {};
+    const draft = {
+      step: 1,
+      qualification: prefs.qualification || 'Graduate (+3 / Degree)',
+      stream: prefs.stream || 'Arts / Humanities',
+      category: prefs.category || 'UR',
+      birth_date: prefs.birth_date || '',
+      home_district: prefs.home_district || prefs.district || state.homeDistrict || 'Khordha',
+      target_exams: safeJsonArray(prefs.target_exams_json, ['OPSC OAS', 'OSSC CGLRE']),
+      language_mode: prefs.language_mode || (state.lang === 'or' ? 'or' : 'bilingual'),
+      daily_study_hours: prefs.daily_study_hours || '2-4 hrs',
+      weak_subjects: safeJsonArray(prefs.weak_subjects_json, ['Odisha GK & History', 'Quantitative Aptitude']),
+      workspace_mode: prefs.workspace_mode || state.workspaceMode || 'balanced',
+      ai_personalization_consent: prefs.ai_personalization_consent === undefined ? true : Number(prefs.ai_personalization_consent) === 1
+    };
+
+    const backdrop = el('div', 'lms-dpdp-modal-backdrop');
+    backdrop.id = 'lms-v561-wizard-backdrop';
+    const modal = el('div', 'lms-dpdp-modal lms-v561-wizard-modal');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Personalize Your CSOdisha Student Workspace');
+    backdrop.appendChild(modal);
+
+    function closeModal() {
+      backdrop.remove();
+    }
+
+    function renderAssemblingScreen() {
+      modal.replaceChildren();
+      modal.appendChild(el('h2', 'lms-sec-title', '✦ Assembling Your Personalized CSOdisha Workspace…'));
+      modal.appendChild(el('p', 'lms-row__meta', 'Building your Odisha eligibility matrix, district radar, career bridge & bilingual study roadmap.'));
+      const list = el('div', 'lms-v561-assemble-list');
+      const milestones = [
+        '1. Checking Odisha age & category relaxation (Jan 1 / Aug 1 cutoffs)',
+        '2. Scanning home & neighboring districts across 30 Odisha districts',
+        '3. Bridging Careers Studio qualification pathways',
+        '4. Assembling EN + ଓଡ଼ିଆ daily roadmap & workspace layout'
+      ];
+      const rows = milestones.map((label) => {
+        const r = el('div', 'lms-v561-assemble-step');
+        r.appendChild(el('span', '', label));
+        const st = el('span', 'lms-tag', 'Queued');
+        r.appendChild(st);
+        list.appendChild(r);
+        return { r, st };
+      });
+      modal.appendChild(list);
+
+      let stepIdx = 0;
+      const tick = () => {
+        if (stepIdx > 0 && rows[stepIdx - 1]) {
+          rows[stepIdx - 1].r.classList.remove('is-active');
+          rows[stepIdx - 1].r.classList.add('is-done');
+          rows[stepIdx - 1].st.className = 'lms-tag lms-tag--ok';
+          rows[stepIdx - 1].st.textContent = '✓ Ready';
+        }
+        if (rows[stepIdx]) {
+          rows[stepIdx].r.classList.add('is-active');
+          rows[stepIdx].st.textContent = 'Running…';
+          stepIdx += 1;
+        }
+      };
+      tick();
+      const iv = setInterval(() => {
+        if (stepIdx <= rows.length) tick();
+      }, 420);
+      return {
+        finishAll: () => {
+          clearInterval(iv);
+          rows.forEach(({ r, st }) => {
+            r.classList.remove('is-active');
+            r.classList.add('is-done');
+            st.className = 'lms-tag lms-tag--ok';
+            st.textContent = '✓ Ready';
+          });
+        },
+        stop: () => clearInterval(iv)
+      };
+    }
+
+    async function submitWizard() {
+      const anim = renderAssemblingScreen();
+      try {
+        const res = await fetch('/api/candidate/onboarding-design', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            qualification: draft.qualification,
+            stream: draft.stream,
+            category: draft.category,
+            birth_date: draft.birth_date,
+            home_district: draft.home_district,
+            target_exams: draft.target_exams,
+            language_mode: draft.language_mode,
+            daily_study_hours: draft.daily_study_hours,
+            weak_subjects: draft.weak_subjects,
+            workspace_mode: draft.workspace_mode,
+            ai_personalization_consent: draft.ai_personalization_consent
+          })
+        });
+        const data = await res.json().catch(() => null);
+        if (res.ok && data && data.ok) {
+          anim.finishAll();
+          applyPersonalizedFeedPayload(data);
+          setTimeout(() => {
+            closeModal();
+            renderAccountPopover();
+            renderCenter();
+          }, 520);
+        } else {
+          anim.stop();
+          const errBox = el('div', 'lms-toast lms-toast--err', (data && data.error) || 'Could not save preferences. Please sign in and retry.');
+          const backBtn = el('button', 'lms-btn lms-btn--sm', '← Back to Wizard');
+          backBtn.type = 'button';
+          backBtn.addEventListener('click', paintStep);
+          modal.append(errBox, backBtn);
+        }
+      } catch {
+        anim.stop();
+        const errBox = el('div', 'lms-toast lms-toast--err', 'Network issue while assembling workspace. Please try again.');
+        const backBtn = el('button', 'lms-btn lms-btn--sm', '← Back to Wizard');
+        backBtn.type = 'button';
+        backBtn.addEventListener('click', paintStep);
+        modal.append(errBox, backBtn);
+      }
+    }
+
+    async function skipWizard() {
+      try { sessionStorage.setItem('cso_v561_wizard_skipped', '1'); } catch {}
+      if (state.user) {
+        fetch('/api/candidate/onboarding-design', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ skip: true })
+        }).catch(() => {});
+      }
+      state.onboardingCompleted = 1;
+      closeModal();
+    }
+
+    function paintStep() {
+      modal.replaceChildren();
+      const head = el('div', 'lms-sec-head');
+      head.appendChild(el('h2', 'lms-sec-title', '✦ Personalize Your CSOdisha Workspace (3-Step Wizard)'));
+      const skipBtn = el('button', 'lms-btn lms-btn--sm', 'Skip for now');
+      skipBtn.type = 'button';
+      skipBtn.addEventListener('click', skipWizard);
+      head.appendChild(skipBtn);
+      modal.appendChild(head);
+
+      const stepBar = el('div', 'lms-v561-step-pills');
+      [
+        [1, '1. Profile & Eligibility'],
+        [2, '2. Exams & District Radar'],
+        [3, '3. Study Plan & AI Mode']
+      ].forEach(([num, lbl]) => {
+        const pill = el('button', 'lms-strip-pill' + (draft.step === num ? ' is-active' : ''), lbl);
+        pill.type = 'button';
+        pill.addEventListener('click', () => { draft.step = num; paintStep(); });
+        stepBar.appendChild(pill);
+      });
+      modal.appendChild(stepBar);
+
+      const form = el('form', 'lms-form');
+
+      if (draft.step === 1) {
+        const g = el('div', 'lms-grid-2');
+        const fQual = el('div', 'lms-field');
+        fQual.appendChild(el('label', '', 'Highest Qualification'));
+        const selQual = el('select', 'lms-input');
+        V561_QUALS.forEach((q) => { const o = el('option', '', q); o.value = q; if (draft.qualification === q) o.selected = true; selQual.appendChild(o); });
+        selQual.addEventListener('change', () => { draft.qualification = selQual.value; });
+        fQual.appendChild(selQual);
+
+        const fStr = el('div', 'lms-field');
+        fStr.appendChild(el('label', '', 'Academic Stream'));
+        const selStr = el('select', 'lms-input');
+        V561_STREAMS.forEach((s) => { const o = el('option', '', s); o.value = s; if (draft.stream === s) o.selected = true; selStr.appendChild(o); });
+        selStr.addEventListener('change', () => { draft.stream = selStr.value; });
+        fStr.appendChild(selStr);
+
+        const fCat = el('div', 'lms-field');
+        fCat.appendChild(el('label', '', 'Odisha Reservation Category (Age Relaxation)'));
+        const selCat = el('select', 'lms-input');
+        V561_CATEGORIES.forEach((c) => { const o = el('option', '', c); o.value = c; if (draft.category === c) o.selected = true; selCat.appendChild(o); });
+        selCat.addEventListener('change', () => { draft.category = selCat.value; });
+        fCat.appendChild(selCat);
+
+        const fDob = el('div', 'lms-field');
+        fDob.appendChild(el('label', '', 'Date of Birth (for Jan 1 / Aug 1 Cutoff Check)'));
+        const inDob = el('input', 'lms-input');
+        inDob.type = 'date';
+        inDob.value = draft.birth_date || '';
+        inDob.addEventListener('change', () => { draft.birth_date = inDob.value; });
+        fDob.appendChild(inDob);
+
+        g.append(fQual, fStr, fCat, fDob);
+        form.appendChild(g);
+      } else if (draft.step === 2) {
+        const fDist = el('div', 'lms-field');
+        fDist.appendChild(el('label', '', 'Home District (Scans Home + Neighboring Odisha Districts)'));
+        const selDist = el('select', 'lms-input');
+        V561_DISTRICTS.forEach((d) => { const o = el('option', '', d); o.value = d; if (draft.home_district.indexOf(d) >= 0) o.selected = true; selDist.appendChild(o); });
+        selDist.addEventListener('change', () => { draft.home_district = selDist.value; });
+        fDist.appendChild(selDist);
+        form.appendChild(fDist);
+
+        const fEx = el('div', 'lms-field');
+        fEx.appendChild(el('label', '', 'Target Odisha & Central Exams (Select all that apply)'));
+        const chips = el('div', 'lms-chip-group');
+        V561_EXAMS.forEach((ex) => {
+          const active = draft.target_exams.includes(ex);
+          const ch = el('button', 'lms-chip' + (active ? ' is-selected' : ''), ex);
+          ch.type = 'button';
+          ch.addEventListener('click', () => {
+            if (draft.target_exams.includes(ex)) draft.target_exams = draft.target_exams.filter((x) => x !== ex);
+            else draft.target_exams = draft.target_exams.concat([ex]);
+            paintStep();
+          });
+          chips.appendChild(ch);
+        });
+        fEx.appendChild(chips);
+        form.appendChild(fEx);
+      } else {
+        const g = el('div', 'lms-grid-2');
+        const fLang = el('div', 'lms-field');
+        fLang.appendChild(el('label', '', 'Preferred Study Language'));
+        const selLang = el('select', 'lms-input');
+        [['bilingual', 'Bilingual (English + ଓଡ଼ିଆ)'], ['en', 'English'], ['or', 'ଓଡ଼ିଆ (Odia)']].forEach(([v, l]) => {
+          const o = el('option', '', l); o.value = v; if (draft.language_mode === v) o.selected = true; selLang.appendChild(o);
+        });
+        selLang.addEventListener('change', () => { draft.language_mode = selLang.value; });
+        fLang.appendChild(selLang);
+
+        const fHrs = el('div', 'lms-field');
+        fHrs.appendChild(el('label', '', 'Daily Study Hours'));
+        const selHrs = el('select', 'lms-input');
+        ['1-2 hrs', '2-4 hrs', '4-6 hrs', '6+ hrs (Full-Time)'].forEach((h) => {
+          const o = el('option', '', h); o.value = h; if (draft.daily_study_hours === h) o.selected = true; selHrs.appendChild(o);
+        });
+        selHrs.addEventListener('change', () => { draft.daily_study_hours = selHrs.value; });
+        fHrs.appendChild(selHrs);
+        g.append(fLang, fHrs);
+        form.appendChild(g);
+
+        const fWeak = el('div', 'lms-field');
+        fWeak.appendChild(el('label', '', 'Subjects Needing Extra Practice'));
+        const wChips = el('div', 'lms-chip-group');
+        V561_WEAK.forEach((subj) => {
+          const active = draft.weak_subjects.includes(subj);
+          const ch = el('button', 'lms-chip' + (active ? ' is-selected' : ''), subj);
+          ch.type = 'button';
+          ch.addEventListener('click', () => {
+            if (draft.weak_subjects.includes(subj)) draft.weak_subjects = draft.weak_subjects.filter((x) => x !== subj);
+            else draft.weak_subjects = draft.weak_subjects.concat([subj]);
+            paintStep();
+          });
+          wChips.appendChild(ch);
+        });
+        fWeak.appendChild(wChips);
+        form.appendChild(fWeak);
+
+        const fMode = el('div', 'lms-field');
+        fMode.appendChild(el('label', '', 'Initial Workspace Mode'));
+        const mRow = el('div', 'lms-v561-mode-group');
+        [['study', '📚 Study Mode'], ['balanced', '⚖️ Balanced'], ['application', '📝 Application Mode']].forEach(([m, lbl]) => {
+          const b = el('button', 'lms-strip-pill' + (draft.workspace_mode === m ? ' is-active' : ''), lbl);
+          b.type = 'button';
+          b.addEventListener('click', () => { draft.workspace_mode = m; paintStep(); });
+          mRow.appendChild(b);
+        });
+        fMode.appendChild(mRow);
+        form.appendChild(fMode);
+
+        const cLbl = el('label', 'lms-check-row');
+        const cChk = document.createElement('input');
+        cChk.type = 'checkbox';
+        cChk.checked = draft.ai_personalization_consent;
+        cChk.addEventListener('change', () => { draft.ai_personalization_consent = cChk.checked; });
+        cLbl.append(cChk, el('span', '', 'DPDP Rules 2025: Allow AI-Assisted Study Roadmap personalization (toggle off anytime for deterministic offline mode).'));
+        form.appendChild(cLbl);
+      }
+
+      const nav = el('div', 'lms-inline-actions');
+      if (draft.step > 1) {
+        const bPrev = el('button', 'lms-btn lms-btn--sm', '← Previous');
+        bPrev.type = 'button';
+        bPrev.addEventListener('click', () => { draft.step -= 1; paintStep(); });
+        nav.appendChild(bPrev);
+      }
+      if (draft.step < 3) {
+        const bNext = el('button', 'lms-btn lms-btn--primary lms-btn--sm', 'Next Step →');
+        bNext.type = 'button';
+        bNext.addEventListener('click', () => { draft.step += 1; paintStep(); });
+        nav.appendChild(bNext);
+      } else {
+        const bGo = el('button', 'lms-btn lms-btn--primary lms-btn--sm', '✦ Assemble My Dashboard');
+        bGo.type = 'submit';
+        nav.appendChild(bGo);
+      }
+      form.appendChild(nav);
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        submitWizard();
+      });
+      modal.appendChild(form);
+    }
+
+    paintStep();
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeModal(); });
+    document.body.appendChild(backdrop);
+  }
+
   function renderOverview(frag) {
     try {
       const errCode = new URLSearchParams(window.location.search).get('error');
@@ -589,42 +1013,51 @@
         frag.appendChild(eb);
       }
     } catch {}
+
+    const bp = state.blueprint;
+    const isOr = state.lang === 'or';
     const welcome = el('section', 'lms-card lms-welcome');
     const wCopy = el('div');
     const name = resolveGreetingName();
-    wCopy.appendChild(el('h1', 'lms-welcome__title', `${t('welcome')}, ${name}`));
-    wCopy.appendChild(el('p', 'lms-welcome__sub', t('welcomeSub')));
+    const heroTitle = (bp && ((isOr && bp.hero_title_or) || bp.hero_title_en)) || `${t('welcome')}, ${name}`;
+    const heroSub = (bp && ((isOr && bp.subtitle_or) || bp.subtitle_en)) || t('welcomeSub');
+    wCopy.appendChild(el('h1', 'lms-welcome__title', heroTitle));
+    wCopy.appendChild(el('p', 'lms-welcome__sub', heroSub));
     if (state.studentPreferences && state.studentPreferences.mentor_banner) {
       const mb = el('div', 'lms-dpdp-notice', `🎓 Mentor Note (${state.studentPreferences.exam_track || 'CSOdisha'}): ${state.studentPreferences.mentor_banner}`);
       wCopy.appendChild(mb);
     }
+
+    // Feature F: Compact 1-Click Study Mode | Balanced | Application Mode Switch + Permanent Re-Customize with AI Button
+    const toolbar = el('div', 'lms-v561-toolbar');
+    const modeGrp = el('div', 'lms-v561-mode-group');
+    modeGrp.setAttribute('role', 'group');
+    modeGrp.setAttribute('aria-label', 'Workspace Mode Switch');
+    [
+      ['study', '📚 Study Mode'],
+      ['balanced', '⚖️ Balanced'],
+      ['application', '📝 Application Mode']
+    ].forEach(([mKey, mLbl]) => {
+      const mBtn = el('button', 'lms-strip-pill' + (state.workspaceMode === mKey ? ' is-active' : ''), mLbl);
+      mBtn.type = 'button';
+      mBtn.setAttribute('aria-pressed', state.workspaceMode === mKey ? 'true' : 'false');
+      mBtn.addEventListener('click', () => switchWorkspaceMode(mKey));
+      modeGrp.appendChild(mBtn);
+    });
+    const wizBtn = el('button', 'lms-btn lms-btn--sm', '✦ Re-Customize with AI');
+    wizBtn.type = 'button';
+    wizBtn.addEventListener('click', openPreferenceWizardModal);
+    toolbar.append(modeGrp, wizBtn);
+    wCopy.appendChild(toolbar);
+
     welcome.appendChild(wCopy);
     frag.appendChild(welcome);
-
-    if (Array.isArray(state.directMaterials) && state.directMaterials.length) {
-      const dmCard = el('section', 'lms-card');
-      dmCard.appendChild(el('h2', 'lms-sec-title', `📌 Mentor-Assigned Materials & Courses (${state.directMaterials.length})`));
-      const dmList = el('div', 'lms-list');
-      state.directMaterials.forEach((m) => {
-        const row = el('div', 'lms-row');
-        const main = el('div', 'lms-row__main');
-        const a = el('a', 'lms-row__title', m.title);
-        a.href = m.url || '/study-library/';
-        main.appendChild(a);
-        main.appendChild(el('div', 'lms-row__meta', `${m.item_kind || 'material'}${m.note ? ' · ' + m.note : ''}`));
-        row.appendChild(main);
-        row.appendChild(el('span', 'lms-tag lms-tag--ok', 'Assigned'));
-        dmList.appendChild(row);
-      });
-      dmCard.appendChild(dmList);
-      frag.appendChild(dmCard);
-    }
 
     const kpis = el('section', 'lms-kpi-grid');
     const pendingAssign = state.assignments.filter((a) => !a.done).length;
     const avgScore = Math.round(state.reports.reduce((s, r) => s + r.score, 0) / Math.max(1, state.reports.length));
     [
-      [t('kpiCourses'), String(state.courses.length), 'OPSC · OSSC · OSSSC'],
+      [t('kpiCourses'), String(state.courses.length), (state.studentPreferences && state.studentPreferences.exam_track) || 'OPSC · OSSC · OSSSC'],
       [t('kpiScore'), `${avgScore}%`, '+4% vs last mock'],
       [t('kpiAssign'), String(pendingAssign), `${state.assignments.length} total`]
     ].forEach(([lbl, val, hint]) => {
@@ -636,77 +1069,233 @@
     });
     frag.appendChild(kpis);
 
-    // Resume card with interactive Module Progress Slider
-    const topCourse = state.courses[0];
-    if (topCourse && matchesSearch(`${topCourse.title} ${topCourse.nextLesson}`)) {
-      const curPct = getCoursePct(topCourse);
-      const res = el('section', 'lms-card');
-      const rHead = el('div', 'lms-sec-head');
-      rHead.appendChild(el('h2', 'lms-sec-title', t('resumeTitle')));
-      const rBtn = el('a', 'lms-btn lms-btn--primary lms-btn--sm', t('resumeBtn'));
-      rBtn.href = topCourse.href;
-      rHead.appendChild(rBtn);
-      res.appendChild(rHead);
-      res.appendChild(el('div', 'lms-row__title', topCourse.title));
-      const metaEl = el('div', 'lms-row__meta', `${topCourse.nextLesson} · ${curPct}%`);
-      res.appendChild(metaEl);
-      const prog = el('div', 'lms-progress');
-      const barEl = el('div', `lms-progress__bar ${pctToClass(curPct)}`);
-      prog.appendChild(barEl);
-      res.appendChild(prog);
+    // Build modular dashboard sections so Study Mode | Balanced | Application Mode reorders them cleanly
+    const sectionBuilders = {
+      roadmap: () => {
+        if (!bp || !Array.isArray(bp.daily_roadmap) || !bp.daily_roadmap.length) return null;
+        const card = el('section', 'lms-card');
+        const head = el('div', 'lms-sec-head');
+        head.appendChild(el('h2', 'lms-sec-title', isOr ? '🎯 ଦୈନିକ ପ୍ରସ୍ତୁତି ରୋଡମ୍ୟାପ୍' : '🎯 Personalized Daily Study Roadmap'));
+        head.appendChild(el('span', 'lms-v561-sgi-badge', 'AI-Assisted Study Guidance · Verify with Official .gov.in Notice'));
+        card.appendChild(head);
+        if (bp.eligibility_summary_en || bp.eligibility_summary_or) {
+          card.appendChild(el('div', 'lms-dpdp-notice', (isOr && bp.eligibility_summary_or) ? bp.eligibility_summary_or : bp.eligibility_summary_en));
+        }
+        const list = el('div', 'lms-list');
+        bp.daily_roadmap.forEach((task) => {
+          const row = el('div', 'lms-row');
+          const lbl = el('label', 'lms-check-row lms-row__main');
+          const chk = document.createElement('input');
+          chk.type = 'checkbox';
+          chk.checked = Boolean(task.done);
+          chk.addEventListener('change', () => toggleRoadmapTask(task.id, chk.checked));
+          const txtWrap = el('span');
+          const tLink = el('a', 'lms-row__title' + (task.done ? ' lms-v561-row-done' : ''), (isOr && task.title_or) ? task.title_or : task.title_en);
+          tLink.href = task.href || '/study-library/';
+          txtWrap.appendChild(tLink);
+          txtWrap.appendChild(el('div', 'lms-row__meta', `${task.duration || '30 min'} · ${task.tag || 'Study'}`));
+          lbl.append(chk, txtWrap);
+          row.appendChild(lbl);
+          row.appendChild(el('span', task.done ? 'lms-tag lms-tag--ok' : 'lms-tag', task.done ? '✓ Done' : (task.tag || 'Action')));
+          list.appendChild(row);
+        });
+        card.appendChild(list);
+        return card;
+      },
+      eligible_jobs: () => {
+        if (!Array.isArray(state.eligibleJobs) || !state.eligibleJobs.length) return null;
+        const card = el('section', 'lms-card');
+        const head = el('div', 'lms-sec-head');
+        const ap = state.ageProfile;
+        const catTxt = ap ? ` · ${ap.relaxationLabel}` : '';
+        head.appendChild(el('h2', 'lms-sec-title', `✅ Odisha Age & Category Matched Jobs${catTxt}`));
+        const allJobs = el('a', 'lms-btn lms-btn--sm', 'Browse All Jobs ↗');
+        allJobs.href = '/jobs/';
+        head.appendChild(allJobs);
+        card.appendChild(head);
+        const list = el('div', 'lms-list');
+        state.eligibleJobs.slice(0, 5).forEach((j) => {
+          const row = el('div', 'lms-row');
+          const main = el('div', 'lms-row__main');
+          const a = el('a', 'lms-row__title', (isOr && j.title_or) ? j.title_or : j.title_en);
+          a.href = j.href || '/jobs/';
+          main.appendChild(a);
+          const cutoffInfo = j.last_date ? `Last Date: ${j.last_date}` : j.location_district;
+          main.appendChild(el('div', 'lms-row__meta', `${j.organisation} · ${cutoffInfo}`));
+          row.appendChild(main);
+          const badges = el('div', 'lms-inline-actions');
+          const eTag = (j.eligibility && j.eligibility.tag) || 'Eligible';
+          const eTone = (j.eligibility && j.eligibility.tone) || 'ok';
+          badges.appendChild(el('span', `lms-tag lms-tag--${eTone}`, eTag));
+          if (j.districtTag) badges.appendChild(el('span', 'lms-tag lms-tag--info', j.districtTag));
+          if (j.apply_url && state.workspaceMode === 'application') {
+            const apLink = el('a', 'lms-btn lms-btn--primary lms-btn--sm', 'Apply ↗');
+            apLink.href = j.apply_url;
+            apLink.target = '_blank';
+            apLink.rel = 'noopener noreferrer';
+            badges.appendChild(apLink);
+          }
+          row.appendChild(badges);
+          list.appendChild(row);
+        });
+        card.appendChild(list);
+        return card;
+      },
+      district_radar: () => {
+        if (!Array.isArray(state.districtRadar) || !state.districtRadar.length) return null;
+        const card = el('section', 'lms-card');
+        const head = el('div', 'lms-sec-head');
+        const borders = state.neighboringDistricts.length ? ` (+${state.neighboringDistricts.slice(0, 3).join(', ')})` : '';
+        head.appendChild(el('h2', 'lms-sec-title', `📍 ${state.homeDistrict} & Neighboring District Radar${borders}`));
+        const scBtn = el('a', 'lms-btn lms-btn--sm', 'Schemes ↗');
+        scBtn.href = '/schemes/';
+        head.appendChild(scBtn);
+        card.appendChild(head);
+        const list = el('div', 'lms-list');
+        state.districtRadar.slice(0, 5).forEach((item) => {
+          const row = el('div', 'lms-row');
+          const main = el('div', 'lms-row__main');
+          const a = el('a', 'lms-row__title', (isOr && item.title_or) ? item.title_or : item.title_en);
+          a.href = item.href || '/schemes/';
+          main.appendChild(a);
+          main.appendChild(el('div', 'lms-row__meta', item.meta || item.kind));
+          row.appendChild(main);
+          row.appendChild(el('span', item.badge === 'Home District' ? 'lms-tag lms-tag--ok' : 'lms-tag lms-tag--info', item.badge));
+          list.appendChild(row);
+        });
+        card.appendChild(list);
+        return card;
+      },
+      career_bridge: () => {
+        const paths = (bp && Array.isArray(bp.career_bridge) && bp.career_bridge.length) ? bp.career_bridge : state.careerBridge;
+        if (!Array.isArray(paths) || !paths.length) return null;
+        const card = el('section', 'lms-card');
+        const head = el('div', 'lms-sec-head');
+        head.appendChild(el('h2', 'lms-sec-title', '🧭 AI Career Pathway Bridge (Connected to Careers Studio)'));
+        const cBtn = el('a', 'lms-btn lms-btn--sm', 'Explore Careers ↗');
+        cBtn.href = '/careers/';
+        head.appendChild(cBtn);
+        card.appendChild(head);
+        const list = el('div', 'lms-list');
+        paths.slice(0, 3).forEach((p) => {
+          const row = el('div', 'lms-row');
+          const main = el('div', 'lms-row__main');
+          const a = el('a', 'lms-row__title', (isOr && p.title_or) ? p.title_or : p.title_en);
+          a.href = p.href || '/careers/';
+          main.appendChild(a);
+          main.appendChild(el('div', 'lms-row__meta', (isOr && p.summary_or) ? p.summary_or : (p.summary_en || p.next_steps_en || '')));
+          row.appendChild(main);
+          row.appendChild(el('span', 'lms-tag', p.bucket || 'Roadmap'));
+          list.appendChild(row);
+        });
+        card.appendChild(list);
+        return card;
+      },
+      direct_materials: () => {
+        if (!Array.isArray(state.directMaterials) || !state.directMaterials.length) return null;
+        const dmCard = el('section', 'lms-card');
+        dmCard.appendChild(el('h2', 'lms-sec-title', `📌 Mentor-Assigned Materials & Courses (${state.directMaterials.length})`));
+        const dmList = el('div', 'lms-list');
+        state.directMaterials.forEach((m) => {
+          const row = el('div', 'lms-row');
+          const main = el('div', 'lms-row__main');
+          const a = el('a', 'lms-row__title', m.title);
+          a.href = m.url || '/study-library/';
+          main.appendChild(a);
+          main.appendChild(el('div', 'lms-row__meta', `${m.item_kind || 'material'}${m.note ? ' · ' + m.note : ''}`));
+          row.appendChild(main);
+          row.appendChild(el('span', 'lms-tag lms-tag--ok', 'Assigned'));
+          dmList.appendChild(row);
+        });
+        dmCard.appendChild(dmList);
+        return dmCard;
+      },
+      resume: () => {
+        const topCourse = state.courses[0];
+        if (!topCourse || !matchesSearch(`${topCourse.title} ${topCourse.nextLesson}`)) return null;
+        const curPct = getCoursePct(topCourse);
+        const res = el('section', 'lms-card');
+        const rHead = el('div', 'lms-sec-head');
+        rHead.appendChild(el('h2', 'lms-sec-title', t('resumeTitle')));
+        const rBtn = el('a', 'lms-btn lms-btn--primary lms-btn--sm', t('resumeBtn'));
+        rBtn.href = topCourse.href;
+        rHead.appendChild(rBtn);
+        res.appendChild(rHead);
+        res.appendChild(el('div', 'lms-row__title', topCourse.title));
+        const metaEl = el('div', 'lms-row__meta', `${topCourse.nextLesson} · ${curPct}%`);
+        res.appendChild(metaEl);
+        const prog = el('div', 'lms-progress');
+        const barEl = el('div', `lms-progress__bar ${pctToClass(curPct)}`);
+        prog.appendChild(barEl);
+        res.appendChild(prog);
 
-      const sRow = el('div', 'lms-slider-row');
-      const sLbl = el('span', 'lms-row__meta', 'Module Progress:');
-      const slider = el('input', 'lms-slider');
-      slider.type = 'range';
-      slider.min = '0';
-      slider.max = '100';
-      slider.step = '5';
-      slider.value = String(curPct);
-      slider.setAttribute('aria-label', 'Update module progress percentage');
-      const valBadge = el('span', 'lms-slider-val', `${curPct}%`);
-      slider.addEventListener('input', () => {
-        const nextPct = Number(slider.value || 0);
-        setCoursePct(topCourse.id, nextPct);
-        barEl.className = `lms-progress__bar ${pctToClass(nextPct)}`;
-        valBadge.textContent = `${nextPct}%`;
-        metaEl.textContent = `${topCourse.nextLesson} · ${nextPct}%`;
-      });
-      sRow.append(sLbl, slider, valBadge);
-      res.appendChild(sRow);
-      frag.appendChild(res);
-    }
+        const sRow = el('div', 'lms-slider-row');
+        const sLbl = el('span', 'lms-row__meta', 'Module Progress:');
+        const slider = el('input', 'lms-slider');
+        slider.type = 'range';
+        slider.min = '0';
+        slider.max = '100';
+        slider.step = '5';
+        slider.value = String(curPct);
+        slider.setAttribute('aria-label', 'Update module progress percentage');
+        const valBadge = el('span', 'lms-slider-val', `${curPct}%`);
+        slider.addEventListener('input', () => {
+          const nextPct = Number(slider.value || 0);
+          setCoursePct(topCourse.id, nextPct);
+          barEl.className = `lms-progress__bar ${pctToClass(nextPct)}`;
+          valBadge.textContent = `${nextPct}%`;
+          metaEl.textContent = `${topCourse.nextLesson} · ${nextPct}%`;
+        });
+        sRow.append(sLbl, slider, valBadge);
+        res.appendChild(sRow);
+        return res;
+      },
+      notices: () => {
+        const nCard = el('section', 'lms-card');
+        const nHead = el('div', 'lms-sec-head');
+        nHead.appendChild(el('h2', 'lms-sec-title', t('noticesTitle')));
+        const allBtn = el('button', 'lms-btn lms-btn--sm', t('viewAll'));
+        allBtn.type = 'button';
+        allBtn.addEventListener('click', () => setView('notices'));
+        nHead.appendChild(allBtn);
+        nCard.appendChild(nHead);
 
-    // Latest Notices & Deadlines
-    const nCard = el('section', 'lms-card');
-    const nHead = el('div', 'lms-sec-head');
-    nHead.appendChild(el('h2', 'lms-sec-title', t('noticesTitle')));
-    const allBtn = el('button', 'lms-btn lms-btn--sm', t('viewAll'));
-    allBtn.type = 'button';
-    allBtn.addEventListener('click', () => setView('notices'));
-    nHead.appendChild(allBtn);
-    nCard.appendChild(nHead);
+        const filteredNotices = sanitizeNotices(state.notices).filter((n) => matchesSearch(`${n.title} ${n.tag}`)).slice(0, 4);
+        if (!filteredNotices.length) {
+          nCard.appendChild(el('div', 'lms-empty', t('noResults')));
+        } else {
+          const list = el('div', 'lms-list');
+          filteredNotices.forEach((n) => {
+            const row = el('div', 'lms-row');
+            const main = el('div', 'lms-row__main');
+            const dispTitle = (state.lang === 'or' && n.title_or) ? n.title_or : n.title;
+            const link = el('a', 'lms-row__title', dispTitle);
+            link.href = n.href || '/exam-updates/';
+            main.appendChild(link);
+            main.appendChild(el('div', 'lms-row__meta', n.date));
+            row.appendChild(main);
+            row.appendChild(el('span', 'lms-tag', n.tag));
+            list.appendChild(row);
+          });
+          nCard.appendChild(list);
+        }
+        return nCard;
+      }
+    };
 
-    const filteredNotices = sanitizeNotices(state.notices).filter((n) => matchesSearch(`${n.title} ${n.tag}`)).slice(0, 4);
-    if (!filteredNotices.length) {
-      nCard.appendChild(el('div', 'lms-empty', t('noResults')));
-    } else {
-      const list = el('div', 'lms-list');
-      filteredNotices.forEach((n) => {
-        const row = el('div', 'lms-row');
-        const main = el('div', 'lms-row__main');
-        const dispTitle = (state.lang === 'or' && n.title_or) ? n.title_or : n.title;
-        const link = el('a', 'lms-row__title', dispTitle);
-        link.href = n.href || '/exam-updates/';
-        main.appendChild(link);
-        main.appendChild(el('div', 'lms-row__meta', n.date));
-        row.appendChild(main);
-        row.appendChild(el('span', 'lms-tag', n.tag));
-        list.appendChild(row);
-      });
-      nCard.appendChild(list);
-    }
-    frag.appendChild(nCard);
+    const modeOrders = {
+      study: ['roadmap', 'resume', 'direct_materials', 'career_bridge', 'eligible_jobs', 'district_radar', 'notices'],
+      balanced: ['roadmap', 'eligible_jobs', 'direct_materials', 'resume', 'district_radar', 'career_bridge', 'notices'],
+      application: ['eligible_jobs', 'district_radar', 'notices', 'roadmap', 'career_bridge', 'resume', 'direct_materials']
+    };
+    const activeOrder = modeOrders[state.workspaceMode] || modeOrders.balanced;
+    activeOrder.forEach((key) => {
+      const builder = sectionBuilders[key];
+      if (builder) {
+        const node = builder();
+        if (node) frag.appendChild(node);
+      }
+    });
   }
 
   function renderCourses(frag) {
@@ -1503,8 +2092,10 @@
           if (r.ok && d.ok && d.user) {
             state.user = { id: d.user.id, name: d.user.fullName, email: d.user.email, district: d.user.district, role: 'candidate' };
             state.compliance = { authenticated: true, email_verified: false, dpdp_consent_at: d.user.dpdp_consent_at };
+            state.onboardingCompleted = 0;
             renderAccountPopover();
             renderCenter();
+            openPreferenceWizardModal();
           }
         } catch {}
       });
@@ -1801,18 +2392,21 @@
             if (cRes.ok) state.compliance = await cRes.json();
             if (pFeedRes.ok) {
               const pFeed = await pFeedRes.json();
-              if (pFeed && pFeed.studentPreferences) {
-                state.studentPreferences = pFeed.studentPreferences;
-                if (pFeed.studentPreferences.preferred_lang && pFeed.studentPreferences.preferred_lang !== state.lang) {
-                  state.lang = pFeed.studentPreferences.preferred_lang === 'or' ? 'or' : 'en';
-                  syncLangUI();
-                }
-              }
-              if (pFeed && Array.isArray(pFeed.directMaterials)) state.directMaterials = pFeed.directMaterials;
+              applyPersonalizedFeedPayload(pFeed);
             }
           } catch {}
           renderAccountPopover();
           renderCenter();
+          // v561: Auto-open 3-step Preference Wizard after registration, login, or Google OAuth (?auth=google_ok) when onboarding_completed === 0
+          try {
+            const sp = new URLSearchParams(window.location.search);
+            const isGoogleAuthOk = sp.get('auth') === 'google_ok';
+            const skippedSession = sessionStorage.getItem('cso_v561_wizard_skipped') === '1';
+            if (!state.wizardPrompted && state.onboardingCompleted === 0 && (isGoogleAuthOk || !skippedSession)) {
+              state.wizardPrompted = true;
+              openPreferenceWizardModal();
+            }
+          } catch {}
         }
       }
     } catch {}

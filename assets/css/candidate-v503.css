@@ -1214,6 +1214,112 @@ body.cso-lms-page {
   gap: 0.75rem;
 }
 
+/* ---------- v561 Preference Wizard, Assembling Preview & Mode Switch (100% var(--cso-*)) ---------- */
+.lms-v561-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  margin-top: 0.75rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--cso-border);
+}
+
+.lms-v561-mode-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.lms-v561-wizard-modal {
+  max-width: 620px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.lms-v561-step-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.lms-v561-assemble-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin: 0.35rem 0;
+}
+
+.lms-v561-assemble-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-alt);
+  color: var(--cso-ink-soft);
+  font-size: 0.86rem;
+  opacity: 0.55;
+  transform: translateY(4px);
+  transition: opacity 0.25s ease, transform 0.25s ease, border-color 0.25s ease;
+}
+
+.lms-v561-assemble-step.is-active {
+  opacity: 1;
+  transform: translateY(0);
+  border-color: var(--cso-accent);
+  color: var(--cso-ink);
+}
+
+.lms-v561-assemble-step.is-done {
+  opacity: 1;
+  transform: translateY(0);
+  border-color: var(--cso-ok-fg);
+  background: var(--cso-ok-bg);
+  color: var(--cso-ink);
+}
+
+.lms-v561-sgi-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.24rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-alt);
+  color: var(--cso-ink-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.lms-tag--warn {
+  background: var(--cso-warn-bg);
+  color: var(--cso-warn-fg);
+  border-color: var(--cso-warn-fg);
+}
+
+.lms-tag--info {
+  background: var(--cso-info-bg);
+  color: var(--cso-ink);
+  border-color: var(--cso-info-border);
+}
+
+.lms-v561-row-done {
+  opacity: 0.72;
+  text-decoration: line-through;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lms-v561-assemble-step {
+    transition: none;
+    transform: none;
+  }
+}
+
 /* ---------- Responsive Breakpoints ---------- */
 @media (max-width: 1099px) {
   .lms-shell {

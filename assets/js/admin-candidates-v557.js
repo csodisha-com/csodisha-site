@@ -200,9 +200,31 @@
         inspCard.appendChild(el('h3', 'cm557-h3', '360° Inspector: ' + (st.full_name || 'Student') + ' (' + st.email + ')'));
         var panels = el('div', 'cm557-panels');
 
-        // PANEL 1: Customize Student Dashboard Preferences
+        // PANEL 1: Customize Student Dashboard Preferences & 2-Way AI Blueprint Sync (v561)
+        var bp = state.detail.blueprint || null;
         var p1 = el('div', 'cm557-panel');
-        p1.appendChild(el('strong', '', '1. Customize Student Dashboard Preferences (Live Sync to /candidate-hub/)'));
+        p1.appendChild(el('strong', '', '1. Student Preferences, Eligibility Profile & AI Blueprint (2-Way Sync to /candidate-hub/)'));
+
+        var profPills = el('div', 'cm557-group');
+        profPills.appendChild(el('span', 'cm557-pill ' + (Number(prefs.onboarding_completed) === 1 ? 'cm557-pill--ok' : 'cm557-pill--warn'), Number(prefs.onboarding_completed) === 1 ? '✓ Wizard Done' : 'Wizard Pending'));
+        profPills.appendChild(el('span', 'cm557-pill cm557-pill--info', 'Mode: ' + (prefs.workspace_mode || 'balanced')));
+        profPills.appendChild(el('span', 'cm557-pill', 'Category: ' + (prefs.category || 'UR')));
+        if (prefs.qualification) profPills.appendChild(el('span', 'cm557-pill', prefs.qualification + (prefs.stream ? ' · ' + prefs.stream : '')));
+        if (prefs.birth_date || prefs.birth_year) profPills.appendChild(el('span', 'cm557-pill', 'DOB: ' + (prefs.birth_date || prefs.birth_year)));
+        if (prefs.daily_study_hours) profPills.appendChild(el('span', 'cm557-pill', 'Study: ' + prefs.daily_study_hours));
+        p1.appendChild(profPills);
+
+        if (bp) {
+          var bpBox = el('div', 'cm557-row');
+          bpBox.appendChild(el('strong', '', 'AI Blueprint: ' + (bp.hero_title_en || 'Personalized Workspace') + ' (' + (bp.ai_provider || 'deterministic') + ')'));
+          if (bp.eligibility_summary_en) bpBox.appendChild(el('span', 'cm557-sub', bp.eligibility_summary_en));
+          if (Array.isArray(bp.daily_roadmap) && bp.daily_roadmap.length) {
+            var doneCnt = bp.daily_roadmap.filter(function (x) { return Boolean(x.done); }).length;
+            bpBox.appendChild(el('span', 'cm557-sub', 'Daily Roadmap Progress: ' + doneCnt + '/' + bp.daily_roadmap.length + ' completed · Top task: ' + (bp.daily_roadmap[0].title_en || '')));
+          }
+          p1.appendChild(bpBox);
+        }
+
         var pForm = el('form', 'cm557-list');
         pForm.setAttribute('data-cso-native-actions', '1');
         var pg = el('div', 'cm557-grid-2');
@@ -214,10 +236,22 @@
         fTrk.appendChild(selTrk);
 
         var fDist = el('div', 'cm557-field');
-        fDist.appendChild(el('label', '', 'Odisha District (30 Districts)'));
+        fDist.appendChild(el('label', '', 'Home District (30 Odisha Districts)'));
         var selDist = el('select', 'cm557-select');
-        DISTRICTS.forEach(function (d) { var o = el('option', '', d); o.value = d; if ((prefs.district || st.district || 'Khordha').indexOf(d) >= 0) o.selected = true; selDist.appendChild(o); });
+        DISTRICTS.forEach(function (d) { var o = el('option', '', d); o.value = d; if ((prefs.home_district || prefs.district || st.district || 'Khordha').indexOf(d) >= 0) o.selected = true; selDist.appendChild(o); });
         fDist.appendChild(selDist);
+
+        var fCat = el('div', 'cm557-field');
+        fCat.appendChild(el('label', '', 'Odisha Reservation Category'));
+        var selCat = el('select', 'cm557-select');
+        ['UR', 'SEBC', 'SC', 'ST', 'Women', 'PwD', 'Ex-Serviceman'].forEach(function (c) { var o = el('option', '', c); o.value = c; if ((prefs.category || 'UR') === c) o.selected = true; selCat.appendChild(o); });
+        fCat.appendChild(selCat);
+
+        var fMode = el('div', 'cm557-field');
+        fMode.appendChild(el('label', '', 'Active Workspace Mode'));
+        var selMode = el('select', 'cm557-select');
+        [['study', 'Study Mode'], ['balanced', 'Balanced'], ['application', 'Application Mode']].forEach(function (m) { var o = el('option', '', m[1]); o.value = m[0]; if ((prefs.workspace_mode || 'balanced') === m[0]) o.selected = true; selMode.appendChild(o); });
+        fMode.appendChild(selMode);
 
         var fLang = el('div', 'cm557-field');
         fLang.appendChild(el('label', '', 'Preferred Language'));
@@ -230,7 +264,7 @@
         var selFoc = el('select', 'cm557-select');
         [['overview', 'Overview'], ['courses', 'My Courses'], ['materials', 'Material & Ebook'], ['tests', 'Test & Exams'], ['notices', 'Notices']].forEach(function (f) { var o = el('option', '', f[1]); o.value = f[0]; if ((prefs.dashboard_focus || 'overview') === f[0]) o.selected = true; selFoc.appendChild(o); });
         fFoc.appendChild(selFoc);
-        pg.append(fTrk, fDist, fLang, fFoc);
+        pg.append(fTrk, fDist, fCat, fMode, fLang, fFoc);
 
         var fBan = el('div', 'cm557-field');
         fBan.appendChild(el('label', '', 'Personal Mentor Welcome Banner (Shown Live on Student Dashboard)'));
@@ -239,7 +273,15 @@
         inBan.value = prefs.mentor_banner || '';
         fBan.appendChild(inBan);
 
-        pForm.append(pg, fBan, btn('Save Student Preferences', 'cm557-btn--primary cm557-btn--sm', null, { type: 'submit' }));
+        var prefBtns = el('div', 'cm557-group');
+        prefBtns.appendChild(btn('Save Student Preferences', 'cm557-btn--primary cm557-btn--sm', null, { type: 'submit' }));
+        prefBtns.appendChild(btn('Reset Preference Wizard', 'cm557-btn--sm', function () {
+          apiPost({ action: 'reset_student_onboarding', email: st.email }).then(function () {
+            state.notice = 'Reset Preference Wizard for ' + st.email + ' (will re-open on next dashboard visit).';
+            selectStudent(st.email);
+          }).catch(function (err) { state.error = err.message; paint(); });
+        }));
+        pForm.append(pg, fBan, prefBtns);
         pForm.addEventListener('submit', function (e) {
           e.preventDefault();
           apiPost({
@@ -248,12 +290,15 @@
             candidate_id: st.id,
             exam_track: selTrk.value,
             district: selDist.value,
+            home_district: selDist.value,
+            category: selCat.value,
+            workspace_mode: selMode.value,
             preferred_lang: selLang.value,
             dashboard_focus: selFoc.value,
             mentor_banner: inBan.value.trim()
           }).then(function () {
             state.notice = 'Updated live dashboard preferences for ' + st.email + '.';
-            loadAll();
+            selectStudent(st.email);
           }).catch(function (err) { state.error = err.message; paint(); });
         });
         p1.appendChild(pForm);

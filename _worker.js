@@ -206,6 +206,11 @@ import { onRequestGet as handleChecklistGet, onRequestPost as handleChecklistPos
 import { onRequestPost as handleCandidateAccountPost, onRequestOptions as handleCandidateAccountOptions } from './functions/api/candidate/account.js';
 import { handleAdminLmsApi } from './functions/api/admin/lms.js';
 import { handleCandidateLmsFeed } from './functions/api/candidate/lms-feed.js';
+import {
+  handleCandidateOnboardingDesign,
+  handleCandidateWorkspaceMode,
+  handleCandidateRoadmapToggle
+} from './functions/api/candidate/onboarding-design.js';
 import { handleAdminOverviewLiveApi, handleAdminOverviewProbeApi } from './functions/api/admin/overview-live.js';
 import { handleAdminAnalyticsInsightsApi } from './functions/api/admin/analytics-insights.js';
 import { handleAdminHomepageStudioApi, handlePublicHomepageLiveApi } from './functions/api/admin/homepage-studio.js';
@@ -1996,9 +2001,18 @@ export default {
       if (request.method === 'OPTIONS') return handleCandidateAccountOptions();
       if (request.method === 'POST') return handleCandidateAccountPost({ request, env });
     }
-    // 9b. /api/candidate/lms-feed & /api/public/homepage-live
-    if (pathname === '/api/candidate/lms-feed') {
+    // 9b. /api/candidate/lms-feed & v561 Onboarding Architect / Mode / Roadmap APIs
+    if (pathname === '/api/candidate/lms-feed' || pathname === '/api/candidate/lms-feed/') {
       return handleCandidateLmsFeed(request, env);
+    }
+    if (pathname === '/api/candidate/onboarding-design' || pathname === '/api/candidate/onboarding-design/') {
+      return handleCandidateOnboardingDesign(request, env);
+    }
+    if (pathname === '/api/candidate/workspace-mode' || pathname === '/api/candidate/workspace-mode/') {
+      return handleCandidateWorkspaceMode(request, env);
+    }
+    if (pathname === '/api/candidate/roadmap-toggle' || pathname === '/api/candidate/roadmap-toggle/') {
+      return handleCandidateRoadmapToggle(request, env);
     }
     if (pathname === '/api/public/homepage-live') {
       return handlePublicHomepageLiveApi(request, env);

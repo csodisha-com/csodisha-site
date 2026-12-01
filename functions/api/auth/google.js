@@ -824,7 +824,10 @@ export async function handleGoogleAuthCallback({ request, env, ctx }) {
     }
 
     const sessionCookie = buildSessionCookie(sessionToken);
-    const dest = nextPath ? nextPath : (isNew ? '/student-dashboard/?welcome=1' : '/student-dashboard/');
+    let dest = nextPath ? nextPath : (isNew ? '/student-dashboard/?welcome=1' : '/student-dashboard/');
+    if (!/[?&]auth=google_ok\b/.test(dest)) {
+      dest += (dest.includes('?') ? '&' : '?') + 'auth=google_ok';
+    }
 
     // Save completed redirect + session token for 15-second idempotent duplicate callback grace window
     await persistOAuthResult(env, stateHash, dest, sessionToken);
