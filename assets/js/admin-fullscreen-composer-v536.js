@@ -74,7 +74,7 @@
   function findFormField(form, patterns) {
     if (!form) return null;
     var controls = Array.prototype.slice.call(
-      form.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select')
+      form.querySelectorAll('input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]), textarea, select')
     );
     for (var p = 0; p < patterns.length; p += 1) {
       var rx = patterns[p];
@@ -83,28 +83,55 @@
         var lbl = '';
         if (c.closest && c.closest('label')) lbl = c.closest('label').textContent || '';
         else if (c.parentElement) lbl = c.parentElement.textContent || '';
-        var hay = (c.name || '') + ' ' + (c.id || '') + ' ' + (c.placeholder || '') + ' ' + lbl.slice(0, 110);
+        var df = c.getAttribute ? (c.getAttribute('data-field') || '') : '';
+        var hay = (c.name || '') + ' ' + (c.id || '') + ' ' + df + ' ' + (c.placeholder || '') + ' ' + lbl.slice(0, 110);
         if (rx.test(hay)) return c;
       }
     }
     return null;
   }
 
+  function resolveComposerDiffTarget(form, fieldKey, fieldLabel, allowFallback) {
+    var copilot = win.CSOAiCopilotV533;
+    if (copilot && typeof copilot.captureFormFields === 'function' && typeof copilot.resolveLiveInputForKey === 'function') {
+      var liveCap = copilot.captureFormFields(form);
+      var hit = copilot.resolveLiveInputForKey(fieldKey, fieldLabel, null, liveCap, Boolean(allowFallback));
+      if (hit) return hit;
+    }
+    var liveF = collectFormSnapshot(form).fields;
+    var k = String(fieldKey || '').trim().toLowerCase();
+    var aliasMap = {
+      title_en: liveF.titleEn, title: liveF.titleEn, headline_en: liveF.titleEn, headline: liveF.titleEn, name_en: liveF.titleEn, name: liveF.titleEn,
+      title_or: liveF.titleOr, title_odia: liveF.titleOr, headline_or: liveF.titleOr, name_or: liveF.titleOr,
+      summary_en: liveF.sumEn, subtitle_en: liveF.sumEn, subtitle: liveF.sumEn, summary: liveF.sumEn, excerpt_en: liveF.sumEn, excerpt: liveF.sumEn, description_en: liveF.sumEn, description: liveF.sumEn,
+      summary_or: liveF.sumOr, subtitle_or: liveF.sumOr, subtitle_odia: liveF.sumOr, summary_odia: liveF.sumOr, excerpt_or: liveF.sumOr, description_or: liveF.sumOr,
+      body_en: liveF.bodyEn, content_en: liveF.bodyEn, content: liveF.bodyEn, body: liveF.bodyEn, article_en: liveF.bodyEn, notes_en: liveF.bodyEn, details_en: liveF.bodyEn,
+      body_or: liveF.bodyOr, content_or: liveF.bodyOr, content_odia: liveF.bodyOr, body_odia: liveF.bodyOr, article_or: liveF.bodyOr, notes_or: liveF.bodyOr, details_or: liveF.bodyOr,
+      tags: liveF.tagsEl, tags_csv: liveF.tagsEl, keywords: liveF.tagsEl, tags_en: liveF.tagsEl,
+      slug: liveF.slugEl, official_url: liveF.officialEl, target_url: liveF.officialEl
+    };
+    if (aliasMap[k]) return aliasMap[k];
+    if (allowFallback) {
+      return liveF.bodyEn || liveF.sumEn || liveF.titleEn || (form ? form.querySelector('textarea, input[type="text"], input:not([type])') : null);
+    }
+    return null;
+  }
+
   function collectFormSnapshot(form) {
-    var titleEn = findFormField(form, [/title_en/i, /title.*english/i, /^title\b/i]);
-    var titleOr = findFormField(form, [/title_or/i, /title.*ଓଡ଼ିଆ/i, /odia.*title/i]);
+    var titleEn = findFormField(form, [/title_en/i, /headline_en/i, /name_en/i, /title.*english/i, /title\s*\(en\)/i, /\bheadline\b/i, /^title\b/i]);
+    var titleOr = findFormField(form, [/title_or/i, /title_odia/i, /headline_or/i, /name_or/i, /title.*ଓଡ଼ିଆ/i, /odia.*title/i]);
     var slugEl = findFormField(form, [/\bslug\b/i, /url slug/i]);
-    var sumEn = findFormField(form, [/summary_en/i, /summary.*english/i, /short.*desc/i, /excerpt/i]);
-    var sumOr = findFormField(form, [/summary_or/i, /summary.*ଓଡ଼ିଆ/i]);
-    var bodyEn = findFormField(form, [/body_en/i, /content_en/i, /full.*english/i, /description.*english/i, /notes.*body/i]);
-    var bodyOr = findFormField(form, [/body_or/i, /content_or/i, /full.*ଓଡ଼ିଆ/i, /odia.*body/i]);
+    var sumEn = findFormField(form, [/summary_en/i, /subtitle_en/i, /excerpt_en/i, /description_en/i, /subtitle\s*\(en\)/i, /summary.*english/i, /short.*desc/i, /\bsubtitle\b/i, /\bexcerpt\b/i]);
+    var sumOr = findFormField(form, [/summary_or/i, /subtitle_or/i, /summary_odia/i, /subtitle_odia/i, /excerpt_or/i, /description_or/i, /subtitle.*ଓଡ଼ିଆ/i, /summary.*ଓଡ଼ିଆ/i]);
+    var bodyEn = findFormField(form, [/body_en/i, /content_en/i, /article_en/i, /notes_en/i, /details_en/i, /full.*english/i, /description.*english/i, /notes.*body/i]);
+    var bodyOr = findFormField(form, [/body_or/i, /content_or/i, /article_or/i, /notes_or/i, /details_or/i, /content_odia/i, /full.*ଓଡ଼ିଆ/i, /odia.*body/i]);
     var catEl = findFormField(form, [/category_slug/i, /dedicated category/i, /\bcategory\b/i]);
     var subEl = findFormField(form, [/subcategory_slug/i, /sub-category/i]);
     var pdfEl = findFormField(form, [/pdf_url/i, /study pdf url/i, /notification_pdf/i]);
-    var tagsEl = findFormField(form, [/\btags\b/i, /subject.*topic/i, /keywords/i]);
+    var tagsEl = findFormField(form, [/\btags\b/i, /tags_csv/i, /tags_en/i, /subject.*topic/i, /keywords/i]);
     var datesEl = findFormField(form, [/last_date/i, /exam_date/i, /publish_at/i, /deadline/i]);
     var eligEl = findFormField(form, [/eligib/i, /qualification/i, /beneficiar/i]);
-    var officialEl = findFormField(form, [/official_url/i, /apply_url/i, /portal.*url/i]);
+    var officialEl = findFormField(form, [/official_url/i, /target_url/i, /apply_url/i, /portal.*url/i]);
 
     var attachments = [];
     if (pdfEl && pdfEl.value.trim()) {
@@ -636,7 +663,8 @@
       drills: initialDrills
     };
 
-    var overlay = el('div', 'fc536-overlay');
+    var overlay = el('div', 'fc536-overlay cso-fsc-overlay');
+    overlay.id = 'csoFullscreenComposer';
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-label', 'Full-Screen Creation & Editing Studio');
@@ -895,18 +923,16 @@
                 var ap = el('button', 'fc536-btn fc536-btn--primary', 'Apply Changes');
                 ap.type = 'button';
                 ap.addEventListener('click', function () {
-                  var liveF = collectFormSnapshot(currentForm()).fields;
-                  var mapField = {
-                    title_en: liveF.titleEn, title_or: liveF.titleOr,
-                    summary_en: liveF.sumEn, summary_or: liveF.sumOr,
-                    body_en: liveF.bodyEn, body_or: liveF.bodyOr,
-                    slug: liveF.slugEl, official_url: liveF.officialEl
-                  };
-                  if (mapField[df.field]) setInputValue(mapField[df.field], df.after);
-                  ap.disabled = true;
-                  ap.textContent = '✓ Applied';
-                  syncOdiaPaneFromForm();
-                  schedulePreview();
+                  var targetEl = resolveComposerDiffTarget(currentForm(), df.field, df.label, diffs.length === 1);
+                  if (targetEl) {
+                    setInputValue(targetEl, df.after);
+                    ap.disabled = true;
+                    ap.textContent = '✓ Applied';
+                    syncOdiaPaneFromForm();
+                    schedulePreview();
+                  } else {
+                    ap.textContent = 'Target field missing';
+                  }
                 });
                 var kp = el('button', 'fc536-btn', 'Keep Original');
                 kp.type = 'button';

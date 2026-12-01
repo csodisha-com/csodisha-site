@@ -97,20 +97,92 @@
     return { slug: 'overview', label: titleTxt || 'Overview & Live Monitor' };
   }
 
-  // Extract editable fields from an open Studio form (or first visible form inside #workspaceRoot)
+  // Cross-hub field alias groups (v541) — ensures AI diff/draft/translation keys resolve across all 16 Studio modules
+  var FIELD_ALIAS_GROUPS = [
+    ['title_en', 'title', 'headline_en', 'headline', 'name_en', 'name'],
+    ['title_or', 'title_odia', 'headline_or', 'name_or', 'title_od'],
+    ['subtitle_en', 'summary_en', 'subtitle', 'summary', 'excerpt_en', 'excerpt', 'description_en', 'description', 'meta_desc_en', 'meta_description'],
+    ['subtitle_or', 'summary_or', 'subtitle_odia', 'summary_odia', 'excerpt_or', 'description_or', 'meta_desc_or'],
+    ['content_en', 'body_en', 'content', 'body', 'article_en', 'notes_en', 'details_en', 'content_md', 'body_md', 'markdown_en'],
+    ['content_or', 'body_or', 'content_odia', 'body_odia', 'article_or', 'notes_or', 'details_or', 'markdown_or'],
+    ['tags', 'tags_csv', 'keywords', 'tags_en', 'topics'],
+    ['official_url', 'target_url', 'apply_url', 'link_url', 'portal_url', 'url', 'source_url'],
+    ['slug', 'url_slug', 'permalink'],
+    ['alt_text_en', 'alt_text', 'caption_en', 'caption'],
+    ['alt_text_or', 'alt_text_odia', 'caption_or']
+  ];
+
+  var ALIAS_LOOKUP = {};
+  FIELD_ALIAS_GROUPS.forEach(function (group) {
+    group.forEach(function (alias) {
+      ALIAS_LOOKUP[alias] = group;
+    });
+  });
+
+  var lastFocusedEditable = null;
+
+  function normalizeFieldToken(str) {
+    return String(str || '')
+      .trim()
+      .toLowerCase()
+      .replace(/\(en\)|\(english\)/g, ' en ')
+      .replace(/\(or\)|\(odia\)|\(ଓଡ଼ିଆ\)|ଓଡ଼ିଆ/g, ' or ')
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '');
+  }
+
+  function isEditableFieldEl(node) {
+    if (!node || !node.tagName) return false;
+    var tag = node.tagName.toUpperCase();
+    if (tag === 'TEXTAREA') return !node.disabled && !node.readOnly;
+    if (tag === 'SELECT') return !node.disabled;
+    if (tag === 'INPUT') {
+      var tp = String(node.type || 'text').toLowerCase();
+      if (['hidden', 'file', 'checkbox', 'radio', 'submit', 'button', 'reset', 'image'].indexOf(tp) >= 0) return false;
+      return !node.disabled && !node.readOnly;
+    }
+    return false;
+  }
+
+  function isVisibleControl(node) {
+    if (!node || !document.body.contains(node)) return false;
+    if (node.hidden) return false;
+    if (node.closest && node.closest('[hidden]')) return false;
+    return node.offsetParent !== null || node.getClientRects().length > 0;
+  }
+
+  function readInputLabelText(inp) {
+    if (!inp) return '';
+    if (inp.id) {
+      var explicitLbl = document.querySelector('label[for="' + inp.id.replace(/"/g, '\\"') + '"]');
+      if (explicitLbl && explicitLbl.textContent) return explicitLbl.textContent.trim();
+    }
+    var parentLbl = inp.closest ? inp.closest('label') : null;
+    if (parentLbl && parentLbl.textContent) return parentLbl.textContent.trim();
+    var wrap = inp.closest ? inp.closest('.hp513-field, .st523-field, .cso-field, .field, div, fieldset') : null;
+    if (wrap) {
+      var lbl = wrap.querySelector('label');
+      if (lbl && lbl.textContent) return lbl.textContent.trim();
+    }
+    return String(inp.getAttribute('aria-label') || inp.placeholder || '').trim();
+  }
+
+  // Extract editable fields from an open Studio form (or live across Full-Screen Composer + #workspaceRoot)
   function getFieldKey(inp, idx) {
+    var df = inp.getAttribute ? String(inp.getAttribute('data-field') || '').trim() : '';
+    if (df) return df;
     if (inp.name) return inp.name;
     if (inp.id) return inp.id;
-    var wrap = inp.closest('div, label, fieldset');
-    var lbl = wrap ? wrap.querySelector('label') : null;
-    var txt = (lbl ? lbl.textContent : (inp.placeholder || '')).trim();
+    var txt = readInputLabelText(inp);
     if (txt) {
       var low = txt.toLowerCase();
       var isOr = /odia|ଓଡ଼ିଆ|\(or\)/.test(low);
-      if (low.indexOf('title') >= 0) return isOr ? 'title_or' : 'title_en';
-      if (low.indexOf('summary') >= 0 || low.indexOf('meta desc') >= 0 || low.indexOf('subtitle') >= 0) return isOr ? 'summary_or' : 'summary_en';
+      if (low.indexOf('subtitle') >= 0) return isOr ? 'subtitle_or' : 'subtitle_en';
+      if (low.indexOf('title') >= 0 || low.indexOf('headline') >= 0) return isOr ? 'title_or' : 'title_en';
+      if (low.indexOf('summary') >= 0 || low.indexOf('meta desc') >= 0 || low.indexOf('excerpt') >= 0) return isOr ? 'summary_or' : 'summary_en';
       if (low.indexOf('alt') >= 0 || low.indexOf('caption') >= 0) return isOr ? 'alt_text_or' : 'alt_text_en';
-      if (low.indexOf('body') >= 0 || low.indexOf('content') >= 0 || low.indexOf('description') >= 0) return isOr ? 'body_or' : 'body_en';
+      if (low.indexOf('body') >= 0 || low.indexOf('content') >= 0 || low.indexOf('notes') >= 0 || low.indexOf('description') >= 0 || low.indexOf('details') >= 0) return isOr ? 'content_or' : 'content_en';
+      if (low.indexOf('tag') >= 0 || low.indexOf('keyword') >= 0) return 'tags';
       if (low.indexOf('slug') >= 0) return 'slug';
       if (low.indexOf('url') >= 0 || low.indexOf('link') >= 0) return 'official_url';
       return low.replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 36) || ('field_' + idx);
@@ -118,36 +190,181 @@
     return 'field_' + idx;
   }
 
-  function findActiveForm(preferredForm) {
-    if (preferredForm && document.body.contains(preferredForm)) return preferredForm;
+  function collectEditorContainers() {
+    var containers = [];
+    var fsc = document.querySelector('#csoFullscreenComposer, .cso-fsc-overlay, .fc536-overlay');
+    if (fsc && !fsc.hidden) containers.push(fsc);
     var ws = document.getElementById('workspaceRoot');
-    if (!ws) return null;
-    var forms = ws.querySelectorAll('form');
-    for (var i = 0; i < forms.length; i++) {
-      if (!forms[i].hidden && forms[i].offsetParent !== null) return forms[i];
+    if (ws) containers.push(ws);
+    return containers;
+  }
+
+  function findActiveForm(preferredForm) {
+    if (preferredForm && document.body.contains(preferredForm) && !preferredForm.closest('#csoAiCopilotDrawer')) {
+      return preferredForm;
     }
-    return forms[0] || null;
+    var containers = collectEditorContainers();
+    for (var c = 0; c < containers.length; c++) {
+      var forms = containers[c].querySelectorAll('form');
+      for (var i = 0; i < forms.length; i++) {
+        if (forms[i].closest('#csoAiCopilotDrawer')) continue;
+        if (!forms[i].hidden && isVisibleControl(forms[i])) return forms[i];
+      }
+      if (forms[0] && !forms[0].closest('#csoAiCopilotDrawer')) return forms[0];
+    }
+    return null;
+  }
+
+  function buildFieldDescriptor(inp, idx) {
+    var key = getFieldKey(inp, idx);
+    var name = String(inp.name || '').trim();
+    var id = String(inp.id || '').trim();
+    var dataField = inp.getAttribute ? String(inp.getAttribute('data-field') || '').trim() : '';
+    var label = readInputLabelText(inp);
+    var tokens = new Set();
+    [key, name, id, dataField, normalizeFieldToken(key), normalizeFieldToken(name), normalizeFieldToken(id), normalizeFieldToken(dataField), normalizeFieldToken(label)].forEach(function (t) {
+      if (t) tokens.add(String(t).toLowerCase());
+    });
+    return {
+      el: inp,
+      key: key,
+      name: name,
+      id: id,
+      dataField: dataField,
+      label: label,
+      tagName: String(inp.tagName || '').toUpperCase(),
+      tokens: tokens
+    };
   }
 
   function captureFormFields(formEl) {
     var targetForm = findActiveForm(formEl);
     var record = {};
     var fieldMap = {};
-    if (!targetForm) return { form: null, record: record, fieldMap: fieldMap };
-    var inputs = targetForm.querySelectorAll('input:not([type="hidden"]):not([type="file"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]), textarea, select');
-    for (var i = 0; i < inputs.length; i++) {
-      var inp = inputs[i];
-      var key = getFieldKey(inp, i);
-      if (fieldMap[key]) key = key + '_' + i;
-      fieldMap[key] = inp;
-      record[key] = String(inp.value || '');
+    var descriptors = [];
+    var seenEls = new Set();
+
+    var addControlsFrom = function (rootNode) {
+      if (!rootNode) return;
+      var inputs = rootNode.querySelectorAll('input:not([type="hidden"]):not([type="file"]):not([type="checkbox"]):not([type="radio"]):not([type="submit"]):not([type="button"]), textarea, select');
+      for (var i = 0; i < inputs.length; i++) {
+        var inp = inputs[i];
+        if (seenEls.has(inp)) continue;
+        if (inp.closest && inp.closest('#csoAiCopilotDrawer')) continue;
+        seenEls.add(inp);
+        var desc = buildFieldDescriptor(inp, descriptors.length);
+        var key = desc.key;
+        if (fieldMap[key]) key = key + '_' + descriptors.length;
+        desc.key = key;
+        fieldMap[key] = inp;
+        descriptors.push(desc);
+        if (record[key] === undefined) record[key] = String(inp.value || '');
+      }
+    };
+
+    if (targetForm) addControlsFrom(targetForm);
+    // Also capture any live visible controls inside active Full-Screen Composer / #workspaceRoot if form repainted or detached
+    collectEditorContainers().forEach(function (c) {
+      if (!targetForm || !c.contains(targetForm)) addControlsFrom(c);
+    });
+
+    return { form: targetForm, record: record, fieldMap: fieldMap, descriptors: descriptors };
+  }
+
+  function findPrimaryFallbackInput(liveCap) {
+    if (lastFocusedEditable && document.body.contains(lastFocusedEditable) && isVisibleControl(lastFocusedEditable) && !lastFocusedEditable.closest('#csoAiCopilotDrawer')) {
+      return lastFocusedEditable;
     }
-    return { form: targetForm, record: record, fieldMap: fieldMap };
+    var descs = (liveCap && liveCap.descriptors) || [];
+    for (var i = 0; i < descs.length; i++) {
+      if (descs[i].tagName === 'TEXTAREA' && isVisibleControl(descs[i].el)) return descs[i].el;
+    }
+    for (var j = 0; j < descs.length; j++) {
+      if (descs[j].tagName === 'INPUT' && isVisibleControl(descs[j].el)) return descs[j].el;
+    }
+    return null;
+  }
+
+  function resolveLiveInputForKey(rawKey, rawLabel, capturedCap, liveCap, allowSingleFallback) {
+    var normKey = normalizeFieldToken(rawKey);
+    var normLabel = normalizeFieldToken(rawLabel);
+
+    // 1. Direct live element reference from capture (only if still mounted in DOM)
+    if (capturedCap && capturedCap.fieldMap && capturedCap.fieldMap[rawKey] && document.body.contains(capturedCap.fieldMap[rawKey])) {
+      return capturedCap.fieldMap[rawKey];
+    }
+
+    // 2. Exact key match in freshly re-queried live DOM
+    if (liveCap && liveCap.fieldMap && liveCap.fieldMap[rawKey] && document.body.contains(liveCap.fieldMap[rawKey])) {
+      return liveCap.fieldMap[rawKey];
+    }
+
+    var liveDescs = (liveCap && liveCap.descriptors) || [];
+
+    // 3. Re-match by recorded metadata (name / id / data-field / label) if form repainted
+    if (capturedCap && Array.isArray(capturedCap.descriptors)) {
+      var origDesc = capturedCap.descriptors.find(function (d) { return d.key === rawKey; });
+      if (origDesc) {
+        for (var r = 0; r < liveDescs.length; r++) {
+          var ld = liveDescs[r];
+          if ((origDesc.dataField && ld.dataField === origDesc.dataField) ||
+              (origDesc.name && ld.name === origDesc.name) ||
+              (origDesc.id && ld.id === origDesc.id) ||
+              (origDesc.label && ld.label === origDesc.label)) {
+            return ld.el;
+          }
+        }
+      }
+    }
+
+    // 4. Cross-hub alias group resolution (title_en <-> title/headline/name, subtitle <-> summary/description, content <-> body/notes, etc.)
+    var candidateKeys = new Set();
+    if (rawKey) candidateKeys.add(String(rawKey).toLowerCase());
+    if (normKey) candidateKeys.add(normKey);
+    if (normLabel) candidateKeys.add(normLabel);
+
+    var aliasGroup = ALIAS_LOOKUP[String(rawKey || '').toLowerCase()] || ALIAS_LOOKUP[normKey] || ALIAS_LOOKUP[normLabel] || null;
+    if (aliasGroup) {
+      aliasGroup.forEach(function (a) { candidateKeys.add(a); });
+    }
+
+    // Exact token match against live descriptors
+    for (var i = 0; i < liveDescs.length; i++) {
+      var desc = liveDescs[i];
+      var matched = false;
+      candidateKeys.forEach(function (ck) {
+        if (desc.tokens.has(ck)) matched = true;
+      });
+      if (matched && document.body.contains(desc.el)) return desc.el;
+    }
+
+    // 5. Substring token match on label/name/id for hub-prefixed field names (e.g. job_title_en, note_content_or)
+    for (var j = 0; j < liveDescs.length; j++) {
+      var d2 = liveDescs[j];
+      var combined = [d2.key, d2.name, d2.id, d2.dataField, normalizeFieldToken(d2.label)].join(' ').toLowerCase();
+      var subHit = false;
+      candidateKeys.forEach(function (ck) {
+        if (ck.length >= 4 && combined.indexOf(ck) >= 0) subHit = true;
+      });
+      if (subHit && document.body.contains(d2.el)) return d2.el;
+    }
+
+    // 6. Focus-textarea / primary visible editor fallback for single-field diffs
+    if (allowSingleFallback) {
+      return findPrimaryFallbackInput(liveCap);
+    }
+    return null;
   }
 
   function applyValueToInput(inp, val) {
-    if (!inp) return false;
-    inp.value = String(val);
+    if (!inp || !document.body.contains(inp)) return false;
+    var nextVal = String(val === undefined || val === null ? '' : val);
+    if (inp.tagName === 'SELECT') {
+      var opts = Array.prototype.slice.call(inp.options || []);
+      var hasMatch = opts.some(function (o) { return o.value === nextVal; });
+      if (!hasMatch) return false;
+    }
+    inp.value = nextVal;
     inp.dispatchEvent(new Event('input', { bubbles: true }));
     inp.dispatchEvent(new Event('change', { bubbles: true }));
     return true;
@@ -310,7 +527,7 @@
 
       apiPost({ mode: 'detect_and_autocorrect', hubSlug: hub.slug, record: cap.record }).then(function (res) {
         state.busy = false;
-        state.detectResult = Object.assign({ fieldMap: cap.fieldMap }, res);
+        state.detectResult = Object.assign({ fieldMap: cap.fieldMap, capturedCap: cap }, res);
         state.selectedDiffs = new Set((res.diffs || []).map(function (d) { return d.field; }));
         toast('Detected ' + (res.diffs ? res.diffs.length : 0) + ' auto-correction diff(s) via ' + (res.aiMeta ? res.aiMeta.provider : 'AI') + '.', 'ok');
         loadRouterStatus();
@@ -324,11 +541,13 @@
 
     function applySelectedDiffs() {
       if (!state.detectResult || !Array.isArray(state.detectResult.diffs)) return;
-      var fieldMap = state.detectResult.fieldMap || captureFormFields(state.activeFormRef).fieldMap;
+      var capturedCap = state.detectResult.capturedCap || { fieldMap: state.detectResult.fieldMap || {}, descriptors: [] };
+      var liveCap = captureFormFields(state.activeFormRef);
+      var selectedList = state.detectResult.diffs.filter(function (d) { return state.selectedDiffs.has(d.field); });
+      var allowSingleFallback = selectedList.length === 1;
       var applied = 0;
-      state.detectResult.diffs.forEach(function (d) {
-        if (!state.selectedDiffs.has(d.field)) return;
-        var inp = fieldMap[d.field];
+      selectedList.forEach(function (d) {
+        var inp = resolveLiveInputForKey(d.field, d.label, capturedCap, liveCap, allowSingleFallback);
         if (inp && applyValueToInput(inp, d.after)) applied += 1;
       });
       if (applied > 0) {
@@ -388,12 +607,13 @@
     function insertDraftIntoForm() {
       if (!state.draftResult || !state.draftResult.draft) return;
       var d = state.draftResult.draft;
-      var cap = captureFormFields(state.activeFormRef);
+      var liveCap = captureFormFields(state.activeFormRef);
       var count = 0;
-      ['title_en', 'title_or', 'summary_en', 'summary_or', 'body_en', 'body_or', 'slug'].forEach(function (k) {
-        if (d[k] && cap.fieldMap[k]) {
-          if (applyValueToInput(cap.fieldMap[k], d[k])) count += 1;
-        }
+      var keys = ['title_en', 'title_or', 'subtitle_en', 'subtitle_or', 'summary_en', 'summary_or', 'content_en', 'content_or', 'body_en', 'body_or', 'tags', 'slug', 'official_url'];
+      var nonEmptyKeys = keys.filter(function (k) { return Boolean(d[k]); });
+      nonEmptyKeys.forEach(function (k) {
+        var target = resolveLiveInputForKey(k, '', null, liveCap, nonEmptyKeys.length === 1);
+        if (target && applyValueToInput(target, d[k])) count += 1;
       });
       if (count > 0) toast('Inserted ' + count + ' generated field(s) into active form.', 'ok');
       else toast('No matching fields found in active form — use Copy Draft instead.', 'err');
@@ -406,10 +626,11 @@
         var cap = captureFormFields(formRef);
         state.activeFormRef = cap.form;
         state.transFieldMap = cap.fieldMap;
+        state.transCapturedCap = cap;
         Object.keys(cap.record).forEach(function (k) {
           var v = String(cap.record[k] || '').trim();
           if (!v) return;
-          if (state.transDir === 'en_to_or' && /(_en|^title$|^summary$|^body$|^alt_text$)/.test(k)) {
+          if (state.transDir === 'en_to_or' && /(_en|^title$|^subtitle$|^summary$|^content$|^body$|^alt_text$|^description$)/.test(k)) {
             fields[k] = v;
           } else if (state.transDir === 'or_to_en' && /_or/.test(k)) {
             fields[k] = v;
@@ -450,17 +671,18 @@
 
     function applyTranslatedToForm() {
       if (!state.transResult || !state.transResult.translated) return;
-      var cap = captureFormFields(state.activeFormRef);
-      var fMap = state.transFieldMap || cap.fieldMap;
+      var liveCap = captureFormFields(state.activeFormRef);
+      var capturedCap = state.transCapturedCap || { fieldMap: state.transFieldMap || {}, descriptors: [] };
+      var entries = Object.keys(state.transResult.translated);
       var applied = 0;
-      Object.keys(state.transResult.translated).forEach(function (srcKey) {
+      entries.forEach(function (srcKey) {
         var outVal = state.transResult.translated[srcKey];
         if (!outVal) return;
         var destKey = state.transDir === 'en_to_or'
           ? srcKey.replace(/_en$/, '_or')
           : srcKey.replace(/_or$/, '_en');
         if (destKey === srcKey) destKey = state.transDir === 'en_to_or' ? (srcKey + '_or') : (srcKey + '_en');
-        var targetInp = fMap[destKey] || cap.fieldMap[destKey];
+        var targetInp = resolveLiveInputForKey(destKey, '', capturedCap, liveCap, entries.length === 1);
         if (targetInp && applyValueToInput(targetInp, outVal)) applied += 1;
       });
       if (applied > 0) toast('Applied ' + applied + ' translated field(s) to the open form.', 'ok');
@@ -840,6 +1062,16 @@
       }
     });
 
+    // Track last focused editable control inside #workspaceRoot or Full-Screen Composer for single-field fallback
+    document.addEventListener('focusin', function (ev) {
+      var target = ev && ev.target;
+      if (!target || !isEditableFieldEl(target)) return;
+      if (target.closest && target.closest('#csoAiCopilotDrawer')) return;
+      if (target.closest && target.closest('#workspaceRoot, #csoFullscreenComposer, .cso-fsc-overlay, .fc536-overlay')) {
+        lastFocusedEditable = target;
+      }
+    });
+
     // Observe #workspaceRoot dynamically so every module's rendered forms receive the inline assist bar
     var wsEl = document.getElementById('workspaceRoot');
     if (wsEl && typeof MutationObserver === 'function') {
@@ -856,7 +1088,10 @@
       close: closeDrawer,
       scan: runMonitorScan,
       autoCorrect: runAutoCorrect,
-      translate: runTranslate
+      translate: runTranslate,
+      captureFormFields: captureFormFields,
+      resolveLiveInputForKey: resolveLiveInputForKey,
+      applyValueToInput: applyValueToInput
     };
   }
 
