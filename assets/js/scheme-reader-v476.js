@@ -1,6 +1,9 @@
 /**
- * v476 Scheme Detail SSR Reader Client Hydrator (/schemes/<slug>)
- * Wires the interactive local Documents Checklist (localStorage persistence) and .ics Deadline Reminder export.
+ * v548 Scheme Detail SSR Reader Client Hydrator (/schemes/<slug>)
+ * Wires:
+ *  1) Interactive Citizen Eligibility & DBT Readiness Checker (localStorage persistence + live verdict)
+ *  2) Interactive local Documents Checklist (localStorage persistence)
+ *  3) 1-Click .ics Scheme Deadline Calendar export
  * Strict CSP: zero innerHTML, zero .style.*
  */
 (function () {
@@ -8,6 +11,45 @@
   if (typeof document === 'undefined') return;
 
   function boot() {
+    // 1. Interactive Citizen Eligibility & DBT Readiness Checker
+    var dbtGrid = document.getElementById('cso-scheme-dbt-checker');
+    var dbtVerdict = document.getElementById('csoSchemeDbtVerdict');
+    if (dbtGrid) {
+      var dbtSlug = dbtGrid.getAttribute('data-scheme-slug') || 'scheme';
+      var dbtStorageKey = 'cso_scheme_dbt_v548:' + dbtSlug;
+      var dbtSaved = {};
+      try { dbtSaved = JSON.parse(localStorage.getItem(dbtStorageKey) || '{}') || {}; } catch (_) { dbtSaved = {}; }
+
+      var dbtBoxes = dbtGrid.querySelectorAll('.sr-dbt-cb');
+      function updateDbtReadiness() {
+        var total = dbtBoxes.length;
+        var done = 0;
+        dbtBoxes.forEach(function (cb) {
+          var key = cb.getAttribute('data-dbt-key') || cb.getAttribute('data-dbt-idx') || '';
+          var item = cb.closest('.sr-dbt-item');
+          if (cb.checked) done += 1;
+          if (item) item.classList.toggle('is-checked', cb.checked);
+          dbtSaved[key] = cb.checked ? 1 : 0;
+        });
+        if (dbtVerdict) {
+          var allReady = total > 0 && done === total;
+          dbtVerdict.classList.toggle('is-ready', allReady);
+          dbtVerdict.textContent = allReady
+            ? ('✓ DBT & Eligibility Ready (' + done + ' / ' + total + ')')
+            : (done + ' / ' + total + ' Checked');
+        }
+        try { localStorage.setItem(dbtStorageKey, JSON.stringify(dbtSaved)); } catch (_) {}
+      }
+
+      dbtBoxes.forEach(function (cb) {
+        var key = cb.getAttribute('data-dbt-key') || cb.getAttribute('data-dbt-idx') || '';
+        if (dbtSaved[key]) cb.checked = true;
+        cb.addEventListener('change', updateDbtReadiness);
+      });
+      updateDbtReadiness();
+    }
+
+    // 2. Interactive Documents Checklist
     var listEl = document.getElementById('cso-scheme-docs-checklist');
     var progEl = document.getElementById('csoSchemeDocsProgress');
     if (listEl) {
@@ -39,6 +81,7 @@
       updateProgress();
     }
 
+    // 3. 1-Click .ics Scheme Deadline Calendar Download
     var icsBtn = document.getElementById('csoSchemeIcsBtn');
     if (icsBtn) {
       icsBtn.addEventListener('click', function () {
@@ -48,6 +91,7 @@
         var desc = icsBtn.getAttribute('data-ics-desc') || 'Verified scheme deadline reminder from Common Sense Odisha.';
         var m = String(rawDate).match(/^(\d{4})-(\d{2})-(\d{2})/);
         var dt = m ? (m[1] + m[2] + m[3]) : '20261231';
+        var nowStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
         var esc = function (s) { return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); };
         var ics = [
           'BEGIN:VCALENDAR',
@@ -55,9 +99,9 @@
           'PRODID:-//Common Sense Odisha//Scheme Reminder//EN',
           'BEGIN:VEVENT',
           'UID:cso-scheme-' + dt + '@csodisha.com',
-          'DTSTAMP:20261129T000000Z',
+          'DTSTAMP:' + nowStamp,
           'DTSTART;VALUE=DATE:' + dt,
-          'SUMMARY:' + esc(title),
+          'SUMMARY:' + esc(title + ' — Application Deadline'),
           'DESCRIPTION:' + esc(desc + ' | ' + url),
           'URL:' + url,
           'END:VEVENT',

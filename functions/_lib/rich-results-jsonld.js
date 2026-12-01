@@ -652,25 +652,32 @@ export function buildJobSsrFallbackArticleHtml(row, origin = SITE_ORIGIN) {
 </article>`;
 }
 
-export function buildSchemeDetailJsonLdBlocks(row, origin = SITE_ORIGIN) {
-  const cleanOrigin = String(origin || SITE_ORIGIN).replace(/\/+$/, '');
-  const slug = String(row.slug || row.id || '').trim();
+/**
+ * v548: Build valid GovernmentService + Article + HowTo + FAQPage + BreadcrumbList JSON-LD blocks
+ * for public /schemes/<slug> pages. Supports both (row, origin) and (item, meta, origin).
+ */
+export function buildSchemeDetailJsonLdBlocks(row, metaOrOrigin = SITE_ORIGIN, originArg = SITE_ORIGIN) {
+  const meta = (metaOrOrigin && typeof metaOrOrigin === 'object') ? metaOrOrigin : {};
+  const resolvedOrigin = typeof metaOrOrigin === 'string' ? metaOrOrigin : originArg;
+  const cleanOrigin = String(resolvedOrigin || SITE_ORIGIN).replace(/\/+$/, '');
+  const slug = String((row && (row.slug || row.id)) || '').trim();
   const canonical = `${cleanOrigin}/schemes/${encodeURIComponent(slug)}`;
-  const title = cleanHeadline(row.title_en || 'Odisha Government Welfare Scheme', 110);
-  const summary = String(row.summary_en || row.benefit_headline || row.title_en || '').trim();
-  const dept = String(row.department_en || row.sponsor_level || 'Government of Odisha').trim();
-  const datePublished = toIso8601Ist(row.published_at || row.created_at || row.updated_at || new Date().toISOString(), false);
-  const dateModified = toIso8601Ist(row.updated_at || row.published_at || row.created_at || new Date().toISOString(), false);
-  const coverUrl = toAbsoluteHttpsUrl(row.cover_image_url || row.cover_image, cleanOrigin) || FALLBACK_COVER_URL;
-  const officialUrl = toAbsoluteHttpsUrl(row.official_apply_url || row.official_portal_url || '', cleanOrigin);
+  const title = cleanHeadline((row && row.title_en) || 'Odisha Government Welfare Scheme', 110);
+  const benefit = String((meta && meta.benefit_headline) || (row && (row.benefit_summary_en || row.benefit_amount_summary || row.benefit_headline)) || 'Odisha Government Welfare Scheme').trim();
+  const summary = String((row && (row.summary_en || row.benefit_summary_en || row.benefit_headline)) || `${title} official eligibility, DBT benefit, documents required & application steps on Common Sense Odisha.`).trim();
+  const dept = String((row && (row.department_en || row.sponsor_level)) || 'Government of Odisha').trim();
+  const datePublished = toIso8601Ist((row && (row.published_at || row.created_at || row.updated_at)) || new Date().toISOString(), false);
+  const dateModified = toIso8601Ist((meta && meta.updated_at) || (row && (row.updated_at || row.published_at || row.created_at)) || new Date().toISOString(), false);
+  const coverUrl = toAbsoluteHttpsUrl((row && (row.cover_image_url || row.cover_image)) || '', cleanOrigin) || FALLBACK_COVER_URL;
+  const officialUrl = toAbsoluteHttpsUrl((meta && meta.official_apply_url) || (row && (row.official_apply_url || row.official_portal_url)) || '', cleanOrigin);
 
   const govServiceLd = {
     '@context': 'https://schema.org',
     '@type': 'GovernmentService',
     name: title,
-    alternateName: row.title_or || undefined,
+    alternateName: (row && row.title_or) || undefined,
     description: summary,
-    serviceType: String(row.benefit_type || 'Public Welfare Scheme').trim(),
+    serviceType: String((row && row.benefit_type) || benefit || 'Public Welfare Scheme').trim(),
     provider: {
       '@type': 'GovernmentOrganization',
       name: dept
@@ -681,7 +688,7 @@ export function buildSchemeDetailJsonLdBlocks(row, origin = SITE_ORIGIN) {
     },
     audience: {
       '@type': 'Audience',
-      audienceType: String(row.beneficiary_group || 'Citizens of Odisha').trim()
+      audienceType: String((row && (row.target_beneficiaries || row.beneficiary_group)) || 'Citizens of Odisha').trim()
     },
     url: canonical
   };
@@ -691,21 +698,27 @@ export function buildSchemeDetailJsonLdBlocks(row, origin = SITE_ORIGIN) {
       name: dept,
       url: officialUrl
     };
+    govServiceLd.availableChannel = {
+      '@type': 'ServiceChannel',
+      serviceUrl: officialUrl,
+      serviceLocation: { '@type': 'Place', name: 'Odisha Online Portal & Mo Seva Kendra / CSC' }
+    };
   }
 
   const articleLd = {
     '@context': 'https://schema.org',
     '@type': 'Article',
     headline: title,
-    alternativeHeadline: row.title_or || undefined,
+    alternativeHeadline: (row && row.title_or) || undefined,
     description: summary,
     image: [coverUrl],
+    url: canonical,
     datePublished,
     dateModified,
     inLanguage: ['en', 'or'],
     author: {
       '@type': 'Organization',
-      name: 'Common Sense Odisha Editorial Desk',
+      name: 'Common Sense Odisha Welfare Desk',
       url: `${cleanOrigin}/about/`
     },
     publisher: {
@@ -714,7 +727,7 @@ export function buildSchemeDetailJsonLdBlocks(row, origin = SITE_ORIGIN) {
       url: `${cleanOrigin}/`,
       logo: {
         '@type': 'ImageObject',
-        url: `${cleanOrigin}/assets/img/cso-logo-192.png`
+        url: PUBLISHER_LOGO_URL
       }
     },
     mainEntityOfPage: {
@@ -734,7 +747,62 @@ export function buildSchemeDetailJsonLdBlocks(row, origin = SITE_ORIGIN) {
     ]
   };
 
-  return [govServiceLd, articleLd, breadcrumbLd];
+  const rawSteps = Array.isArray(row && row.application_steps) && row.application_steps.length
+    ? row.application_steps
+    : [
+        `Verify Aadhaar e-KYC and NPCI-mapped DBT bank account readiness for ${title}.`,
+        'Keep required Odisha documents ready (Aadhaar, Resident/Income Certificate, Bank Passbook).',
+        officialUrl
+          ? `Submit the application online via the official portal (${officialUrl}) or at a Mo Seva Kendra / CSC.`
+          : 'Submit the application via the official Odisha portal or nearest Mo Seva Kendra / CSC.',
+        'Track beneficiary approval and DBT installment credit status using the official status-check link.'
+      ];
+  const howToLd = {
+    '@context': 'https://schema.org',
+    '@type': 'HowTo',
+    name: `How to Apply for ${title}`,
+    description: `Step-by-step official application & DBT readiness checklist for ${title} in Odisha.`,
+    step: rawSteps.slice(0, 10).map((st, idx) => ({
+      '@type': 'HowToStep',
+      position: idx + 1,
+      name: `Step ${idx + 1}`,
+      text: typeof st === 'string' ? st : String((st && (st.step || st.title || st.text)) || '')
+    })).filter((s) => s.text)
+  };
+
+  const faqs = Array.isArray(row && row.faqs)
+    ? row.faqs.filter((f) => f && (f.q || f.question) && (f.a || f.answer))
+    : [];
+  const faqEntities = faqs.length
+    ? faqs.map((f) => ({
+        '@type': 'Question',
+        name: String(f.q || f.question).trim(),
+        acceptedAnswer: { '@type': 'Answer', text: String(f.a || f.answer).trim() }
+      }))
+    : [
+        {
+          '@type': 'Question',
+          name: `What is the benefit provided under ${title}?`,
+          acceptedAnswer: { '@type': 'Answer', text: benefit }
+        },
+        {
+          '@type': 'Question',
+          name: `How do I apply for ${title} in Odisha?`,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: officialUrl
+              ? `Eligible citizens can apply online via the official government portal (${officialUrl}) or through Mo Seva Kendra / CSC with Aadhaar-seeded DBT bank details.`
+              : 'Eligible Odisha residents can apply via the official Government of Odisha portal or nearest Mo Seva Kendra / CSC.'
+          }
+        }
+      ];
+  const faqLd = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqEntities
+  };
+
+  return [govServiceLd, articleLd, howToLd, faqLd, breadcrumbLd];
 }
 
 export function buildSchemeSsrFallbackArticleHtml(row, origin = SITE_ORIGIN) {

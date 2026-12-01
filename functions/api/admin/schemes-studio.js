@@ -1,12 +1,16 @@
 /**
- * Admin Studio & Public Sync — Schemes & Benefits Studio API (v521)
+ * Admin Studio & Public Sync — Schemes & Benefits Studio API (v548)
  * Routes:
+ *   GET/POST /api/admin/schemes          (requireAdmin -> clean HTTP 401; CSRF enforced on POST)
  *   GET/POST /api/admin/schemes-studio   (requireAdmin -> clean HTTP 401; CSRF enforced on POST)
  *   GET      /api/public/schemes-live    (public SWR, or ?preview=draft no-store for admins)
  * Non-destructive companion tables — preserves 100% of Bucket A `scheme_articles` & `scheme_finder_rules`.
  */
 import { requireAdmin } from './ai-providers.js';
+import { ensureMediaFilesSchema } from './files.js';
 import { ensureSchemesHubSchema, sanitizeSchemeSlug } from '../../_lib/schemes-hub-v476.js';
+import { invokeStudioAi } from '../../_lib/studio-ai-router.js';
+import { invalidateAllPublicCaches } from '../../_lib/edge-cache-invalidator.js';
 
 const NO_STORE_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -20,6 +24,156 @@ const PUBLIC_SWR_HEADERS = {
 
 function json(data, status = 200, headers = NO_STORE_HEADERS) {
   return new Response(JSON.stringify(data), { status, headers });
+}
+
+function todayIsoIst(offsetDays = 0) {
+  const dt = new Date(Date.now() + offsetDays * 86400000);
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(dt);
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    const d = parts.find((p) => p.type === 'day')?.value;
+    if (y && m && d) return `${y}-${m}-${d}`;
+  } catch { /* fallback */ }
+  return dt.toISOString().slice(0, 10);
+}
+
+async function purgeSchemesCaches(request, ctx, extraPaths = []) {
+  try {
+    const origin = new URL(request.url).origin;
+    const paths = [
+      '/',
+      '/schemes/',
+      '/schemes/eligibility-checker/',
+      '/schemes/scholarship-finder/',
+      '/api/public/schemes-live',
+      '/api/public/schemes-hub/list',
+      '/api/public/schemes-hub/finder-rules',
+      ...extraPaths
+    ];
+    await invalidateAllPublicCaches(origin, ctx, paths);
+  } catch { /* non-fatal */ }
+}
+
+function extractJsonObject(raw) {
+  const text = String(raw || '').trim();
+  if (!text) return null;
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = fenced ? fenced[1].trim() : text;
+  const start = candidate.indexOf('{');
+  const end = candidate.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  try {
+    return JSON.parse(candidate.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+}
+
+function inferOdishaSchemeDefaults(item = {}) {
+  const title = String(item.title_en || '').trim();
+  const lc = title.toLowerCase();
+  const domain = String(item.welfare_domain || item.domain_key || 'women-welfare').toLowerCase();
+
+  let applyUrl = 'https://odisha.gov.in/';
+  let statusUrl = 'https://edistrict.odisha.gov.in/';
+  let helpline = '14545';
+  let prereqs = ['aadhaar_ekyc', 'npci_dbt', 'nfsa_card'];
+  let touchpoints = ['mo_seva_kendra', 'csc', 'bank_branch'];
+  let disbMode = 'dbt_bank';
+
+  if (/subhadra/.test(lc)) {
+    applyUrl = 'https://subhadra.odisha.gov.in/';
+    statusUrl = 'https://subhadra.odisha.gov.in/';
+    helpline = '14678';
+    prereqs = ['aadhaar_ekyc', 'npci_dbt', 'nfsa_card'];
+    touchpoints = ['mo_seva_kendra', 'csc', 'anganwadi', 'bank_branch'];
+  } else if (/cm.?kisan|kalia|krushak/.test(lc) || domain === 'agriculture-livelihoods') {
+    applyUrl = 'https://cmkisan.odisha.gov.in/';
+    statusUrl = 'https://cmkisan.odisha.gov.in/';
+    helpline = '155333';
+    prereqs = ['aadhaar_ekyc', 'npci_dbt', 'agristack_id'];
+    touchpoints = ['mo_seva_kendra', 'csc', 'gp_office', 'bank_branch'];
+  } else if (/pm.?kisan/.test(lc)) {
+    applyUrl = 'https://pmkisan.gov.in/';
+    statusUrl = 'https://pmkisan.gov.in/BeneficiaryStatus_New.aspx';
+    helpline = '155261';
+    prereqs = ['aadhaar_ekyc', 'npci_dbt', 'agristack_id'];
+    touchpoints = ['csc', 'gp_office', 'bank_branch'];
+  } else if (/scholarship|medhabruti|post.?matric|pre.?matric|nirman\s*shramik|gopabandhu\s*sikhya/.test(lc) || domain === 'education-scholarships') {
+    applyUrl = 'https://scholarship.odisha.gov.in/';
+    statusUrl = 'https://scholarship.odisha.gov.in/';
+    helpline = '155335';
+    prereqs = ['aadhaar_ekyc', 'npci_dbt', 'income_cert', 'student_otr'];
+    touchpoints = ['college_nodal', 'mo_seva_kendra', 'csc'];
+  } else if (/nsp|national\s*scholarship/.test(lc)) {
+    applyUrl = 'https://scholarships.gov.in/';
+    statusUrl = 'https://scholarships.gov.in/';
+    helpline = '0120-6619540';
+    prereqs = ['aadhaar_ekyc', 'npci_dbt', 'income_cert', 'student_otr'];
+    touchpoints = ['college_nodal', 'csc'];
+  } else if (/gopabandhu\s*jan\s*arogya|bsky|ayushman|health|niramaya/.test(lc) || domain === 'health-housing-protection') {
+    applyUrl = /ayushman/.test(lc) ? 'https://beneficiary.nha.gov.in/' : 'https://bsky.odisha.gov.in/';
+    statusUrl = /ayushman/.test(lc) ? 'https://beneficiary.nha.gov.in/' : 'https://bsky.odisha.gov.in/';
+    helpline = '104';
+    disbMode = /housing|pmay|ghara|antyodaya/.test(lc) ? 'dbt_bank' : 'cashless_card';
+    prereqs = ['aadhaar_ekyc', 'nfsa_card'];
+    touchpoints = ['mo_seva_kendra', 'gp_office', 'csc'];
+  } else if (/madhu\s*babu|pension|old\s*age|widow|divyang/.test(lc)) {
+    applyUrl = 'https://ssepd.odisha.gov.in/';
+    statusUrl = 'https://ssepd.odisha.gov.in/';
+    helpline = '1800-345-7150';
+    prereqs = ['aadhaar_ekyc', 'npci_dbt', 'income_cert'];
+    touchpoints = ['gp_office', 'mo_seva_kendra', 'bank_branch'];
+  } else if (/startup|msme|mudra|vishwakarma|skill|svanidhi/.test(lc) || domain === 'skill-startup-msme') {
+    applyUrl = /vishwakarma/.test(lc) ? 'https://pmvishwakarma.gov.in/' : 'https://startupodisha.gov.in/';
+    statusUrl = applyUrl;
+    helpline = '1800-345-6770';
+    disbMode = 'subsidy_loan';
+    prereqs = ['aadhaar_ekyc', 'npci_dbt'];
+    touchpoints = ['csc', 'mo_seva_kendra', 'bank_branch'];
+  } else if (/e-?district|ration|nfsa|resident|income|caste/.test(lc) || domain === 'citizen-services') {
+    applyUrl = 'https://edistrict.odisha.gov.in/';
+    statusUrl = 'https://edistrict.odisha.gov.in/';
+    helpline = '1800-345-6770';
+    disbMode = 'service_certificate';
+    prereqs = ['aadhaar_ekyc'];
+    touchpoints = ['mo_seva_kendra', 'tehsil', 'csc'];
+  }
+
+  const defaultDocs = [
+    { en: 'Aadhaar Card with active mobile number for e-KYC', or: 'e-KYC ପାଇଁ ସକ୍ରିୟ ମୋବାଇଲ୍ ନମ୍ବର ଥିବା ଆଧାର କାର୍ଡ' },
+    { en: 'Odisha Resident / Domicile Certificate or NFSA/SFSS Ration Card', or: 'ଓଡ଼ିଶା ବାସିନ୍ଦା ପ୍ରମାଣପତ୍ର କିମ୍ବା NFSA/SFSS ରାସନ କାର୍ଡ' },
+    { en: 'Aadhaar-Seeded & NPCI-Mapped Single-Holder Bank Passbook', or: 'ଆଧାର-ସିଡେଡ୍ ଓ NPCI-ମ୍ୟାପ୍ଡ୍ ବ୍ୟାଙ୍କ ପାସବୁକ୍' },
+    { en: 'Valid Annual Family Income Certificate from Tehsil / e-District', or: 'ତହସିଲ୍ / ଇ-ଡିଷ୍ଟ୍ରିକ୍ଟରୁ ବୈଧ ବାର୍ଷିକ ପାରିବାରିକ ଆୟ ପ୍ରମାଣପତ୍ର' }
+  ];
+  if (domain === 'education-scholarships') {
+    defaultDocs.push({ en: 'Bonafide Student Certificate, Previous Marksheet & Caste Certificate (if applicable)', or: 'ଶିକ୍ଷାନୁଷ୍ଠାନ ବୋନାଫାଇଡ୍ ପ୍ରମାଣପତ୍ର, ମାର୍କସିଟ୍ ଓ ଜାତି ପ୍ରମାଣପତ୍ର' });
+  } else if (domain === 'agriculture-livelihoods') {
+    defaultDocs.push({ en: 'RoR / Land Patta or Krushak Odisha / AgriStack Farmer ID', or: 'ଜମି ପଟ୍ଟା (RoR) କିମ୍ବା କୃଷକ ଓଡ଼ିଶା / AgriStack ID' });
+  }
+
+  const defaultExclusions = [
+    { en: 'Families paying Income Tax or holding regular Group-A/B Government employment', or: 'ଆୟକର ଦାତା କିମ୍ବା ନିୟମିତ ସରକାରୀ ଚାକିରି ଥିବା ପରିବାର' },
+    { en: 'Applicants whose bank account is not Aadhaar-seeded / NPCI DBT enabled', or: 'ଆଧାର-ସିଡେଡ୍ NPCI DBT ବ୍ୟାଙ୍କ ଖାତା ନଥିବା ଆବେଦନକାରୀ' },
+    { en: 'Duplicate claims or beneficiaries already availing an overlapping non-stackable benefit', or: 'ଦ୍ୱିତୀୟ ଆବେଦନ କିମ୍ବା ସମାନ ଅଣ-ଷ୍ଟାକେବଲ୍ ଯୋଜନାର ଲାଭାର୍ଥୀ' }
+  ];
+
+  return {
+    official_apply_url: applyUrl,
+    status_check_url: statusUrl,
+    helpline_number: helpline,
+    disbursement_mode: disbMode,
+    prerequisites: prereqs,
+    offline_touchpoints: touchpoints,
+    documents_en_or: defaultDocs,
+    exclusions_en_or: defaultExclusions
+  };
 }
 
 const VERIFIED_GOV_RE = /^https?:\/\/([^/]+\.)?(gov\.in|nic\.in|org\.in|subhadra\.odisha\.gov\.in|scholarship\.odisha\.gov\.in|cmkisan\.odisha\.gov\.in|scholarships\.gov\.in|edistrict\.odisha\.gov\.in)(\/|$)/i;
@@ -299,11 +453,14 @@ async function loadHydratedSchemes(db) {
     else guides.push(item);
   }
 
+  const guideSlugsSet = new Set(guides.map((g) => String(g.slug || '').toLowerCase()).filter(Boolean));
+
   for (const r of ruleRows) {
     const schemeKey = `rule:${r.id}`;
     const m = metaMap.get(schemeKey) || {};
     const isTrashed = Boolean(r.deleted_at || m.deleted_at);
     const officialApply = m.official_apply_url || r.official_url || '';
+    const statusCheck = m.status_check_url || '';
     const guidelinePdf = m.guideline_pdf_url || '';
     const rulesObj = {
       age_min: r.min_age != null ? Number(r.min_age) : null,
@@ -314,6 +471,7 @@ async function loadHydratedSchemes(db) {
       beneficiary_group: r.beneficiary_group || 'all-citizens',
       ...parseJson(m.eligibility_rules_json, {})
     };
+    const derivedSlug = String(r.scheme_slug || sanitizeSchemeSlug(r.title_en || '', '')).toLowerCase();
     const item = {
       scheme_key: schemeKey,
       id: r.id,
@@ -321,6 +479,7 @@ async function loadHydratedSchemes(db) {
       finder_type: r.finder_type || 'eligibility',
       rule_code: r.rule_code || '',
       scheme_slug: r.scheme_slug || '',
+      has_verified_guide: Boolean(derivedSlug && guideSlugsSet.has(derivedSlug)),
       welfare_domain: m.welfare_domain || r.domain_key || 'women-welfare',
       domain_key: m.welfare_domain || r.domain_key || 'women-welfare',
       govt_tier: m.govt_tier || r.govt_level || 'state',
@@ -333,11 +492,14 @@ async function loadHydratedSchemes(db) {
       max_age: r.max_age != null ? Number(r.max_age) : null,
       title_en: r.title_en || '',
       title_or: r.title_or || '',
+      summary_en: r.eligibility_en || '',
+      summary_or: r.eligibility_or || '',
       benefit_headline: m.benefit_headline || r.benefit_en || '',
       benefit_en: r.benefit_en || '',
       benefit_or: r.benefit_or || '',
       eligibility_en: r.eligibility_en || '',
       eligibility_or: r.eligibility_or || '',
+      disbursement_mode: m.disbursement_mode || 'dbt_bank',
       fresh_deadline: m.fresh_deadline || r.deadline_iso || '',
       deadline_iso: m.fresh_deadline || r.deadline_iso || '',
       window_label_en: r.window_label_en || '',
@@ -345,7 +507,13 @@ async function loadHydratedSchemes(db) {
       window_status: m.window_status || 'open',
       official_apply_url: officialApply,
       official_url: officialApply,
+      status_check_url: statusCheck,
       guideline_pdf_url: guidelinePdf,
+      helpline_number: m.helpline_number || '',
+      offline_touchpoints: parseJson(m.offline_touchpoints_json, []),
+      prerequisites: parseJson(m.prerequisites_json, []),
+      documents_en_or: parseJson(m.documents_en_or_json, []),
+      exclusions_en_or: parseJson(m.exclusions_en_or_json, []),
       stackable_note: r.stackable_note || '',
       academic_year: m.academic_year || r.academic_year || 'AY 2026–27',
       eligibility_rules: rulesObj,
@@ -354,7 +522,7 @@ async function loadHydratedSchemes(db) {
       is_pinned: Number(m.is_pinned || 0),
       is_flagship: Number(m.is_flagship || 0),
       is_enabled: m.is_enabled !== undefined ? Number(m.is_enabled) : (r.status === 'published' ? 1 : 0),
-      verified_gov: Number(m.verified_gov || (VERIFIED_GOV_RE.test(officialApply) ? 1 : 0)),
+      verified_gov: Number(m.verified_gov || (VERIFIED_GOV_RE.test(officialApply) || VERIFIED_GOV_RE.test(statusCheck) ? 1 : 0)),
       last_verified_at: m.last_verified_at || String(r.updated_at || '').slice(0, 10),
       views: 0,
       applyClicks: 0,
@@ -472,9 +640,9 @@ export async function handlePublicSchemesLiveApi(request, env) {
 }
 
 // ============================================================================
-// ADMIN SCHEMES STUDIO API: GET & POST /api/admin/schemes-studio
+// ADMIN SCHEMES STUDIO API: GET & POST /api/admin/schemes & /api/admin/schemes-studio (v548)
 // ============================================================================
-export async function handleAdminSchemesStudioApi(request, env) {
+export async function handleAdminSchemesStudioApi(request, env, ctx = null) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: NO_STORE_HEADERS });
   if (!env || !env.DB) return json({ ok: false, error: 'Database unavailable' }, 500);
 
@@ -489,9 +657,9 @@ export async function handleAdminSchemesStudioApi(request, env) {
   await ensureSchemesStudioSchema(env.DB);
   const url = new URL(request.url);
   const nowIso = new Date().toISOString();
-  const todayStr = nowIso.slice(0, 10);
-  const plus7Str = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
-  const minus60Str = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10);
+  const todayStr = todayIsoIst(0);
+  const plus7Str = todayIsoIst(7);
+  const minus60Str = todayIsoIst(-60);
 
   if (request.method === 'GET') {
     const schemeKey = String(url.searchParams.get('schemeKey') || '').trim();
@@ -505,7 +673,7 @@ export async function handleAdminSchemesStudioApi(request, env) {
 
     const allActive = [...data.guides, ...data.catalogRules];
     const closingSoon7d = allActive.filter((x) => x.fresh_deadline && x.fresh_deadline >= todayStr && x.fresh_deadline <= plus7Str && x.window_status !== 'closed');
-    const needsVerification60d = data.guides.filter((x) => !x.last_verified_at || x.last_verified_at.slice(0, 10) < minus60Str);
+    const needsVerification60d = allActive.filter((x) => !x.last_verified_at || x.last_verified_at.slice(0, 10) < minus60Str);
     const openScholarships = allActive.filter((x) => (x.welfare_domain === 'education-scholarships' || x.finder_type === 'scholarship') && x.window_status !== 'closed');
     const recentInstallments = data.installmentLogs.slice(0, 15);
 
@@ -513,6 +681,14 @@ export async function handleAdminSchemesStudioApi(request, env) {
     const scholarshipsCount = allActive.filter((x) => x.welfare_domain === 'education-scholarships' || x.finder_type === 'scholarship').length;
     const draftScheduled = allActive.filter((x) => x.status !== 'published' || Number(x.is_enabled) !== 1 || (x.publish_at && x.publish_at > nowIso)).length;
     const missingOdia = allActive.filter((x) => !String(x.title_or || '').trim()).length;
+    const needsEnrichment = allActive.filter((x) => (
+      !String(x.title_or || '').trim()
+      || !String(x.official_apply_url || '').trim()
+      || !String(x.benefit_headline || '').trim()
+      || !String(x.helpline_number || '').trim()
+      || !Array.isArray(x.documents_en_or) || !x.documents_en_or.length
+      || !Array.isArray(x.exclusions_en_or) || !x.exclusions_en_or.length
+    )).length;
     const totalEngagement = allActive.reduce((s, x) => s + Number(x.views || 0) + Number(x.applyClicks || 0) + Number(x.finderMatches || 0), 0);
 
     return json({
@@ -530,16 +706,19 @@ export async function handleAdminSchemesStudioApi(request, env) {
         recentInstallments
       },
       kpis: {
-        totalSchemes: data.guides.length,
+        totalSchemes: data.guides.length + data.catalogRules.length,
+        totalGuides: data.guides.length,
         totalCatalogRules: data.catalogRules.length,
         activeWindows,
         scholarshipsCount,
         draftScheduled,
         missingOdia,
+        needsEnrichment,
         totalEngagement,
         trashCount: data.trashedItems.length
       },
-      syncedAt: nowIso
+      syncedAt: nowIso,
+      todayIst: todayStr
     });
   }
 
@@ -547,6 +726,168 @@ export async function handleAdminSchemesStudioApi(request, env) {
     if (request.headers.get('X-CSO-CSRF') !== '1') {
       return json({ ok: false, error: 'Missing X-CSO-CSRF header' }, 403);
     }
+
+    // v548: Multipart PDF Guideline Extractor -> R2 + media_files + env.AI.toMarkdown + $0 AI structuring
+    const ctype = String(request.headers.get('Content-Type') || '').toLowerCase();
+    if (ctype.includes('multipart/form-data')) {
+      try {
+        const fd = await request.formData();
+        const act = String(fd.get('action') || 'pdf_to_post');
+        if (act !== 'pdf_to_post') return json({ ok: false, error: `Unsupported multipart action: ${act}` }, 400);
+        const file = fd.get('file');
+        if (!file || typeof file.arrayBuffer !== 'function') {
+          return json({ ok: false, error: 'Please choose an official scheme guideline PDF file.' }, 400);
+        }
+        const origName = String(file.name || 'scheme-guideline.pdf');
+        if (!origName.toLowerCase().endsWith('.pdf') && String(file.type || '').toLowerCase() !== 'application/pdf') {
+          return json({ ok: false, error: 'Only PDF guideline files (.pdf) are supported.' }, 400);
+        }
+        const buf = await file.arrayBuffer();
+        if (buf.byteLength > 15 * 1024 * 1024) {
+          return json({ ok: false, error: 'PDF exceeds 15 MB limit.' }, 413);
+        }
+        const baseSlug = sanitizeSchemeSlug(origName.replace(/\.pdf$/i, ''), 'odisha-scheme');
+        const r2Key = `schemes/${baseSlug}-${Date.now().toString(36)}.pdf`;
+        let pdfUrl = '';
+        const bucket = env.CSO_FILES || env.MEDIA;
+        if (bucket && typeof bucket.put === 'function') {
+          await bucket.put(r2Key, buf, {
+            httpMetadata: {
+              contentType: 'application/pdf',
+              contentDisposition: `inline; filename="${baseSlug}.pdf"`,
+              cacheControl: 'public, max-age=31536000, immutable'
+            },
+            customMetadata: {
+              source: 'schemes_pdf_to_post',
+              original_name: origName.slice(0, 200),
+              folder: 'Schemes'
+            }
+          });
+          pdfUrl = `/files/${r2Key}`;
+          try {
+            const schema = await ensureMediaFilesSchema(env.DB);
+            const fileId = `mf_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+            const uploadedBy = String(actor.email || actor.username || 'admin');
+            if (schema.hasLegacyCols) {
+              await env.DB.prepare(
+                `INSERT INTO media_files (
+                  id, slug, file_category, storage_provider, r2_key, public_url, original_filename,
+                  title_en, mime_type, file_size_bytes, status, uploaded_by, created_at, updated_at,
+                  file_key, original_name, folder, size_bytes
+                ) VALUES (?, ?, 'pdf', 'r2_primary', ?, ?, ?, ?, 'application/pdf', ?, 'published', ?, ?, ?, ?, ?, 'Schemes', ?)`
+              ).bind(
+                fileId, fileId, r2Key, pdfUrl, origName.slice(0, 200),
+                origName.replace(/\.pdf$/i, '').replace(/[-_]+/g, ' ').slice(0, 160),
+                buf.byteLength, uploadedBy, nowIso, nowIso,
+                r2Key, origName.slice(0, 200), buf.byteLength
+              ).run();
+            } else {
+              await env.DB.prepare(
+                `INSERT INTO media_files (id, file_key, original_name, folder, mime_type, size_bytes, uploaded_by, created_at)
+                 VALUES (?, ?, ?, 'Schemes', 'application/pdf', ?, ?, ?)`
+              ).bind(fileId, r2Key, origName.slice(0, 200), buf.byteLength, uploadedBy, nowIso).run();
+            }
+          } catch { /* non-fatal media registry error */ }
+        }
+
+        let extractedText = '';
+        if (env.AI && typeof env.AI.toMarkdown === 'function') {
+          try {
+            const mdRes = await env.AI.toMarkdown([{
+              name: origName,
+              blob: new Blob([buf], { type: 'application/pdf' })
+            }]);
+            const first = Array.isArray(mdRes) ? mdRes[0] : mdRes;
+            extractedText = String(first?.data || first?.markdown || first?.text || '').slice(0, 12000);
+          } catch { /* fallback below */ }
+        }
+        if (!extractedText) {
+          try {
+            const ascii = new TextDecoder('latin1').decode(buf);
+            extractedText = (ascii.match(/[A-Za-z0-9][A-Za-z0-9 ,.:;/()\-₹%]{6,}/g) || []).join(' ').slice(0, 9000);
+          } catch { /* fallback below */ }
+        }
+
+        let extracted = null;
+        let provider = 'Local Rule Engine';
+        try {
+          const aiPrompt = `Parse this Government of Odisha / Central scheme guideline PDF into strict JSON ONLY (no prose, no markdown fences).
+Filename: ${origName}
+PDF Excerpt:
+${extractedText || `(PDF uploaded: ${origName}; infer accurate Odisha official scheme metadata based on title)`}
+
+Return JSON with exact keys:
+{
+  "title_en": "Official English Scheme Name",
+  "title_or": "Accurate Odia (ଓଡ଼ିଆ) Scheme Name",
+  "summary_en": "Concise 2-sentence English citizen summary",
+  "summary_or": "Concise 2-sentence Odia (ଓଡ଼ିଆ) citizen summary",
+  "benefit_headline": "Short financial benefit headline e.g. ₹10,000/year DBT (₹5,000 × 2 installments)",
+  "welfare_domain": "one of: women-welfare, education-scholarships, agriculture-livelihoods, health-housing-protection, skill-startup-msme, citizen-services, central-govt",
+  "govt_tier": "state or central or joint",
+  "disbursement_mode": "dbt_bank or scholarship_ossp or cashless_card or subsidy_loan or service_certificate",
+  "fresh_deadline": "YYYY-MM-DD or empty string",
+  "official_apply_url": "official https://*.gov.in or https://*.odisha.gov.in URL",
+  "status_check_url": "official beneficiary/payment status check URL",
+  "helpline_number": "official toll-free helpline e.g. 14678 or 155333 or 104",
+  "prerequisites": ["subset of: aadhaar_ekyc, npci_dbt, agristack_id, nfsa_card, income_cert, student_otr, mgnrega_card"],
+  "offline_touchpoints": ["subset of: mo_seva_kendra, csc, anganwadi, gp_office, tehsil, bank_branch, college_nodal"],
+  "documents_en_or": [{"en": "Document in English", "or": "ଓଡ଼ିଆରେ କାଗଜପତ୍ର"}],
+  "exclusions_en_or": [{"en": "Exclusion in English", "or": "ଓଡ଼ିଆରେ ଅଯୋଗ୍ୟତା"}],
+  "article_body_en": "Structured English citizen guide (eligibility, benefit, steps)",
+  "article_body_or": "Structured Odia citizen guide"
+}`;
+          const aiRes = await invokeStudioAi(env, {
+            task: 'parse_and_structure',
+            systemPrompt: 'You are Common Sense Odisha Welfare Schemes Editor. Return strict valid JSON only with authentic Odisha .gov.in portals and Unicode NFC Odia.',
+            userPrompt: aiPrompt,
+            structuredJson: true,
+            maxTokens: 1800,
+            temperature: 0.2
+          });
+          const parsed = (aiRes && aiRes.parsed && typeof aiRes.parsed === 'object') ? aiRes.parsed : extractJsonObject(aiRes?.text || '');
+          if (parsed && parsed.title_en) {
+            extracted = parsed;
+            provider = aiRes?.providerLabel || aiRes?.provider || '$0 Free AI';
+          }
+        } catch { /* fallback below */ }
+
+        const fallbackTitle = origName.replace(/\.pdf$/i, '').replace(/[-_]+/g, ' ').trim();
+        const defs = inferOdishaSchemeDefaults({ title_en: extracted?.title_en || fallbackTitle, welfare_domain: extracted?.welfare_domain });
+        const finalExtracted = {
+          title_en: String(extracted?.title_en || fallbackTitle).slice(0, 220),
+          title_or: String(extracted?.title_or || '').slice(0, 240),
+          summary_en: String(extracted?.summary_en || `Official Odisha welfare guideline extracted from ${origName}. Verify eligibility, DBT prerequisites & documents below.`).slice(0, 1000),
+          summary_or: String(extracted?.summary_or || '').slice(0, 1000),
+          benefit_headline: String(extracted?.benefit_headline || 'Direct Benefit Transfer (DBT) / Govt Welfare Assistance').slice(0, 260),
+          welfare_domain: String(extracted?.welfare_domain || 'women-welfare'),
+          govt_tier: String(extracted?.govt_tier || 'state'),
+          disbursement_mode: String(extracted?.disbursement_mode || defs.disbursement_mode),
+          fresh_deadline: /^\d{4}-\d{2}-\d{2}$/.test(String(extracted?.fresh_deadline || '')) ? String(extracted.fresh_deadline) : '',
+          official_apply_url: String(extracted?.official_apply_url || defs.official_apply_url),
+          status_check_url: String(extracted?.status_check_url || defs.status_check_url),
+          guideline_pdf_url: pdfUrl,
+          helpline_number: String(extracted?.helpline_number || defs.helpline_number),
+          prerequisites: Array.isArray(extracted?.prerequisites) && extracted.prerequisites.length ? extracted.prerequisites : defs.prerequisites,
+          offline_touchpoints: Array.isArray(extracted?.offline_touchpoints) && extracted.offline_touchpoints.length ? extracted.offline_touchpoints : defs.offline_touchpoints,
+          documents_en_or: Array.isArray(extracted?.documents_en_or) && extracted.documents_en_or.length ? extracted.documents_en_or : defs.documents_en_or,
+          exclusions_en_or: Array.isArray(extracted?.exclusions_en_or) && extracted.exclusions_en_or.length ? extracted.exclusions_en_or : defs.exclusions_en_or,
+          article_body_en: String(extracted?.article_body_en || '').slice(0, 20000),
+          article_body_or: String(extracted?.article_body_or || '').slice(0, 20000)
+        };
+        return json({
+          ok: true,
+          guideline_pdf_url: pdfUrl,
+          r2_key: r2Key,
+          extracted: finalExtracted,
+          provider,
+          textLength: extractedText.length
+        });
+      } catch (err) {
+        return json({ ok: false, error: err?.message || 'PDF extraction failed' }, 500);
+      }
+    }
+
     let body = {};
     try {
       body = await request.json();
@@ -648,7 +989,8 @@ export async function handleAdminSchemesStudioApi(request, env) {
         String(body.publish_at || ''), String(body.expire_at || ''), verifiedGov, nowIso
       ).run();
 
-      return json({ ok: true, scheme_key: schemeKey, id: guideId });
+      await purgeSchemesCaches(request, ctx, [`/schemes/${encodeURIComponent(slug)}`]);
+      return json({ ok: true, scheme_key: schemeKey, id: guideId, slug });
     }
 
     if (action === 'save_directory_item') {
@@ -718,7 +1060,321 @@ export async function handleAdminSchemesStudioApi(request, env) {
         JSON.stringify(rules), status === 'published' ? 1 : 0, verifiedGov, todayStr, nowIso
       ).run();
 
+      await purgeSchemesCaches(request, ctx);
       return json({ ok: true, scheme_key: schemeKey, id: ruleId });
+    }
+
+    // v548: 1-Click Promote Catalog Entry -> Full Verified Scheme Guide
+    if (action === 'promote_to_verified_guide' && body.scheme_key) {
+      const k = String(body.scheme_key);
+      const [kind, rawId] = k.split(':');
+      if (kind !== 'rule') return json({ ok: false, error: 'Only Directory Catalog entries (rule:<id>) can be promoted.' }, 400);
+      const rule = await safeFirst(env.DB, 'SELECT * FROM scheme_finder_rules WHERE id = ?', [rawId]);
+      if (!rule) return json({ ok: false, error: 'Catalog rule not found.' }, 404);
+      const rMeta = (await safeFirst(env.DB, 'SELECT * FROM scheme_studio_meta WHERE scheme_key = ?', [k])) || {};
+      const defs = inferOdishaSchemeDefaults({ title_en: rule.title_en, welfare_domain: rMeta.welfare_domain || rule.domain_key });
+      const slug = sanitizeSchemeSlug(rule.scheme_slug || rule.title_en, `scheme-${rule.id}`);
+
+      let aiEnriched = null;
+      let provider = 'Local Rule Engine';
+      try {
+        const aiRes = await invokeStudioAi(env, {
+          task: 'suggest_and_draft',
+          systemPrompt: 'Return strict JSON only for Odisha welfare citizen guides. Keep Odia (ଓଡ଼ିଆ) Unicode NFC script natural and accurate.',
+          userPrompt: `Promote this Odisha directory scheme into a verified bilingual citizen guide. Return JSON only:
+Scheme: ${rule.title_en}
+Existing Odia Title: ${rule.title_or || '(missing)'}
+Benefit: ${rule.benefit_en || ''}
+Eligibility: ${rule.eligibility_en || ''}
+Domain: ${rule.domain_key || 'women-welfare'}
+Official URL: ${rule.official_url || defs.official_apply_url}
+
+JSON keys:
+{
+  "title_or": "Accurate Odia scheme title",
+  "summary_en": "Clear 2-sentence citizen summary in English",
+  "summary_or": "Clear 2-sentence citizen summary in Odia",
+  "article_body_en": "Concise structured English citizen guide covering Eligibility, Benefits, How to Apply & DBT tips",
+  "article_body_or": "Concise structured Odia citizen guide",
+  "documents_en_or": [{"en":"...","or":"..."}],
+  "exclusions_en_or": [{"en":"...","or":"..."}],
+  "status_check_url": "official https://*.gov.in status check URL",
+  "helpline_number": "official helpline"
+}`,
+          structuredJson: true,
+          maxTokens: 1400,
+          temperature: 0.2
+        });
+        const parsed = (aiRes && aiRes.parsed && typeof aiRes.parsed === 'object') ? aiRes.parsed : extractJsonObject(aiRes?.text || '');
+        if (parsed) {
+          aiEnriched = parsed;
+          provider = aiRes?.providerLabel || aiRes?.provider || '$0 Free AI';
+        }
+      } catch { /* fallback to deterministic Odisha defaults */ }
+
+      const existingGuide = await safeFirst(env.DB, 'SELECT * FROM scheme_articles WHERE slug = ? LIMIT 1', [slug]);
+      const titleOr = String(rule.title_or || aiEnriched?.title_or || '').slice(0, 260);
+      const summaryEn = String(aiEnriched?.summary_en || rule.eligibility_en || rule.benefit_en || `${rule.title_en} official Government of Odisha welfare scheme guide.`).slice(0, 1200);
+      const summaryOr = String(aiEnriched?.summary_or || rule.eligibility_or || rule.benefit_or || '').slice(0, 1200);
+      const benefitEn = String(rMeta.benefit_headline || rule.benefit_en || 'Direct Benefit Transfer (DBT)').slice(0, 300);
+      const applyUrl = String(rMeta.official_apply_url || rule.official_url || defs.official_apply_url).slice(0, 500);
+      const statusUrl = String(rMeta.status_check_url || aiEnriched?.status_check_url || defs.status_check_url).slice(0, 500);
+      const helpline = String(rMeta.helpline_number || aiEnriched?.helpline_number || defs.helpline_number).slice(0, 80);
+      const prereqs = parseJson(rMeta.prerequisites_json, []).length ? parseJson(rMeta.prerequisites_json, []) : defs.prerequisites;
+      const touchpoints = parseJson(rMeta.offline_touchpoints_json, []).length ? parseJson(rMeta.offline_touchpoints_json, []) : defs.offline_touchpoints;
+      const docsArr = (Array.isArray(aiEnriched?.documents_en_or) && aiEnriched.documents_en_or.length)
+        ? aiEnriched.documents_en_or
+        : (parseJson(rMeta.documents_en_or_json, []).length ? parseJson(rMeta.documents_en_or_json, []) : defs.documents_en_or);
+      const exclArr = (Array.isArray(aiEnriched?.exclusions_en_or) && aiEnriched.exclusions_en_or.length)
+        ? aiEnriched.exclusions_en_or
+        : (parseJson(rMeta.exclusions_en_or_json, []).length ? parseJson(rMeta.exclusions_en_or_json, []) : defs.exclusions_en_or);
+      const docsSimple = docsArr.map((d) => (d && d.en ? (d.or ? `${d.en} · ${d.or}` : d.en) : '')).filter(Boolean);
+      const bodyEn = String(aiEnriched?.article_body_en || `Eligibility: ${rule.eligibility_en || 'Odisha residents meeting scheme income & category criteria.'}\nBenefit: ${benefitEn}\nApply Online: ${applyUrl}`).slice(0, 35000);
+      const bodyOr = String(aiEnriched?.article_body_or || rule.eligibility_or || '').slice(0, 35000);
+      const verifiedGov = (VERIFIED_GOV_RE.test(applyUrl) || VERIFIED_GOV_RE.test(statusUrl)) ? 1 : 0;
+
+      let guideId = existingGuide ? String(existingGuide.id) : `sch_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      if (existingGuide) {
+        await env.DB.prepare(`
+          UPDATE scheme_articles
+          SET title_en=?, title_or=?, summary_en=?, summary_or=?, scheme_domain=?, govt_level=?, beneficiary_group=?, benefit_summary_en=?, benefit_amount_summary=?, official_apply_url=?, official_portal_url=?, helpline_number=?, last_date=?, is_published=1, deleted_at=NULL, docs_checklist_json=?, article_body_en=?, article_body_or=?, updated_at=?
+          WHERE id=?
+        `).bind(
+          String(rule.title_en).slice(0, 240), titleOr, summaryEn, summaryOr,
+          rule.domain_key || 'women-welfare', rule.govt_level || 'state', rule.beneficiary_group || 'all-citizens',
+          benefitEn, benefitEn, applyUrl, applyUrl, helpline, String(rule.deadline_iso || ''),
+          JSON.stringify(docsSimple), bodyEn, bodyOr, nowIso, guideId
+        ).run();
+      } else {
+        await env.DB.prepare(`
+          INSERT INTO scheme_articles (id, slug, title_en, title_or, summary_en, summary_or, scheme_domain, govt_level, beneficiary_group, benefit_summary_en, benefit_amount_summary, official_apply_url, official_portal_url, helpline_number, last_date, is_ongoing, is_featured, is_published, docs_checklist_json, article_body_en, article_body_or, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, 1, ?, ?, ?, ?, ?)
+        `).bind(
+          guideId, slug, String(rule.title_en).slice(0, 240), titleOr, summaryEn, summaryOr,
+          rule.domain_key || 'women-welfare', rule.govt_level || 'state', rule.beneficiary_group || 'all-citizens',
+          benefitEn, benefitEn, applyUrl, applyUrl, helpline, String(rule.deadline_iso || ''),
+          JSON.stringify(docsSimple), bodyEn, bodyOr, nowIso, nowIso
+        ).run();
+      }
+
+      const guideKey = `guide:${guideId}`;
+      await env.DB.prepare(`
+        INSERT INTO scheme_studio_meta (
+          scheme_key, item_kind, welfare_domain, govt_tier, audience_tags_json, benefit_headline,
+          disbursement_mode, academic_year, window_status, fresh_deadline, last_verified_at,
+          official_apply_url, status_check_url, helpline_number, offline_touchpoints_json,
+          prerequisites_json, documents_en_or_json, exclusions_en_or_json, eligibility_rules_json,
+          is_enabled, verified_gov, deleted_at, updated_at
+        ) VALUES (?, 'guide', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, '', ?)
+        ON CONFLICT(scheme_key) DO UPDATE SET
+          welfare_domain=excluded.welfare_domain, govt_tier=excluded.govt_tier, benefit_headline=excluded.benefit_headline,
+          disbursement_mode=excluded.disbursement_mode, official_apply_url=excluded.official_apply_url,
+          status_check_url=excluded.status_check_url, helpline_number=excluded.helpline_number,
+          offline_touchpoints_json=excluded.offline_touchpoints_json, prerequisites_json=excluded.prerequisites_json,
+          documents_en_or_json=excluded.documents_en_or_json, exclusions_en_or_json=excluded.exclusions_en_or_json,
+          is_enabled=1, verified_gov=excluded.verified_gov, deleted_at='', updated_at=excluded.updated_at
+      `).bind(
+        guideKey, rule.domain_key || 'women-welfare', rule.govt_level || 'state',
+        JSON.stringify([rule.beneficiary_group || 'all-citizens']), benefitEn,
+        rMeta.disbursement_mode || defs.disbursement_mode, rule.academic_year || 'AY 2026–27',
+        rMeta.window_status || 'open', String(rule.deadline_iso || ''), todayStr,
+        applyUrl, statusUrl, helpline, JSON.stringify(touchpoints), JSON.stringify(prereqs),
+        JSON.stringify(docsArr), JSON.stringify(exclArr),
+        JSON.stringify({
+          age_min: rule.min_age, age_max: rule.max_age, max_income_inr: rule.max_income_inr,
+          beneficiary_group: rule.beneficiary_group || 'all-citizens'
+        }),
+        verifiedGov, nowIso
+      ).run();
+
+      await env.DB.prepare('UPDATE scheme_finder_rules SET scheme_slug=?, updated_at=? WHERE id=?')
+        .bind(slug, nowIso, rawId).run();
+
+      await purgeSchemesCaches(request, ctx, [`/schemes/${encodeURIComponent(slug)}`]);
+      return json({ ok: true, scheme_key: guideKey, id: guideId, slug, provider });
+    }
+
+    // v548: Batch $0 AI Enrichment of All Empty Scheme Fields (or single scheme_key)
+    if (action === 'batch_enrich_schemes' || action === 'enrich_scheme') {
+      const data = await loadHydratedSchemes(env.DB);
+      const targetKey = String(body.scheme_key || '').trim();
+      const pool = targetKey
+        ? [...data.guides, ...data.catalogRules].filter((x) => x.scheme_key === targetKey)
+        : [...data.guides, ...data.catalogRules];
+      const candidates = pool.filter((x) => (
+        !String(x.title_or || '').trim()
+        || !String(x.summary_en || x.eligibility_en || '').trim()
+        || !String(x.summary_or || x.eligibility_or || '').trim()
+        || !String(x.official_apply_url || '').trim()
+        || !String(x.status_check_url || '').trim()
+        || !String(x.helpline_number || '').trim()
+        || !Array.isArray(x.prerequisites) || !x.prerequisites.length
+        || !Array.isArray(x.offline_touchpoints) || !x.offline_touchpoints.length
+        || !Array.isArray(x.documents_en_or) || !x.documents_en_or.length
+        || !Array.isArray(x.exclusions_en_or) || !x.exclusions_en_or.length
+      )).slice(0, 20);
+
+      let enrichedCount = 0;
+      let providerUsed = 'Local Rule Engine';
+      const updatedKeys = [];
+
+      // Single fast batch prompt via $0 free-tier AI for missing Odia titles & summaries
+      let aiMap = {};
+      if (candidates.length) {
+        try {
+          const compactList = candidates.map((c) => ({
+            k: c.scheme_key,
+            title_en: c.title_en,
+            domain: c.welfare_domain,
+            benefit: c.benefit_headline,
+            has_or: Boolean(String(c.title_or || '').trim())
+          }));
+          const aiRes = await invokeStudioAi(env, {
+            task: 'suggest_and_draft',
+            systemPrompt: 'You are an expert Odisha Welfare Portal editor. Return strict JSON object keyed by scheme_key ("k"). Keep Odia (ଓଡ଼ିଆ) Unicode NFC translations accurate and concise.',
+            userPrompt: `Enrich these Odisha welfare schemes with accurate Odia titles, 1-sentence EN & Odia summaries, and authentic .gov.in portal & helpline info. Return ONLY JSON keyed by "k":
+${JSON.stringify(compactList)}
+
+Format:
+{
+  "<k>": {
+    "title_or": "ଓଡ଼ିଆ ଶୀର୍ଷକ",
+    "summary_en": "Concise 1-sentence English summary",
+    "summary_or": "ସଂକ୍ଷିପ୍ତ ଓଡ଼ିଆ ସାରାଂଶ",
+    "benefit_headline": "Short benefit headline"
+  }
+}`,
+            structuredJson: true,
+            maxTokens: 2200,
+            temperature: 0.2
+          });
+          const parsed = (aiRes && aiRes.parsed && typeof aiRes.parsed === 'object') ? aiRes.parsed : extractJsonObject(aiRes?.text || '');
+          if (parsed && typeof parsed === 'object') {
+            aiMap = parsed;
+            providerUsed = aiRes?.providerLabel || aiRes?.provider || '$0 Free AI';
+          }
+        } catch { /* fall back gracefully to deterministic Odisha defaults */ }
+      }
+
+      for (const item of candidates) {
+        const defs = inferOdishaSchemeDefaults(item);
+        const ai = (aiMap && aiMap[item.scheme_key]) || {};
+        const nextTitleOr = String(item.title_or || '').trim() || String(ai.title_or || '').trim();
+        const nextSummaryEn = String(item.summary_en || item.eligibility_en || '').trim() || String(ai.summary_en || `${item.title_en} — official Odisha welfare scheme benefit & eligibility guide.`).trim();
+        const nextSummaryOr = String(item.summary_or || item.eligibility_or || '').trim() || String(ai.summary_or || '').trim();
+        const nextBenefit = String(item.benefit_headline || '').trim() || String(ai.benefit_headline || 'Direct Benefit Transfer (DBT) / Govt Assistance').trim();
+        const nextApply = String(item.official_apply_url || '').trim() || defs.official_apply_url;
+        const nextStatus = String(item.status_check_url || '').trim() || defs.status_check_url;
+        const nextHelpline = String(item.helpline_number || '').trim() || defs.helpline_number;
+        const nextPrereqs = (Array.isArray(item.prerequisites) && item.prerequisites.length) ? item.prerequisites : defs.prerequisites;
+        const nextTouch = (Array.isArray(item.offline_touchpoints) && item.offline_touchpoints.length) ? item.offline_touchpoints : defs.offline_touchpoints;
+        const nextDocs = (Array.isArray(item.documents_en_or) && item.documents_en_or.length) ? item.documents_en_or : defs.documents_en_or;
+        const nextExcl = (Array.isArray(item.exclusions_en_or) && item.exclusions_en_or.length) ? item.exclusions_en_or : defs.exclusions_en_or;
+        const verifiedGov = (VERIFIED_GOV_RE.test(nextApply) || VERIFIED_GOV_RE.test(nextStatus)) ? 1 : 0;
+
+        if (item.item_kind === 'guide') {
+          const docsSimple = nextDocs.map((d) => (d && d.en ? (d.or ? `${d.en} · ${d.or}` : d.en) : '')).filter(Boolean);
+          await env.DB.prepare(`
+            UPDATE scheme_articles
+            SET title_or=?, summary_en=?, summary_or=?, benefit_summary_en=?, official_apply_url=?, official_portal_url=?, helpline_number=?, docs_checklist_json=?, updated_at=?
+            WHERE id=?
+          `).bind(
+            nextTitleOr.slice(0, 260), nextSummaryEn.slice(0, 1200), nextSummaryOr.slice(0, 1200),
+            nextBenefit.slice(0, 300), nextApply.slice(0, 500), nextApply.slice(0, 500),
+            nextHelpline.slice(0, 80), JSON.stringify(docsSimple), nowIso, item.id
+          ).run();
+        } else {
+          await env.DB.prepare(`
+            UPDATE scheme_finder_rules
+            SET title_or=?, benefit_en=?, eligibility_en=?, eligibility_or=?, official_url=?, updated_at=?
+            WHERE id=?
+          `).bind(
+            nextTitleOr.slice(0, 240), nextBenefit.slice(0, 300), nextSummaryEn.slice(0, 600),
+            nextSummaryOr.slice(0, 600), nextApply.slice(0, 500), nowIso, item.id
+          ).run();
+        }
+
+        await env.DB.prepare(`
+          INSERT INTO scheme_studio_meta (
+            scheme_key, item_kind, welfare_domain, govt_tier, benefit_headline, disbursement_mode,
+            official_apply_url, status_check_url, helpline_number, offline_touchpoints_json,
+            prerequisites_json, documents_en_or_json, exclusions_en_or_json, verified_gov,
+            last_verified_at, deleted_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
+          ON CONFLICT(scheme_key) DO UPDATE SET
+            benefit_headline=CASE WHEN scheme_studio_meta.benefit_headline='' THEN excluded.benefit_headline ELSE scheme_studio_meta.benefit_headline END,
+            disbursement_mode=CASE WHEN scheme_studio_meta.disbursement_mode='' THEN excluded.disbursement_mode ELSE scheme_studio_meta.disbursement_mode END,
+            official_apply_url=CASE WHEN scheme_studio_meta.official_apply_url='' THEN excluded.official_apply_url ELSE scheme_studio_meta.official_apply_url END,
+            status_check_url=CASE WHEN scheme_studio_meta.status_check_url='' THEN excluded.status_check_url ELSE scheme_studio_meta.status_check_url END,
+            helpline_number=CASE WHEN scheme_studio_meta.helpline_number='' THEN excluded.helpline_number ELSE scheme_studio_meta.helpline_number END,
+            offline_touchpoints_json=CASE WHEN scheme_studio_meta.offline_touchpoints_json IN ('','[]') THEN excluded.offline_touchpoints_json ELSE scheme_studio_meta.offline_touchpoints_json END,
+            prerequisites_json=CASE WHEN scheme_studio_meta.prerequisites_json IN ('','[]') THEN excluded.prerequisites_json ELSE scheme_studio_meta.prerequisites_json END,
+            documents_en_or_json=CASE WHEN scheme_studio_meta.documents_en_or_json IN ('','[]') THEN excluded.documents_en_or_json ELSE scheme_studio_meta.documents_en_or_json END,
+            exclusions_en_or_json=CASE WHEN scheme_studio_meta.exclusions_en_or_json IN ('','[]') THEN excluded.exclusions_en_or_json ELSE scheme_studio_meta.exclusions_en_or_json END,
+            verified_gov=MAX(scheme_studio_meta.verified_gov, excluded.verified_gov),
+            last_verified_at=excluded.last_verified_at,
+            updated_at=excluded.updated_at
+        `).bind(
+          item.scheme_key, item.item_kind === 'guide' ? 'guide' : 'catalog',
+          item.welfare_domain || 'women-welfare', item.govt_tier || 'state',
+          nextBenefit.slice(0, 300), item.disbursement_mode || defs.disbursement_mode,
+          nextApply.slice(0, 500), nextStatus.slice(0, 500), nextHelpline.slice(0, 80),
+          JSON.stringify(nextTouch), JSON.stringify(nextPrereqs),
+          JSON.stringify(nextDocs), JSON.stringify(nextExcl),
+          verifiedGov, todayStr, nowIso
+        ).run();
+
+        enrichedCount += 1;
+        updatedKeys.push(item.scheme_key);
+      }
+
+      if (enrichedCount > 0) await purgeSchemesCaches(request, ctx);
+      return json({ ok: true, enrichedCount, totalScanned: pool.length, provider: providerUsed, updatedKeys });
+    }
+
+    // v548: 1-Click Bilingual Documents & Exclusions Generator
+    if (action === 'generate_docs_exclusions') {
+      const titleEn = String(body.title_en || 'Odisha Government Welfare Scheme').trim();
+      const domain = String(body.welfare_domain || 'women-welfare').trim();
+      const benefit = String(body.benefit_headline || '').trim();
+      const target = String(body.target || 'both').trim();
+      const defs = inferOdishaSchemeDefaults({ title_en: titleEn, welfare_domain: domain });
+      let documents = defs.documents_en_or;
+      let exclusions = defs.exclusions_en_or;
+      let provider = 'Local Rule Engine';
+
+      try {
+        const aiRes = await invokeStudioAi(env, {
+          task: 'suggest_and_draft',
+          systemPrompt: 'You are Common Sense Odisha Welfare Editor. Return strict valid JSON only with accurate English and Odia (ଓଡ଼ିଆ) Unicode NFC pairs.',
+          userPrompt: `Generate concise, accurate bilingual (English + Odia) ${target === 'documents' ? 'Required Documents' : target === 'exclusions' ? 'Who Is Excluded criteria' : 'Required Documents AND Who Is Excluded criteria'} for this Odisha scheme:
+Scheme: ${titleEn}
+Domain: ${domain}
+Benefit: ${benefit || 'Odisha DBT Welfare Benefit'}
+
+Return strict JSON ONLY:
+{
+  "documents": [{"en": "Document name in English", "or": "ଓଡ଼ିଆରେ କାଗଜପତ୍ର"}],
+  "exclusions": [{"en": "Exclusion criterion in English", "or": "ଓଡ଼ିଆରେ ଅଯୋଗ୍ୟତା ସର୍ତ୍ତ"}]
+}
+Provide 4–6 specific items per requested list.`,
+          structuredJson: true,
+          maxTokens: 1200,
+          temperature: 0.2
+        });
+        const parsed = (aiRes && aiRes.parsed && typeof aiRes.parsed === 'object') ? aiRes.parsed : extractJsonObject(aiRes?.text || '');
+        if (parsed) {
+          if (Array.isArray(parsed.documents) && parsed.documents.length) {
+            documents = parsed.documents.filter((d) => d && d.en).map((d) => ({ en: String(d.en).trim(), or: String(d.or || '').trim().normalize('NFC') }));
+          }
+          if (Array.isArray(parsed.exclusions) && parsed.exclusions.length) {
+            exclusions = parsed.exclusions.filter((x) => x && x.en).map((x) => ({ en: String(x.en).trim(), or: String(x.or || '').trim().normalize('NFC') }));
+          }
+          provider = aiRes?.providerLabel || aiRes?.provider || '$0 Free AI';
+        }
+      } catch { /* fallback to Odisha defaults */ }
+
+      return json({ ok: true, target, documents, exclusions, provider });
     }
 
     if (action === 'toggle_live' && body.scheme_key) {
@@ -731,6 +1387,7 @@ export async function handleAdminSchemesStudioApi(request, env) {
         const nextPub = Number(cur.is_published) === 1 ? 0 : 1;
         await env.DB.prepare('UPDATE scheme_articles SET is_published=?, updated_at=? WHERE id=?').bind(nextPub, nowIso, rawId).run();
         await env.DB.prepare("INSERT INTO scheme_studio_meta (scheme_key, item_kind, is_enabled, updated_at) VALUES (?, 'guide', ?, ?) ON CONFLICT(scheme_key) DO UPDATE SET is_enabled=excluded.is_enabled, updated_at=excluded.updated_at").bind(k, nextPub, nowIso).run();
+        await purgeSchemesCaches(request, ctx, cur.slug ? [`/schemes/${encodeURIComponent(cur.slug)}`] : []);
         return json({ ok: true, is_published: nextPub });
       }
       if (kind === 'rule') {
@@ -739,6 +1396,7 @@ export async function handleAdminSchemesStudioApi(request, env) {
         const nextSt = cur.status === 'published' ? 'draft' : 'published';
         await env.DB.prepare('UPDATE scheme_finder_rules SET status=?, updated_at=? WHERE id=?').bind(nextSt, nowIso, rawId).run();
         await env.DB.prepare("INSERT INTO scheme_studio_meta (scheme_key, item_kind, is_enabled, updated_at) VALUES (?, 'catalog', ?, ?) ON CONFLICT(scheme_key) DO UPDATE SET is_enabled=excluded.is_enabled, updated_at=excluded.updated_at").bind(k, nextSt === 'published' ? 1 : 0, nowIso).run();
+        await purgeSchemesCaches(request, ctx);
         return json({ ok: true, status: nextSt });
       }
       return json({ ok: false, error: 'Invalid scheme_key' }, 400);
@@ -750,6 +1408,7 @@ export async function handleAdminSchemesStudioApi(request, env) {
       const m = await safeFirst(env.DB, 'SELECT is_pinned FROM scheme_studio_meta WHERE scheme_key = ?', [k]);
       const next = m && Number(m.is_pinned) === 1 ? 0 : 1;
       await env.DB.prepare('INSERT INTO scheme_studio_meta (scheme_key, item_kind, is_pinned, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(scheme_key) DO UPDATE SET is_pinned=excluded.is_pinned, updated_at=excluded.updated_at').bind(k, kind, next, nowIso).run();
+      await purgeSchemesCaches(request, ctx);
       return json({ ok: true, is_pinned: next });
     }
 
@@ -760,6 +1419,7 @@ export async function handleAdminSchemesStudioApi(request, env) {
       const next = m && Number(m.is_flagship) === 1 ? 0 : 1;
       await env.DB.prepare('INSERT INTO scheme_studio_meta (scheme_key, item_kind, is_flagship, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(scheme_key) DO UPDATE SET is_flagship=excluded.is_flagship, updated_at=excluded.updated_at').bind(k, kind === 'rule' ? 'catalog' : 'guide', next, nowIso).run();
       if (kind === 'guide') await env.DB.prepare('UPDATE scheme_articles SET is_featured=?, updated_at=? WHERE id=?').bind(next, nowIso, rawId).run().catch(() => {});
+      await purgeSchemesCaches(request, ctx);
       return json({ ok: true, is_flagship: next });
     }
 
@@ -768,16 +1428,19 @@ export async function handleAdminSchemesStudioApi(request, env) {
       const [kind, rawId] = k.split(':');
       if (body.mode === 'mark_verified_today') {
         await env.DB.prepare('INSERT INTO scheme_studio_meta (scheme_key, item_kind, last_verified_at, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(scheme_key) DO UPDATE SET last_verified_at=excluded.last_verified_at, updated_at=excluded.updated_at').bind(k, kind === 'rule' ? 'catalog' : 'guide', todayStr, nowIso).run();
+        await purgeSchemesCaches(request, ctx);
         return json({ ok: true, last_verified_at: todayStr });
       }
       if (body.mode === 'mark_closed') {
         await env.DB.prepare("INSERT INTO scheme_studio_meta (scheme_key, item_kind, window_status, updated_at) VALUES (?, ?, 'closed', ?) ON CONFLICT(scheme_key) DO UPDATE SET window_status='closed', updated_at=excluded.updated_at").bind(k, kind === 'rule' ? 'catalog' : 'guide', nowIso).run();
+        await purgeSchemesCaches(request, ctx);
         return json({ ok: true, window_status: 'closed' });
       }
       const nextDate = String(body.newDate || plus7Str).slice(0, 10);
       await env.DB.prepare("INSERT INTO scheme_studio_meta (scheme_key, item_kind, fresh_deadline, window_status, last_verified_at, updated_at) VALUES (?, ?, ?, 'open', ?, ?) ON CONFLICT(scheme_key) DO UPDATE SET fresh_deadline=excluded.fresh_deadline, window_status='open', last_verified_at=excluded.last_verified_at, updated_at=excluded.updated_at").bind(k, kind === 'rule' ? 'catalog' : 'guide', nextDate, todayStr, nowIso).run();
       if (kind === 'guide') await env.DB.prepare('UPDATE scheme_articles SET last_date=?, updated_at=? WHERE id=?').bind(nextDate, nowIso, rawId).run().catch(() => {});
       if (kind === 'rule') await env.DB.prepare('UPDATE scheme_finder_rules SET deadline_iso=?, updated_at=? WHERE id=?').bind(nextDate, nowIso, rawId).run().catch(() => {});
+      await purgeSchemesCaches(request, ctx);
       return json({ ok: true, fresh_deadline: nextDate });
     }
 
@@ -790,6 +1453,7 @@ export async function handleAdminSchemesStudioApi(request, env) {
         .bind(logId, k, label.slice(0, 140), String(body.release_date || todayStr), String(body.amount_note || '').slice(0, 160), String(body.beneficiaries_note || '').slice(0, 160), String(body.notice_pdf_url || '').slice(0, 500), nowIso).run();
       await env.DB.prepare('INSERT INTO scheme_studio_meta (scheme_key, item_kind, next_installment_label, last_verified_at, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(scheme_key) DO UPDATE SET next_installment_label=excluded.next_installment_label, last_verified_at=excluded.last_verified_at, updated_at=excluded.updated_at')
         .bind(k, k.startsWith('rule:') ? 'catalog' : 'guide', label.slice(0, 140), todayStr, nowIso).run();
+      await purgeSchemesCaches(request, ctx);
       return json({ ok: true, id: logId });
     }
 
@@ -804,6 +1468,7 @@ export async function handleAdminSchemesStudioApi(request, env) {
           INSERT INTO scheme_articles (id, slug, title_en, title_or, summary_en, summary_or, scheme_domain, govt_level, beneficiary_group, benefit_summary_en, benefit_amount_summary, official_apply_url, official_portal_url, helpline_number, is_published, created_at, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
         `).bind(newId, `${cur.slug}-copy-${Date.now().toString(36).slice(-4)}`, `${cur.title_en} (Copy)`, cur.title_or || '', cur.summary_en || '', cur.summary_or || '', cur.scheme_domain || 'women-welfare', cur.govt_level || 'state', cur.beneficiary_group || 'all-citizens', cur.benefit_summary_en || '', cur.benefit_amount_summary || '', cur.official_apply_url || '', cur.official_portal_url || '', cur.helpline_number || '', nowIso, nowIso).run();
+        await purgeSchemesCaches(request, ctx);
         return json({ ok: true, scheme_key: `guide:${newId}` });
       }
       if (kind === 'rule') {
@@ -813,6 +1478,7 @@ export async function handleAdminSchemesStudioApi(request, env) {
           INSERT INTO scheme_finder_rules (finder_type, rule_code, scheme_slug, domain_key, govt_level, beneficiary_group, social_categories, course_levels, max_income_inr, min_age, max_age, title_en, title_or, benefit_en, eligibility_en, deadline_iso, official_url, academic_year, status, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?)
         `).bind(cur.finder_type, `${cur.rule_code}_copy_${Date.now().toString(36).slice(-4)}`, cur.scheme_slug || '', cur.domain_key, cur.govt_level, cur.beneficiary_group, cur.social_categories, cur.course_levels, cur.max_income_inr, cur.min_age, cur.max_age, `${cur.title_en} (Copy)`, cur.title_or || '', cur.benefit_en || '', cur.eligibility_en || '', cur.deadline_iso || '', cur.official_url || '', cur.academic_year || 'AY 2026–27', nowIso).run();
+        await purgeSchemesCaches(request, ctx);
         return json({ ok: true, scheme_key: `rule:${ins?.meta?.last_row_id || 0}` });
       }
       return json({ ok: false, error: 'Cannot duplicate' }, 400);
@@ -824,16 +1490,34 @@ export async function handleAdminSchemesStudioApi(request, env) {
       if (kind === 'guide') await env.DB.prepare('UPDATE scheme_articles SET is_published=0, deleted_at=?, updated_at=? WHERE id=?').bind(nowIso, nowIso, rawId).run();
       else if (kind === 'rule') await env.DB.prepare("UPDATE scheme_finder_rules SET status='draft', deleted_at=?, updated_at=? WHERE id=?").bind(nowIso, nowIso, rawId).run();
       await env.DB.prepare('INSERT INTO scheme_studio_meta (scheme_key, item_kind, is_enabled, deleted_at, updated_at) VALUES (?, ?, 0, ?, ?) ON CONFLICT(scheme_key) DO UPDATE SET is_enabled=0, deleted_at=excluded.deleted_at, updated_at=excluded.updated_at').bind(k, kind === 'rule' ? 'catalog' : 'guide', nowIso, nowIso).run();
+      await purgeSchemesCaches(request, ctx);
       return json({ ok: true });
     }
 
     if (action === 'restore_item' && body.scheme_key) {
       const k = String(body.scheme_key);
       const [kind, rawId] = k.split(':');
-      if (kind === 'guide') await env.DB.prepare('UPDATE scheme_articles SET deleted_at=NULL, updated_at=? WHERE id=?').bind(nowIso, rawId).run();
-      else if (kind === 'rule') await env.DB.prepare('UPDATE scheme_finder_rules SET deleted_at=NULL, updated_at=? WHERE id=?').bind(nowIso, rawId).run();
-      await env.DB.prepare("UPDATE scheme_studio_meta SET deleted_at='', updated_at=? WHERE scheme_key=?").bind(nowIso, k).run();
-      return json({ ok: true });
+      if (kind === 'guide') await env.DB.prepare('UPDATE scheme_articles SET is_published=0, deleted_at=NULL, updated_at=? WHERE id=?').bind(nowIso, rawId).run();
+      else if (kind === 'rule') await env.DB.prepare("UPDATE scheme_finder_rules SET status='draft', deleted_at=NULL, updated_at=? WHERE id=?").bind(nowIso, rawId).run();
+      await env.DB.prepare("UPDATE scheme_studio_meta SET is_enabled=0, deleted_at='', updated_at=? WHERE scheme_key=?").bind(nowIso, k).run();
+      await purgeSchemesCaches(request, ctx);
+      return json({ ok: true, status: 'draft' });
+    }
+
+    if (action === 'empty_trash') {
+      const data = await loadHydratedSchemes(env.DB);
+      let purged = 0;
+      for (const item of data.trashedItems) {
+        const k = item.scheme_key;
+        const [kind, rawId] = String(k).split(':');
+        await env.DB.prepare('DELETE FROM scheme_studio_meta WHERE scheme_key=?').bind(k).run();
+        await env.DB.prepare('DELETE FROM scheme_installment_logs WHERE scheme_key=?').bind(k).run();
+        if (kind === 'guide') await env.DB.prepare('DELETE FROM scheme_articles WHERE id=?').bind(rawId).run();
+        else if (kind === 'rule') await env.DB.prepare('DELETE FROM scheme_finder_rules WHERE id=?').bind(rawId).run();
+        purged += 1;
+      }
+      await purgeSchemesCaches(request, ctx);
+      return json({ ok: true, purged });
     }
 
     if (action === 'delete_permanent' && body.scheme_key) {
@@ -843,6 +1527,7 @@ export async function handleAdminSchemesStudioApi(request, env) {
       await env.DB.prepare('DELETE FROM scheme_installment_logs WHERE scheme_key=?').bind(k).run();
       if (kind === 'guide') await env.DB.prepare('DELETE FROM scheme_articles WHERE id=?').bind(rawId).run();
       else if (kind === 'rule') await env.DB.prepare('DELETE FROM scheme_finder_rules WHERE id=?').bind(rawId).run();
+      await purgeSchemesCaches(request, ctx);
       return json({ ok: true });
     }
 
@@ -869,6 +1554,7 @@ export async function handleAdminSchemesStudioApi(request, env) {
           await env.DB.prepare('INSERT INTO scheme_studio_meta (scheme_key, item_kind, is_enabled, deleted_at, updated_at) VALUES (?, ?, 0, ?, ?) ON CONFLICT(scheme_key) DO UPDATE SET is_enabled=0, deleted_at=excluded.deleted_at, updated_at=excluded.updated_at').bind(k, kind === 'rule' ? 'catalog' : 'guide', nowIso, nowIso).run();
         }
       }
+      await purgeSchemesCaches(request, ctx);
       return json({ ok: true, count: body.scheme_keys.length });
     }
 
@@ -884,32 +1570,70 @@ export async function handleAdminSchemesStudioApi(request, env) {
         await env.DB.prepare('UPDATE scheme_finder_rules SET title_en=?, title_or=?, benefit_en=?, eligibility_en=?, official_url=?, status=?, updated_at=? WHERE id=?')
           .bind(s.title_en, s.title_or || '', s.benefit_en || '', s.eligibility_en || '', s.official_url || '', s.status || 'published', nowIso, rawId).run();
       }
+      await purgeSchemesCaches(request, ctx);
       return json({ ok: true });
     }
 
     if (action === 'verify_links') {
       const data = await loadHydratedSchemes(env.DB);
-      const targets = [...data.guides, ...data.catalogRules].filter((x) => x.official_apply_url || x.status_check_url || x.guideline_pdf_url).slice(0, 30);
+      const targets = [...data.guides, ...data.catalogRules].filter((x) => x.official_apply_url || x.status_check_url || x.guideline_pdf_url).slice(0, 40);
       const results = {};
+      let okCount = 0;
+      let brokenCount = 0;
       await Promise.all(targets.map(async (item) => {
         const u = String(item.official_apply_url || item.status_check_url || item.guideline_pdf_url || '').trim();
         const checkUrl = u.startsWith('/') ? `https://csodisha.com${u}` : u;
-        if (!/^https?:\/\//i.test(checkUrl)) { results[item.scheme_key] = { status: 0, ms: 0, url: u }; return; }
-        const t0 = Date.now();
-        try {
-          const resp = await fetch(checkUrl, { method: 'HEAD', redirect: 'follow' });
-          results[item.scheme_key] = { status: resp.status, ms: Math.max(1, Date.now() - t0), url: u };
-        } catch {
-          results[item.scheme_key] = { status: 0, ms: Math.max(1, Date.now() - t0), url: u };
+        if (!/^https?:\/\//i.test(checkUrl)) {
+          results[item.scheme_key] = { id: item.scheme_key, ok: false, status: 0, latencyMs: 0, ms: 0, url: u };
+          brokenCount += 1;
+          return;
         }
+        const t0 = Date.now();
+        let status = 0;
+        let ok = false;
+        const probe = async (method) => {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 4000);
+          try {
+            const resp = await fetch(checkUrl, {
+              method,
+              redirect: 'follow',
+              signal: ctrl.signal,
+              headers: { 'User-Agent': 'CSOdisha-LinkVerifier/1.0 (+https://csodisha.com)' }
+            });
+            return resp.status;
+          } finally {
+            clearTimeout(timer);
+          }
+        };
+        try {
+          status = await probe('HEAD');
+          if (status === 405 || status === 403 || status === 400 || status >= 500) {
+            status = await probe('GET');
+          }
+          ok = status >= 200 && status < 400;
+        } catch {
+          try {
+            status = await probe('GET');
+            ok = status >= 200 && status < 400;
+          } catch {
+            status = 0;
+            ok = false;
+          }
+        }
+        const latencyMs = Math.max(1, Date.now() - t0);
+        if (ok) okCount += 1;
+        else brokenCount += 1;
+        results[item.scheme_key] = { id: item.scheme_key, ok, status, latencyMs, ms: latencyMs, url: u };
       }));
-      return json({ ok: true, results, checked: targets.length });
+      return json({ ok: true, results, checked: targets.length, okCount, brokenCount });
     }
 
     if (action === 'save_portal_config' || action === 'import_config') {
       const cfg = body.config && typeof body.config === 'object' ? body.config : {};
       await env.DB.prepare("INSERT INTO schemes_portal_config (config_key, config_json, updated_at) VALUES ('portal_settings', ?, ?) ON CONFLICT(config_key) DO UPDATE SET config_json=excluded.config_json, updated_at=excluded.updated_at")
         .bind(JSON.stringify(cfg), nowIso).run();
+      await purgeSchemesCaches(request, ctx);
       return json({ ok: true, portalConfig: await loadPortalConfig(env.DB) });
     }
 

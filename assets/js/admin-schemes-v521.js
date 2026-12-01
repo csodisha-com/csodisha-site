@@ -1,6 +1,8 @@
 /**
- * Admin Studio — Schemes & Benefits Studio (v521)
- * 4-Tab Odisha Welfare, DBT & Scholarship Command Center
+ * Admin Studio — Schemes & Benefits Studio (schemes-v548)
+ * Unified Scheme List + Promote-to-Verified-Guide Workflow, Batch $0 AI Enrichment,
+ * Single-Row Mobile (390px) / Dark Mode Rich Mini-Preview, Upload Guideline PDF-to-Post,
+ * Bilingual Documents/Exclusions Generators, Inline .gov.in Link Verification & Trash Bin.
  * Strict CSP · Safe DOM APIs only · X-CSO-CSRF: 1 · data-cso-native-actions="1"
  */
 (function () {
@@ -35,31 +37,70 @@
   ];
 
   const PREREQUISITES = [
-    'NPCI-Mapped DBT Bank',
-    'Aadhaar e-KYC',
-    'NFSA / SFSS Ration Card',
-    'AgriStack Farmer ID',
-    'OSSP OTR & Freeship Card',
-    'MGNREGA Job Card',
-    'Income / Caste / Residence Cert'
+    ['npci_dbt', 'NPCI-Mapped DBT Bank'],
+    ['aadhaar_ekyc', 'Aadhaar e-KYC'],
+    ['nfsa_card', 'NFSA / SFSS Ration Card'],
+    ['agristack_id', 'AgriStack Farmer ID'],
+    ['student_otr', 'OSSP OTR & Freeship Card'],
+    ['mgnrega_card', 'MGNREGA Job Card'],
+    ['income_cert', 'Income / Caste / Residence Cert']
   ];
+  const PREREQ_LABEL = Object.fromEntries(PREREQUISITES);
+  const PREREQ_BY_LOWER = {};
+  PREREQUISITES.forEach(([k, lbl]) => {
+    PREREQ_BY_LOWER[k.toLowerCase()] = k;
+    PREREQ_BY_LOWER[lbl.toLowerCase()] = k;
+  });
+  PREREQ_BY_LOWER.caste_cert = 'income_cert';
+
+  function normalizePrereqList(arr) {
+    if (!Array.isArray(arr)) return [];
+    const out = [];
+    arr.forEach((v) => {
+      const s = String(v || '').trim();
+      if (!s) return;
+      const mapped = PREREQ_BY_LOWER[s.toLowerCase()] || s;
+      if (!out.includes(mapped)) out.push(mapped);
+    });
+    return out;
+  }
 
   const TOUCHPOINTS = [
-    'Mo Seva Kendra',
-    'CSC (Common Service Centre)',
-    'Anganwadi Centre',
-    'Block / Tahasil Office',
-    'Institute Nodal Officer',
-    'Gram Panchayat Office'
+    ['mo_seva_kendra', 'Mo Seva Kendra'],
+    ['csc', 'CSC (Common Service Centre)'],
+    ['anganwadi', 'Anganwadi Centre'],
+    ['tehsil', 'Block / Tahasil Office'],
+    ['college_nodal', 'Institute Nodal Officer'],
+    ['gp_office', 'Gram Panchayat Office'],
+    ['bank_branch', 'Bank Branch (DBT Seeding)']
   ];
+  const TOUCHPOINT_LABEL = Object.fromEntries(TOUCHPOINTS);
+  const TOUCH_BY_LOWER = {};
+  TOUCHPOINTS.forEach(([k, lbl]) => {
+    TOUCH_BY_LOWER[k.toLowerCase()] = k;
+    TOUCH_BY_LOWER[lbl.toLowerCase()] = k;
+  });
+
+  function normalizeTouchpointList(arr) {
+    if (!Array.isArray(arr)) return [];
+    const out = [];
+    arr.forEach((v) => {
+      const s = String(v || '').trim();
+      if (!s) return;
+      const mapped = TOUCH_BY_LOWER[s.toLowerCase()] || s;
+      if (!out.includes(mapped)) out.push(mapped);
+    });
+    return out;
+  }
 
   const DISBURSEMENT_MODES = [
     ['dbt_bank', 'DBT to NPCI-Seeded Bank Account'],
     ['scholarship_ossp', 'OSSP / NSP Scholarship DBT'],
     ['cashless_card', 'Cashless Health / Benefit Card'],
     ['subsidy_loan', 'Subsidy / Interest Subvention'],
-    ['service_cert', 'e-District Certificate / Service']
+    ['service_certificate', 'e-District Certificate / Service']
   ];
+  const DISB_LABEL = Object.fromEntries(DISBURSEMENT_MODES);
 
   const WINDOW_STATUSES = [
     ['open', 'Open'],
@@ -67,6 +108,44 @@
     ['closing_soon', 'Closing Soon'],
     ['closed', 'Closed']
   ];
+  const WINDOW_LABEL = Object.fromEntries(WINDOW_STATUSES);
+
+  const ODISHA_HELPLINE_PRESETS = [
+    ['14678', 'Subhadra 14678'],
+    ['14545', 'CM Helpline 14545'],
+    ['155333', 'Krushi 155333'],
+    ['104', 'Health 104'],
+    ['1800-345-6770', 'e-District 1800-345-6770']
+  ];
+
+  function formatIstSync(isoStr) {
+    if (!isoStr) return '';
+    try {
+      const dt = new Date(isoStr);
+      if (Number.isNaN(dt.getTime())) return String(isoStr).slice(11, 19);
+      return new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      }).format(dt) + ' IST';
+    } catch {
+      return String(isoStr).slice(11, 19) + ' UTC';
+    }
+  }
+
+  function makeLinkBadge(lr) {
+    if (!lr) return null;
+    const isOk = lr.ok !== undefined ? Boolean(lr.ok) : (lr.status >= 200 && lr.status < 400);
+    const ms = lr.latencyMs ?? lr.ms ?? 0;
+    const label = isOk
+      ? `✓ ${lr.status} · ${ms}ms`
+      : (lr.status ? `✕ Broken (HTTP ${lr.status})` : '✕ Broken');
+    const pill = el('span', `sc521-pill ${isOk ? 'sc521-pill--ok' : 'sc521-pill--err'}`, label);
+    if (lr.url) pill.title = lr.url;
+    return pill;
+  }
 
   function downloadCsv(filename, headers, rows) {
     const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -74,7 +153,8 @@
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const u = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = u; a.download = filename;
+    a.href = u;
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -83,14 +163,19 @@
 
   const state = {
     mountEl: null,
-    tab: 'guides', // guides | catalog | portal | seo
+    tab: 'guides', // guides (All Schemes + Verified Guides) | catalog | portal | seo
+    listScope: 'all', // all | guides | catalog | trash
+    tabInitialized: false,
     queueTab: 'closingSoon7d',
+    queueFilterActive: false,
     domainFilter: 'all',
     audienceFilter: 'all',
     tierFilter: 'all',
     windowFilter: 'all',
     statusFilter: 'all',
     search: '',
+    catalogDomainFilter: 'all',
+    catalogSearch: '',
     selectedKey: null,
     selectedRuleKey: null,
     checkedKeys: new Set(),
@@ -99,6 +184,10 @@
     previewLang: 'en',
     previewTheme: 'light',
     simProfile: { age: 25, gender: 'female', income: 180000, category: 'SEBC', group: 'women', ration: 'NFSA', course: 'none' },
+    batchEnriching: false,
+    pdfExtracting: false,
+    generatingPairs: '',
+    pendingExtracted: null,
     dirty: false,
     data: null,
     error: '',
@@ -128,6 +217,11 @@
           if (window.CSOStudio && typeof window.CSOStudio.setSchemesCount === 'function' && d.kpis) {
             window.CSOStudio.setSchemesCount(Number(d.kpis.totalSchemes || 0));
           }
+          // v548: Default to unified All Schemes view so all 15 directory schemes & verified guides appear immediately
+          if (!state.tabInitialized) {
+            state.tabInitialized = true;
+            state.listScope = 'all';
+          }
           if (!state.selectedKey && d.guides && d.guides.length) state.selectedKey = d.guides[0].scheme_key;
           if (!state.selectedRuleKey && d.catalogRules && d.catalogRules.length) state.selectedRuleKey = d.catalogRules[0].scheme_key;
         } else {
@@ -153,45 +247,114 @@
         if (payload.action === 'verify_links' && res.results) {
           state.linkResults = res.results;
           state.toastKind = 'ok';
-          state.toast = `Verified ${res.checked || 0} official .gov.in & PDF links.`;
+          state.toast = `Verified ${res.checked || 0} official .gov.in & PDF links (${res.okCount ?? 0} OK · ${res.brokenCount ?? 0} Broken).`;
           render();
-          return;
+          return res;
+        }
+        if (payload.action === 'batch_enrich_schemes' || payload.action === 'enrich_scheme') {
+          state.batchEnriching = false;
+          state.toastKind = 'ok';
+          state.toast = `✦ Enriched ${res.enrichedCount || 0} of ${res.totalScanned || 0} schemes via ${res.provider || '$0 AI'} & synced live.`;
+          await loadStudio();
+          return res;
+        }
+        if (payload.action === 'promote_to_verified_guide') {
+          state.tab = 'guides';
+          state.listScope = 'all';
+          if (res.scheme_key) state.selectedKey = res.scheme_key;
+          state.toastKind = 'ok';
+          state.toast = `★ Promoted to Verified Guide (/schemes/${res.slug || ''}) via ${res.provider || '$0 AI'} & synced live.`;
+          await loadStudio();
+          return res;
+        }
+        if (payload.action === 'generate_docs_exclusions') {
+          return res;
+        }
+        if (payload.action === 'empty_trash') {
+          state.toastKind = 'ok';
+          state.toast = `Emptied Trash Bin (${res.purged || 0} items permanently removed).`;
+          await loadStudio();
+          return res;
         }
         if (payload.action === 'ping_indexing') {
           state.toastKind = 'ok';
           state.toast = `IndexNow ${res.indexNow?.status || 'queued'} for ${res.indexNow?.count || 0} /schemes/ URLs.`;
           render();
-          return;
+          return res;
         }
         if (payload.action === 'export_config' && res.portalConfig) {
           const blob = new Blob([JSON.stringify(res.portalConfig, null, 2)], { type: 'application/json' });
           const u = URL.createObjectURL(blob);
           const a = document.createElement('a');
-          a.href = u; a.download = 'cso-schemes-portal-config.json';
-          document.body.appendChild(a); a.click(); a.remove();
+          a.href = u;
+          a.download = 'cso-schemes-portal-config.json';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
           URL.revokeObjectURL(u);
           state.toastKind = 'ok';
           state.toast = 'Exported Schemes Portal config JSON.';
           render();
-          return;
+          return res;
         }
         if (res.scheme_key) {
           if (res.scheme_key.startsWith('rule:')) state.selectedRuleKey = res.scheme_key;
           else state.selectedKey = res.scheme_key;
         }
+        state.pendingExtracted = null;
         state.checkedKeys.clear();
         state.dirty = false;
         state.toastKind = 'ok';
         state.toast = okMsg || 'Saved & synced live to /schemes/.';
         await loadStudio();
+        return res;
       } else {
+        state.batchEnriching = false;
         state.toastKind = 'err';
         state.toast = `Action failed (HTTP ${r.status}${res.error ? ': ' + res.error : ''}).`;
         render();
+        return null;
       }
     } catch {
+      state.batchEnriching = false;
       state.toastKind = 'err';
       state.toast = 'Network error saving to D1.';
+      render();
+      return null;
+    }
+  }
+
+  async function uploadGuidelinePdfToPost(file) {
+    if (!file) return;
+    state.pdfExtracting = true;
+    state.toastKind = 'ok';
+    state.toast = `Uploading "${file.name}" to Cloudflare R2 & extracting bilingual scheme fields via $0 AI…`;
+    render();
+    try {
+      const fd = new FormData();
+      fd.append('action', 'pdf_to_post');
+      fd.append('file', file);
+      const r = await fetch('/api/admin/schemes-studio', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-CSO-CSRF': '1' },
+        body: fd
+      });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok || !res.ok || !res.extracted) {
+        throw new Error((res && res.error) || `HTTP ${r.status}`);
+      }
+      state.pendingExtracted = res.extracted;
+      state.tab = 'guides';
+      state.selectedKey = '__new_guide__';
+      state.dirty = true;
+      state.toastKind = 'ok';
+      state.toast = `📄 Extracted "${res.extracted.title_en}" via ${res.provider || '$0 AI'} & attached R2 PDF (${res.guideline_pdf_url || 'uploaded'}). Review & Save!`;
+    } catch (err) {
+      state.toastKind = 'err';
+      state.toast = `PDF-to-Post failed: ${err && err.message ? err.message : 'Unable to process PDF.'}`;
+    } finally {
+      state.pdfExtracting = false;
       render();
     }
   }
@@ -206,7 +369,7 @@
       item.official_apply_url ? `🌐 Official Portal: ${item.official_apply_url}` : '',
       item.helpline_number ? `☎️ Helpline: ${item.helpline_number}` : '',
       `🔗 Eligibility & Docs Guide: ${url}`,
-      `⚠️ Note: Official Govt scheme applications are FREE. Do not pay middlemen or share OTP.`
+      '⚠️ Note: Official Govt scheme applications are FREE. Do not pay middlemen or share OTP.'
     ].filter(Boolean).join('\n');
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(txt).then(() => {
@@ -225,7 +388,8 @@
       inp = el('select', 'sc521-input');
       options.forEach(([v, l]) => {
         const o = document.createElement('option');
-        o.value = v; o.textContent = l;
+        o.value = v;
+        o.textContent = l;
         if (String(v) === String(val ?? '')) o.selected = true;
         inp.appendChild(o);
       });
@@ -243,8 +407,56 @@
     return { f, inp };
   }
 
+  function renderTrashList(list, d) {
+    const trashed = d.trashedItems || [];
+    const head = el('div', 'sc521-box__head');
+    head.appendChild(el('strong', 'sc521-subhead', `Trash Bin (${trashed.length}) — Restore to Draft or Empty Permanently`));
+    if (trashed.length) {
+      const emptyBtn = el('button', 'sc521-btn sc521-btn--danger sc521-btn--sm', `Empty Trash (${trashed.length})`);
+      emptyBtn.type = 'button';
+      emptyBtn.addEventListener('click', () => {
+        if (window.confirm(`Permanently delete all ${trashed.length} trashed schemes? This cannot be undone.`)) {
+          postStudio({ action: 'empty_trash' });
+        }
+      });
+      head.appendChild(emptyBtn);
+    }
+    list.appendChild(head);
+
+    if (!trashed.length) {
+      list.appendChild(el('div', 'sc521-empty', 'Trash Bin is empty.'));
+      return;
+    }
+
+    trashed.forEach((it) => {
+      const row = el('div', 'sc521-row');
+      const main = el('div', 'sc521-row__main');
+      main.appendChild(el('div', 'sc521-row__title', it.title_en));
+      const meta = el('div', 'sc521-row__meta');
+      meta.append(
+        el('span', 'sc521-pill', it.item_kind === 'guide' ? 'Verified Guide' : 'Directory Catalog'),
+        el('span', 'sc521-pill', DOMAIN_LABEL[it.welfare_domain] || it.welfare_domain)
+      );
+      main.appendChild(meta);
+      const acts = el('div', 'sc521-group');
+      const resBtn = el('button', 'sc521-btn sc521-btn--ok', 'Restore to Draft');
+      resBtn.type = 'button';
+      resBtn.addEventListener('click', () => postStudio({ action: 'restore_item', scheme_key: it.scheme_key }, 'Restored scheme to Draft.'));
+      const delBtn = el('button', 'sc521-btn sc521-btn--danger', 'Delete Permanently');
+      delBtn.type = 'button';
+      delBtn.addEventListener('click', () => {
+        if (window.confirm(`Permanently delete "${it.title_en}"?`)) {
+          postStudio({ action: 'delete_permanent', scheme_key: it.scheme_key }, 'Deleted permanently.');
+        }
+      });
+      acts.append(resBtn, delBtn);
+      row.append(main, acts);
+      list.appendChild(row);
+    });
+  }
+
   function renderGuidesTab(wrap, d) {
-    // Urgent Windows & Verification Strip
+    // Urgent Windows & Verification Strip (wires immediate filtering on click)
     const qCard = el('section', 'sc521-card');
     const qTabs = el('div', 'sc521-group');
     qTabs.appendChild(el('strong', '', 'Urgent Windows & Verification:'));
@@ -254,15 +466,32 @@
       ['openScholarships', `Open Scholarships (${d.queues.openScholarships.length})`],
       ['recentInstallments', `Recent Installments (${d.queues.recentInstallments.length})`]
     ].forEach(([k, lbl]) => {
-      const b = el('button', `sc521-btn${state.queueTab === k ? ' is-active' : ''}`, lbl);
+      const isActive = state.queueTab === k && state.queueFilterActive;
+      const b = el('button', `sc521-btn${isActive ? ' is-active' : ''}`, lbl);
       b.type = 'button';
-      b.addEventListener('click', () => { state.queueTab = k; render(); });
+      b.addEventListener('click', () => {
+        if (state.queueTab === k && state.queueFilterActive) {
+          state.queueFilterActive = false;
+        } else {
+          state.queueTab = k;
+          state.queueFilterActive = true;
+          if (state.listScope === 'trash') state.listScope = 'all';
+          if (state.statusFilter === 'trash') state.statusFilter = 'all';
+        }
+        render();
+      });
       qTabs.appendChild(b);
     });
+    if (state.queueFilterActive) {
+      const clr = el('button', 'sc521-btn sc521-btn--sm', '✕ Clear Queue Filter');
+      clr.type = 'button';
+      clr.addEventListener('click', () => { state.queueFilterActive = false; render(); });
+      qTabs.appendChild(clr);
+    }
     qCard.appendChild(qTabs);
 
     const qRows = (d.queues[state.queueTab] || []).slice(0, 5);
-    if (qRows.length) {
+    if (qRows.length && (state.queueFilterActive || state.queueTab === 'closingSoon7d')) {
       const ql = el('div', 'sc521-list');
       qRows.forEach((it) => {
         const row = el('div', 'sc521-row');
@@ -274,13 +503,13 @@
           m.appendChild(el('div', 'sc521-row__title', it.title_en));
           m.appendChild(el('div', 'sc521-row__meta', `Deadline: ${it.fresh_deadline || 'Always Open'} · Verified: ${it.last_verified_at || 'Pending'}`));
           const acts = el('div', 'sc521-group');
-          const ext = el('button', 'sc521-btn', '+7d Extend');
+          const ext = el('button', 'sc521-btn sc521-btn--sm', '+7d Extend');
           ext.type = 'button';
           ext.addEventListener('click', () => postStudio({ action: 'extend_window', scheme_key: it.scheme_key }, 'Extended window +7d.'));
-          const ver = el('button', 'sc521-btn', 'Mark Verified Today');
+          const ver = el('button', 'sc521-btn sc521-btn--sm', 'Mark Verified Today');
           ver.type = 'button';
           ver.addEventListener('click', () => postStudio({ action: 'extend_window', scheme_key: it.scheme_key, mode: 'mark_verified_today' }, 'Marked verified today.'));
-          const ed = el('button', 'sc521-btn', 'Edit');
+          const ed = el('button', 'sc521-btn sc521-btn--sm', 'Edit');
           ed.type = 'button';
           ed.addEventListener('click', () => guardDirty(() => {
             if (it.scheme_key.startsWith('rule:')) { state.tab = 'catalog'; state.selectedRuleKey = it.scheme_key; }
@@ -300,10 +529,34 @@
     const split = el('div', 'sc521-split');
     const left = el('div', 'sc521-card');
 
+    // Unified Scope & Trash Bin Filter Pills
+    const scopeBar = el('div', 'sc521-scope-bar');
+    const scopeBtns = el('div', 'sc521-group');
+    [
+      ['all', `All Schemes (${d.kpis.totalSchemes})`],
+      ['guides', `Verified Guides (${d.kpis.totalGuides ?? d.guides.length})`],
+      ['catalog', `Directory Catalog (${d.kpis.totalCatalogRules ?? d.catalogRules.length})`],
+      ['trash', `Trash Bin (${d.kpis.trashCount})`]
+    ].forEach(([sk, slbl]) => {
+      const isAct = (state.listScope === sk) || (sk === 'trash' && state.statusFilter === 'trash');
+      const b = el('button', `sc521-btn sc521-btn--sm${isAct ? ' is-active' : ''}${sk === 'trash' && d.kpis.trashCount > 0 && !isAct ? ' sc521-btn--danger' : ''}`, slbl);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        state.listScope = sk;
+        state.statusFilter = sk === 'trash' ? 'trash' : (state.statusFilter === 'trash' ? 'all' : state.statusFilter);
+        render();
+      });
+      scopeBtns.appendChild(b);
+    });
+    scopeBar.appendChild(scopeBtns);
+    left.appendChild(scopeBar);
+
     const fGrid = el('div', 'sc521-filters');
     const domSel = el('select', 'sc521-input');
     [['all', 'All 8 Welfare Domains'], ...DOMAINS].forEach(([v, l]) => {
-      const o = document.createElement('option'); o.value = v; o.textContent = l;
+      const o = document.createElement('option');
+      o.value = v;
+      o.textContent = l;
       if (v === state.domainFilter) o.selected = true;
       domSel.appendChild(o);
     });
@@ -311,7 +564,9 @@
 
     const audSel = el('select', 'sc521-input');
     [['all', 'All Audiences'], ...AUDIENCES].forEach(([v, l]) => {
-      const o = document.createElement('option'); o.value = v; o.textContent = l;
+      const o = document.createElement('option');
+      o.value = v;
+      o.textContent = l;
       if (v === state.audienceFilter) o.selected = true;
       audSel.appendChild(o);
     });
@@ -319,7 +574,9 @@
 
     const tierSel = el('select', 'sc521-input');
     [['all', 'All Tiers'], ['state', 'Odisha State'], ['central', 'Central Govt'], ['joint', 'Joint State+Central']].forEach(([v, l]) => {
-      const o = document.createElement('option'); o.value = v; o.textContent = l;
+      const o = document.createElement('option');
+      o.value = v;
+      o.textContent = l;
       if (v === state.tierFilter) o.selected = true;
       tierSel.appendChild(o);
     });
@@ -327,7 +584,9 @@
 
     const winSel = el('select', 'sc521-input');
     [['all', 'All Windows'], ...WINDOW_STATUSES].forEach(([v, l]) => {
-      const o = document.createElement('option'); o.value = v; o.textContent = l;
+      const o = document.createElement('option');
+      o.value = v;
+      o.textContent = l;
       if (v === state.windowFilter) o.selected = true;
       winSel.appendChild(o);
     });
@@ -335,11 +594,18 @@
 
     const stSel = el('select', 'sc521-input');
     [['all', 'All Status'], ['live', 'Live'], ['draft', 'Draft'], ['scheduled', 'Scheduled'], ['missing_or', 'Missing ଓଡ଼ିଆ'], ['trash', `Trash Bin (${d.kpis.trashCount})`]].forEach(([v, l]) => {
-      const o = document.createElement('option'); o.value = v; o.textContent = l;
+      const o = document.createElement('option');
+      o.value = v;
+      o.textContent = l;
       if (v === state.statusFilter) o.selected = true;
       stSel.appendChild(o);
     });
-    stSel.addEventListener('change', () => { state.statusFilter = stSel.value; render(); });
+    stSel.addEventListener('change', () => {
+      state.statusFilter = stSel.value;
+      if (stSel.value === 'trash') state.listScope = 'trash';
+      else if (state.listScope === 'trash') state.listScope = 'all';
+      render();
+    });
 
     const qIn = el('input', 'sc521-input');
     qIn.type = 'search';
@@ -350,51 +616,42 @@
     fGrid.append(domSel, audSel, tierSel, winSel, stSel, qIn);
     left.appendChild(fGrid);
 
-    if (state.checkedKeys.size > 0 && state.statusFilter !== 'trash') {
+    const allCombined = [...(d.guides || []), ...(d.catalogRules || [])];
+
+    if (state.checkedKeys.size > 0 && state.statusFilter !== 'trash' && state.listScope !== 'trash') {
       const bulk = el('div', 'sc521-group');
       const keys = Array.from(state.checkedKeys);
       [['publish', 'Publish'], ['draft', 'Draft'], ['mark_verified', 'Mark Verified Today'], ['pin_flagship', 'Pin to Flagship'], ['trash', 'Trash']].forEach(([op, lbl]) => {
-        const b = el('button', `sc521-btn${op === 'trash' ? ' sc521-btn--danger' : ''}`, `${lbl} (${keys.length})`);
+        const b = el('button', `sc521-btn sc521-btn--sm${op === 'trash' ? ' sc521-btn--danger' : ''}`, `${lbl} (${keys.length})`);
         b.type = 'button';
         b.addEventListener('click', () => postStudio({ action: 'bulk_action', scheme_keys: keys, op }, `Applied bulk ${op}.`));
         bulk.appendChild(b);
       });
-      const csvBtn = el('button', 'sc521-btn', 'Export CSV');
+      const csvBtn = el('button', 'sc521-btn sc521-btn--sm', 'Export CSV');
       csvBtn.type = 'button';
       csvBtn.addEventListener('click', () => {
-        const sel = d.guides.filter((x) => state.checkedKeys.has(x.scheme_key));
-        downloadCsv('cso-schemes-guides.csv', ['Key', 'Title EN', 'Title OR', 'Domain', 'Tier', 'Benefit', 'Deadline', 'Status', 'SEO %'], sel.map((x) => [x.scheme_key, x.title_en, x.title_or, x.welfare_domain, x.govt_tier, x.benefit_headline, x.fresh_deadline, x.status, x.seoScore]));
+        const sel = allCombined.filter((x) => state.checkedKeys.has(x.scheme_key));
+        downloadCsv('cso-schemes-export.csv', ['Key', 'Kind', 'Title EN', 'Title OR', 'Domain', 'Tier', 'Benefit', 'Deadline', 'Status', 'SEO %'], sel.map((x) => [x.scheme_key, x.item_kind, x.title_en, x.title_or, x.welfare_domain, x.govt_tier, x.benefit_headline, x.fresh_deadline, x.status, x.seoScore]));
       });
       bulk.appendChild(csvBtn);
       left.appendChild(bulk);
     }
 
     const list = el('div', 'sc521-list');
-    if (state.statusFilter === 'trash') {
-      const trashed = (d.trashedItems || []).filter((x) => x.item_kind === 'guide');
-      if (!trashed.length) {
-        list.appendChild(el('div', 'sc521-empty', 'Trash Bin is empty.'));
-      } else {
-        trashed.forEach((it) => {
-          const row = el('div', 'sc521-row');
-          row.appendChild(el('div', 'sc521-row__title', it.title_en));
-          const acts = el('div', 'sc521-group');
-          const resBtn = el('button', 'sc521-btn sc521-btn--primary', 'Restore');
-          resBtn.type = 'button';
-          resBtn.addEventListener('click', () => postStudio({ action: 'restore_item', scheme_key: it.scheme_key }, 'Restored scheme.'));
-          const delBtn = el('button', 'sc521-btn sc521-btn--danger', 'Delete Permanently');
-          delBtn.type = 'button';
-          delBtn.addEventListener('click', () => {
-            if (window.confirm(`Permanently delete "${it.title_en}"?`)) postStudio({ action: 'delete_permanent', scheme_key: it.scheme_key }, 'Deleted permanently.');
-          });
-          acts.append(resBtn, delBtn);
-          row.appendChild(acts);
-          list.appendChild(row);
-        });
-      }
+    if (state.statusFilter === 'trash' || state.listScope === 'trash') {
+      renderTrashList(list, d);
     } else {
       const nowIso = new Date().toISOString();
-      const filtered = d.guides.filter((it) => {
+      let pool = state.listScope === 'guides'
+        ? (d.guides || [])
+        : (state.listScope === 'catalog' ? (d.catalogRules || []) : allCombined);
+
+      if (state.queueFilterActive && state.queueTab !== 'recentInstallments') {
+        const qSet = new Set((d.queues[state.queueTab] || []).map((x) => x.scheme_key));
+        pool = pool.filter((it) => qSet.has(it.scheme_key));
+      }
+
+      const filtered = pool.filter((it) => {
         if (state.domainFilter !== 'all' && it.welfare_domain !== state.domainFilter) return false;
         if (state.audienceFilter !== 'all' && !(it.audience_tags || []).includes(state.audienceFilter) && it.beneficiary_group !== state.audienceFilter) return false;
         if (state.tierFilter !== 'all' && it.govt_tier !== state.tierFilter) return false;
@@ -406,11 +663,24 @@
         if (state.search && !`${it.title_en} ${it.title_or} ${it.benefit_headline} ${it.helpline_number}`.toLowerCase().includes(state.search)) return false;
         return true;
       });
+
       if (!filtered.length) {
-        list.appendChild(el('div', 'sc521-empty', 'No verified scheme guides match this filter.'));
+        if (state.listScope === 'guides' && !(d.guides || []).length && (d.catalogRules || []).length) {
+          const callout = el('div', 'sc521-callout');
+          callout.appendChild(el('span', '', `0 Verified Scheme Guides published yet — ${d.catalogRules.length} Odisha Directory Catalog schemes are ready to promote.`));
+          const showAllBtn = el('button', 'sc521-btn sc521-btn--primary sc521-btn--sm', `Show All ${d.catalogRules.length} Directory Schemes`);
+          showAllBtn.type = 'button';
+          showAllBtn.addEventListener('click', () => { state.listScope = 'all'; render(); });
+          callout.appendChild(showAllBtn);
+          list.appendChild(callout);
+        } else {
+          list.appendChild(el('div', 'sc521-empty', 'No schemes match this filter.'));
+        }
       } else {
         filtered.forEach((it) => {
-          const row = el('div', `sc521-row${state.selectedKey === it.scheme_key ? ' is-selected' : ''}`);
+          const isGuide = it.item_kind === 'guide';
+          const isSelected = isGuide ? state.selectedKey === it.scheme_key : state.selectedRuleKey === it.scheme_key;
+          const row = el('div', `sc521-row${isSelected ? ' is-selected' : ''}`);
           const chk = document.createElement('input');
           chk.type = 'checkbox';
           chk.checked = state.checkedKeys.has(it.scheme_key);
@@ -425,43 +695,58 @@
           if (it.title_or) main.appendChild(el('div', 'sc521-row__or', it.title_or));
           const meta = el('div', 'sc521-row__meta');
           meta.append(
+            el('span', `sc521-pill ${isGuide ? 'sc521-pill--ok' : ''}`, isGuide ? 'Verified Guide' : 'Directory Catalog'),
             el('span', 'sc521-pill', DOMAIN_LABEL[it.welfare_domain] || it.welfare_domain),
-            el('span', 'sc521-pill', it.govt_tier.toUpperCase()),
+            el('span', 'sc521-pill', String(it.govt_tier || 'state').toUpperCase()),
             el('span', 'sc521-pill', it.benefit_headline ? it.benefit_headline.slice(0, 32) : 'Welfare Benefit'),
             el('span', 'sc521-pill', it.fresh_deadline ? `Due ${it.fresh_deadline}` : 'Always Open'),
             el('span', `sc521-pill ${it.enOrParity ? 'sc521-pill--ok' : 'sc521-pill--warn'}`, it.enOrParity ? 'EN+ଓଡ଼ିଆ' : 'EN only'),
-            el('span', `sc521-pill ${it.seoScore >= 70 ? 'sc521-pill--ok' : 'sc521-pill--warn'}`, `SEO ${it.seoScore}%`),
-            el('span', 'sc521-pill', `${it.views || 0}v · ${it.applyClicks || 0}a`)
+            el('span', `sc521-pill ${it.seoScore >= 70 ? 'sc521-pill--ok' : 'sc521-pill--warn'}`, `SEO ${it.seoScore}%`)
           );
-          if (state.linkResults[it.scheme_key]) {
-            const lr = state.linkResults[it.scheme_key];
-            meta.appendChild(el('span', `sc521-pill ${lr.status >= 200 && lr.status < 400 ? 'sc521-pill--ok' : 'sc521-pill--err'}`, `HTTP ${lr.status} (${lr.ms}ms)`));
+          if (isGuide) {
+            meta.appendChild(el('span', 'sc521-pill', `${it.views || 0}v · ${it.applyClicks || 0}a`));
           }
+          const lb = makeLinkBadge(state.linkResults[it.scheme_key]);
+          if (lb) meta.appendChild(lb);
           main.appendChild(meta);
 
           const acts = el('div', 'sc521-group');
-          const onOff = el('button', `sc521-btn${it.status === 'published' ? ' sc521-btn--primary' : ''}`, it.status === 'published' ? 'ON' : 'OFF');
+          const onOff = el('button', `sc521-btn sc521-btn--sm${it.status === 'published' ? ' sc521-btn--primary' : ''}`, it.status === 'published' ? 'ON' : 'OFF');
           onOff.type = 'button';
           onOff.addEventListener('click', () => postStudio({ action: 'toggle_live', scheme_key: it.scheme_key }, 'Toggled live visibility.'));
-          const pin = el('button', 'sc521-btn', it.is_pinned ? 'Unpin' : 'Pin');
-          pin.type = 'button';
-          pin.addEventListener('click', () => postStudio({ action: 'toggle_pin', scheme_key: it.scheme_key }, 'Toggled pin.'));
-          const star = el('button', `sc521-btn${it.is_flagship ? ' sc521-btn--primary' : ''}`, it.is_flagship ? '★ Flagship' : '☆ Flagship');
-          star.type = 'button';
-          star.addEventListener('click', () => postStudio({ action: 'toggle_flagship', scheme_key: it.scheme_key }, 'Toggled Homepage Flagship Schemes rail.'));
-          const ed = el('button', 'sc521-btn', 'Edit');
-          ed.type = 'button';
-          ed.addEventListener('click', () => guardDirty(() => { state.selectedKey = it.scheme_key; loadStudio(); }));
-          const bc = el('button', 'sc521-btn', 'Broadcast');
-          bc.type = 'button';
-          bc.addEventListener('click', () => copyBroadcast(it));
-          const dup = el('button', 'sc521-btn', 'Duplicate');
-          dup.type = 'button';
-          dup.addEventListener('click', () => postStudio({ action: 'duplicate_item', scheme_key: it.scheme_key }, 'Duplicated as draft.'));
-          const tr = el('button', 'sc521-btn sc521-btn--danger', 'Trash');
-          tr.type = 'button';
-          tr.addEventListener('click', () => postStudio({ action: 'trash_item', scheme_key: it.scheme_key }, 'Moved to Trash.'));
-          acts.append(onOff, pin, star, ed, bc, dup, tr);
+
+          if (isGuide) {
+            const pin = el('button', 'sc521-btn sc521-btn--sm', it.is_pinned ? 'Unpin' : 'Pin');
+            pin.type = 'button';
+            pin.addEventListener('click', () => postStudio({ action: 'toggle_pin', scheme_key: it.scheme_key }, 'Toggled pin.'));
+            const star = el('button', `sc521-btn sc521-btn--sm${it.is_flagship ? ' sc521-btn--primary' : ''}`, it.is_flagship ? '★ Flagship' : '☆ Flagship');
+            star.type = 'button';
+            star.addEventListener('click', () => postStudio({ action: 'toggle_flagship', scheme_key: it.scheme_key }, 'Toggled Homepage Flagship Schemes rail.'));
+            const ed = el('button', 'sc521-btn sc521-btn--sm', 'Edit');
+            ed.type = 'button';
+            ed.addEventListener('click', () => guardDirty(() => { state.pendingExtracted = null; state.selectedKey = it.scheme_key; loadStudio(); }));
+            const bc = el('button', 'sc521-btn sc521-btn--sm', 'Broadcast');
+            bc.type = 'button';
+            bc.addEventListener('click', () => copyBroadcast(it));
+            const dup = el('button', 'sc521-btn sc521-btn--sm', 'Duplicate');
+            dup.type = 'button';
+            dup.addEventListener('click', () => postStudio({ action: 'duplicate_item', scheme_key: it.scheme_key }, 'Duplicated as draft.'));
+            const tr = el('button', 'sc521-btn sc521-btn--sm sc521-btn--danger', 'Trash');
+            tr.type = 'button';
+            tr.addEventListener('click', () => postStudio({ action: 'trash_item', scheme_key: it.scheme_key }, 'Moved to Trash.'));
+            acts.append(onOff, pin, star, ed, bc, dup, tr);
+          } else {
+            const prom = el('button', 'sc521-btn sc521-btn--sm sc521-btn--ok', it.hasVerifiedGuide ? '★ Re-Sync Guide' : '★ Promote to Guide');
+            prom.type = 'button';
+            prom.addEventListener('click', () => postStudio({ action: 'promote_to_verified_guide', scheme_key: it.scheme_key }));
+            const ed = el('button', 'sc521-btn sc521-btn--sm', 'Edit Rule');
+            ed.type = 'button';
+            ed.addEventListener('click', () => guardDirty(() => { state.tab = 'catalog'; state.selectedRuleKey = it.scheme_key; loadStudio(); }));
+            const tr = el('button', 'sc521-btn sc521-btn--sm sc521-btn--danger', 'Trash');
+            tr.type = 'button';
+            tr.addEventListener('click', () => postStudio({ action: 'trash_item', scheme_key: it.scheme_key }, 'Moved catalog entry to Trash.'));
+            acts.append(onOff, prom, ed, tr);
+          }
 
           row.append(chk, main, acts);
           list.appendChild(row);
@@ -471,42 +756,79 @@
     left.appendChild(list);
     split.appendChild(left);
 
-    // Right Pane: Sticky Scheme Composer + Live Preview
+    // Right Pane: Sticky Scheme Composer + Single-Row Rich Live Mini-Preview
     const right = el('div', 'sc521-card sc521-sticky');
-    const active = d.guides.find((x) => x.scheme_key === state.selectedKey) || {
-      scheme_key: '', id: '', slug: '', title_en: '', title_or: '', summary_en: '', summary_or: '',
-      welfare_domain: 'women-welfare', govt_tier: 'state', audience_tags: ['all-citizens'], benefit_headline: '',
-      disbursement_mode: 'dbt_bank', academic_year: 'AY 2026–27', window_status: 'open', fresh_deadline: '',
-      renewal_deadline: '', next_installment_label: '', last_verified_at: new Date().toISOString().slice(0, 10),
-      official_apply_url: '', status_check_url: '', guideline_pdf_url: '', helpline_number: '',
-      offline_touchpoints: [], prerequisites: [], documents_en_or: [], exclusions_en_or: [],
-      installment_logs: [], is_flagship: 0, is_pinned: 0, status: 'published', seoScore: 0
+    const extractedSeed = state.selectedKey === '__new_guide__' ? state.pendingExtracted : null;
+    const active = (state.selectedKey !== '__new_guide__' && d.guides.find((x) => x.scheme_key === state.selectedKey)) || {
+      scheme_key: '', id: '', slug: '',
+      title_en: extractedSeed?.title_en || '',
+      title_or: extractedSeed?.title_or || '',
+      summary_en: extractedSeed?.summary_en || '',
+      summary_or: extractedSeed?.summary_or || '',
+      article_body_en: extractedSeed?.article_body_en || '',
+      article_body_or: extractedSeed?.article_body_or || '',
+      welfare_domain: extractedSeed?.welfare_domain || 'women-welfare',
+      govt_tier: extractedSeed?.govt_tier || 'state',
+      audience_tags: ['all-citizens'],
+      benefit_headline: extractedSeed?.benefit_headline || '',
+      disbursement_mode: extractedSeed?.disbursement_mode || 'dbt_bank',
+      academic_year: 'AY 2026–27',
+      window_status: 'open',
+      fresh_deadline: extractedSeed?.fresh_deadline || '',
+      renewal_deadline: '',
+      next_installment_label: '',
+      last_verified_at: d.todayIst || new Date().toISOString().slice(0, 10),
+      official_apply_url: extractedSeed?.official_apply_url || '',
+      status_check_url: extractedSeed?.status_check_url || '',
+      guideline_pdf_url: extractedSeed?.guideline_pdf_url || '',
+      helpline_number: extractedSeed?.helpline_number || '',
+      offline_touchpoints: extractedSeed?.offline_touchpoints || [],
+      prerequisites: extractedSeed?.prerequisites || [],
+      documents_en_or: extractedSeed?.documents_en_or || [],
+      exclusions_en_or: extractedSeed?.exclusions_en_or || [],
+      installment_logs: [],
+      is_flagship: 0,
+      is_pinned: 0,
+      status: 'published',
+      seoScore: 0
     };
 
-    const pHead = el('div', 'sc521-group');
-    pHead.appendChild(el('strong', '', active.id ? 'Edit Verified Scheme Guide' : 'New Verified Scheme Guide'));
-    pHead.appendChild(el('span', `sc521-pill ${(active.seoScore || 0) >= 70 ? 'sc521-pill--ok' : 'sc521-pill--warn'}`, `GovService SEO ${active.seoScore || 0}%`));
-    const vBtn = el('button', 'sc521-btn', state.previewViewport === 'mobile' ? 'Mobile 390px' : 'Desktop');
+    // v548: Single-Row Mini-Preview Header (Desktop / Mobile (390px) + EN / ଓଡ଼ିଆ + Light / Dark Mode)
+    const pHead = el('div', 'sc521-prev-head');
+    const pHeadTitle = el('div', 'sc521-prev-head__title');
+    pHeadTitle.appendChild(el('strong', '', active.id ? 'Edit Verified Scheme Guide' : 'New Verified Scheme Guide'));
+    pHeadTitle.appendChild(el('span', `sc521-pill ${(active.seoScore || 0) >= 70 ? 'sc521-pill--ok' : 'sc521-pill--warn'}`, `GovService SEO ${active.seoScore || 0}%`));
+
+    const pControls = el('div', 'sc521-prev-controls');
+    const vBtn = el('button', `sc521-btn${state.previewViewport === 'mobile' ? ' is-active' : ''}`, state.previewViewport === 'mobile' ? 'Mobile (390px)' : 'Desktop');
     vBtn.type = 'button';
+    vBtn.title = 'Toggle Desktop / Mobile (390px) Mini-Preview';
     vBtn.addEventListener('click', () => { state.previewViewport = state.previewViewport === 'mobile' ? 'desktop' : 'mobile'; render(); });
-    const lBtn = el('button', 'sc521-btn', state.previewLang === 'or' ? 'ଓଡ଼ିଆ' : 'EN');
+
+    const lBtn = el('button', `sc521-btn${state.previewLang === 'or' ? ' is-active' : ''}`, state.previewLang === 'or' ? 'ଓଡ଼ିଆ' : 'EN');
     lBtn.type = 'button';
+    lBtn.title = 'Toggle EN / ଓଡ଼ିଆ Preview Language';
     lBtn.addEventListener('click', () => { state.previewLang = state.previewLang === 'or' ? 'en' : 'or'; render(); });
-    const tBtn = el('button', 'sc521-btn', state.previewTheme === 'dark' ? 'Dark' : 'Light');
+
+    const tBtn = el('button', `sc521-btn${state.previewTheme === 'dark' ? ' is-active' : ''}`, state.previewTheme === 'dark' ? 'Dark Mode' : 'Light Mode');
     tBtn.type = 'button';
+    tBtn.title = 'Toggle Light / Dark Mode Preview';
     tBtn.addEventListener('click', () => { state.previewTheme = state.previewTheme === 'dark' ? 'light' : 'dark'; render(); });
-    pHead.append(vBtn, lBtn, tBtn);
+
+    pControls.append(vBtn, lBtn, tBtn);
+    pHead.append(pHeadTitle, pControls);
     right.appendChild(pHead);
 
-    // Responsive Live Preview Card
+    // Responsive Rich Mini-Preview Card
     const prev = el('div', `sc521-preview${state.previewTheme === 'dark' ? ' is-dark' : ''}${state.previewViewport === 'mobile' ? ' is-mobile' : ''}`);
     const prevTop = el('div', 'sc521-row__meta');
     const prevTitle = el('div', 'sc521-row__title');
     const prevSum = el('div', 'sc521-row__or');
+    const prevKv = el('div', 'sc521-preview__kv');
     const prevPrereq = el('div', 'sc521-row__meta');
     const prevMeta = el('div', 'sc521-row__meta');
     const prevBtns = el('div', 'sc521-group');
-    prev.append(prevTop, prevTitle, prevSum, prevPrereq, prevMeta, prevBtns);
+    prev.append(prevTop, prevTitle, prevSum, prevKv, prevPrereq, prevMeta, prevBtns);
     right.appendChild(prev);
 
     const form = el('form', 'sc521-form');
@@ -530,6 +852,20 @@
     const fHelpline = makeField('Official Helpline (e.g. 14678, 155333)', 'text', active.helpline_number || '');
     const fVerified = makeField('Last Verified Date', 'date', active.last_verified_at || '');
 
+    // v548: Odisha Official Helpline Quick-Preset Chips
+    const helplinePresets = el('div', 'sc521-presets');
+    ODISHA_HELPLINE_PRESETS.forEach(([num, lbl]) => {
+      const chip = el('button', 'sc521-preset-chip', lbl);
+      chip.type = 'button';
+      chip.addEventListener('click', () => {
+        fHelpline.inp.value = num;
+        state.dirty = true;
+        syncPreview();
+      });
+      helplinePresets.appendChild(chip);
+    });
+    fHelpline.f.appendChild(helplinePresets);
+
     // Direct R2 Guideline PDF Upload
     const fPdfWrap = el('div', 'sc521-field sc521-field--full');
     fPdfWrap.appendChild(el('label', '', 'Official Guideline / Gazette PDF URL (Cloudflare R2)'));
@@ -544,7 +880,8 @@
     const pdfBtn = el('button', 'sc521-btn sc521-btn--primary', '⬆ Upload Official Guideline PDF to R2');
     pdfBtn.type = 'button';
     const pdfOpen = el('a', 'sc521-btn', 'Open PDF ↗');
-    pdfOpen.target = '_blank'; pdfOpen.rel = 'noopener noreferrer';
+    pdfOpen.target = '_blank';
+    pdfOpen.rel = 'noopener noreferrer';
     const pdfStatus = el('div', 'sc521-pdf-status');
 
     function syncPdfOpen() {
@@ -589,7 +926,7 @@
     pdfRow.append(pdfInp, pdfFileInp, pdfBtn, pdfOpen);
     fPdfWrap.append(pdfRow, pdfStatus);
 
-    // Multi-Select Chip Helpers
+    // Multi-Select Chip Helpers (supports canonical keys & legacy strings)
     function makeChipGroup(title, choices, initialArr, onChange) {
       const set = new Set(Array.isArray(initialArr) ? initialArr : []);
       const box = el('div', 'sc521-field sc521-field--full');
@@ -603,7 +940,8 @@
         cb.type = 'checkbox';
         cb.checked = set.has(key);
         cb.addEventListener('change', () => {
-          if (cb.checked) set.add(key); else set.delete(key);
+          if (cb.checked) set.add(key);
+          else set.delete(key);
           state.dirty = true;
           if (onChange) onChange();
         });
@@ -615,73 +953,152 @@
     }
 
     const audGroup = makeChipGroup('Target Audience Tags', AUDIENCES, active.audience_tags || ['all-citizens'], () => syncPreview());
-    const prereqGroup = makeChipGroup('Odisha Welfare Prerequisites (Visual Checklist)', PREREQUISITES, active.prerequisites || [], () => syncPreview());
-    const touchGroup = makeChipGroup('Offline Touchpoints (Where Citizens Can Apply)', TOUCHPOINTS, active.offline_touchpoints || [], () => syncPreview());
+    const prereqGroup = makeChipGroup('Odisha Welfare Prerequisites (Visual Checklist)', PREREQUISITES, normalizePrereqList(active.prerequisites), () => syncPreview());
+    const touchGroup = makeChipGroup('Offline Touchpoints (Where Citizens Can Apply)', TOUCHPOINTS, normalizeTouchpointList(active.offline_touchpoints), () => syncPreview());
 
-    // Visual Bilingual Pair Builder (Documents + Exclusions)
-    function makePairBuilder(title, initialPairs, enPh, orPh) {
+    // Visual Bilingual Pair Builder (Documents + Exclusions) with 1-Click $0 AI Generator
+    function makePairBuilder(title, initialPairs, enPh, orPh, aiBtnLabel, aiTarget) {
       const pairs = (Array.isArray(initialPairs) ? initialPairs : []).map((p) => ({ en: p.en || '', or: p.or || '' }));
       const box = el('div', 'sc521-field--full sc521-box');
       const head = el('div', 'sc521-box__head');
       head.appendChild(el('span', 'sc521-subhead', title));
-      const addB = el('button', 'sc521-btn sc521-btn--primary', '+ Add Row');
+      const headBtns = el('div', 'sc521-group');
+      const genBtn = el('button', 'sc521-btn sc521-btn--info sc521-btn--sm', aiBtnLabel);
+      genBtn.type = 'button';
+      const addB = el('button', 'sc521-btn sc521-btn--primary sc521-btn--sm', '+ Add Row');
       addB.type = 'button';
-      head.appendChild(addB);
+      headBtns.append(genBtn, addB);
+      head.appendChild(headBtns);
       const host = el('div', 'sc521-list');
       box.append(head, host);
+
       function draw() {
         host.replaceChildren();
         if (!pairs.length) {
-          host.appendChild(el('div', 'sc521-empty', `No rows added yet. Click "+ Add Row" to add bilingual entries.`));
+          host.appendChild(el('div', 'sc521-empty', `No rows added yet. Click "${aiBtnLabel}" or "+ Add Row".`));
           return;
         }
         pairs.forEach((p, idx) => {
           const r = el('div', 'sc521-pair-row');
-          const eI = el('input', 'sc521-input'); eI.placeholder = enPh; eI.value = p.en;
+          const eI = el('input', 'sc521-input');
+          eI.placeholder = enPh;
+          eI.value = p.en;
           eI.addEventListener('input', () => { p.en = eI.value; state.dirty = true; });
-          const oI = el('input', 'sc521-input'); oI.placeholder = orPh; oI.value = p.or;
+          const oI = el('input', 'sc521-input');
+          oI.placeholder = orPh;
+          oI.value = p.or;
           oI.addEventListener('input', () => { p.or = oI.value; state.dirty = true; });
-          const rm = el('button', 'sc521-btn sc521-btn--danger', '×'); rm.type = 'button';
+          const rm = el('button', 'sc521-btn sc521-btn--danger', '×');
+          rm.type = 'button';
           rm.addEventListener('click', () => { pairs.splice(idx, 1); state.dirty = true; draw(); });
           r.append(eI, oI, rm);
           host.appendChild(r);
         });
       }
+
+      genBtn.addEventListener('click', async () => {
+        genBtn.disabled = true;
+        genBtn.textContent = 'Generating…';
+        const res = await postStudio({
+          action: 'generate_docs_exclusions',
+          target: aiTarget,
+          title_en: fTitleEn.inp.value.trim() || active.title_en || 'Odisha Government Welfare Scheme',
+          welfare_domain: fDomain.inp.value,
+          benefit_headline: fBenefit.inp.value.trim()
+        });
+        genBtn.disabled = false;
+        genBtn.textContent = aiBtnLabel;
+        if (res && res.ok) {
+          const incoming = aiTarget === 'documents' ? res.documents : res.exclusions;
+          if (Array.isArray(incoming) && incoming.length) {
+            pairs.splice(0, pairs.length, ...incoming.map((x) => ({ en: x.en || '', or: x.or || '' })));
+            state.dirty = true;
+            draw();
+            state.toastKind = 'ok';
+            state.toast = `✦ Populated ${pairs.length} bilingual (EN/ଓଡ଼ିଆ) ${aiTarget} via ${res.provider || '$0 AI'}. Click Save & Sync Live!`;
+            const toastEl = state.mountEl && state.mountEl.querySelector('.sc521-toast');
+            if (toastEl) {
+              toastEl.className = 'sc521-pill sc521-pill--ok sc521-toast';
+              toastEl.textContent = state.toast;
+            }
+          }
+        }
+      });
+
       addB.addEventListener('click', () => { pairs.push({ en: '', or: '' }); state.dirty = true; draw(); });
       draw();
       return { box, getPairs: () => pairs.filter((p) => p.en.trim() || p.or.trim()) };
     }
 
-    const docsBuilder = makePairBuilder('Documents Required (Bilingual EN + ଓଡ଼ିଆ)', active.documents_en_or, 'Document (EN) e.g. Aadhaar Card', 'ଦସ୍ତାବିଜ୍ (ଓଡ଼ିଆ) e.g. ଆଧାର କାର୍ଡ');
-    const exclBuilder = makePairBuilder('Who Is Excluded (Bilingual EN + ଓଡ଼ିଆ)', active.exclusions_en_or, 'Exclusion rule (EN) e.g. Income Tax payers', 'ଅଯୋଗ୍ୟତା ନିୟମ (ଓଡ଼ିଆ)');
+    const docsBuilder = makePairBuilder(
+      'Documents Required (Bilingual EN + ଓଡ଼ିଆ)',
+      active.documents_en_or,
+      'Document (EN) e.g. Aadhaar Card',
+      'ଦସ୍ତାବିଜ୍ (ଓଡ଼ିଆ) e.g. ଆଧାର କାର୍ଡ',
+      '✦ Generate Documents (EN/ଓଡ଼ିଆ)',
+      'documents'
+    );
+    const exclBuilder = makePairBuilder(
+      'Who Is Excluded (Bilingual EN + ଓଡ଼ିଆ)',
+      active.exclusions_en_or,
+      'Exclusion rule (EN) e.g. Income Tax payers',
+      'ଅଯୋଗ୍ୟତା ନିୟମ (ଓଡ଼ିଆ)',
+      '✦ Generate Exclusions (EN/ଓଡ଼ିଆ)',
+      'exclusions'
+    );
 
     function syncPreview() {
       const isOr = state.previewLang === 'or';
       prevTop.replaceChildren(
         el('span', 'sc521-pill', DOMAIN_LABEL[fDomain.inp.value] || fDomain.inp.value),
-        el('span', 'sc521-pill', fTier.inp.value.toUpperCase()),
+        el('span', 'sc521-pill', String(fTier.inp.value || 'state').toUpperCase()),
         el('span', 'sc521-pill sc521-pill--ok', fBenefit.inp.value.trim() || 'Verified Benefit')
       );
       prevTitle.textContent = (isOr && fTitleOr.inp.value.trim()) ? fTitleOr.inp.value.trim() : (fTitleEn.inp.value.trim() || 'Untitled Welfare Scheme');
       prevSum.textContent = (isOr && fSumOr.inp.value.trim()) ? fSumOr.inp.value.trim() : (fSumEn.inp.value.trim() || 'Add bilingual summary to preview scheme card.');
 
+      // Key-Value strip inside Mini-Preview: Disbursement Mode & Window Status
+      const kvDisb = el('div', 'sc521-kv-item');
+      kvDisb.append(
+        el('span', 'sc521-kv-k', 'Disbursement Mode'),
+        el('span', 'sc521-kv-v', DISB_LABEL[fDisb.inp.value] || fDisb.inp.value)
+      );
+      const kvWin = el('div', 'sc521-kv-item');
+      const winLabel = WINDOW_LABEL[fWin.inp.value] || fWin.inp.value;
+      const dueStr = fFresh.inp.value ? ` · Due ${fFresh.inp.value}` : '';
+      kvWin.append(
+        el('span', 'sc521-kv-k', 'Window Status'),
+        el('span', 'sc521-kv-v', `${winLabel}${dueStr}`)
+      );
+      prevKv.replaceChildren(kvDisb, kvWin);
+
       prevPrereq.replaceChildren();
-      prereqGroup.values().forEach((pr) => prevPrereq.appendChild(el('span', 'sc521-pill', `✓ ${pr}`)));
+      const prVals = prereqGroup.values();
+      if (prVals.length) {
+        prVals.forEach((pr) => prevPrereq.appendChild(el('span', 'sc521-pill', `✓ ${PREREQ_LABEL[pr] || pr}`)));
+      } else {
+        prevPrereq.appendChild(el('span', 'sc521-pill', 'Prerequisites: Add Odisha DBT checks'));
+      }
 
       prevMeta.replaceChildren();
       if (fHelpline.inp.value.trim()) prevMeta.appendChild(el('span', 'sc521-pill', `☎️ ${fHelpline.inp.value.trim()}`));
-      touchGroup.values().slice(0, 3).forEach((tp) => prevMeta.appendChild(el('span', 'sc521-pill', `📍 ${tp}`)));
+      const tpVals = touchGroup.values();
+      if (tpVals.length) {
+        tpVals.slice(0, 3).forEach((tp) => prevMeta.appendChild(el('span', 'sc521-pill', `📍 ${TOUCHPOINT_LABEL[tp] || tp}`)));
+      } else {
+        prevMeta.appendChild(el('span', 'sc521-pill', '📍 Offline Touchpoints: Mo Seva Kendra / CSC'));
+      }
       if ((active.installment_logs || []).length) {
         prevMeta.appendChild(el('span', 'sc521-pill sc521-pill--ok', `Latest: ${active.installment_logs[0].cycle_label}`));
       }
 
       prevBtns.replaceChildren();
-      if (fApplyUrl.inp.value.trim()) prevBtns.appendChild(el('span', 'sc521-btn sc521-btn--primary', 'Apply Official Portal ↗'));
-      if (fStatusUrl.inp.value.trim()) prevBtns.appendChild(el('span', 'sc521-btn', 'Check Status ↗'));
-      if (pdfInp.value.trim()) prevBtns.appendChild(el('span', 'sc521-btn', '📄 Guideline PDF'));
+      if (fApplyUrl.inp.value.trim()) prevBtns.appendChild(el('span', 'sc521-btn sc521-btn--primary sc521-btn--sm', 'Apply Online (.gov.in) ↗'));
+      if (fStatusUrl.inp.value.trim()) prevBtns.appendChild(el('span', 'sc521-btn sc521-btn--sm', 'Check Status ↗'));
+      if (pdfInp.value.trim()) prevBtns.appendChild(el('span', 'sc521-btn sc521-btn--sm', '📄 Guideline PDF'));
     }
 
-    [fTitleEn.inp, fTitleOr.inp, fSumEn.inp, fSumOr.inp, fDomain.inp, fTier.inp, fBenefit.inp, fHelpline.inp, fApplyUrl.inp, fStatusUrl.inp].forEach((i) => {
+    [fTitleEn.inp, fTitleOr.inp, fSumEn.inp, fSumOr.inp, fDomain.inp, fTier.inp, fBenefit.inp, fDisb.inp, fWin.inp, fFresh.inp, fHelpline.inp, fApplyUrl.inp, fStatusUrl.inp].forEach((i) => {
       i.addEventListener('input', syncPreview);
       i.addEventListener('change', syncPreview);
     });
@@ -701,6 +1118,8 @@
       title_or: fTitleOr.inp.value.trim(),
       summary_en: fSumEn.inp.value.trim(),
       summary_or: fSumOr.inp.value.trim(),
+      article_body_en: active.article_body_en || '',
+      article_body_or: active.article_body_or || '',
       welfare_domain: fDomain.inp.value,
       govt_tier: fTier.inp.value,
       audience_tags: audGroup.values(),
@@ -731,10 +1150,17 @@
     saveDraft.type = 'button';
     saveDraft.addEventListener('click', () => postStudio(buildPayload('draft'), 'Saved scheme as draft.'));
     acts.append(savePub, saveDraft);
+    if (active.scheme_key) {
+      const enrBtn = el('button', 'sc521-btn sc521-btn--info', '✦ AI Enrich Missing Fields');
+      enrBtn.type = 'button';
+      enrBtn.addEventListener('click', () => postStudio({ action: 'enrich_scheme', scheme_key: active.scheme_key }));
+      acts.appendChild(enrBtn);
+    }
     if (active.slug) {
       const vl = el('a', 'sc521-btn', 'View Live Guide ↗');
       vl.href = `https://csodisha.com/schemes/${encodeURIComponent(active.slug)}`;
-      vl.target = '_blank'; vl.rel = 'noopener noreferrer';
+      vl.target = '_blank';
+      vl.rel = 'noopener noreferrer';
       acts.appendChild(vl);
     }
     form.appendChild(acts);
@@ -749,7 +1175,7 @@
       const iForm = el('form', 'sc521-form');
       iForm.setAttribute('data-cso-native-actions', '1');
       const iLbl = makeField('Cycle Label (e.g. 4th Installment — Rakhi 2026)', 'text', '', null, true);
-      const iDate = makeField('Release Date', 'date', new Date().toISOString().slice(0, 10));
+      const iDate = makeField('Release Date', 'date', d.todayIst || new Date().toISOString().slice(0, 10));
       const iAmt = makeField('Amount Note (e.g. ₹5,000 DBT)', 'text', '');
       const iBen = makeField('Beneficiaries Note (e.g. 1.02 Cr Women)', 'text', '', null, true);
       const iBtn = el('button', 'sc521-btn sc521-btn--primary', '+ Log Installment');
@@ -809,13 +1235,13 @@
     const simHead = el('div', 'sc521-box__head');
     simHead.appendChild(el('strong', '', '🧪 Built-In Live Citizen Eligibility Simulator'));
     const pBtns = el('div', 'sc521-group');
-    const p1 = el('button', 'sc521-btn', 'Preset: 25-yr Odisha Woman · NFSA · ₹1.8L');
+    const p1 = el('button', 'sc521-btn sc521-btn--sm', 'Preset: 25-yr Odisha Woman · NFSA · ₹1.8L');
     p1.type = 'button';
     p1.addEventListener('click', () => { state.simProfile = { age: 25, gender: 'female', income: 180000, category: 'SEBC', group: 'women', ration: 'NFSA', course: 'none' }; render(); });
-    const p2 = el('button', 'sc521-btn', 'Preset: +3 SC Student · ₹2.0L');
+    const p2 = el('button', 'sc521-btn sc521-btn--sm', 'Preset: +3 SC Student · ₹2.0L');
     p2.type = 'button';
     p2.addEventListener('click', () => { state.simProfile = { age: 19, gender: 'any', income: 200000, category: 'SC', group: 'students', ration: 'NFSA', course: 'ug' }; render(); });
-    const p3 = el('button', 'sc521-btn', 'Preset: Small Farmer · ₹1.5L');
+    const p3 = el('button', 'sc521-btn sc521-btn--sm', 'Preset: Small Farmer · ₹1.5L');
     p3.type = 'button';
     p3.addEventListener('click', () => { state.simProfile = { age: 42, gender: 'male', income: 150000, category: 'OBC', group: 'farmers', ration: 'NFSA', course: 'none' }; render(); });
     pBtns.append(p1, p2, p3);
@@ -865,28 +1291,73 @@
     // Split-Screen Catalog Rules Manager + Structured Eligibility Rule Builder
     const split = el('div', 'sc521-split');
     const left = el('div', 'sc521-card');
-    left.appendChild(el('strong', '', `Directory Catalog & Finder Rules (${(d.catalogRules || []).length})`));
+    const cHead = el('div', 'sc521-box__head');
+    cHead.appendChild(el('strong', '', `Directory Catalog & Finder Rules (${(d.catalogRules || []).length})`));
+    const batchBtn = el('button', 'sc521-btn sc521-btn--info sc521-btn--sm', state.batchEnriching ? 'Enriching…' : '✦ Auto-Enrich All Schemes');
+    batchBtn.type = 'button';
+    batchBtn.disabled = state.batchEnriching;
+    batchBtn.addEventListener('click', () => {
+      state.batchEnriching = true;
+      render();
+      postStudio({ action: 'batch_enrich_schemes' });
+    });
+    cHead.appendChild(batchBtn);
+    left.appendChild(cHead);
+
+    const catFilters = el('div', 'sc521-cat-filters');
+    const catDom = el('select', 'sc521-input');
+    [['all', 'All Domains'], ...DOMAINS].forEach(([v, l]) => {
+      const o = document.createElement('option');
+      o.value = v;
+      o.textContent = l;
+      if (v === state.catalogDomainFilter) o.selected = true;
+      catDom.appendChild(o);
+    });
+    catDom.addEventListener('change', () => { state.catalogDomainFilter = catDom.value; render(); });
+    const catQ = el('input', 'sc521-input');
+    catQ.type = 'search';
+    catQ.placeholder = 'Filter 15 directory schemes...';
+    catQ.value = state.catalogSearch;
+    catQ.addEventListener('input', () => { state.catalogSearch = catQ.value.trim().toLowerCase(); render(); });
+    catFilters.append(catDom, catQ);
+    left.appendChild(catFilters);
+
     const list = el('div', 'sc521-list');
-    (d.catalogRules || []).forEach((it) => {
+    const filteredRules = (d.catalogRules || []).filter((it) => {
+      if (state.catalogDomainFilter !== 'all' && it.welfare_domain !== state.catalogDomainFilter) return false;
+      if (state.catalogSearch && !`${it.title_en} ${it.title_or} ${it.benefit_en}`.toLowerCase().includes(state.catalogSearch)) return false;
+      return true;
+    });
+    filteredRules.forEach((it) => {
       const row = el('div', `sc521-row${state.selectedRuleKey === it.scheme_key ? ' is-selected' : ''}`);
       const main = el('div', 'sc521-row__main');
       main.appendChild(el('div', 'sc521-row__title', it.title_en));
+      if (it.title_or) main.appendChild(el('div', 'sc521-row__or', it.title_or));
       const meta = el('div', 'sc521-row__meta');
       meta.append(
         el('span', 'sc521-pill', it.finder_type === 'scholarship' ? '🎓 Scholarship Finder' : '✅ Eligibility Checker'),
         el('span', 'sc521-pill', it.beneficiary_group),
         el('span', 'sc521-pill', it.max_income_inr ? `<= ₹${Number(it.max_income_inr).toLocaleString('en-IN')}` : 'No Income Cap'),
+        el('span', `sc521-pill ${it.enOrParity ? 'sc521-pill--ok' : 'sc521-pill--warn'}`, it.enOrParity ? 'EN+ଓଡ଼ିଆ' : 'Missing ଓଡ଼ିଆ'),
         el('span', 'sc521-pill', it.academic_year || 'AY 2026–27')
       );
+      const lb = makeLinkBadge(state.linkResults[it.scheme_key]);
+      if (lb) meta.appendChild(lb);
       main.appendChild(meta);
       const acts = el('div', 'sc521-group');
-      const onOff = el('button', `sc521-btn${it.status === 'published' ? ' sc521-btn--primary' : ''}`, it.status === 'published' ? 'ON' : 'OFF');
+      const onOff = el('button', `sc521-btn sc521-btn--sm${it.status === 'published' ? ' sc521-btn--primary' : ''}`, it.status === 'published' ? 'ON' : 'OFF');
       onOff.type = 'button';
       onOff.addEventListener('click', () => postStudio({ action: 'toggle_live', scheme_key: it.scheme_key }, 'Toggled catalog rule.'));
-      const ed = el('button', 'sc521-btn', 'Edit');
+      const prom = el('button', 'sc521-btn sc521-btn--sm sc521-btn--ok', it.hasVerifiedGuide ? '★ Re-Sync Guide' : '★ Promote to Guide');
+      prom.type = 'button';
+      prom.addEventListener('click', () => postStudio({ action: 'promote_to_verified_guide', scheme_key: it.scheme_key }));
+      const ed = el('button', 'sc521-btn sc521-btn--sm', 'Edit');
       ed.type = 'button';
       ed.addEventListener('click', () => { state.selectedRuleKey = it.scheme_key; loadStudio(); });
-      acts.append(onOff, ed);
+      const tr = el('button', 'sc521-btn sc521-btn--sm sc521-btn--danger', 'Trash');
+      tr.type = 'button';
+      tr.addEventListener('click', () => postStudio({ action: 'trash_item', scheme_key: it.scheme_key }, 'Moved catalog entry to Trash.'));
+      acts.append(onOff, prom, ed, tr);
       row.append(main, acts);
       list.appendChild(row);
     });
@@ -900,7 +1371,16 @@
       min_age: '', max_age: '', title_en: '', title_or: '', benefit_en: '', eligibility_en: '',
       deadline_iso: '', official_url: '', academic_year: 'AY 2026–27', status: 'published'
     };
-    right.appendChild(el('strong', '', active.id ? 'Edit Catalog Rule & Eligibility Matrix' : 'New Catalog / Finder Entry'));
+    const rHead = el('div', 'sc521-box__head');
+    rHead.appendChild(el('strong', '', active.id ? 'Edit Catalog Rule & Eligibility Matrix' : 'New Catalog / Finder Entry'));
+    if (active.scheme_key) {
+      const pGuide = el('button', 'sc521-btn sc521-btn--ok sc521-btn--sm', '★ Promote to Verified Guide');
+      pGuide.type = 'button';
+      pGuide.addEventListener('click', () => postStudio({ action: 'promote_to_verified_guide', scheme_key: active.scheme_key }));
+      rHead.appendChild(pGuide);
+    }
+    right.appendChild(rHead);
+
     const form = el('form', 'sc521-form');
     form.setAttribute('data-cso-native-actions', '1');
     const rTitleEn = makeField('Catalog Title (EN) *', 'text', active.title_en, null, true);
@@ -977,17 +1457,23 @@
       domHost.replaceChildren();
       domArr.forEach((dm, idx) => {
         const r = el('div', 'sc521-pair-row');
-        const eI = el('input', 'sc521-input'); eI.value = dm.label_en || '';
+        const eI = el('input', 'sc521-input');
+        eI.value = dm.label_en || '';
         eI.addEventListener('input', () => { dm.label_en = eI.value; });
-        const oI = el('input', 'sc521-input'); oI.value = dm.label_or || '';
+        const oI = el('input', 'sc521-input');
+        oI.value = dm.label_or || '';
         oI.addEventListener('input', () => { dm.label_or = oI.value; });
         const ctrl = el('div', 'sc521-group');
         const onB = el('button', `sc521-btn${dm.enabled !== false ? ' sc521-btn--primary' : ''}`, dm.enabled !== false ? 'ON' : 'OFF');
         onB.type = 'button';
         onB.addEventListener('click', () => { dm.enabled = dm.enabled === false; drawDoms(); });
-        const up = el('button', 'sc521-btn', '↑'); up.type = 'button'; up.disabled = idx === 0;
+        const up = el('button', 'sc521-btn', '↑');
+        up.type = 'button';
+        up.disabled = idx === 0;
         up.addEventListener('click', () => { const t = domArr[idx - 1]; domArr[idx - 1] = domArr[idx]; domArr[idx] = t; domArr.forEach((x, i) => { x.sort_order = i + 1; }); drawDoms(); });
-        const dn = el('button', 'sc521-btn', '↓'); dn.type = 'button'; dn.disabled = idx === domArr.length - 1;
+        const dn = el('button', 'sc521-btn', '↓');
+        dn.type = 'button';
+        dn.disabled = idx === domArr.length - 1;
         dn.addEventListener('click', () => { const t = domArr[idx + 1]; domArr[idx + 1] = domArr[idx]; domArr[idx] = t; domArr.forEach((x, i) => { x.sort_order = i + 1; }); drawDoms(); });
         ctrl.append(onB, up, dn);
         r.append(eI, oI, ctrl);
@@ -1004,7 +1490,8 @@
     expBtn.type = 'button';
     expBtn.addEventListener('click', () => postStudio({ action: 'export_config' }));
     const impInp = el('input', 'sc521-file-hidden');
-    impInp.type = 'file'; impInp.accept = 'application/json';
+    impInp.type = 'file';
+    impInp.accept = 'application/json';
     const impBtn = el('button', 'sc521-btn', 'Import Config JSON');
     impBtn.type = 'button';
     impBtn.addEventListener('click', () => impInp.click());
@@ -1015,7 +1502,9 @@
       try {
         postStudio({ action: 'import_config', config: JSON.parse(await f.text()) }, 'Imported portal configuration.');
       } catch {
-        state.toastKind = 'err'; state.toast = 'Invalid JSON file.'; render();
+        state.toastKind = 'err';
+        state.toast = 'Invalid JSON file.';
+        render();
       }
     });
     acts.append(saveBtn, expBtn, impInp, impBtn);
@@ -1043,15 +1532,17 @@
 
   function renderSeoTab(wrap, d) {
     const card = el('section', 'sc521-card');
-    card.appendChild(el('h2', '', '2026 Schema Readiness (Article + GovernmentService + BreadcrumbList), Link Health & Indexing'));
+    card.appendChild(el('h2', '', 'Schema Readiness (GovernmentService + Article + HowTo + FAQPage + BreadcrumbList), Link Health & Indexing'));
     const all = [...(d.guides || []), ...(d.catalogRules || [])];
     const avg = all.length ? Math.round(all.reduce((s, x) => s + (x.seoScore || 0), 0) / all.length) : 0;
-    card.appendChild(el('p', 'sc521-row__meta', `Average Active 2026 JSON-LD Readiness: ${avg}% across ${all.length} schemes & finder entries (retired FAQPage & HowTo schemas excluded).`));
+    card.appendChild(el('p', 'sc521-row__meta', `Average JSON-LD & Bilingual Readiness: ${avg}% across ${all.length} schemes & finder entries.`));
 
     const g = el('div', 'sc521-group');
     [['Sitemap XML', '/sitemap.xml'], ['RSS Feed', '/feed.xml'], ['Live Schemes API', '/api/public/schemes-live']].forEach(([lbl, href]) => {
       const a = el('a', 'sc521-btn', `${lbl} ↗`);
-      a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.href = href;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
       g.appendChild(a);
     });
     const verBtn = el('button', 'sc521-btn', 'Verify .gov.in & R2 PDF Links');
@@ -1073,13 +1564,17 @@
     all.slice(0, 40).forEach((it) => {
       const tr = document.createElement('tr');
       const lr = state.linkResults[it.scheme_key];
+      const stCell = document.createElement('td');
+      const badge = makeLinkBadge(lr);
+      if (badge) stCell.appendChild(badge);
+      else stCell.textContent = 'Not checked';
       tr.append(
         el('td', '', it.title_en),
         el('td', '', it.item_kind === 'guide' ? 'Guide' : 'Catalog Rule'),
         el('td', '', it.enOrParity ? 'Complete' : 'Missing ଓଡ଼ିଆ'),
         el('td', '', `${it.seoScore}%`),
         el('td', '', it.official_apply_url || it.guideline_pdf_url || '—'),
-        el('td', '', lr ? `HTTP ${lr.status} (${lr.ms}ms)` : 'Not checked')
+        stCell
       );
       tbody.appendChild(tr);
     });
@@ -1099,23 +1594,56 @@
     const barL = el('div', 'sc521-group');
     const addG = el('button', 'sc521-btn sc521-btn--primary', '+ New Scheme Guide');
     addG.type = 'button';
-    addG.addEventListener('click', () => guardDirty(() => { state.tab = 'guides'; state.selectedKey = '__new_guide__'; render(); }));
+    addG.addEventListener('click', () => guardDirty(() => { state.pendingExtracted = null; state.tab = 'guides'; state.selectedKey = '__new_guide__'; render(); }));
+
+    const pdfToPostInp = el('input', 'sc521-file-hidden');
+    pdfToPostInp.type = 'file';
+    pdfToPostInp.accept = 'application/pdf,.pdf';
+    pdfToPostInp.addEventListener('change', () => {
+      const f = pdfToPostInp.files && pdfToPostInp.files[0];
+      pdfToPostInp.value = '';
+      if (f) uploadGuidelinePdfToPost(f);
+    });
+    const pdfToPostBtn = el('button', 'sc521-btn sc521-btn--info', state.pdfExtracting ? 'Extracting PDF…' : '📄 Upload Guideline PDF-to-Post');
+    pdfToPostBtn.type = 'button';
+    pdfToPostBtn.disabled = state.pdfExtracting;
+    pdfToPostBtn.addEventListener('click', () => pdfToPostInp.click());
+
+    const enrichAllBtn = el('button', 'sc521-btn sc521-btn--ok', state.batchEnriching ? '✦ Enriching Schemes…' : '✦ Auto-Enrich Empty Fields');
+    enrichAllBtn.type = 'button';
+    enrichAllBtn.disabled = state.batchEnriching;
+    enrichAllBtn.addEventListener('click', () => {
+      state.batchEnriching = true;
+      render();
+      postStudio({ action: 'batch_enrich_schemes' });
+    });
+
     const addC = el('button', 'sc521-btn', '+ Add Catalog Entry');
     addC.type = 'button';
     addC.addEventListener('click', () => guardDirty(() => { state.tab = 'catalog'; state.selectedRuleKey = '__new_rule__'; render(); }));
+
     const verBtn = el('button', 'sc521-btn', 'Verify .gov.in & PDF Links');
     verBtn.type = 'button';
     verBtn.addEventListener('click', () => postStudio({ action: 'verify_links' }));
+
     const prevDraft = el('a', 'sc521-btn', 'Preview Draft Portal ↗');
     prevDraft.href = 'https://csodisha.com/schemes/?preview=draft';
-    prevDraft.target = '_blank'; prevDraft.rel = 'noopener noreferrer';
+    prevDraft.target = '_blank';
+    prevDraft.rel = 'noopener noreferrer';
+
     const liveUrl = el('a', 'sc521-btn', 'Open Live Schemes ↗');
     liveUrl.href = 'https://csodisha.com/schemes/';
-    liveUrl.target = '_blank'; liveUrl.rel = 'noopener noreferrer';
-    barL.append(addG, addC, verBtn, prevDraft, liveUrl);
+    liveUrl.target = '_blank';
+    liveUrl.rel = 'noopener noreferrer';
+
+    barL.append(addG, pdfToPostInp, pdfToPostBtn, enrichAllBtn, addC, verBtn, prevDraft, liveUrl);
 
     const barR = el('div', 'sc521-group');
-    if (d && d.syncedAt) barR.appendChild(el('span', 'sc521-pill', `Synced ${d.syncedAt.slice(11, 19)} UTC`));
+    if (d && d.syncedAt) {
+      const syncPill = el('span', 'sc521-pill', `Synced ${formatIstSync(d.syncedAt)}`);
+      syncPill.title = `UTC: ${d.syncedAt}`;
+      barR.appendChild(syncPill);
+    }
     const refBtn = el('button', 'sc521-btn', '↻ Refresh');
     refBtn.type = 'button';
     refBtn.addEventListener('click', () => guardDirty(loadStudio));
@@ -1124,7 +1652,7 @@
     wrap.appendChild(bar);
 
     if (state.toast) {
-      wrap.appendChild(el('div', `sc521-pill ${state.toastKind === 'err' ? 'sc521-pill--err' : 'sc521-pill--ok'}`, state.toast));
+      wrap.appendChild(el('div', `sc521-pill sc521-toast ${state.toastKind === 'err' ? 'sc521-pill--err' : 'sc521-pill--ok'}`, state.toast));
     }
 
     if (!d) {
@@ -1140,14 +1668,14 @@
       return;
     }
 
-    // 6-Card Clickable Real KPI Strip
+    // 6-Card Clickable Real KPI Strip (Total Schemes = Verified Guides + Directory Catalog)
     const kpis = el('section', 'sc521-kpis');
     [
-      ['Total Schemes', d.kpis.totalSchemes, () => { state.tab = 'guides'; state.statusFilter = 'all'; }],
-      ['Active Windows', d.kpis.activeWindows, () => { state.tab = 'guides'; state.windowFilter = 'open'; }],
-      [`Scholarships (${d.portalConfig?.scholarship_academic_year || 'AY 2026–27'})`, d.kpis.scholarshipsCount, () => { state.tab = 'guides'; state.domainFilter = 'education-scholarships'; }],
-      ['Draft / Scheduled', d.kpis.draftScheduled, () => { state.tab = 'guides'; state.statusFilter = 'draft'; }],
-      ['Missing ଓଡ଼ିଆ', d.kpis.missingOdia, () => { state.tab = 'guides'; state.statusFilter = 'missing_or'; }],
+      ['Total Schemes', d.kpis.totalSchemes, () => { state.tab = 'guides'; state.listScope = 'all'; state.statusFilter = 'all'; state.queueFilterActive = false; }],
+      ['Active Windows', d.kpis.activeWindows, () => { state.tab = 'guides'; state.listScope = 'all'; state.windowFilter = 'open'; }],
+      [`Scholarships (${d.portalConfig?.scholarship_academic_year || 'AY 2026–27'})`, d.kpis.scholarshipsCount, () => { state.tab = 'guides'; state.listScope = 'all'; state.domainFilter = 'education-scholarships'; }],
+      ['Draft / Scheduled', d.kpis.draftScheduled, () => { state.tab = 'guides'; state.listScope = 'all'; state.statusFilter = 'draft'; }],
+      ['Missing ଓଡ଼ିଆ', d.kpis.missingOdia, () => { state.tab = 'guides'; state.listScope = 'all'; state.statusFilter = 'missing_or'; }],
       ['Engagement (Views/Apply)', d.kpis.totalEngagement, () => { state.tab = 'seo'; }]
     ].forEach(([lbl, val, fn]) => {
       const k = el('button', 'sc521-kpi');
@@ -1161,7 +1689,7 @@
     // 4-Tab Workspace Navigation
     const tabs = el('div', 'sc521-tabs');
     [
-      ['guides', `Verified Scheme Guides (${d.kpis.totalSchemes})`],
+      ['guides', `All Schemes & Verified Guides (${d.kpis.totalSchemes})`],
       ['catalog', `Directory Catalog & Interactive Finders (${d.kpis.totalCatalogRules})`],
       ['portal', '8 Welfare Domains & Portal Sync'],
       ['seo', 'SEO, Link Health & Indexing']

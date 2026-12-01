@@ -807,8 +807,13 @@ export default {
         pathname === '/api/admin/careers/'
       ) {
         adminRes = await handleAdminCareersStudioApi(request, env, ctx);
-      } else if (pathname === '/api/admin/schemes-studio' || pathname === '/api/admin/schemes-studio/') {
-        adminRes = await handleAdminSchemesStudioApi(request, env);
+      } else if (
+        pathname === '/api/admin/schemes-studio' ||
+        pathname === '/api/admin/schemes-studio/' ||
+        pathname === '/api/admin/schemes' ||
+        pathname === '/api/admin/schemes/'
+      ) {
+        adminRes = await handleAdminSchemesStudioApi(request, env, ctx);
       } else if (pathname === '/api/admin/study-studio' || pathname === '/api/admin/study-studio/') {
         adminRes = await handleAdminStudyStudioApi(request, env, ctx);
       } else if (pathname === '/api/admin/utilities-studio' || pathname === '/api/admin/utilities-studio/') {

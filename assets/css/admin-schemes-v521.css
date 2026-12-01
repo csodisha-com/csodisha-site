@@ -169,6 +169,8 @@
 
 .sc521-row.is-selected {
   border-color: var(--cso-accent);
+  border-left: 4px solid var(--cso-accent);
+  background: var(--cso-surface);
   box-shadow: 0 0 0 1px var(--cso-accent);
 }
 
@@ -231,13 +233,15 @@
 .sc521-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem;
+  grid-auto-rows: minmax(min-content, max-content);
+  gap: 0.65rem;
 }
 
 .sc521-field {
   display: flex;
   flex-direction: column;
-  gap: 0.22rem;
+  gap: 0.24rem;
+  min-width: 0;
 }
 
 .sc521-field--full {
@@ -248,19 +252,132 @@
 .sc521-subhead {
   font-size: 0.73rem;
   font-weight: 700;
+  line-height: 1.3;
   color: var(--cso-ink-muted);
 }
 
+/* v548: Single-row Mini-Preview Header (Desktop/Mobile + EN/Odia + Light/Dark stay aligned) */
+.sc521-prev-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+}
+
+.sc521-prev-head__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  flex-shrink: 1;
+  white-space: nowrap;
+}
+
+.sc521-prev-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.sc521-prev-controls .sc521-btn {
+  padding: 0.24rem 0.52rem;
+  font-size: 0.71rem;
+  white-space: nowrap;
+}
+
+.sc521-btn--sm {
+  padding: 0.24rem 0.55rem;
+  font-size: 0.72rem;
+}
+
+.sc521-btn--ok {
+  background: var(--cso-ok-bg);
+  color: var(--cso-ok-fg);
+  border-color: var(--cso-ok-border);
+}
+
+.sc521-btn--info {
+  background: var(--cso-surface-alt);
+  color: var(--cso-accent);
+  border-color: var(--cso-accent);
+}
+
+.sc521-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.25rem;
+}
+
+.sc521-preset-chip {
+  padding: 0.16rem 0.48rem;
+  border-radius: 999px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-alt);
+  color: var(--cso-ink-muted);
+  font-size: 0.69rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sc521-preset-chip:hover {
+  border-color: var(--cso-accent);
+  color: var(--cso-accent);
+}
+
 .sc521-preview {
-  padding: 0.85rem;
+  padding: 0.9rem;
   border-radius: 10px;
   border: 1px solid var(--cso-border);
   background: var(--cso-bg);
   color: var(--cso-ink);
-  margin: 0.65rem 0;
+  margin: 0.55rem 0 0.75rem;
   display: flex;
   flex-direction: column;
+  gap: 0.48rem;
+}
+
+.sc521-preview__kv {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 8px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface);
+  font-size: 0.72rem;
+}
+
+.sc521-preview.is-dark .sc521-preview__kv {
+  background: var(--cso-footer-bg);
+  border-color: var(--cso-footer-border);
+  color: var(--cso-footer-ink);
+}
+
+.sc521-cat-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
   gap: 0.45rem;
+  margin: 0.5rem 0;
+}
+
+.sc521-callout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-accent);
+  background: var(--cso-surface-alt);
+  font-size: 0.8rem;
+  color: var(--cso-ink);
 }
 
 .sc521-preview.is-mobile {
@@ -278,6 +395,43 @@
 .sc521-preview.is-dark .sc521-row__or,
 .sc521-preview.is-dark .sc521-row__meta {
   color: var(--cso-footer-ink);
+}
+
+.sc521-preview.is-dark .sc521-pill {
+  background: var(--cso-footer-bg);
+  border-color: var(--cso-footer-border);
+  color: var(--cso-footer-ink);
+}
+
+.sc521-scope-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  margin-bottom: 0.6rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--cso-border);
+}
+
+.sc521-kv-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.sc521-kv-k {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  opacity: 0.78;
+}
+
+.sc521-kv-v {
+  font-size: 0.74rem;
+  font-weight: 700;
 }
 
 .sc521-box {

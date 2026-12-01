@@ -13,6 +13,7 @@ import { HttpError, json, readJson, validationError } from './http.js';
 import { STAFF_ROLES, requireRole, verifyCsrf, audit } from './rbac.js';
 import { invalidateAllPublicCaches } from './edge-cache-invalidator.js';
 import { CSO_SHELL_HEAD_LINKS, CSO_SHELL_HEADER, CSO_SHELL_FOOTER } from './ssr-shell.js';
+import { buildSchemeDetailJsonLdBlocks, serializeJsonLd } from './rich-results-jsonld.js';
 
 export const RESERVED_SCHEME_SLUGS = [
   'eligibility-checker',
@@ -724,9 +725,68 @@ export async function renderSchemeDetailPage(request, env, slug) {
     [item.slug, item.scheme_domain]
   );
 
-  const docsList = (item.docs_checklist && item.docs_checklist.length)
-    ? item.docs_checklist.map((d) => (typeof d === 'string' ? d : (d.label || d.name || d.title || ''))).filter(Boolean)
-    : ['Aadhaar Card (e-KYC enabled)', 'Odisha Resident / Domicile Certificate', 'Annual Family Income Certificate', 'Aadhaar-Seeded DBT Bank Passbook', 'Ration Card (NFSA / SFSS) or Category Certificate'];
+  // v548: Join companion scheme_studio_meta for DBT readiness, status-check URL, bilingual documents & exclusions
+  const studioMeta = await safeFirst(
+    env.DB,
+    `SELECT * FROM scheme_studio_meta WHERE scheme_key = ? LIMIT 1`,
+    [`guide:${rawRow.id}`]
+  );
+  const parseMetaArr = (raw, fb = []) => {
+    try { const v = JSON.parse(raw || ''); return Array.isArray(v) ? v : fb; } catch { return fb; }
+  };
+  const statusCheckUrl = String((studioMeta && studioMeta.status_check_url) || '').trim();
+  const helplineNum = String((studioMeta && studioMeta.helpline_number) || item.helpline_number || '').trim();
+  const freshDeadline = String((studioMeta && studioMeta.fresh_deadline) || item.last_date || '').trim();
+  const disbursementMode = String((studioMeta && studioMeta.disbursement_mode) || 'dbt_bank').trim();
+  const prereqList = parseMetaArr(studioMeta && studioMeta.prerequisites_json, []);
+  const touchpointsList = parseMetaArr(studioMeta && studioMeta.offline_touchpoints_json, []);
+  const docsPairs = parseMetaArr(studioMeta && studioMeta.documents_en_or_json, []);
+  const exclPairs = parseMetaArr(studioMeta && studioMeta.exclusions_en_or_json, []);
+
+  const docsList = docsPairs.length
+    ? docsPairs.map((d) => (d && d.en ? (d.or ? `${d.en} · ${d.or}` : d.en) : '')).filter(Boolean)
+    : ((item.docs_checklist && item.docs_checklist.length)
+      ? item.docs_checklist.map((d) => (typeof d === 'string' ? d : (d.label || d.name || d.title || ''))).filter(Boolean)
+      : ['Aadhaar Card (e-KYC enabled)', 'Odisha Resident / Domicile Certificate', 'Annual Family Income Certificate', 'Aadhaar-Seeded DBT Bank Passbook', 'Ration Card (NFSA / SFSS) or Category Certificate']);
+
+  const defaultPrereqs = [
+    { key: 'target', label: `Matches Target Group (${item.target_beneficiaries || benMeta.en})`, or: benMeta.or },
+    { key: 'npci_dbt', label: 'Aadhaar-Seeded & NPCI-Mapped DBT Bank Account active', or: 'ଆଧାର-ସିଡେଡ୍ NPCI DBT ବ୍ୟାଙ୍କ ଖାତା ସକ୍ରିୟ' },
+    { key: 'aadhaar_ekyc', label: 'Aadhaar e-KYC & linked mobile number verified', or: 'ଆଧାର e-KYC ଓ ମୋବାଇଲ୍ ନମ୍ବର ଯାଞ୍ଚ ସମ୍ପୂର୍ଣ୍ଣ' }
+  ];
+  const prereqLabels = {
+    aadhaar_ekyc: { en: 'Aadhaar e-KYC verified with active mobile OTP', or: 'ଆଧାର e-KYC ଓ ମୋବାଇଲ୍ OTP ଯାଞ୍ଚ' },
+    npci_dbt: { en: 'NPCI-Mapped Aadhaar DBT Bank Account active', or: 'NPCI-ମ୍ୟାପ୍ଡ୍ DBT ବ୍ୟାଙ୍କ ଖାତା ସକ୍ରିୟ' },
+    agristack_id: { en: 'AgriStack / Krushak Odisha Farmer ID registered', or: 'AgriStack / କୃଷକ ଓଡ଼ିଶା ID ପଞ୍ଜୀକୃତ' },
+    nfsa_card: { en: 'NFSA / SFSS Ration Card or Odisha Domicile verified', or: 'NFSA / SFSS ରାସନ କାର୍ଡ କିମ୍ବା ବାସିନ୍ଦା ପ୍ରମାଣପତ୍ର' },
+    income_cert: { en: 'Valid Odisha Annual Family Income Certificate', or: 'ବୈଧ ବାର୍ଷିକ ପାରିବାରିକ ଆୟ ପ୍ରମାଣପତ୍ର' },
+    caste_cert: { en: 'Valid SC / ST / SEBC / PwBD Certificate (if applicable)', or: 'ବୈଧ ଜାତି / ଦିବ୍ୟାଙ୍ଗ ପ୍ରମାଣପତ୍ର (ଯଦି ପ୍ରଯୁଜ୍ୟ)' },
+    student_otr: { en: 'Odisha State Scholarship / NSP OTR ID active', or: 'ଓଡ଼ିଶା ସ୍କଲାରସିପ୍ / NSP OTR ID ସକ୍ରିୟ' },
+    mgnrega_card: { en: 'Active MGNREGA Job Card registered in Odisha', or: 'ଓଡ଼ିଶାରେ ସକ୍ରିୟ MGNREGA ଜବ୍ କାର୍ଡ ପଞ୍ଜୀକୃତ' }
+  };
+  const dbtChecks = prereqList.length
+    ? [
+        defaultPrereqs[0],
+        ...prereqList.map((code) => ({
+          key: String(code),
+          label: (prereqLabels[code] && prereqLabels[code].en) || String(code).replace(/_/g, ' '),
+          or: (prereqLabels[code] && prereqLabels[code].or) || ''
+        }))
+      ]
+    : defaultPrereqs;
+
+  const touchpointLabels = {
+    mo_seva_kendra: 'Mo Seva Kendra',
+    csc: 'Common Service Centre (CSC)',
+    anganwadi: 'Anganwadi Centre',
+    gp_office: 'Gram Panchayat / Block Office',
+    tehsil: 'Tehsil / e-District Counter',
+    bank_branch: 'Bank Branch (DBT Seeding Desk)',
+    college_nodal: 'Institution / College Nodal Officer'
+  };
+  const resolvedTouchpoints = touchpointsList.length
+    ? touchpointsList.map((t) => touchpointLabels[t] || String(t).replace(/_/g, ' '))
+    : ['Mo Seva Kendra', 'Common Service Centre (CSC)', 'Bank Branch (DBT Seeding Desk)'];
 
   const corr = item.corrigendum || {};
   const corrDate = String(corr.updated_date || corr.date || '').trim();
@@ -735,41 +795,43 @@ export async function renderSchemeDetailPage(request, env, slug) {
   const waText = `${item.title_en}\nBenefit: ${item.benefit_summary_en}\nCheck eligibility & documents: ${canonical}`;
   const waHref = `https://wa.me/?text=${encodeURIComponent(waText)}`;
 
-  const articleLd = {
-    '@context': 'https://schema.org',
-    '@type': 'Article',
-    headline: item.title_en,
-    description: item.summary_en || item.benefit_summary_en,
-    url: canonical,
-    datePublished: item.published_at || item.updated_at || '2026-11-29',
-    dateModified: item.updated_at || item.published_at || '2026-11-29',
-    author: { '@type': 'Organization', name: 'Common Sense Odisha', url: 'https://csodisha.com/' },
-    publisher: { '@type': 'Organization', name: 'Common Sense Odisha', url: 'https://csodisha.com/' }
-  };
-
   const faqEntries = item.faqs.filter((f) => f && (f.q || f.question) && (f.a || f.answer));
-  const govServiceLd = {
-    '@context': 'https://schema.org',
-    '@type': 'GovernmentService',
-    name: item.title_en,
-    serviceType: item.benefit_summary_en || 'Odisha Government Welfare Scheme',
-    url: canonical,
-    areaServed: { '@type': 'State', name: 'Odisha' },
-    provider: { '@type': 'Organization', name: item.department_en || 'Government of Odisha' }
-  };
-  const breadcrumbLd = {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://csodisha.com/' },
-      { '@type': 'ListItem', position: 2, name: 'Schemes & Benefits', item: 'https://csodisha.com/schemes/' },
-      { '@type': 'ListItem', position: 3, name: item.title_en, item: canonical }
-    ]
-  };
+  // v548: Emit valid Article + GovernmentService + HowTo + FAQPage + BreadcrumbList JSON-LD
+  const jsonLdBlocks = buildSchemeDetailJsonLdBlocks(item, studioMeta || {}, 'https://csodisha.com');
+  const jsonLdScripts = jsonLdBlocks
+    .map((b) => `<script type="application/ld+json">${serializeJsonLd(b)}</script>`)
+    .join('\n  ');
 
   const docsHtml = docsList.map((docLabel, idx) => (
     `<li class="sr-doc-item"><label class="sr-doc-check"><input type="checkbox" class="sr-doc-cb" data-doc-idx="${idx}" data-doc-label="${escHtml(docLabel)}"><span>${escHtml(docLabel)}</span></label></li>`
   )).join('');
+
+  const dbtChecklistHtml = dbtChecks.map((ck, idx) => (
+    `<label class="sr-dbt-item"><input type="checkbox" class="sr-dbt-cb" data-dbt-key="${escHtml(ck.key)}" data-dbt-idx="${idx}"><span class="sr-dbt-copy"><strong>${escHtml(ck.label)}</strong>${ck.or ? `<small class="sr-dbt-or">${escHtml(ck.or)}</small>` : ''}</span></label>`
+  )).join('');
+
+  const effectiveDocsCompare = docsPairs.length
+    ? docsPairs
+    : docsList.map((d) => ({ en: d, or: '' }));
+  const effectiveExclCompare = exclPairs.length
+    ? exclPairs
+    : [
+        { en: 'Income-tax paying families or regular Group-A/B government employees (unless scheme explicitly exempts)', or: 'ଆୟକର ଦାତା କିମ୍ବା ନିୟମିତ ସରକାରୀ କର୍ମଚାରୀ (ଯଦି ଯୋଜନାରେ ଛାଡ଼ ନଥାଏ)' },
+        { en: 'Applicants without Aadhaar-seeded NPCI DBT bank account or duplicate beneficiary claims', or: 'ଆଧାର-ସିଡେଡ୍ NPCI DBT ବ୍ୟାଙ୍କ ଖାତା ନଥିବା କିମ୍ବା ଦ୍ୱିତୀୟ ଆବେଦନକାରୀ' }
+      ];
+  const docsExclCompareHtml = `<section id="sec-docs-exclusions" class="sr-section sr-compare-box">
+      <h2>Documents Required vs. Who Is Excluded (EN / ଓଡ଼ିଆ)</h2>
+      <div class="sr-compare-grid">
+        <div class="sr-compare-col sr-compare-col--docs">
+          <h3>✓ Documents Required · ଆବଶ୍ୟକୀୟ କାଗଜପତ୍ର</h3>
+          <ul class="sr-compare-list">${effectiveDocsCompare.map((d) => `<li><strong>${escHtml(d.en || '')}</strong>${d.or ? `<span class="sr-cmp-or">${escHtml(d.or)}</span>` : ''}</li>`).join('')}</ul>
+        </div>
+        <div class="sr-compare-col sr-compare-col--excl">
+          <h3>✕ Who Is Excluded · କିଏ ଅଯୋଗ୍ୟ</h3>
+          <ul class="sr-compare-list sr-excl-list">${effectiveExclCompare.map((x) => `<li><strong>${escHtml(x.en || '')}</strong>${x.or ? `<span class="sr-cmp-or">${escHtml(x.or)}</span>` : ''}</li>`).join('')}</ul>
+        </div>
+      </div>
+    </section>`;
 
   const stepsHtml = item.application_steps.length
     ? `<section id="sec-steps" class="sr-section"><h2>How to Apply (Step-by-Step)</h2><ol class="sr-steps-list">${item.application_steps.map((st) => `<li>${escHtml(typeof st === 'string' ? st : (st.step || st.title || st.text || JSON.stringify(st)))}</li>`).join('')}</ol></section>`
@@ -786,9 +848,8 @@ export async function renderSchemeDetailPage(request, env, slug) {
       }).join('')}</div></section>`
     : '';
 
-  const icsBtnHtml = item.last_date
-    ? `<button type="button" class="jv-btn sr-ics-btn" id="csoSchemeIcsBtn" data-ics-title="${escHtml(item.title_en)}" data-ics-date="${escHtml(item.last_date)}" data-ics-url="${escHtml(canonical)}" data-ics-desc="${escHtml(item.benefit_summary_en)}">📅 Add Deadline Reminder (.ics)</button>`
-    : `<button type="button" class="jv-btn sr-ics-btn" id="csoSchemeIcsBtn" data-ics-title="${escHtml(item.title_en)}" data-ics-date="2026-12-31" data-ics-url="${escHtml(canonical)}" data-ics-desc="${escHtml(item.benefit_summary_en)}">📅 Save Reminder (.ics)</button>`;
+  const icsDate = freshDeadline || '2026-12-31';
+  const icsBtnHtml = `<button type="button" class="jv-btn sr-ics-btn" id="csoSchemeIcsBtn" data-ics-title="${escHtml(item.title_en)}" data-ics-date="${escHtml(icsDate)}" data-ics-url="${escHtml(canonical)}" data-ics-desc="${escHtml(item.benefit_summary_en)}">📅 Add Scheme Deadline to Calendar (.ics)</button>`;
 
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -806,12 +867,10 @@ export async function renderSchemeDetailPage(request, env, slug) {
   <link rel="icon" href="/assets/img/favicon-32x32.png?v=20261126v330" type="image/png" sizes="32x32">
   <link rel="icon" href="/favicon.ico?v=20261126v330" sizes="any">
   ${CSO_SHELL_HEAD_LINKS}
-  <link rel="stylesheet" href="/assets/css/schemes-v476.css?v=20261129v476">
-  <script src="/assets/js/ics-calendar-export.js?v=20261129v476" defer></script>
-  <script src="/assets/js/scheme-reader-v476.js?v=20261129v476" defer></script>
-  <script type="application/ld+json">${JSON.stringify(articleLd)}</script>
-  <script type="application/ld+json">${JSON.stringify(govServiceLd)}</script>
-  <script type="application/ld+json">${JSON.stringify(breadcrumbLd)}</script>
+  <link rel="stylesheet" href="/assets/css/schemes-v476.css?v=20261201v548">
+  <script src="/assets/js/ics-calendar-export.js?v=20261201v548" defer></script>
+  <script src="/assets/js/scheme-reader-v476.js?v=20261201v548" defer></script>
+  ${jsonLdScripts}
 </head>
 <body class="cso-portal-page" data-cso-portal="schemes" data-cso-scheme-slug="${escHtml(item.slug)}">
 ${CSO_SHELL_HEADER}
@@ -828,16 +887,18 @@ ${CSO_SHELL_HEADER}
         <span class="jv-chip jv-chip--cat">${escHtml(domainMeta.icon)} ${escHtml(domainMeta.en)}</span>
         <span class="jv-chip sr-chip-govt">${escHtml(govtMeta.en)}</span>
         <span class="jv-chip">EN${item.title_or ? ' · ଓଡ଼ିଆ' : ''}</span>
+        ${helplineNum ? `<span class="jv-chip">📞 Helpline: ${escHtml(helplineNum)}</span>` : ''}
         ${corrDate ? `<span class="jv-chip sr-chip-updated">Updated • ${escHtml(corrDate)}</span>` : ''}
       </div>
       <h1>${escHtml(item.title_en)}</h1>
       ${item.title_or ? `<p class="sr-title-or">${escHtml(item.title_or)}</p>` : ''}
       ${item.department_en ? `<p class="sr-dept">${escHtml(item.department_en)}</p>` : ''}
       <div class="sr-actions-bar">
-        ${item.official_apply_url ? `<a class="jv-btn jv-btn--primary" href="${escHtml(item.official_apply_url)}" target="_blank" rel="noopener noreferrer">Official Portal ↗</a>` : ''}
+        ${item.official_apply_url ? `<a class="jv-btn jv-btn--primary" href="${escHtml(item.official_apply_url)}" target="_blank" rel="noopener noreferrer">Apply Online (.gov.in) ↗</a>` : ''}
+        ${statusCheckUrl ? `<a class="jv-btn" href="${escHtml(statusCheckUrl)}" target="_blank" rel="noopener noreferrer">Check Beneficiary / Payment Status ↗</a>` : ''}
         ${icsBtnHtml}
         <a class="jv-btn jv-btn--wa" href="${escHtml(waHref)}" target="_blank" rel="noopener noreferrer">🟢 WhatsApp Share</a>
-        <a class="jv-btn" href="/schemes/eligibility-checker/">Check Eligibility →</a>
+        <a class="jv-btn" href="/schemes/eligibility-checker/">All Eligibility Finders →</a>
       </div>
     </header>
 
@@ -870,12 +931,29 @@ ${CSO_SHELL_HEADER}
 
     <nav class="sr-jump-bar" aria-label="Jump to section">
       <a href="#sec-keyfacts">Key Facts</a>
+      <a href="#sec-dbt-checker">Eligibility &amp; DBT Check</a>
       <a href="#sec-overview">Overview</a>
+      <a href="#sec-docs-exclusions">Docs vs. Exclusions</a>
       <a href="#sec-docs">Documents Checklist</a>
       ${item.application_steps.length ? '<a href="#sec-steps">How to Apply</a>' : ''}
       ${faqEntries.length ? '<a href="#sec-faqs">FAQs</a>' : ''}
       <a href="#sec-related">Related</a>
     </nav>
+
+    <section id="sec-dbt-checker" class="sr-section sr-dbt-card" aria-label="Citizen Eligibility and DBT Readiness Checker">
+      <div class="sr-dbt-head">
+        <div>
+          <h2>Check My Eligibility &amp; DBT Readiness</h2>
+          <p class="sr-dbt-sub">Verify your Odisha DBT &amp; e-KYC readiness before visiting the portal. Mode: <strong>${escHtml(disbursementMode.replace(/_/g, ' ').toUpperCase())}</strong></p>
+        </div>
+        <span id="csoSchemeDbtVerdict" class="sr-dbt-verdict" aria-live="polite">0 / ${dbtChecks.length} Checked</span>
+      </div>
+      <div id="cso-scheme-dbt-checker" class="sr-dbt-grid" data-scheme-slug="${escHtml(item.slug)}" data-total-checks="${dbtChecks.length}">${dbtChecklistHtml}</div>
+      <div class="sr-dbt-touchpoints">
+        <span class="sr-dbt-tp-label">Offline Support Touchpoints:</span>
+        ${resolvedTouchpoints.map((tp) => `<span class="jv-chip">${escHtml(tp)}</span>`).join('')}
+      </div>
+    </section>
 
     <section id="sec-overview" class="sr-section">
       <h2>Overview &amp; Eligibility Summary</h2>
@@ -884,6 +962,8 @@ ${CSO_SHELL_HEADER}
       ${item.article_body_en ? `<div class="sr-body-text">${escHtml(item.article_body_en)}</div>` : ''}
       ${item.article_body_or ? `<div class="sr-body-text sr-body-or">${escHtml(item.article_body_or)}</div>` : ''}
     </section>
+
+    ${docsExclCompareHtml}
 
     <section id="sec-docs" class="sr-section sr-docs-box">
       <div class="sr-docs-head">
