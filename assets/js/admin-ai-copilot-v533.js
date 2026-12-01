@@ -31,14 +31,36 @@
     return b;
   }
 
-  function toast(msg, kind) {
+  var toastTimer = null;
+  function toast(msg, kind, actions) {
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = null;
+    }
     var prev = document.getElementById('ai533Toast');
     if (prev) prev.remove();
-    var t = el('div', 'ai533-toast' + (kind === 'ok' ? ' ai533-toast--ok' : kind === 'err' ? ' ai533-toast--err' : ''), msg);
+    var t = el('div', 'ai533-toast' + (kind === 'ok' ? ' ai533-toast--ok' : kind === 'err' ? ' ai533-toast--err' : ''));
     t.id = 'ai533Toast';
     t.setAttribute('role', 'status');
+    t.appendChild(el('span', '', msg));
+    if (Array.isArray(actions) && actions.length) {
+      var actBox = el('span', 'ai533-toast__acts');
+      actions.forEach(function (act) {
+        if (!act || !act.label || typeof act.onClick !== 'function') return;
+        var b = btn(act.label, (act.cls || 'ai533-btn--primary') + ' ai533-btn--sm', function () {
+          act.onClick();
+          if (act.closeOnClick !== false && t.parentNode) t.remove();
+        });
+        actBox.appendChild(b);
+      });
+      t.appendChild(actBox);
+    }
     document.body.appendChild(t);
-    setTimeout(function () { if (t.parentNode) t.remove(); }, 3800);
+    var ms = (Array.isArray(actions) && actions.length) ? 6500 : 3800;
+    toastTimer = setTimeout(function () {
+      if (t.parentNode) t.remove();
+      toastTimer = null;
+    }, ms);
   }
 
   function fmtUtc(iso) {
@@ -1160,7 +1182,197 @@
       drawer.appendChild(body);
     }
 
-    // Automatic Inline Editor Assist Bar across all #workspaceRoot forms
+    function snapshotFormValues(cap) {
+      var snap = [];
+      ((cap && cap.descriptors) || []).forEach(function (d) {
+        if (d && d.el && document.body.contains(d.el)) {
+          snap.push({ el: d.el, key: d.key, value: String(d.el.value || '') });
+        }
+      });
+      return snap;
+    }
+
+    function restoreFormValues(snap) {
+      var restored = 0;
+      (snap || []).forEach(function (entry) {
+        if (entry.el && document.body.contains(entry.el)) {
+          if (applyValueToInput(entry.el, entry.value)) restored += 1;
+        }
+      });
+      toast('Restored ' + restored + ' prior field value(s).', 'ok');
+    }
+
+    function runOneClickAutoFill(formRef, opts) {
+      var o = opts || {};
+      var hub = detectActiveHub();
+      var cap = captureFormFields(formRef || state.activeFormRef);
+      state.activeFormRef = cap.form;
+      if (!Object.keys(cap.record).length && !o.sourceText) {
+        toast('Open a creation or edit form first to run ✦ 1-Click Auto-Fill.', 'err');
+        return Promise.resolve({ ok: false, filledCount: 0 });
+      }
+      var priorSnap = snapshotFormValues(cap);
+      if (o.triggerBtn) {
+        o.triggerBtn.disabled = true;
+        o.triggerBtn.dataset.origTxt = o.triggerBtn.textContent;
+        o.triggerBtn.textContent = '✦ Filling…';
+      }
+      toast(o.targetField ? ('✦ Auto-filling ' + o.targetField + '…') : '✦ 1-Click Auto-Fill running ($0 Free AI)…', 'ok');
+
+      return apiPost({
+        mode: 'one_click_autofill',
+        hub: o.hub || hub.slug,
+        hubSlug: o.hub || hub.slug,
+        fields: cap.record,
+        sourceText: o.sourceText || '',
+        sourceUrl: o.sourceUrl || cap.record.target_url || cap.record.official_url || '',
+        overwrite: Boolean(o.overwrite),
+        targetField: o.targetField || ''
+      }).then(function (res) {
+        var filled = (res && res.filledFields && typeof res.filledFields === 'object') ? res.filledFields : {};
+        var liveCap = captureFormFields(cap.form || state.activeFormRef);
+        var keys = Object.keys(filled);
+        var applied = 0;
+        keys.forEach(function (k) {
+          var cleanVal = sanitizeDiffAfterValue({ field: k, after: filled[k] }, liveCap);
+          if (!cleanVal) return;
+          var targetInp = (o.targetField === k && o.targetInput && document.body.contains(o.targetInput))
+            ? o.targetInput
+            : resolveLiveInputForKey(k, k, cap, liveCap, keys.length === 1);
+          if (targetInp && (o.overwrite || !String(targetInp.value || '').trim())) {
+            if (applyValueToInput(targetInp, cleanVal)) applied += 1;
+          }
+        });
+        loadRouterStatus();
+        if (applied > 0) {
+          toast('✓ Auto-filled ' + applied + ' empty field' + (applied === 1 ? '' : 's') + ' (' + ((res.aiMeta && res.aiMeta.provider) || '$0 AI') + ')', 'ok', [
+            { label: '↶ Undo', cls: 'ai533-btn--warn', onClick: function () { restoreFormValues(priorSnap); } }
+          ]);
+        } else {
+          toast((res && res.summary) || 'All matching fields are already filled.', 'ok');
+        }
+        return { ok: true, applied: applied, res: res };
+      }).catch(function (err) {
+        toast('Auto-Fill notice: ' + err.message, 'err');
+        return { ok: false, error: err.message };
+      }).finally(function () {
+        if (o.triggerBtn && document.body.contains(o.triggerBtn)) {
+          o.triggerBtn.disabled = false;
+          o.triggerBtn.textContent = o.triggerBtn.dataset.origTxt || '✦ 1-Click Auto-Fill';
+        }
+      });
+    }
+
+    function runOneClickAutoFix(formRef, opts) {
+      var o = opts || {};
+      var hub = detectActiveHub();
+      var cap = captureFormFields(formRef || state.activeFormRef);
+      state.activeFormRef = cap.form;
+      if (!Object.keys(cap.record).length) {
+        toast('Open a creation or edit form first to run ✦ 1-Click Auto-Fix.', 'err');
+        return Promise.resolve({ ok: false, fixedCount: 0 });
+      }
+      var priorSnap = snapshotFormValues(cap);
+      if (o.triggerBtn) {
+        o.triggerBtn.disabled = true;
+        o.triggerBtn.dataset.origTxt = o.triggerBtn.textContent;
+        o.triggerBtn.textContent = '✦ Fixing…';
+      }
+      toast('✦ 1-Click Auto-Fix checking grammar, Odia NFC & URLs ($0 Free AI)…', 'ok');
+
+      return apiPost({
+        mode: 'one_click_autofix',
+        hub: o.hub || hub.slug,
+        hubSlug: o.hub || hub.slug,
+        fields: cap.record
+      }).then(function (res) {
+        var diffs = (Array.isArray(res && res.diffs) ? res.diffs : []).map(function (d) {
+          var nextAfter = sanitizeDiffAfterValue(d, cap);
+          return nextAfter ? Object.assign({}, d, { after: nextAfter }) : null;
+        }).filter(Boolean);
+
+        state.detectResult = Object.assign({ fieldMap: cap.fieldMap, capturedCap: cap }, res, { diffs: diffs });
+        state.selectedDiffs = new Set(diffs.map(function (_d, idx) { return idx; }));
+
+        var liveCap = captureFormFields(cap.form || state.activeFormRef);
+        var fixedMap = (res && res.fixedFields && typeof res.fixedFields === 'object') ? res.fixedFields : {};
+        var applied = 0;
+
+        if (diffs.length) {
+          diffs.forEach(function (d) {
+            var keyCandidates = [d.field, d.key, d.label, d.target].filter(function (v) { return Boolean(String(v || '').trim()); });
+            var inp = null;
+            for (var k = 0; k < keyCandidates.length; k++) {
+              inp = resolveLiveInputForKey(keyCandidates[k], d.label || d.field, cap, liveCap, false);
+              if (inp) break;
+            }
+            if (!inp && diffs.length === 1) inp = findPrimaryFallbackInput(liveCap);
+            if (inp && applyValueToInput(inp, d.after)) applied += 1;
+          });
+        } else {
+          Object.keys(fixedMap).forEach(function (fk) {
+            var cleanVal = sanitizeDiffAfterValue({ field: fk, after: fixedMap[fk] }, liveCap);
+            var inp = resolveLiveInputForKey(fk, fk, cap, liveCap, Object.keys(fixedMap).length === 1);
+            if (cleanVal && inp && applyValueToInput(inp, cleanVal)) applied += 1;
+          });
+        }
+
+        loadRouterStatus();
+        if (applied > 0) {
+          toast('✓ Auto-fixed ' + applied + ' issue' + (applied === 1 ? '' : 's') + ' (' + ((res.aiMeta && res.aiMeta.provider) || '$0 AI') + ')', 'ok', [
+            { label: '↶ Undo', cls: 'ai533-btn--warn', onClick: function () { restoreFormValues(priorSnap); } },
+            { label: 'View Diffs', cls: 'ai533-btn--info', onClick: function () { openDrawer('autocorrect', cap.form); } }
+          ]);
+        } else {
+          toast('✓ Zero issues found — record already looks clean & bilingual!', 'ok');
+        }
+        return { ok: true, applied: applied, diffs: diffs, res: res };
+      }).catch(function (err) {
+        toast('Auto-Fix notice: ' + err.message, 'err');
+        return { ok: false, error: err.message };
+      }).finally(function () {
+        if (o.triggerBtn && document.body.contains(o.triggerBtn)) {
+          o.triggerBtn.disabled = false;
+          o.triggerBtn.textContent = o.triggerBtn.dataset.origTxt || '✦ 1-Click Auto-Fix';
+        }
+      });
+    }
+
+    function attachPerFieldSparkles(targetForm) {
+      if (!targetForm) return;
+      var controls = targetForm.querySelectorAll(EDITABLE_CONTROL_SEL);
+      for (var i = 0; i < controls.length; i++) {
+        var inp = controls[i];
+        if (inp.tagName === 'SELECT') continue;
+        if (inp.dataset && inp.dataset.csoSparkleBound === '1') continue;
+        var key = getFieldKey(inp, i);
+        var lblTxt = readInputLabelText(inp);
+        var sig = (key + ' ' + lblTxt).toLowerCase();
+        var eligible = /(_or|_odia|odia|ଓଡ଼ିଆ|summary|subtitle|slug|tags|keywords)/.test(sig);
+        if (!eligible) continue;
+        if (inp.dataset) inp.dataset.csoSparkleBound = '1';
+
+        (function (fieldEl, fieldKey) {
+          var sp = el('button', 'ai533-field-sparkle', '✦ Fill');
+          sp.type = 'button';
+          sp.title = '1-Click AI Fill this field from title & context ($0 Free AI)';
+          sp.hidden = Boolean(String(fieldEl.value || '').trim());
+          var syncVis = function () {
+            sp.hidden = Boolean(String(fieldEl.value || '').trim());
+          };
+          fieldEl.addEventListener('input', syncVis);
+          fieldEl.addEventListener('change', syncVis);
+          sp.addEventListener('click', function () {
+            runOneClickAutoFill(targetForm, { targetField: fieldKey, targetInput: fieldEl, triggerBtn: sp });
+          });
+          if (fieldEl.parentNode) {
+            fieldEl.parentNode.insertBefore(sp, fieldEl.nextSibling);
+          }
+        })(inp, key);
+      }
+    }
+
+    // Automatic Inline Editor Assist Bar across all #workspaceRoot forms (v544 Universal 1-Click Toolbar)
     function attachInlineAssistBars() {
       var ws = document.getElementById('workspaceRoot');
       if (!ws) return;
@@ -1168,30 +1380,43 @@
       for (var i = 0; i < forms.length; i++) {
         var f = forms[i];
         if (f.getAttribute('data-ai533-skip') === '1') continue;
+        if (f.dataset && f.dataset.csoOneClickBound === '1') {
+          attachPerFieldSparkles(f);
+          continue;
+        }
         if (f.querySelector('.ai533-inline-bar')) continue;
         // Ensure form has at least 1 text/textarea input so we skip tiny filter-only forms
         var editable = f.querySelectorAll('input[type="text"], input[type="url"], input:not([type]), textarea');
         if (!editable.length) continue;
+        if (f.dataset) f.dataset.csoOneClickBound = '1';
 
         (function (targetForm) {
           var bar = el('div', 'ai533-inline-bar');
           bar.setAttribute('data-ai533-bar', '1');
           bar.appendChild(el('span', 'ai533-inline-bar__brand', '✦ AI Co-Pilot ($0)'));
           var acts = el('div', 'ai533-group');
-          acts.appendChild(btn('AI Auto-Correct', 'ai533-btn--primary ai533-btn--sm', function () {
-            runAutoCorrect(targetForm);
-          }));
-          acts.appendChild(btn('Detect Errors', 'ai533-btn--sm', function () {
-            runAutoCorrect(targetForm);
-          }));
-          acts.appendChild(btn('ଓଡ଼ିଆ Translate', 'ai533-btn--info ai533-btn--sm', function () {
-            runTranslate(targetForm);
-          }));
-          acts.appendChild(btn('Suggest', 'ai533-btn--sm', function () {
-            openDrawer('draft', targetForm);
-          }));
+          var autoFillBtn = btn('✦ 1-Click Auto-Fill', 'ai533-btn--primary ai533-btn--sm', function () {
+            runOneClickAutoFill(targetForm, { triggerBtn: autoFillBtn });
+          });
+          var autoFixBtn = btn('✦ 1-Click Auto-Fix', 'ai533-btn--ok ai533-btn--sm', function () {
+            runOneClickAutoFix(targetForm, { triggerBtn: autoFixBtn });
+          });
+          acts.append(
+            autoFillBtn,
+            autoFixBtn,
+            btn('Detect Errors', 'ai533-btn--sm', function () {
+              runAutoCorrect(targetForm);
+            }),
+            btn('ଓଡ଼ିଆ Translate', 'ai533-btn--info ai533-btn--sm', function () {
+              runTranslate(targetForm);
+            }),
+            btn('Suggest', 'ai533-btn--sm', function () {
+              openDrawer('draft', targetForm);
+            })
+          );
           bar.appendChild(acts);
           targetForm.insertBefore(bar, targetForm.firstChild);
+          attachPerFieldSparkles(targetForm);
         })(f);
       }
     }
@@ -1242,6 +1467,9 @@
       scan: runMonitorScan,
       autoCorrect: runAutoCorrect,
       translate: runTranslate,
+      oneClickAutoFill: runOneClickAutoFill,
+      oneClickAutoFix: runOneClickAutoFix,
+      toast: toast,
       captureFormFields: captureFormFields,
       resolveLiveInputForKey: resolveLiveInputForKey,
       applyValueToInput: applyValueToInput

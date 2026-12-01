@@ -383,8 +383,8 @@ export async function handleAdminStudioAiApi(request, env) {
     }
 
     const body = await request.json().catch(() => null);
-    if (!body || !body.mode) return json({ ok: false, error: 'Missing mode' }, 400);
-    const mode = String(body.mode).trim();
+    const mode = String((body && (body.mode || body.action)) || '').trim();
+    if (!body || !mode) return json({ ok: false, error: 'Missing mode' }, 400);
     const hubSlug = normalizeHubSlug(body.hubSlug || body.hub);
     const hubLabel = HUB_LABELS[hubSlug] || hubSlug;
 
@@ -994,6 +994,322 @@ function buildRealFallbackCopy(canonicalField, record = {}, hubLabel = 'CSOdisha
       const latencyMs = Math.max(1, Date.now() - t0);
       await logAiEvent(env.DB, { hubSlug, actionMode: mode, providerUsed: aiRes.providerLabel, modelUsed: aiRes.model, summary: `Generated ${mcqs.length} bilingual MCQs + ${flashcards.length} flashcards`, appliedCount: mcqs.length + flashcards.length, latencyMs });
       return json({ ok: true, mode, hubSlug, mcqs, flashcards, aiMeta: { provider: aiRes.providerLabel, model: aiRes.model, latencyMs, failovers: aiRes.failovers } });
+    }
+
+    // 14. UNIVERSAL 1-CLICK AUTO-FILL (v544: Fill ONLY empty fields across all 16 Studio hubs + Media Vault)
+    if (mode === 'one_click_autofill') {
+      const rawFields = (body.fields && typeof body.fields === 'object')
+        ? body.fields
+        : ((body.record && typeof body.record === 'object') ? body.record : {});
+      const sourceText = String(body.sourceText || body.text || '').trim().slice(0, 6000);
+      const sourceUrl = String(body.sourceUrl || rawFields.target_url || rawFields.official_url || '').trim().slice(0, 400);
+      const overwrite = Boolean(body.overwrite);
+      const targetField = String(body.targetField || '').trim();
+      const t0 = Date.now();
+
+      const standardKeys = ['title_en', 'title_or', 'subtitle_en', 'summary_en', 'subtitle_or', 'summary_or', 'slug', 'category_slug', 'subcategory_slug', 'tags', 'content_en', 'content_or', 'official_url', 'target_url', 'badge_text', 'badge', 'icon'];
+      const fieldKeys = Object.keys(rawFields).length ? Object.keys(rawFields) : standardKeys;
+
+      const emptyKeys = fieldKeys.filter((k) => {
+        if (targetField) return k === targetField;
+        if (overwrite) return true;
+        return !String(rawFields[k] ?? '').trim();
+      });
+
+      if (!emptyKeys.length) {
+        return json({
+          ok: true,
+          mode,
+          hubSlug,
+          filledFields: {},
+          filledCount: 0,
+          summary: 'All form fields are already populated.',
+          aiMeta: { provider: 'none', model: '', latencyMs: 1, failovers: 0 }
+        });
+      }
+
+      const aiRes = await invokeStudioAi(env, {
+        task: 'suggest_and_draft',
+        structuredJson: true,
+        maxTokens: 2000,
+        systemPrompt: [
+          'You are the CSOdisha Studio Universal 1-Click Auto-Fill AI for an Odisha & India government jobs, exams, welfare schemes, study library & utilities portal.',
+          'Given the current form fields, sourceText, and sourceUrl, generate accurate, concise, ready-to-publish values ONLY for the requested emptyKeys.',
+          'CRITICAL RULES:',
+          '1. Return STRICT JSON object: {"filledFields":{...},"summary":"1 short sentence"}.',
+          '2. Every key in filledFields MUST exactly match one of the provided emptyKeys (canonical snake_case).',
+          '3. For Odia (*_or, *_odia) fields, write natural, accurate Unicode NFC Odia (ଓଡ଼ିଆ) preserving acronyms like OPSC, OSSC, OSSSC, OAVS, SAMS, BSE, CHSE, ORSP, DBT.',
+          '4. STRICTLY FORBID bracketed placeholders like "[Add ...]" or "[Insert ...]" or "[TODO]". NEVER invent fake .gov.in URLs; only set URL fields if clearly known internal csodisha.com paths or provided in sourceUrl.',
+          '5. Keep homepage card titles <= 28 chars, subtitles <= 52 chars, slugs lowercase kebab-case, tags comma-separated.'
+        ].join(' '),
+        userPrompt: JSON.stringify({
+          hub: hubSlug,
+          hubLabel,
+          emptyKeys,
+          currentFields: rawFields,
+          sourceText,
+          sourceUrl
+        })
+      });
+
+      const rawFilled = (aiRes.ok && aiRes.parsed && typeof aiRes.parsed.filledFields === 'object')
+        ? aiRes.parsed.filledFields
+        : ((aiRes.ok && aiRes.parsed && typeof aiRes.parsed === 'object' && !Array.isArray(aiRes.parsed)) ? aiRes.parsed : {});
+
+      const filledFields = {};
+      const emptySet = new Set(emptyKeys);
+      const contextRec = { ...rawFields };
+      if (!contextRec.title_en && sourceText) contextRec.title_en = sourceText.split(/\r?\n/)[0].replace(/^#+\s*/, '').slice(0, 90);
+      if (!contextRec.target_url && sourceUrl) contextRec.target_url = sourceUrl;
+
+      for (const [k, rawV] of Object.entries(rawFilled)) {
+        if (k === 'summary' && !emptySet.has('summary')) continue;
+        const matchedKey = emptySet.has(k) ? k : normalizeHumanFieldKey(k, rawFields);
+        if (!emptySet.has(matchedKey)) continue;
+        if (!overwrite && String(rawFields[matchedKey] || '').trim()) continue;
+        let val = Array.isArray(rawV) ? rawV.map((x) => String(x || '').trim()).filter(Boolean).join(', ') : String(rawV ?? '').trim();
+        if (!val || BRACKET_PLACEHOLDER_RE.test(val)) continue;
+        if (/slug/i.test(matchedKey)) {
+          val = val.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+        } else if (/[\u0B00-\u0B7F]/.test(val)) {
+          val = val.normalize('NFC');
+        }
+        filledFields[matchedKey] = val;
+        contextRec[matchedKey] = val;
+      }
+
+      // Deterministic fallback for key fields if AI provider returned partial/empty JSON
+      for (const ek of emptyKeys) {
+        if (filledFields[ek]) continue;
+        if (/^slug$/i.test(ek)) {
+          const baseT = String(contextRec.title_en || contextRec.title || sourceText || '').trim();
+          if (baseT) filledFields[ek] = baseT.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 72);
+        } else if (/^(tags|tags_csv|keywords)$/i.test(ek)) {
+          const baseT = String(contextRec.title_en || contextRec.title || hubLabel).trim();
+          filledFields[ek] = ['Odisha', hubLabel, 'OPSC', 'OSSC', 'OSSSC', baseT.split(/\s+/).slice(0, 2).join(' ')].filter(Boolean).join(', ');
+        } else if (/^(badge|badge_text)$/i.test(ek)) {
+          filledFields[ek] = 'Live';
+        } else if (/^icon$/i.test(ek)) {
+          filledFields[ek] = hubSlug === 'study-library' ? '📚' : (hubSlug === 'jobs' ? '💼' : (hubSlug === 'schemes' ? '🏛️' : '✨'));
+        } else if (/(title|summary|subtitle|content|body)/i.test(ek)) {
+          const fb = buildRealFallbackCopy(ek, contextRec, hubLabel);
+          if (fb && !BRACKET_PLACEHOLDER_RE.test(fb)) filledFields[ek] = fb;
+        }
+      }
+
+      const filledCount = Object.keys(filledFields).length;
+      const summary = String((aiRes.ok && aiRes.parsed && aiRes.parsed.summary) || `Auto-filled ${filledCount} empty field(s) in ${hubLabel}.`);
+      const latencyMs = Math.max(1, Date.now() - t0);
+      await logAiEvent(env.DB, {
+        hubSlug,
+        actionMode: mode,
+        providerUsed: aiRes.providerLabel,
+        modelUsed: aiRes.model,
+        summary,
+        appliedCount: filledCount,
+        latencyMs
+      });
+
+      return json({
+        ok: true,
+        mode,
+        hubSlug,
+        filledFields,
+        filledCount,
+        summary,
+        aiMeta: { provider: aiRes.providerLabel, model: aiRes.model, latencyMs, failovers: aiRes.failovers }
+      });
+    }
+
+    // 15. UNIVERSAL 1-CLICK AUTO-FIX (v544: Single-pass grammar, Odia NFC, bilingual parity, canonical URLs & slugs)
+    if (mode === 'one_click_autofix') {
+      const record = (body.fields && typeof body.fields === 'object')
+        ? body.fields
+        : ((body.record && typeof body.record === 'object') ? body.record : {});
+      const t0 = Date.now();
+      const det = runDeterministicFieldChecks(record);
+
+      // Additional canonical internal trailing-slash cleanup for main hub routes
+      const fixedFields = {};
+      const diffs = [...det.diffs];
+      const seenFields = new Set(diffs.map((d) => d.field));
+      diffs.forEach((d) => { fixedFields[d.field] = d.after; });
+
+      for (const [k, rawV] of Object.entries(det.corrected)) {
+        if (typeof rawV !== 'string') continue;
+        if (/(url|link|href)/i.test(k)) {
+          const u = rawV.trim();
+          if (/^\/(jobs|exam-updates|schemes|study-library|utilities|careers|community|about)$/.test(u)) {
+            const fixedUrl = `${u}/`;
+            if (!seenFields.has(k)) {
+              seenFields.add(k);
+              fixedFields[k] = fixedUrl;
+              diffs.push({ field: k, label: k, before: u, after: fixedUrl, reason: 'Added canonical trailing slash for hub route.', severity: 'medium' });
+            }
+          }
+        }
+      }
+
+      const aiRes = await invokeStudioAi(env, {
+        task: 'detect_and_autocorrect',
+        structuredJson: true,
+        maxTokens: 1800,
+        systemPrompt: [
+          'You are the CSOdisha Studio 1-Click Auto-Fix Engine. In a single pass, fix grammar/spelling, normalize Odia Unicode NFC, complete missing bilingual EN/ଓଡ଼ିଆ parity (translating empty *_or from *_en or vice versa), normalize slugs to kebab-case, and standardize dates to YYYY-MM-DD.',
+          'Return STRICT JSON only: {"diffs":[{"field":"","label":"","before":"","after":"","reason":"","severity":"high|medium|low"}],"summary":"1 short sentence"}.',
+          'CRITICAL RULES: "field" MUST be an exact canonical snake_case key from availableKeys. STRICTLY FORBID bracketed placeholders like "[Add ...]" — ALWAYS output real ready-to-publish text. Preserve Odisha acronyms (OPSC, OSSC, OSSSC, OAVS, SAMS, BSE, CHSE, ORSP, DBT).'
+        ].join(' '),
+        userPrompt: JSON.stringify({ hub: hubSlug, hubLabel, availableKeys: Object.keys(record), record: { ...det.corrected, ...fixedFields } })
+      });
+
+      if (aiRes.ok && Array.isArray(aiRes.parsed?.diffs)) {
+        for (const d of aiRes.parsed.diffs) {
+          const rawField = String(d?.field || d?.label || '').trim();
+          const field = normalizeHumanFieldKey(rawField, record);
+          let after = d?.after !== undefined && d?.after !== null ? String(d.after).trim() : '';
+          if (!field || !after) continue;
+          if (BRACKET_PLACEHOLDER_RE.test(after)) {
+            after = buildRealFallbackCopy(field, record, hubLabel);
+            if (!after) continue;
+          }
+          if (/[\u0B00-\u0B7F]/.test(after)) after = after.normalize('NFC');
+          const before = String(record[field] ?? d?.before ?? '');
+          if (before === after || seenFields.has(field)) continue;
+          seenFields.add(field);
+          fixedFields[field] = after;
+          diffs.push({
+            field,
+            label: String(d.label || field),
+            before,
+            after,
+            reason: String(d.reason || '1-Click Auto-Fix grammar, Odia parity & formatting polish'),
+            severity: ['high', 'medium', 'low'].includes(String(d.severity)) ? String(d.severity) : 'medium'
+          });
+        }
+      }
+
+      const fixedCount = Object.keys(fixedFields).length;
+      const summary = String((aiRes.ok && aiRes.parsed && aiRes.parsed.summary) || `Auto-fixed ${fixedCount} field(s) in ${hubLabel}.`);
+      const latencyMs = Math.max(1, Date.now() - t0);
+      await logAiEvent(env.DB, {
+        hubSlug,
+        actionMode: mode,
+        providerUsed: aiRes.providerLabel,
+        modelUsed: aiRes.model,
+        summary,
+        issuesFound: diffs.length,
+        appliedCount: fixedCount,
+        latencyMs
+      });
+
+      return json({
+        ok: true,
+        mode,
+        hubSlug,
+        diffs,
+        fixedFields,
+        fixedCount,
+        summary,
+        aiMeta: { provider: aiRes.providerLabel, model: aiRes.model, latencyMs, failovers: aiRes.failovers }
+      });
+    }
+
+    // 16. COMMAND OVERVIEW 1-CLICK AUTO-FIX QUEUE (v544: Batch Odia parity & title cleanup on queued items)
+    if (mode === 'one_click_autofix_queue') {
+      const items = Array.isArray(body.items) ? body.items.slice(0, 10) : [];
+      if (!items.length) return json({ ok: false, error: 'No queued items provided for 1-Click Auto-Fix.' }, 400);
+      const t0 = Date.now();
+      const ALLOWED_TABLES = new Set(['job_articles', 'exam_updates', 'scheme_articles', 'informative_guides', 'careers_articles', 'homepage_live_items']);
+      const loaded = [];
+
+      for (const it of items) {
+        const tbl = String(it.table || it.tbl || '').trim();
+        const id = String(it.id || '').trim();
+        if (!ALLOWED_TABLES.has(tbl) || !id) continue;
+        try {
+          const row = await env.DB.prepare(`SELECT * FROM ${tbl} WHERE id = ? LIMIT 1`).bind(id).first();
+          if (row) loaded.push({ tbl, id, row });
+        } catch {}
+      }
+
+      if (!loaded.length) {
+        return json({ ok: true, mode, fixedCount: 0, totalAttempted: items.length, summary: 'No editable D1 records matched the queue selection.' });
+      }
+
+      const aiRes = await invokeStudioAi(env, {
+        task: 'translate_bilingual',
+        structuredJson: true,
+        maxTokens: 2000,
+        systemPrompt: [
+          'You are the CSOdisha Batch Bilingual Quality Fixer. For each item, clean extra whitespace in title_en/summary_en and produce natural, accurate Unicode NFC Odia (title_or, summary_or) if missing or empty.',
+          'Return STRICT JSON only: {"fixes":[{"id":"","title_en":"","title_or":"","summary_or":""}]}. STRICTLY FORBID bracketed placeholders.'
+        ].join(' '),
+        userPrompt: JSON.stringify(loaded.map(({ id, row }) => ({
+          id,
+          title_en: String(row.title_en || row.title || '').trim(),
+          title_or: String(row.title_or || '').trim(),
+          summary_en: String(row.summary_en || row.subtitle_en || '').trim().slice(0, 180),
+          summary_or: String(row.summary_or || row.subtitle_or || '').trim()
+        })))
+      });
+
+      const fixList = (aiRes.ok && Array.isArray(aiRes.parsed?.fixes)) ? aiRes.parsed.fixes : [];
+      const fixById = new Map(fixList.map((f) => [String(f.id || ''), f]));
+      let fixedCount = 0;
+      const details = [];
+
+      for (const entry of loaded) {
+        const { tbl, id, row } = entry;
+        const fix = fixById.get(id) || {};
+        const cleanTitleEn = String(fix.title_en || row.title_en || '').replace(/\s{2,}/g, ' ').trim();
+        const rawTitleOr = String(fix.title_or || row.title_or || '').trim();
+        const cleanTitleOr = (rawTitleOr && !BRACKET_PLACEHOLDER_RE.test(rawTitleOr)) ? rawTitleOr.normalize('NFC') : String(row.title_or || '').normalize('NFC');
+        const hasSubCol = Object.prototype.hasOwnProperty.call(row, 'subtitle_or');
+        const hasSumCol = Object.prototype.hasOwnProperty.call(row, 'summary_or');
+        const rawSumOr = String(fix.summary_or || (hasSubCol ? row.subtitle_or : row.summary_or) || '').trim();
+        const cleanSumOr = (rawSumOr && !BRACKET_PLACEHOLDER_RE.test(rawSumOr)) ? rawSumOr.normalize('NFC') : '';
+
+        const changed = (cleanTitleEn && cleanTitleEn !== row.title_en) ||
+          (cleanTitleOr && cleanTitleOr !== (row.title_or || '')) ||
+          (cleanSumOr && cleanSumOr !== ((hasSubCol ? row.subtitle_or : row.summary_or) || ''));
+        if (!changed) continue;
+
+        try {
+          if (hasSubCol) {
+            await env.DB.prepare(`UPDATE ${tbl} SET title_en = ?, title_or = ?, subtitle_or = ?, updated_at = ? WHERE id = ?`)
+              .bind(cleanTitleEn || row.title_en, cleanTitleOr || row.title_or || '', cleanSumOr || row.subtitle_or || '', nowIso, id).run();
+          } else if (hasSumCol) {
+            await env.DB.prepare(`UPDATE ${tbl} SET title_en = ?, title_or = ?, summary_or = ?, updated_at = ? WHERE id = ?`)
+              .bind(cleanTitleEn || row.title_en, cleanTitleOr || row.title_or || '', cleanSumOr || row.summary_or || '', nowIso, id).run();
+          } else {
+            await env.DB.prepare(`UPDATE ${tbl} SET title_en = ?, title_or = ?, updated_at = ? WHERE id = ?`)
+              .bind(cleanTitleEn || row.title_en, cleanTitleOr || row.title_or || '', nowIso, id).run();
+          }
+          fixedCount += 1;
+          details.push({ id, tbl, title_en: cleanTitleEn, title_or: cleanTitleOr });
+        } catch {}
+      }
+
+      const latencyMs = Math.max(1, Date.now() - t0);
+      await logAiEvent(env.DB, {
+        hubSlug: 'overview',
+        actionMode: mode,
+        providerUsed: aiRes.providerLabel,
+        modelUsed: aiRes.model,
+        summary: `Batch 1-Click Auto-Fixed ${fixedCount}/${loaded.length} queued items`,
+        appliedCount: fixedCount,
+        latencyMs
+      });
+
+      return json({
+        ok: true,
+        mode,
+        fixedCount,
+        totalAttempted: loaded.length,
+        details,
+        summary: `Auto-fixed ${fixedCount} of ${loaded.length} queued item(s) via ${aiRes.providerLabel || '$0 AI'}.`,
+        aiMeta: { provider: aiRes.providerLabel, model: aiRes.model, latencyMs, failovers: aiRes.failovers }
+      });
     }
 
     return json({ ok: false, error: `Unknown studio-ai mode: ${mode}` }, 400);

@@ -332,12 +332,57 @@
     qCard.id = 'ov509QueuesCard';
     const qHead = el('div', 'ov509-card__head');
     qHead.appendChild(el('h2', 'ov509-card__title', 'Actionable Queues'));
+    const qHeadActs = el('div', 'ov509-row__acts');
+    if (state.queueTab === 'needsReview' || state.queueTab === 'missingOdia') {
+      const queueSource = (state.queueTab === 'needsReview' ? d.queues.needsReview : d.queues.missingOdia) || [];
+      const fixableAll = queueSource.filter((it) => it && it.tbl && it.id);
+      if (fixableAll.length) {
+        const aiQueueBtn = el('button', 'ov509-btn ov509-btn--primary', state.busy ? '✦ Auto-Fixing…' : '✦ 1-Click Auto-Fix Queue');
+        aiQueueBtn.type = 'button';
+        aiQueueBtn.disabled = state.busy;
+        aiQueueBtn.addEventListener('click', async () => {
+          const picked = fixableAll.filter((it) => state.selectedKeys.has(itemSelectionKey(it)));
+          const batch = (picked.length ? picked : fixableAll).slice(0, 8);
+          state.busy = true;
+          state.notice = `Running ✦ 1-Click Auto-Fix on ${batch.length} queued item(s) via $0 AI…`;
+          render();
+          try {
+            const r = await fetch('/api/admin/studio-ai', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
+              body: JSON.stringify({
+                mode: 'one_click_autofix_queue',
+                hubSlug: 'overview',
+                items: batch.map((x) => ({ table: x.tbl, id: x.id, hub: x.hub, title: x.title }))
+              })
+            });
+            const res = await r.json().catch(() => null);
+            state.busy = false;
+            if (r.ok && res && res.ok) {
+              state.notice = res.summary || `✓ Auto-fixed ${res.fixedCount || 0} queued item(s).`;
+              state.selectedKeys.clear();
+              await loadLiveOverview();
+            } else {
+              state.notice = (res && res.error) || `Queue Auto-Fix failed (HTTP ${r.status}).`;
+              render();
+            }
+          } catch {
+            state.busy = false;
+            state.notice = 'Network error running 1-Click Auto-Fix Queue.';
+            render();
+          }
+        });
+        qHeadActs.appendChild(aiQueueBtn);
+      }
+    }
     if (state.queueTab === 'expiringOrExpired' && d.queues.expiringOrExpired.length) {
       const archBtn = el('button', 'ov509-btn ov509-btn--danger', 'Archive All Expired');
       archBtn.type = 'button';
       archBtn.addEventListener('click', () => postAction({ action: 'archive_expired' }));
-      qHead.appendChild(archBtn);
+      qHeadActs.appendChild(archBtn);
     }
+    if (qHeadActs.childNodes.length) qHead.appendChild(qHeadActs);
     qCard.appendChild(qHead);
 
     const topicReqs = Array.isArray(d.queues.topicRequests) ? d.queues.topicRequests : [];

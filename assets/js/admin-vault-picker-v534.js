@@ -202,7 +202,43 @@
         uIn.addEventListener('input', function () { state.quickCloudUrl = uIn.value; });
         var tIn = el('input', 'mv531-input'); tIn.type = 'text'; tIn.placeholder = 'Title (e.g., OSSC CGL 2026 PYQ Folder)'; tIn.value = state.quickCloudTitle;
         tIn.addEventListener('input', function () { state.quickCloudTitle = tIn.value; });
-        qf.append(uIn, tIn, btn('Save & Insert /go/cloud/ Link', 'mv531-btn--ok mv531-btn--sm', null, { type: 'submit' }));
+        var qMetaBtn = btn('✦ 1-Click Auto-Fill Metadata', 'mv531-btn--info mv531-btn--sm', function () {
+          var srcUrl = state.quickCloudUrl.trim();
+          var srcTxt = state.quickCloudTitle.trim() || srcUrl;
+          if (!srcTxt) {
+            toast('Paste a Cloud URL or filename first to Auto-Fill Metadata.', 'err');
+            return;
+          }
+          qMetaBtn.disabled = true;
+          qMetaBtn.textContent = '✦ Filling…';
+          fetch('/api/admin/studio-ai', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
+            body: JSON.stringify({
+              mode: 'one_click_autofill',
+              hubSlug: 'media',
+              fields: { title_en: state.quickCloudTitle.trim(), title_or: '', category_slug: '', summary_en: '', tags: '' },
+              sourceText: srcTxt,
+              sourceUrl: srcUrl
+            })
+          }).then(function (r) { return r.json(); }).then(function (res) {
+            var ff = (res && res.filledFields) || {};
+            if (ff.title_en && !state.quickCloudTitle.trim()) {
+              state.quickCloudTitle = ff.title_en;
+              tIn.value = ff.title_en;
+            }
+            toast('✓ Auto-filled vault metadata' + (ff.tags ? (' (' + ff.tags.slice(0, 48) + ')') : '') + '.', 'ok');
+          }).catch(function () {
+            toast('Could not auto-fill metadata right now.', 'err');
+          }).finally(function () {
+            qMetaBtn.disabled = false;
+            qMetaBtn.textContent = '✦ 1-Click Auto-Fill Metadata';
+          });
+        });
+        var qBtns = el('div', 'mv531-group');
+        qBtns.append(qMetaBtn, btn('Save & Insert /go/cloud/ Link', 'mv531-btn--ok mv531-btn--sm', null, { type: 'submit' }));
+        qf.append(uIn, tIn, qBtns);
         qf.addEventListener('submit', function (e) { e.preventDefault(); quickCreateCloud(); });
         body.appendChild(qf);
       }
@@ -229,7 +265,19 @@
           var info = el('div');
           info.append(el('strong', '', (it.mime_group === 'pdf' ? '📕 ' : (it.mime_group === 'image' ? '🖼️ ' : '📄 ')) + (it.title_en || it.original_name)),
             el('div', 'mv531-muted mv531-mono', it.clean_url + ' · ' + it.size_label + ' · ' + it.folder_label));
-          row.append(info, btn('Insert URL', 'mv531-btn--primary mv531-btn--sm', function () { selectAsset(it.clean_url, it); }));
+          var r2Acts = el('div', 'mv531-group');
+          r2Acts.appendChild(btn('Insert URL', 'mv531-btn--primary mv531-btn--sm', function () { selectAsset(it.clean_url, it); }));
+          r2Acts.appendChild(btn('✦ Insert & Auto-Fill', 'mv531-btn--info mv531-btn--sm', function () {
+            var parentForm = state.targetInput && state.targetInput.closest ? state.targetInput.closest('form') : null;
+            selectAsset(it.clean_url, it);
+            if (window.CSOAiCopilotV533 && typeof window.CSOAiCopilotV533.oneClickAutoFill === 'function') {
+              window.CSOAiCopilotV533.oneClickAutoFill(parentForm, {
+                sourceText: (it.title_en || it.original_name || '') + ' (' + (it.folder_label || 'Study Library') + ')',
+                sourceUrl: it.clean_url
+              });
+            }
+          }));
+          row.append(info, r2Acts);
           list.appendChild(row);
         });
       } else {

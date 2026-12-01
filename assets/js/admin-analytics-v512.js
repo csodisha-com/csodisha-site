@@ -704,6 +704,77 @@
 
     const b5Acts = el('div', 'an512-group');
 
+    const oneClickDemandBtn = el('button', 'an512-btn an512-btn--primary', state.aiTriageBusy ? '✦ Auto-Fixing Demand...' : '✦ 1-Click Auto-Fix Unmet Demand');
+    oneClickDemandBtn.type = 'button';
+    oneClickDemandBtn.disabled = state.aiTriageBusy;
+    oneClickDemandBtn.addEventListener('click', async () => {
+      if (!state.data || state.aiTriageBusy) return;
+      const unresolved = (state.data.zeroResultQueries || []).filter((q) => q.status === 'unresolved').slice(0, 25).map((q) => q.query);
+      if (!unresolved.length) {
+        showToast('No unresolved queries to auto-fix in this view.', { warn: true });
+        return;
+      }
+      state.aiTriageBusy = true;
+      render();
+      try {
+        const r = await fetch('/api/admin/analytics-insights', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
+          body: JSON.stringify({ action: 'ai_triage', queries: unresolved })
+        });
+        const res = await r.json().catch(() => null);
+        if (!r.ok || !res || !res.ok || !Array.isArray(res.items)) {
+          showToast((res && res.error) || '1-Click Auto-Fix Unmet Demand failed.', { warn: true });
+          return;
+        }
+        state.aiTriageMap = new Map();
+        const noiseQueries = [];
+        const aliasFixes = [];
+        res.items.forEach((item) => {
+          const norm = String(item.normalizedQuery || item.query || '').trim().toLowerCase();
+          if (norm) state.aiTriageMap.set(norm, item);
+          if (item.action === 'noise' && norm) noiseQueries.push(norm);
+          else if (item.action === 'map_alias' && norm && item.suggestedUrl) aliasFixes.push(item);
+        });
+        state.aiTriageProvider = res.provider || '$0 AI';
+        let mappedCnt = 0;
+        for (const af of aliasFixes.slice(0, 10)) {
+          const mr = await fetch('/api/admin/analytics-insights', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
+            body: JSON.stringify({
+              action: 'map_alias',
+              query: af.normalizedQuery || af.query,
+              target_url: af.suggestedUrl,
+              target_title: af.suggestedTitle || af.query,
+              target_hub: af.suggestedHub || ''
+            })
+          });
+          if (mr.ok) mappedCnt += 1;
+        }
+        let dismissedCnt = 0;
+        if (noiseQueries.length) {
+          const dr = await fetch('/api/admin/analytics-insights', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
+            body: JSON.stringify({ action: 'bulk_dismiss', queries: noiseQueries })
+          });
+          if (dr.ok) dismissedCnt = noiseQueries.length;
+        }
+        showToast(`✓ Auto-fixed unmet demand: mapped ${mappedCnt} alias(es) & dismissed ${dismissedCnt} noise query(s).`);
+        await loadInsights();
+      } catch {
+        showToast('Network error during 1-Click Auto-Fix Unmet Demand.', { warn: true });
+      } finally {
+        state.aiTriageBusy = false;
+        render();
+      }
+    });
+    b5Acts.appendChild(oneClickDemandBtn);
+
     const aiBtn = el('button', 'an512-btn an512-btn--ai', state.aiTriageBusy ? '✦ Running $0 AI Triage...' : '✦ AI Triage & Noise Cleanup');
     aiBtn.type = 'button';
     aiBtn.disabled = state.aiTriageBusy;

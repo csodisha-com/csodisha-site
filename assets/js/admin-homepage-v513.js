@@ -406,6 +406,21 @@
     const verifyBtn = el('button', 'hp513-btn', '✓ Verify All Links');
     verifyBtn.type = 'button';
     verifyBtn.addEventListener('click', () => postStudio({ action: 'verify_links' }));
+    const autoFixAllBtn = el('button', 'hp513-btn hp513-btn--ok', state.aiBusy === 'fix_all' ? '✦ Auto-Fixing All…' : '✦ 1-Click Auto-Fix All Cards');
+    autoFixAllBtn.type = 'button';
+    autoFixAllBtn.disabled = Boolean(state.aiBusy);
+    autoFixAllBtn.addEventListener('click', async () => {
+      if (state.aiBusy) return;
+      state.aiBusy = 'fix_all';
+      render();
+      try {
+        await postStudio({ action: 'ai_homepage_assist', mode: 'translate_missing_odia' });
+        await postStudio({ action: 'ai_homepage_assist', mode: 'audit_homepage' });
+      } finally {
+        state.aiBusy = '';
+        render();
+      }
+    });
     const exportBtn = el('button', 'hp513-btn', 'Export JSON');
     exportBtn.type = 'button';
     exportBtn.addEventListener('click', () => postStudio({ action: 'export_config' }));
@@ -430,7 +445,7 @@
     const importBtn = el('button', 'hp513-btn', 'Import JSON');
     importBtn.type = 'button';
     importBtn.addEventListener('click', () => fileIn.click());
-    barL.append(addBtn, prevDraft, liveBtn, verifyBtn, exportBtn, importBtn, fileIn);
+    barL.append(addBtn, autoFixAllBtn, prevDraft, liveBtn, verifyBtn, exportBtn, importBtn, fileIn);
 
     const barR = el('div', 'hp513-group');
     if (state.dirty) barR.appendChild(el('span', 'hp513-pill hp513-pill--warn', 'Unsaved · Ctrl+S'));
@@ -1057,7 +1072,21 @@
         }
       });
 
-      urlTools.append(pickerToggle, autoFillBtn);
+      const oneClickCardBtn = el('button', 'hp513-btn hp513-btn--primary hp513-btn--xs', '✦ 1-Click Auto-Fill Card');
+      oneClickCardBtn.type = 'button';
+      oneClickCardBtn.addEventListener('click', async () => {
+        if (window.CSOAiCopilotV533 && typeof window.CSOAiCopilotV533.oneClickAutoFill === 'function') {
+          await window.CSOAiCopilotV533.oneClickAutoFill(form, {
+            hub: 'homepage',
+            sourceUrl: fUrl.inp.value.trim(),
+            sourceText: `${fEn.inp.value.trim()} ${fSubEn.inp.value.trim()} ${fUrl.inp.value.trim()}`.trim(),
+            triggerBtn: oneClickCardBtn
+          });
+          syncPreview();
+        }
+      });
+
+      urlTools.append(pickerToggle, autoFillBtn, oneClickCardBtn);
       fUrl.f.appendChild(urlTools);
 
       const pickerBox = el('div', 'hp513-route-picker');

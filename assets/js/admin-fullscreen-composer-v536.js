@@ -696,11 +696,14 @@
     topRight.append(cleanPasteBtn, shareCardBtn, saveNowBtn);
     topbar.append(topLeft, topRight);
 
-    // $0 AI Writing & Editing Command Deck
+    // $0 AI Writing & Editing Command Deck (v544 Universal 1-Click Auto-Fill & Auto-Fix)
     var aiDeck = el('div', 'fc536-ai-deck');
+    aiDeck.dataset.csoOneClickBound = '1';
     aiDeck.appendChild(el('span', 'fc536-ai-label', '✦ $0 AI Suite:'));
     var AI_TOOLS = [
-      ['autofill_from_source', '✦ AI Autofill'],
+      ['one_click_autofill', '✦ 1-Click Auto-Fill'],
+      ['one_click_autofix', '✦ 1-Click Auto-Fix'],
+      ['autofill_from_source', '✦ AI Autofill from Text'],
       ['suggest_titles', '✦ Suggest Titles'],
       ['extensive_write', '✦ Extensive Write'],
       ['summarize_content', '✦ Summarize'],
@@ -741,6 +744,24 @@
         var snap = collectFormSnapshot(curF);
         var f = snap.fields;
         var v = snap.values;
+
+        if (mode === 'one_click_autofill') {
+          if (win.CSOAiCopilotV533 && typeof win.CSOAiCopilotV533.oneClickAutoFill === 'function') {
+            await win.CSOAiCopilotV533.oneClickAutoFill(curF, { hub: hubSlug, triggerBtn: btn });
+            syncOdiaPaneFromForm();
+            schedulePreview();
+          }
+          return;
+        }
+
+        if (mode === 'one_click_autofix') {
+          if (win.CSOAiCopilotV533 && typeof win.CSOAiCopilotV533.oneClickAutoFix === 'function') {
+            await win.CSOAiCopilotV533.oneClickAutoFix(curF, { hub: hubSlug, triggerBtn: btn });
+            syncOdiaPaneFromForm();
+            schedulePreview();
+          }
+          return;
+        }
 
         if (mode === 'autofill_from_source') {
           showAiPanel('✦ AI Autofill from Circular / Rough Notes / Prompt', function (panel) {
