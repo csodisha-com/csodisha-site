@@ -227,5 +227,104 @@
     load();
   }
 
-  return { RESERVED: RESERVED, PILLARS: PILLARS, boot: mount, buildCard: buildCard };
+  function appendInlineBold(parent, text) {
+    var parts = String(text || '').split(/(\*\*[^*]+\*\*)/g);
+    parts.forEach(function (part) {
+      if (!part) return;
+      if (part.slice(0, 2) === '**' && part.slice(-2) === '**' && part.length > 4) {
+        parent.appendChild(el('strong', '', part.slice(2, -2)));
+      } else {
+        parent.appendChild(document.createTextNode(part));
+      }
+    });
+  }
+
+  function renderMarkdownDom(container, rawText) {
+    if (!container) return;
+    var lines = String(rawText || '').replace(/\r\n/g, '\n').split('\n');
+    var frag = document.createDocumentFragment();
+    var currentUl = null;
+    function closeUl() { if (currentUl) { frag.appendChild(currentUl); currentUl = null; } }
+    lines.forEach(function (rawLine) {
+      var line = rawLine.trim();
+      if (!line) { closeUl(); return; }
+      if (line.indexOf('### ') === 0) {
+        closeUl();
+        var h3 = el('h3', 'cr-md-h3');
+        appendInlineBold(h3, line.slice(4));
+        frag.appendChild(h3);
+      } else if (line.indexOf('## ') === 0 || line.indexOf('# ') === 0) {
+        closeUl();
+        var h2 = el('h2', 'cr-md-h2');
+        appendInlineBold(h2, line.replace(/^#+\s+/, ''));
+        frag.appendChild(h2);
+      } else if (/^([-*•]|\d+\.)\s+/.test(line)) {
+        if (!currentUl) currentUl = el('ul', 'cr-md-ul');
+        var li = document.createElement('li');
+        appendInlineBold(li, line.replace(/^([-*•]|\d+\.)\s+/, ''));
+        currentUl.appendChild(li);
+      } else {
+        closeUl();
+        var p = document.createElement('p');
+        appendInlineBold(p, line);
+        frag.appendChild(p);
+      }
+    });
+    closeUl();
+    container.replaceChildren(frag);
+  }
+
+  function mountDetailReaderEnhancements() {
+    // Upgrade any legacy plain-text markdown blocks safely via DOM APIs
+    var rawBlocks = document.querySelectorAll('.cr-body-text');
+    for (var i = 0; i < rawBlocks.length; i += 1) {
+      var raw = rawBlocks[i].textContent || '';
+      if (/(^|\n)\s*(#{1,3}\s|[-*•]\s|\d+\.\s)|\*\*[^*]+\*\*/.test(raw)) {
+        renderMarkdownDom(rawBlocks[i], raw);
+        rawBlocks[i].classList.remove('cr-body-text');
+        rawBlocks[i].classList.add('cr-body-md');
+      }
+    }
+
+    // Hydrate interactive localStorage-persisted Odisha 2026 Action Checklist
+    var sec = document.getElementById('action-checklist');
+    var list = document.getElementById('cso-career-checklist');
+    var prog = document.getElementById('cso-career-checklist-progress');
+    if (!sec || !list) return;
+    var slug = sec.getAttribute('data-career-slug') || (win && win.location && win.location.pathname) || 'career';
+    var storeKey = 'cso_career_checklist_v1:' + slug;
+    var boxes = list.querySelectorAll('input[type="checkbox"][data-step-idx]');
+    var saved = {};
+    try {
+      var parsed = JSON.parse(win.localStorage.getItem(storeKey) || '{}');
+      if (parsed && typeof parsed === 'object') saved = parsed;
+    } catch (_) {}
+
+    function syncProgress() {
+      var done = 0;
+      for (var j = 0; j < boxes.length; j += 1) {
+        var idx = boxes[j].getAttribute('data-step-idx');
+        var isOn = Boolean(boxes[j].checked);
+        saved[idx] = isOn;
+        if (boxes[j].parentElement) boxes[j].parentElement.classList.toggle('is-checked', isOn);
+        if (isOn) done += 1;
+      }
+      if (prog) prog.textContent = done + ' / ' + boxes.length + ' completed';
+      try { win.localStorage.setItem(storeKey, JSON.stringify(saved)); } catch (_) {}
+    }
+
+    for (var k = 0; k < boxes.length; k += 1) {
+      var idxKey = boxes[k].getAttribute('data-step-idx');
+      if (saved[idxKey]) boxes[k].checked = true;
+      boxes[k].addEventListener('change', syncProgress);
+    }
+    syncProgress();
+  }
+
+  function boot() {
+    mountDetailReaderEnhancements();
+    mount();
+  }
+
+  return { RESERVED: RESERVED, PILLARS: PILLARS, renderMarkdownDom: renderMarkdownDom, boot: boot, buildCard: buildCard };
 });

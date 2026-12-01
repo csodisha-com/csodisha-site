@@ -1,6 +1,8 @@
 /**
- * Admin Studio — Careers Studio (v520)
- * 4-Tab Odisha Career Pathways & Insights Command Center
+ * Admin Studio — Careers Studio (v547 Overhaul)
+ * 4-Tab Odisha Career Pathways & Insights Command Center · $0 AI Batch Enrichment
+ * Core Odisha Qualification Pathways · Rich Mobile/Dark Preview · Brochure PDF-to-Post R2
+ * ORSP 2017 Level 1-17 Auto-Salary · Study Library Cross-Link Bridge · Inline Link Verification
  * Strict CSP · Safe DOM APIs only · X-CSO-CSRF: 1 · data-cso-native-actions="1"
  */
 (function () {
@@ -12,6 +14,51 @@
     if (text !== undefined && text !== null) n.textContent = String(text);
     return n;
   }
+
+  function formatIstSync(isoStr) {
+    if (!isoStr) return '';
+    try {
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return `Synced ${String(isoStr).slice(11, 19)} IST`;
+      const formatted = new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      }).format(d);
+      return `Synced ${formatted} IST`;
+    } catch {
+      return `Synced ${String(isoStr).slice(11, 19)} IST`;
+    }
+  }
+
+  const ORSP_2017_LEVELS = [
+    ['Level 1', 'ORSP Level 1 (₹16,600–₹52,400)'],
+    ['Level 2', 'ORSP Level 2 (₹17,200–₹54,600)'],
+    ['Level 3', 'ORSP Level 3 (₹18,000–₹56,900)'],
+    ['Level 4', 'ORSP Level 4 (₹19,900–₹63,200)'],
+    ['Level 5', 'ORSP Level 5 (₹21,700–₹69,100)'],
+    ['Level 6', 'ORSP Level 6 (₹23,600–₹74,800)'],
+    ['Level 7', 'ORSP Level 7 (₹25,500–₹81,100)'],
+    ['Level 8', 'ORSP Level 8 (₹29,200–₹92,300)'],
+    ['Level 9', 'ORSP Level 9 (₹35,400–₹1,12,400)'],
+    ['Level 10', 'ORSP Level 10 (₹44,900–₹1,42,400)'],
+    ['Level 11', 'ORSP Level 11 (₹47,600–₹1,51,100)'],
+    ['Level 12', 'ORSP Level 12 (₹56,100–₹1,77,500)'],
+    ['Level 13', 'ORSP Level 13 (₹67,700–₹2,08,700)'],
+    ['Level 14', 'ORSP Level 14 (₹78,800–₹2,09,200)'],
+    ['Level 15', 'ORSP Level 15 (₹1,18,500–₹2,14,100)'],
+    ['Level 16', 'ORSP Level 16 (₹1,23,100–₹2,15,900)'],
+    ['Level 17', 'ORSP Level 17 (₹1,35,100–₹2,16,800)']
+  ];
+
+  const BRIDGE_ROUTE_PRESETS = {
+    jobs: ['/jobs/', '/jobs/odisha-govt/', '/jobs/central-govt/', '/jobs/teaching/', '/jobs/apprenticeships/', '/jobs/private/', '/jobs/district-walkin/'],
+    exams: ['/exam-updates/', '/exam-updates/exam-dates/', '/exam-updates/admit-cards/', '/exam-updates/answer-keys/', '/exam-updates/results/'],
+    schemes: ['/schemes/', '/schemes/scholarship-finder/', '/schemes/eligibility-checker/', '/schemes/?domain=education-scholarships', '/schemes/?domain=skill-startup-msme'],
+    utilities: ['/utilities/age-calculator', '/utilities/odisha-salary-calculator', '/utilities/negative-marking-calculator', '/utilities/cgpa-percentage-converter', '/utilities/resume-maker', '/utilities/otr-document-checklist'],
+    study: ['/study-library/', '/study-library/notes/', '/study-library/pyqs/', '/study-library/syllabus/', '/study-library/gk/', '/study-library/current-affairs/', '/study-library/school/']
+  };
 
   const QUAL_TIERS = [
     ['10th', 'Class 10th'],
@@ -103,6 +150,9 @@
     statusFilter: 'all',
     search: '',
     selectedKey: null,
+    pdfDraft: null,
+    pdfUploading: false,
+    batchEnriching: false,
     checkedKeys: new Set(),
     linkResults: {},
     previewViewport: 'desktop',
@@ -118,6 +168,7 @@
   function guardDirty(nextFn) {
     if (state.dirty && !window.confirm('You have unsaved changes in the composer. Discard them?')) return;
     state.dirty = false;
+    state.pdfDraft = null;
     nextFn();
   }
 
@@ -167,8 +218,21 @@
         if (payload.action === 'verify_links' && res.results) {
           state.linkResults = res.results;
           state.toastKind = 'ok';
-          state.toast = `Checked ${res.checked || 0} official & brochure links.`;
+          state.toast = `Verified ${res.checked || 0} links (${res.okCount || 0} OK · ${res.brokenCount || 0} broken).`;
           render();
+          return;
+        }
+        if (payload.action === 'empty_trash') {
+          state.toastKind = 'ok';
+          state.toast = `Permanently emptied ${res.deleted || 0} trashed career item(s).`;
+          await loadStudio();
+          return;
+        }
+        if (payload.action === 'batch_enrich_careers') {
+          state.batchEnriching = false;
+          state.toastKind = 'ok';
+          state.toast = `Auto-enriched ${res.enrichedCount || 0} career item(s) via ${res.provider || '$0 AI'} & synced live.`;
+          await loadStudio();
           return;
         }
         if (payload.action === 'ping_indexing') {
@@ -192,6 +256,9 @@
           render();
           return;
         }
+        if (payload.action === 'save_pathway' || payload.action === 'save_insight') {
+          state.pdfDraft = null;
+        }
         if (res.item_key) state.selectedKey = res.item_key;
         state.checkedKeys.clear();
         state.dirty = false;
@@ -199,13 +266,48 @@
         state.toast = okMsg || 'Saved & synced live to /careers/.';
         await loadStudio();
       } else {
+        state.batchEnriching = false;
         state.toastKind = 'err';
         state.toast = `Action failed (HTTP ${r.status}${res.error ? ': ' + res.error : ''}).`;
         render();
       }
     } catch {
+      state.batchEnriching = false;
       state.toastKind = 'err';
       state.toast = 'Network error saving Careers Studio update.';
+      render();
+    }
+  }
+
+  async function uploadBrochurePdfToPost(file) {
+    if (!file) return;
+    state.pdfUploading = true;
+    state.toastKind = 'ok';
+    state.toast = `Uploading "${file.name}" brochure to R2 & extracting structured career fields via $0 AI…`;
+    render();
+    try {
+      const fd = new FormData();
+      fd.append('action', 'pdf_to_post');
+      fd.append('file', file);
+      const r = await fetch('/api/admin/careers-studio', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-CSO-CSRF': '1' },
+        body: fd
+      });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok || !res.ok || !res.extracted) throw new Error((res && res.error) || `HTTP ${r.status}`);
+      state.pdfDraft = res.extracted;
+      state.tab = 'insights';
+      state.selectedKey = '__new_insight__';
+      state.dirty = true;
+      state.toastKind = 'ok';
+      state.toast = `Brochure attached to R2 (${res.pdfUrl}) & extracted ${res.extractedChars || 0} chars via ${res.provider || '$0 AI'}. Review & Save.`;
+    } catch (err) {
+      state.toastKind = 'err';
+      state.toast = `Brochure PDF-to-Post failed: ${(err && err.message) || 'Unknown error'}`;
+    } finally {
+      state.pdfUploading = false;
       render();
     }
   }
@@ -319,6 +421,11 @@
     searchInp.value = state.search;
     searchInp.addEventListener('input', () => { state.search = searchInp.value.trim().toLowerCase(); render(); });
     fGrid.appendChild(searchInp);
+
+    const trashToggleBtn = el('button', `cr520-btn${state.statusFilter === 'trash' ? ' is-active' : ''}`, `🗑 Trash Bin (${d.kpis.trashCount})`);
+    trashToggleBtn.type = 'button';
+    trashToggleBtn.addEventListener('click', () => { state.statusFilter = state.statusFilter === 'trash' ? 'all' : 'trash'; render(); });
+    fGrid.appendChild(trashToggleBtn);
     left.appendChild(fGrid);
 
     // Bulk Action Bar
@@ -356,13 +463,25 @@
       if (!trashed.length) {
         list.appendChild(el('div', 'cr520-empty', 'Trash Bin is empty for this tab.'));
       } else {
+        const trashHead = el('div', 'cr520-group');
+        trashHead.appendChild(el('span', 'cr520-row__meta', `${trashed.length} item(s) in Trash Bin.`));
+        const emptyBtn = el('button', 'cr520-btn cr520-btn--danger', `Empty Trash (${d.kpis.trashCount})`);
+        emptyBtn.type = 'button';
+        emptyBtn.addEventListener('click', () => {
+          if (window.confirm(`Permanently delete all ${d.kpis.trashCount} trashed career item(s)?`)) {
+            postStudio({ action: 'empty_trash' });
+          }
+        });
+        trashHead.appendChild(emptyBtn);
+        list.appendChild(trashHead);
+
         trashed.forEach((it) => {
           const row = el('div', 'cr520-row');
           row.appendChild(el('div', 'cr520-row__title', it.title_en));
           const acts = el('div', 'cr520-group');
-          const resBtn = el('button', 'cr520-btn cr520-btn--primary', 'Restore');
+          const resBtn = el('button', 'cr520-btn cr520-btn--primary', 'Restore to Draft');
           resBtn.type = 'button';
-          resBtn.addEventListener('click', () => postStudio({ action: 'restore_item', item_key: it.item_key }, 'Restored item.'));
+          resBtn.addEventListener('click', () => postStudio({ action: 'restore_item', item_key: it.item_key }, 'Restored item to Draft.'));
           const delBtn = el('button', 'cr520-btn cr520-btn--danger', 'Delete Permanently');
           delBtn.type = 'button';
           delBtn.addEventListener('click', () => {
@@ -419,7 +538,15 @@
           meta.appendChild(el('span', 'cr520-pill', `${it.views || 0}v · ${it.clicks || 0}c`));
           if (state.linkResults[it.item_key]) {
             const lr = state.linkResults[it.item_key];
-            meta.appendChild(el('span', `cr520-pill ${lr.status >= 200 && lr.status < 400 ? 'cr520-pill--ok' : 'cr520-pill--err'}`, `HTTP ${lr.status} (${lr.ms}ms)`));
+            const okLink = lr.ok === true || (lr.status >= 200 && lr.status < 400);
+            const ms = lr.latencyMs || lr.ms || 1;
+            const lBadge = el(
+              'span',
+              `cr520-pill ${okLink ? 'cr520-pill--ok' : 'cr520-pill--err'}`,
+              okLink ? `✓ ${lr.status} · ${ms}ms` : `✕ Broken (${lr.status || 'ERR'})`
+            );
+            if (lr.url) lBadge.title = lr.url;
+            meta.appendChild(lBadge);
           }
           main.appendChild(meta);
 
@@ -453,9 +580,9 @@
     left.appendChild(list);
     split.appendChild(left);
 
-    // Right Pane: Sticky Composer + Responsive Live Preview
+    // Right Pane: Sticky Composer + Rich Mobile/Dark Live Preview
     const right = el('div', 'cr520-card cr520-sticky');
-    const active = sourceList.find((x) => x.item_key === state.selectedKey) || (isPathway
+    const blankItem = isPathway
       ? {
           item_key: '', id: '', item_kind: 'pathway', qual_level: '12th', stream_key: 'science', stream_label_en: '+2 Science', stream_label_or: '+୨ ବିଜ୍ଞାନ',
           stream_tags: ['science'], pathway_bucket: 'direct-roles', pillar_slug: 'discovery', title_en: '', title_or: '', summary_en: '', summary_or: '',
@@ -469,30 +596,36 @@
           read_time_min: 5, next_steps_en_list: [], next_steps_or_list: [], ncrf_level: '', duration_text: '', salary_range: '', orsp_level: '',
           admission_portal: '', official_url: '', brochure_pdf_url: '', top_odisha_institutes: '', progression_ids: [], cross_links: {},
           status: 'published', is_pinned: 0, publish_at: '', expire_at: '', seoScore: 0
-        });
+        };
+    const foundActive = sourceList.find((x) => x.item_key === state.selectedKey);
+    const active = foundActive || (state.pdfDraft ? { ...blankItem, ...state.pdfDraft } : blankItem);
 
     const pHead = el('div', 'cr520-group');
-    pHead.appendChild(el('strong', '', active.item_key ? (isPathway ? 'Edit Qualification Pathway' : 'Edit Career Insight') : (isPathway ? 'New Qualification Pathway' : 'New Career Insight')));
+    pHead.appendChild(el('strong', '', active.item_key ? (isPathway ? 'Edit Qualification Pathway' : 'Edit Career Insight') : (state.pdfDraft ? 'New Draft from Brochure PDF' : (isPathway ? 'New Qualification Pathway' : 'New Career Insight'))));
     pHead.appendChild(el('span', `cr520-pill ${(active.seoScore || 0) >= 70 ? 'cr520-pill--ok' : 'cr520-pill--warn'}`, `Article/ItemList SEO ${active.seoScore || 0}%`));
-    const vBtn = el('button', 'cr520-btn', state.previewViewport === 'mobile' ? 'Mobile 390px' : 'Desktop');
+    const vBtn = el('button', `cr520-btn${state.previewViewport === 'mobile' ? ' is-active' : ''}`, state.previewViewport === 'mobile' ? '📱 Mobile (390px)' : '🖥 Desktop');
     vBtn.type = 'button';
     vBtn.addEventListener('click', () => { state.previewViewport = state.previewViewport === 'mobile' ? 'desktop' : 'mobile'; render(); });
-    const lBtn = el('button', 'cr520-btn', state.previewLang === 'or' ? 'ଓଡ଼ିଆ' : 'EN');
+    const lBtn = el('button', `cr520-btn${state.previewLang === 'or' ? ' is-active' : ''}`, state.previewLang === 'or' ? 'ଓଡ଼ିଆ' : 'EN');
     lBtn.type = 'button';
     lBtn.addEventListener('click', () => { state.previewLang = state.previewLang === 'or' ? 'en' : 'or'; render(); });
-    const tBtn = el('button', 'cr520-btn', state.previewTheme === 'dark' ? 'Dark' : 'Light');
+    const tBtn = el('button', `cr520-btn${state.previewTheme === 'dark' ? ' is-active' : ''}`, state.previewTheme === 'dark' ? '🌙 Dark Mode' : '☀️ Light Mode');
     tBtn.type = 'button';
     tBtn.addEventListener('click', () => { state.previewTheme = state.previewTheme === 'dark' ? 'light' : 'dark'; render(); });
-    pHead.append(vBtn, lBtn, tBtn);
+    const enrichItemBtn = el('button', 'cr520-btn cr520-btn--ok cr520-btn--sm', '✦ Enrich Empty Fields');
+    enrichItemBtn.type = 'button';
+    pHead.append(vBtn, lBtn, tBtn, enrichItemBtn);
     right.appendChild(pHead);
 
-    // Live /careers/ Card Preview
+    // Rich Live /careers/ Card Preview
     const prev = el('div', `cr520-preview${state.previewTheme === 'dark' ? ' is-dark' : ''}${state.previewViewport === 'mobile' ? ' is-mobile' : ''}`);
     const prevTags = el('div', 'cr520-row__meta');
     const prevTitle = el('div', 'cr520-row__title');
     const prevSum = el('div', 'cr520-row__or');
+    const prevMeta2 = el('div', 'cr520-row__meta');
     const prevStepsWrap = el('div', 'cr520-prev-steps');
-    prev.append(prevTags, prevTitle, prevSum, prevStepsWrap);
+    const prevBridgesWrap = el('div', 'cr520-prev-bridges');
+    prev.append(prevTags, prevTitle, prevSum, prevMeta2, prevStepsWrap, prevBridgesWrap);
     right.appendChild(prev);
 
     const form = el('form', 'cr520-form');
@@ -537,7 +670,17 @@
     const fNcrf = makeField('NCrF Credit Level (1–8)', 'select', active.ncrf_level || '', NCRF_LEVELS);
     const fDur = makeField('Duration (e.g. 3 Years / 6 Months)', 'text', active.duration_text || '');
     const fSalary = makeField('Pay / Salary Range', 'text', active.salary_range || '');
-    const fOrsp = makeField('ORSP 7th Pay Level (if Govt)', 'text', active.orsp_level || '');
+    const orspOpts = [['', 'None / Non-Govt / Custom'], ...ORSP_2017_LEVELS];
+    const matchedOrspKey = ORSP_2017_LEVELS.find(([k, lbl]) => k === active.orsp_level || lbl === active.orsp_level)?.[0] || '';
+    const fOrsp = makeField('ORSP 7th Pay Level (1–17)', 'select', matchedOrspKey, orspOpts);
+    fOrsp.inp.addEventListener('change', () => {
+      const hit = ORSP_2017_LEVELS.find(([k]) => k === fOrsp.inp.value);
+      if (hit) {
+        fSalary.inp.value = hit[1];
+        state.dirty = true;
+        syncPreview();
+      }
+    });
     const fPortalName = makeField('Odisha / National Admission Portal', 'select', active.admission_portal || '', ADMISSION_PORTALS, true);
     const fInst = makeField('Top Odisha Institutes / Colleges', 'text', active.top_odisha_institutes || '', null, true);
     const fSkills = makeField('Skills & Tags (comma-separated)', 'text', active.skills_tags || '', null, true);
@@ -614,10 +757,14 @@
     }
     const stepsBox = el('div', 'cr520-field--full cr520-box');
     const stepsHead = el('div', 'cr520-box__head');
-    stepsHead.appendChild(el('span', 'cr520-subhead', 'Next steps · ପରବର୍ତ୍ତୀ ପଦକ୍ଷେପ (Checklist Builder)'));
+    stepsHead.appendChild(el('span', 'cr520-subhead', 'Next Steps — Odisha 2026 Checklist Builder (EN · ଓଡ଼ିଆ)'));
+    const stepsBtns = el('div', 'cr520-group');
+    const genStepsBtn = el('button', 'cr520-btn cr520-btn--ok', '✦ Generate Odisha 2026 Next Steps');
+    genStepsBtn.type = 'button';
     const addStepBtn = el('button', 'cr520-btn cr520-btn--primary', '+ Add Step');
     addStepBtn.type = 'button';
-    stepsHead.appendChild(addStepBtn);
+    stepsBtns.append(genStepsBtn, addStepBtn);
+    stepsHead.appendChild(stepsBtns);
     const stepsRowsHost = el('div', 'cr520-list');
     stepsBox.append(stepsHead, stepsRowsHost);
 
@@ -676,23 +823,48 @@
     progWrap.appendChild(progChips);
 
     const cl = active.cross_links || {};
-    const fCrossJobs = makeField('Cross-Link: Jobs URL / Filter', 'text', cl.jobs || (active.job_qual_filter ? `/jobs/?qualification=${active.job_qual_filter}` : '/jobs/'));
-    const fCrossExams = makeField('Cross-Link: Exam Updates URL', 'text', cl.exams || '/exam-updates/');
-    const fCrossSchemes = makeField('Cross-Link: Scholarships / Schemes URL', 'text', cl.schemes || '/schemes/scholarship-finder/');
-    const fCrossUtils = makeField('Cross-Link: Utility Tool URL', 'text', cl.utilities || '/utilities/age-calculator');
+    const makeBridgeField = (lbl, val, presetKey, full) => {
+      const fld = makeField(lbl, 'text', val, null, full);
+      const dlId = `cso-career-bridge-${presetKey}`;
+      const dl = document.createElement('datalist');
+      dl.id = dlId;
+      (BRIDGE_ROUTE_PRESETS[presetKey] || []).forEach((route) => {
+        const opt = document.createElement('option');
+        opt.value = route;
+        dl.appendChild(opt);
+      });
+      fld.inp.setAttribute('list', dlId);
+      fld.f.appendChild(dl);
+      return fld;
+    };
+    const fCrossJobs = makeBridgeField('Cross-Link: Jobs URL / Filter', cl.jobs || (active.job_qual_filter ? `/jobs/?qualification=${active.job_qual_filter}` : '/jobs/'), 'jobs');
+    const fCrossExams = makeBridgeField('Cross-Link: Exam Updates URL', cl.exams || '/exam-updates/', 'exams');
+    const fCrossSchemes = makeBridgeField('Cross-Link: Scholarships / Schemes URL', cl.schemes || '/schemes/scholarship-finder/', 'schemes');
+    const fCrossUtils = makeBridgeField('Cross-Link: Utility Tool URL', cl.utilities || '/utilities/age-calculator', 'utilities');
+    const fCrossStudy = makeBridgeField('Cross-Link: Study Library Prep Hub URL', cl.study || '/study-library/', 'study', true);
     const fPubAt = makeField('Schedule Publish At (Optional)', 'datetime-local', active.publish_at || '');
     const fExpAt = makeField('Auto-Expire At (Optional)', 'datetime-local', active.expire_at || '');
 
     function syncPreview() {
       prevTags.replaceChildren();
-      prevTags.appendChild(el('span', 'cr520-pill', isPathway ? (QUAL_LABEL[fQual.inp.value] || fQual.inp.value) : (fBucketOrFmt.inp.value === 'update' ? '📈 Career Update' : '📖 Lifelong Guide')));
+      const qualTxt = fQual.inp.value ? (QUAL_LABEL[fQual.inp.value] || fQual.inp.value) : 'All Qualifications';
+      prevTags.appendChild(el('span', 'cr520-pill', qualTxt));
       prevTags.appendChild(el('span', 'cr520-pill', PILLAR_LABEL[fPillar.inp.value] || fPillar.inp.value));
       if (fNcrf.inp.value) prevTags.appendChild(el('span', 'cr520-pill', `NCrF ${fNcrf.inp.value}`));
+      if (fOrsp.inp.value) prevTags.appendChild(el('span', 'cr520-pill cr520-pill--ok', `ORSP ${fOrsp.inp.value}`));
       if (fPortalName.inp.value) prevTags.appendChild(el('span', 'cr520-pill', fPortalName.inp.value.split(' (')[0]));
 
       const isOr = state.previewLang === 'or';
       prevTitle.textContent = (isOr && fTitleOr.inp.value.trim()) ? fTitleOr.inp.value.trim() : (fTitleEn.inp.value.trim() || 'Untitled Career Pathway');
       prevSum.textContent = (isOr && fSumOr.inp.value.trim()) ? fSumOr.inp.value.trim() : (fSumEn.inp.value.trim() || 'Add bilingual summary to preview live card.');
+
+      prevMeta2.replaceChildren();
+      if (fSalary.inp.value.trim()) prevMeta2.appendChild(el('span', 'cr520-pill cr520-pill--ok', `💰 ${fSalary.inp.value.trim()}`));
+      if (fDur.inp.value.trim()) prevMeta2.appendChild(el('span', 'cr520-pill', `⏱ ${fDur.inp.value.trim()}`));
+      Array.from(selectedStreams).slice(0, 3).forEach((stKey) => {
+        const stLbl = (STREAMS.find(([k]) => k === stKey) || [stKey, stKey])[1];
+        prevMeta2.appendChild(el('span', 'cr520-pill', stLbl));
+      });
 
       prevStepsWrap.replaceChildren();
       const nonEmpty = stepPairs.filter((p) => p.en.trim() || p.or.trim());
@@ -700,16 +872,24 @@
         prevStepsWrap.classList.add('is-hidden');
       } else {
         prevStepsWrap.classList.remove('is-hidden');
-        prevStepsWrap.appendChild(el('div', 'cr520-prev-steps__h', 'Next steps · ପରବର୍ତ୍ତୀ ପଦକ୍ଷେପ'));
+        prevStepsWrap.appendChild(el('div', 'cr520-prev-steps__h', `Next steps · ପରବର୍ତ୍ତୀ ପଦକ୍ଷେପ (${nonEmpty.length} steps)`));
         const ul = document.createElement('ul');
-        nonEmpty.forEach((p) => {
+        nonEmpty.slice(0, 4).forEach((p) => {
           ul.appendChild(el('li', '', isOr ? (p.or.trim() || p.en.trim()) : (p.en.trim() || p.or.trim())));
         });
         prevStepsWrap.appendChild(ul);
       }
+
+      prevBridgesWrap.replaceChildren(
+        el('span', 'cr520-pill', '💼 Live Jobs'),
+        el('span', 'cr520-pill', '📅 Exam Dates'),
+        el('span', 'cr520-pill', '🎓 Scholarships'),
+        el('span', 'cr520-pill', '🧮 Tools'),
+        el('span', 'cr520-pill cr520-pill--ok', '📚 Study Library')
+      );
     }
 
-    [fTitleEn.inp, fTitleOr.inp, fSumEn.inp, fSumOr.inp, fPillar.inp, fQual.inp, fBucketOrFmt.inp, fNcrf.inp, fPortalName.inp].forEach((inp) => {
+    [fTitleEn.inp, fTitleOr.inp, fSumEn.inp, fSumOr.inp, fPillar.inp, fQual.inp, fBucketOrFmt.inp, fNcrf.inp, fDur.inp, fSalary.inp, fOrsp.inp, fPortalName.inp].forEach((inp) => {
       inp.addEventListener('input', syncPreview);
       inp.addEventListener('change', syncPreview);
     });
@@ -717,7 +897,7 @@
 
     form.append(fTitleEn.f, fTitleOr.f, fSumEn.f, fSumOr.f, fPillar.f, fQual.f, fBucketOrFmt.f, fStatus.f, fStreamEn.f, fStreamOr.f, streamWrap);
     if (fBodyEn && fBodyOr) form.append(fBodyEn.f, fBodyOr.f);
-    form.append(fNcrf.f, fDur.f, fSalary.f, fOrsp.f, fPortalName.f, fInst.f, fSkills.f, fOfficialUrl.f, fPdfWrap, stepsBox, progWrap, fCrossJobs.f, fCrossExams.f, fCrossSchemes.f, fCrossUtils.f, fPubAt.f, fExpAt.f);
+    form.append(fNcrf.f, fDur.f, fSalary.f, fOrsp.f, fPortalName.f, fInst.f, fSkills.f, fOfficialUrl.f, fPdfWrap, stepsBox, progWrap, fCrossJobs.f, fCrossExams.f, fCrossSchemes.f, fCrossUtils.f, fCrossStudy.f, fPubAt.f, fExpAt.f);
 
     const buildPayload = (overrideStatus) => ({
       action: isPathway ? 'save_pathway' : 'save_insight',
@@ -756,12 +936,83 @@
         jobs: fCrossJobs.inp.value.trim(),
         exams: fCrossExams.inp.value.trim(),
         schemes: fCrossSchemes.inp.value.trim(),
-        utilities: fCrossUtils.inp.value.trim()
+        utilities: fCrossUtils.inp.value.trim(),
+        study: fCrossStudy.inp.value.trim()
       },
       publish_at: fPubAt.inp.value,
       expire_at: fExpAt.inp.value,
       status: overrideStatus || fStatus.inp.value,
       is_pinned: active.is_pinned ? 1 : 0
+    });
+
+    genStepsBtn.addEventListener('click', async () => {
+      if (!fTitleEn.inp.value.trim()) {
+        state.toastKind = 'err';
+        state.toast = 'Enter Title (EN) first to generate Odisha 2026 Next Steps.';
+        render();
+        return;
+      }
+      genStepsBtn.disabled = true;
+      genStepsBtn.textContent = 'Generating…';
+      try {
+        const r = await fetch('/api/admin/careers-studio', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
+          body: JSON.stringify({ action: 'generate_next_steps', item: buildPayload(fStatus.inp.value) })
+        });
+        const res = await r.json().catch(() => ({}));
+        if (!r.ok || !res.ok || !Array.isArray(res.steps)) throw new Error((res && res.error) || `HTTP ${r.status}`);
+        stepPairs.length = 0;
+        res.steps.forEach((s) => stepPairs.push({ en: s.en || '', or: s.or || '' }));
+        state.dirty = true;
+        renderStepPairs();
+      } catch (err) {
+        window.alert(`Generate Next Steps failed: ${(err && err.message) || 'Unknown error'}`);
+      } finally {
+        genStepsBtn.disabled = false;
+        genStepsBtn.textContent = '✦ Generate Odisha 2026 Next Steps';
+      }
+    });
+
+    enrichItemBtn.addEventListener('click', async () => {
+      if (!fTitleEn.inp.value.trim()) return;
+      enrichItemBtn.disabled = true;
+      enrichItemBtn.textContent = 'Enriching…';
+      try {
+        const r = await fetch('/api/admin/careers-studio', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
+          body: JSON.stringify({ action: 'enrich_career', item: buildPayload(fStatus.inp.value) })
+        });
+        const res = await r.json().catch(() => ({}));
+        if (!r.ok || !res.ok || !res.filled) throw new Error((res && res.error) || `HTTP ${r.status}`);
+        const fl = res.filled;
+        if (fl.qualification_tier) fQual.inp.value = fl.qualification_tier;
+        if (fl.pillar_slug) fPillar.inp.value = fl.pillar_slug;
+        if (fl.ncrf_level && !fNcrf.inp.value) fNcrf.inp.value = fl.ncrf_level;
+        if (fl.duration_text && !fDur.inp.value.trim()) fDur.inp.value = fl.duration_text;
+        if (fl.orsp_level && !fOrsp.inp.value) fOrsp.inp.value = fl.orsp_level;
+        if (fl.salary_range && !fSalary.inp.value.trim()) fSalary.inp.value = fl.salary_range;
+        if (fl.admission_portal && !fPortalName.inp.value) fPortalName.inp.value = fl.admission_portal;
+        if (fl.top_odisha_institutes && !fInst.inp.value.trim()) fInst.inp.value = fl.top_odisha_institutes;
+        if (fl.skills_tags && !fSkills.inp.value.trim()) fSkills.inp.value = fl.skills_tags;
+        if (fl.official_url && !fOfficialUrl.inp.value.trim()) fOfficialUrl.inp.value = fl.official_url;
+        if (Array.isArray(fl.next_steps_en_list) && fl.next_steps_en_list.length && !stepPairs.length) {
+          fl.next_steps_en_list.forEach((enTxt, i) => {
+            stepPairs.push({ en: enTxt, or: (fl.next_steps_or_list && fl.next_steps_or_list[i]) || '' });
+          });
+          renderStepPairs();
+        }
+        state.dirty = true;
+        syncPreview();
+      } catch (err) {
+        window.alert(`Enrichment failed: ${(err && err.message) || 'Unknown error'}`);
+      } finally {
+        enrichItemBtn.disabled = false;
+        enrichItemBtn.textContent = '✦ Enrich Empty Fields';
+      }
     });
 
     const acts = el('div', 'cr520-actions cr520-field--full');
@@ -982,6 +1233,7 @@
     const root = state.mountEl;
     if (!root) return;
     const wrap = el('div', 'cr520-wrap');
+    wrap.setAttribute('data-cso-active-view', 'careers-v547');
     const d = state.data;
 
     // Sticky Top Action Bar
@@ -989,10 +1241,32 @@
     const barL = el('div', 'cr520-group');
     const addPath = el('button', 'cr520-btn cr520-btn--primary', '+ Add Pathway');
     addPath.type = 'button';
-    addPath.addEventListener('click', () => guardDirty(() => { state.tab = 'pathways'; state.selectedKey = '__new_path__'; render(); }));
+    addPath.addEventListener('click', () => guardDirty(() => { state.tab = 'pathways'; state.selectedKey = '__new_path__'; state.pdfDraft = null; render(); }));
     const addIns = el('button', 'cr520-btn', '+ New Career Insight');
     addIns.type = 'button';
-    addIns.addEventListener('click', () => guardDirty(() => { state.tab = 'insights'; state.selectedKey = '__new_insight__'; render(); }));
+    addIns.addEventListener('click', () => guardDirty(() => { state.tab = 'insights'; state.selectedKey = '__new_insight__'; state.pdfDraft = null; render(); }));
+    const batchEnrichBtn = el('button', 'cr520-btn cr520-btn--ok', state.batchEnriching ? '✦ Enriching…' : '✦ Auto-Enrich Empty Fields');
+    batchEnrichBtn.type = 'button';
+    batchEnrichBtn.disabled = state.batchEnriching;
+    batchEnrichBtn.addEventListener('click', () => {
+      if (window.confirm('Run $0 AI Batch Enrichment to fill empty NCrF, ORSP, Institutes, Portals & Odisha 2026 Next Steps across all Career Insights & Pathways (never overwriting custom text)?')) {
+        state.batchEnriching = true;
+        render();
+        postStudio({ action: 'batch_enrich_careers' });
+      }
+    });
+    const brochureInp = el('input', 'cr520-file-hidden');
+    brochureInp.type = 'file';
+    brochureInp.accept = 'application/pdf,.pdf';
+    brochureInp.addEventListener('change', () => {
+      const f = brochureInp.files && brochureInp.files[0];
+      brochureInp.value = '';
+      if (f) uploadBrochurePdfToPost(f);
+    });
+    const brochureBtn = el('button', 'cr520-btn cr520-btn--info', state.pdfUploading ? '📄 Extracting Brochure…' : '📄 Upload Brochure PDF-to-Post');
+    brochureBtn.type = 'button';
+    brochureBtn.disabled = state.pdfUploading;
+    brochureBtn.addEventListener('click', () => brochureInp.click());
     const verBtn = el('button', 'cr520-btn', 'Verify Official & PDF Links');
     verBtn.type = 'button';
     verBtn.addEventListener('click', () => postStudio({ action: 'verify_links' }));
@@ -1002,10 +1276,14 @@
     const liveUrl = el('a', 'cr520-btn', 'Open Live Careers ↗');
     liveUrl.href = 'https://csodisha.com/careers/';
     liveUrl.target = '_blank'; liveUrl.rel = 'noopener noreferrer';
-    barL.append(addPath, addIns, verBtn, prevDraft, liveUrl);
+    barL.append(addPath, addIns, batchEnrichBtn, brochureInp, brochureBtn, verBtn, prevDraft, liveUrl);
 
     const barR = el('div', 'cr520-group');
-    if (d && d.syncedAt) barR.appendChild(el('span', 'cr520-pill', `Synced ${d.syncedAt.slice(11, 19)} UTC`));
+    if (d && d.syncedAt) {
+      const syncPill = el('span', 'cr520-pill', formatIstSync(d.syncedAt));
+      syncPill.title = `Raw UTC: ${d.syncedAt}`;
+      barR.appendChild(syncPill);
+    }
     const refBtn = el('button', 'cr520-btn', '↻ Refresh');
     refBtn.type = 'button';
     refBtn.addEventListener('click', () => guardDirty(loadStudio));

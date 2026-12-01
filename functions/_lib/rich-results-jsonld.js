@@ -459,6 +459,152 @@ export function buildExamUpdateJsonLdBlocks(item, meta = {}, origin = SITE_ORIGI
   return blocks;
 }
 
+/**
+ * v547: Build valid Article + EducationalOccupationalProgram + HowTo + FAQPage + BreadcrumbList JSON-LD
+ * for public /careers/<slug> detail pages.
+ */
+export function buildCareerDetailJsonLdBlocks(item, meta = {}, origin = SITE_ORIGIN) {
+  const cleanOrigin = String(origin || SITE_ORIGIN).replace(/\/+$/, '');
+  const slug = String((item && item.slug) || '').trim();
+  const canonical = `${cleanOrigin}/careers/${encodeURIComponent(slug)}`;
+  const title = cleanHeadline((item && item.title_en) || 'Odisha Career Guide', 110);
+  const summary = String((item && item.summary_en) || `${title} — complete Odisha eligibility, NCrF pathway, ORSP pay scale, institutes & 2026 action checklist.`).trim();
+  const datePublished = toIso8601Ist((item && item.created_at) || (item && item.updated_at) || new Date().toISOString()) || new Date().toISOString();
+  const dateModified = toIso8601Ist((item && item.updated_at) || (item && item.created_at) || new Date().toISOString()) || datePublished;
+  const qualTier = String((meta && meta.qualification_tier) || (item && item.qualification_tier) || '').trim();
+  const ncrf = String((meta && meta.ncrf_level) || '').trim();
+  const duration = String((meta && meta.duration_text) || '').trim();
+  const salary = String((meta && meta.salary_range) || '').trim();
+  const orsp = String((meta && meta.orsp_level) || '').trim();
+  const portal = String((meta && meta.admission_portal) || '').trim();
+  const officialUrl = toAbsoluteHttpsUrl((meta && meta.official_url) || '', cleanOrigin);
+  let stepsEn = [];
+  try {
+    const parsed = JSON.parse((meta && meta.next_steps_en_json) || '[]');
+    if (Array.isArray(parsed)) stepsEn = parsed.map((s) => String(s || '').trim()).filter(Boolean);
+  } catch {}
+  let faqs = [];
+  try {
+    const parsedFaq = JSON.parse((item && item.faqs_json) || '[]');
+    if (Array.isArray(parsedFaq)) faqs = parsedFaq;
+  } catch {}
+
+  const articleLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: title,
+    description: summary,
+    image: [FALLBACK_COVER_URL],
+    datePublished,
+    dateModified,
+    author: {
+      '@type': 'Organization',
+      name: 'CSOdisha Career Desk',
+      url: `${cleanOrigin}/about/`
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: 'Common Sense Odisha',
+      url: `${cleanOrigin}/`,
+      logo: {
+        '@type': 'ImageObject',
+        url: PUBLISHER_LOGO_URL
+      }
+    },
+    mainEntityOfPage: {
+      '@type': 'WebPage',
+      '@id': canonical
+    }
+  };
+
+  const programLd = {
+    '@context': 'https://schema.org',
+    '@type': 'EducationalOccupationalProgram',
+    name: title,
+    description: summary,
+    url: canonical,
+    provider: {
+      '@type': 'Organization',
+      name: portal || 'Odisha State & National Institutions',
+      url: officialUrl || `${cleanOrigin}/careers/`
+    },
+    educationalProgramMode: 'full-time',
+    occupationalCategory: title
+  };
+  if (ncrf) programLd.educationalCredentialAwarded = `NCrF ${ncrf}`;
+  if (duration) programLd.timeToComplete = duration;
+  if (qualTier) programLd.programPrerequisites = `Qualification tier: ${qualTier}`;
+  if (salary || orsp) {
+    programLd.salaryUponCompletion = {
+      '@type': 'MonetaryAmountDistribution',
+      currency: 'INR',
+      name: [orsp, salary].filter(Boolean).join(' · ')
+    };
+  }
+
+  const blocks = [articleLd, programLd];
+
+  if (stepsEn.length) {
+    blocks.push({
+      '@context': 'https://schema.org',
+      '@type': 'HowTo',
+      name: `Odisha 2026 Action Steps for ${title}`,
+      description: summary,
+      step: stepsEn.slice(0, 8).map((text, idx) => ({
+        '@type': 'HowToStep',
+        position: idx + 1,
+        name: `Step ${idx + 1}`,
+        text
+      }))
+    });
+  }
+
+  const faqEntities = faqs.length
+    ? faqs.slice(0, 6).map((f) => ({
+        '@type': 'Question',
+        name: String(f.q || f.question || '').trim(),
+        acceptedAnswer: { '@type': 'Answer', text: String(f.a || f.answer || '').trim() }
+      })).filter((x) => x.name && x.acceptedAnswer.text)
+    : [
+        {
+          '@type': 'Question',
+          name: `What is the eligibility & NCrF level for ${title} in Odisha?`,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: `${qualTier ? `Minimum qualification tier: ${qualTier}. ` : ''}${ncrf ? `Aligned with NCrF ${ncrf}. ` : ''}${portal ? `Official admissions/recruitment via ${portal}.` : 'Verify current 2026 norms on the official Odisha portal.'}`
+          }
+        },
+        {
+          '@type': 'Question',
+          name: `What is the expected salary / ORSP pay scale for ${title}?`,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: [orsp, salary].filter(Boolean).join(' · ') || 'Compensation follows Government of Odisha ORSP 2017 pay matrix or prevailing industry bands.'
+          }
+        }
+      ];
+
+  if (faqEntities.length) {
+    blocks.push({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: faqEntities
+    });
+  }
+
+  blocks.push({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+      { '@type': 'ListItem', position: 2, name: 'Careers', item: `${cleanOrigin}/careers/` },
+      { '@type': 'ListItem', position: 3, name: title, item: canonical }
+    ]
+  });
+
+  return blocks;
+}
+
 export function buildJobSsrFallbackArticleHtml(row, origin = SITE_ORIGIN) {
   if (!row || typeof row !== 'object') return '';
   const cleanOrigin = String(origin || SITE_ORIGIN).replace(/\/+$/, '');

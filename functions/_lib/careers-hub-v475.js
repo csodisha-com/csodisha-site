@@ -9,6 +9,43 @@ import { HttpError, json, readJson, validationError } from './http.js';
 import { STAFF_ROLES, requireRole, verifyCsrf, audit } from './rbac.js';
 import { invalidateAllPublicCaches } from './edge-cache-invalidator.js';
 import { CSO_SHELL_HEAD_LINKS, CSO_SHELL_HEADER, CSO_SHELL_FOOTER } from './ssr-shell.js';
+import { buildCareerDetailJsonLdBlocks, serializeJsonLd } from './rich-results-jsonld.js';
+
+function renderSafeMarkdownHtml(raw) {
+  const text = String(raw || '').replace(/\r\n/g, '\n').trim();
+  if (!text) return '';
+  const inlineFmt = (line) => escHtml(line).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  const lines = text.split('\n');
+  const out = [];
+  let inList = false;
+  const closeList = () => { if (inList) { out.push('</ul>'); inList = false; } };
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      closeList();
+      continue;
+    }
+    if (line.startsWith('### ')) {
+      closeList();
+      out.push(`<h3 class="cr-md-h3">${inlineFmt(line.slice(4))}</h3>`);
+    } else if (line.startsWith('## ')) {
+      closeList();
+      out.push(`<h2 class="cr-md-h2">${inlineFmt(line.slice(3))}</h2>`);
+    } else if (line.startsWith('# ')) {
+      closeList();
+      out.push(`<h2 class="cr-md-h2">${inlineFmt(line.slice(2))}</h2>`);
+    } else if (/^[-*•]\s+/.test(line) || /^\d+\.\s+/.test(line)) {
+      if (!inList) { out.push('<ul class="cr-md-ul">'); inList = true; }
+      const itemText = line.replace(/^([-*•]|\d+\.)\s+/, '');
+      out.push(`<li>${inlineFmt(itemText)}</li>`);
+    } else {
+      closeList();
+      out.push(`<p>${inlineFmt(line)}</p>`);
+    }
+  }
+  closeList();
+  return out.join('\n');
+}
 
 export const RESERVED_CAREER_SLUGS = [
   'by-qualification', 'discovery', 'skills-craft', 'higher-studies',
@@ -434,47 +471,92 @@ export async function renderCareerDetailPage(request, env, slug) {
   if (!env || !env.DB || !slug || RESERVED_CAREER_SLUGS.includes(slug.toLowerCase())) return null;
   await ensureCareersHubSchema(env.DB);
   let item = await safeFirst(env.DB, `SELECT * FROM informative_guides WHERE slug = ? AND LOWER(category) IN ('career-guidance', 'career-update') AND status = 'published' AND deleted_at IS NULL LIMIT 1`, [slug]);
+  let itemKey = item ? `guide:${item.id}` : '';
   if (!item) {
     item = await safeFirst(env.DB, `SELECT *, 'guide' AS career_format, 'discovery' AS pursuit_pillar, career_stage AS life_stage, roadmap_body_en AS body_en, roadmap_body_or AS body_or, 6 AS read_time_min FROM careers_articles WHERE slug = ? AND status = 'published' LIMIT 1`, [slug]);
+    itemKey = item ? `article:${item.id}` : '';
   }
   if (!item) return null;
 
+  const meta = (itemKey ? await safeFirst(env.DB, 'SELECT * FROM career_studio_meta WHERE item_key = ? LIMIT 1', [itemKey]) : null) || {};
   const format = item.career_format === 'update' ? 'update' : 'guide';
-  const pillar = PILLAR_LABELS[item.pursuit_pillar] || PILLAR_LABELS.discovery;
+  const pillar = PILLAR_LABELS[meta.pillar_slug || item.pursuit_pillar] || PILLAR_LABELS.discovery;
   const canonical = `https://csodisha.com/careers/${encodeURIComponent(item.slug)}`;
   const takeaways = parseJsonArr(item.takeaways_json);
   const keyFacts = parseJsonArr(item.key_facts_json);
   const faqs = parseJsonArr(item.faqs_json);
+  const stepsEn = parseJsonArr(meta.next_steps_en_json);
+  const stepsOr = parseJsonArr(meta.next_steps_or_json);
+  let crossLinks = {};
+  try { crossLinks = JSON.parse(meta.cross_links_json || '{}') || {}; } catch {}
 
   const [matchJobs, matchExams] = await Promise.all([
     safeAll(env.DB, `SELECT slug, title_en, organisation_en FROM job_articles WHERE is_published = 1 AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 3`),
     safeAll(env.DB, `SELECT slug, title_en, category FROM exam_updates WHERE status = 'published' AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 3`)
   ]);
 
-  const jsonLdBlocks = [
-    {
-      '@context': 'https://schema.org', '@type': 'Article',
-      headline: item.title_en, description: item.summary_en || item.title_en,
-      dateModified: item.updated_at || new Date().toISOString(),
-      author: { '@type': 'Organization', name: 'CSOdisha Career Desk' },
-      publisher: { '@type': 'Organization', name: 'Common Sense Odisha', url: 'https://csodisha.com/' },
-      mainEntityOfPage: canonical
-    },
-    {
-      '@context': 'https://schema.org', '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://csodisha.com/' },
-        { '@type': 'ListItem', position: 2, name: 'Careers', item: 'https://csodisha.com/careers/' },
-        { '@type': 'ListItem', position: 3, name: item.title_en, item: canonical }
-      ]
-    }
-  ];
+  // Emit Article + EducationalOccupationalProgram + HowTo + FAQPage + BreadcrumbList JSON-LD
+  const jsonLdHtml = buildCareerDetailJsonLdBlocks(item, meta, 'https://csodisha.com')
+    .map((blk) => `<script type="application/ld+json">${serializeJsonLd(blk)}</script>`)
+    .join('\n  ');
+
+  const metaHighlights = [
+    meta.qualification_tier ? { k: 'Qualification', v: String(meta.qualification_tier).toUpperCase() } : null,
+    meta.ncrf_level ? { k: 'NCrF Credit', v: meta.ncrf_level } : null,
+    (meta.orsp_level || meta.salary_range) ? { k: 'Pay / ORSP Scale', v: [meta.orsp_level, meta.salary_range].filter(Boolean).join(' · ') } : null,
+    meta.duration_text ? { k: 'Duration', v: meta.duration_text } : null
+  ].filter(Boolean);
 
   const adaptiveTopHtml = format === 'update' && takeaways.length
     ? `<section class="cr-top-box" aria-label="Key Takeaways"><h2>Key Takeaways (TL;DR)</h2><ul>${takeaways.map((t) => `<li>${escHtml(typeof t === 'string' ? t : (t.text || t.en || ''))}</li>`).join('')}</ul></section>`
     : (keyFacts.length
       ? `<section class="cr-top-box cr-key-facts" aria-label="Key Facts">${keyFacts.slice(0, 4).map((k) => `<div class="cr-kf-cell"><span class="cr-kf-k">${escHtml(k.label || k.k || '')}</span><strong class="cr-kf-v">${escHtml(k.value || k.v || '')}</strong></div>`).join('')}</section>`
-      : '');
+      : (metaHighlights.length
+        ? `<section class="cr-top-box cr-key-facts" aria-label="Career Key Facts">${metaHighlights.map((m) => `<div class="cr-kf-cell"><span class="cr-kf-k">${escHtml(m.k)}</span><strong class="cr-kf-v">${escHtml(m.v)}</strong></div>`).join('')}</section>`
+        : ''));
+
+  const institutesHtml = (meta.top_odisha_institutes || meta.official_url || meta.brochure_pdf_url)
+    ? `<section class="cr-top-box" aria-label="Official Portals and Odisha Institutes">
+        ${meta.top_odisha_institutes ? `<p class="cr-meta-line"><strong>🏛️ Top Odisha Institutes:</strong> ${escHtml(meta.top_odisha_institutes)}</p>` : ''}
+        <div class="jv-card-foot">
+          ${meta.official_url ? `<a class="jv-btn jv-btn--primary" href="${escHtml(meta.official_url)}" target="_blank" rel="noopener noreferrer">Official Portal ↗</a>` : ''}
+          ${meta.brochure_pdf_url ? `<a class="jv-btn" href="${escHtml(meta.brochure_pdf_url)}" target="_blank" rel="noopener noreferrer">📄 Official Brochure PDF ↗</a>` : ''}
+        </div>
+      </section>`
+    : '';
+
+  const checklistSteps = stepsEn.length
+    ? stepsEn.map((enText, idx) => ({ en: String(enText || '').trim(), or: String(stepsOr[idx] || '').trim() })).filter((s) => s.en)
+    : [
+        { en: 'Verify your eligibility, qualification tier & age cutoff on the official Odisha portal.', or: 'ସରକାରୀ ଓଡ଼ିଶା ପୋର୍ଟାଲରେ ଯୋଗ୍ୟତା ଓ ବୟସ ସୀମା ଯାଞ୍ଚ କରନ୍ତୁ।' },
+        { en: 'Review the latest syllabus, previous year papers & exam pattern in CSO Study Library.', or: 'CSO ଅଧ୍ୟୟନ ପାଠାଗାରରେ ସିଲାବସ୍ ଓ ପୂର୍ବ ବର୍ଷ ପ୍ରଶ୍ନପତ୍ର ଦେଖନ୍ତୁ।' },
+        { en: 'Keep caste, residence, income & qualification certificates ready via e-District / DigiLocker.', or: 'e-District / DigiLocker ରୁ ସମସ୍ତ ପ୍ରମାଣପତ୍ର ପ୍ରସ୍ତୁତ ରଖନ୍ତୁ।' },
+        { en: 'Track live vacancies, exam dates & scholarships using the Follow-up Launchpad below.', or: 'ତଳେ ଥିବା ପଥ ମାଧ୍ୟମରେ ଚାକିରି, ପରୀକ୍ଷା ତାରିଖ ଓ ବୃତ୍ତି ଟ୍ରାକ୍ କରନ୍ତୁ।' }
+      ];
+
+  const checklistHtml = `<section id="action-checklist" class="cr-checklist-card" data-career-slug="${escHtml(item.slug)}" aria-label="Your Odisha 2026 Action Checklist">
+      <div class="cr-checklist-head">
+        <h2>✅ Your Odisha 2026 Action Checklist / ପରବର୍ତ୍ତୀ ପଦକ୍ଷେପ</h2>
+        <span class="jv-chip jv-chip--status" id="cso-career-checklist-progress">0 / ${checklistSteps.length} completed</span>
+      </div>
+      <div class="cr-checklist-list" id="cso-career-checklist">
+        ${checklistSteps.map((s, idx) => `<label class="cr-checklist-item"><input type="checkbox" data-step-idx="${idx}"><span class="cr-checklist-txt"><strong>Step ${idx + 1}:</strong> ${escHtml(s.en)}${s.or ? `<span class="cr-checklist-or">${escHtml(s.or)}</span>` : ''}</span></label>`).join('')}
+      </div>
+    </section>`;
+
+  const launchpadHtml = `<section class="cr-launchpad-sticky" aria-label="45 to 60s Follow-up Pathways">
+      <div class="cr-launchpad-head">
+        <h2>🚀 45–60s Follow-up Pathways</h2>
+        <span>Jump directly to live Odisha opportunities &amp; prep tools</span>
+      </div>
+      <div class="cr-launchpad-links">
+        <a class="jv-btn jv-btn--primary" href="${escHtml(crossLinks.jobs || '/jobs/')}">💼 Live Jobs</a>
+        <a class="jv-btn" href="${escHtml(crossLinks.exams || '/exam-updates/')}">📅 Exam Dates</a>
+        <a class="jv-btn" href="${escHtml(crossLinks.schemes || '/schemes/scholarship-finder/')}">🎓 Scholarships</a>
+        <a class="jv-btn" href="${escHtml(crossLinks.utilities || '/utilities/odisha-salary-calculator')}">🧮 ORSP / Age Calculators</a>
+        <a class="jv-btn" href="${escHtml(crossLinks.study || '/study-library/')}">📚 Study Library Notes</a>
+      </div>
+    </section>`;
 
   const faqsHtml = faqs.length
     ? `<section id="faqs" class="cr-faqs"><h2>Frequently Asked Questions</h2>${faqs.map((f) => `<details class="cr-faq-item"><summary>${escHtml(f.q || f.question || '')}</summary><p>${escHtml(f.a || f.answer || '')}</p></details>`).join('')}</section>`
@@ -490,8 +572,9 @@ export async function renderCareerDetailPage(request, env, slug) {
   <meta name="description" content="${escHtml(item.summary_en || item.title_en)}">
   <link rel="canonical" href="${canonical}">
   ${CSO_SHELL_HEAD_LINKS}
-  <link rel="stylesheet" href="/assets/css/careers-v475.css?v=20261129v475">
-  <script type="application/ld+json">${JSON.stringify(jsonLdBlocks)}</script>
+  <link rel="stylesheet" href="/assets/css/careers-v475.css?v=20261201v547">
+  <script src="/assets/js/careers-hub-v475.js?v=20261201v547" defer></script>
+  ${jsonLdHtml}
 </head>
 <body class="cso-portal-page" data-cso-portal="careers">
 ${CSO_SHELL_HEADER}
@@ -511,18 +594,22 @@ ${CSO_SHELL_HEADER}
     <nav class="cr-jump-bar" aria-label="Article sections">
       <a href="#overview">Overview</a>
       <a href="#details">Deep Dive</a>
+      <a href="#action-checklist">2026 Checklist</a>
       ${faqs.length ? '<a href="#faqs">FAQs</a>' : ''}
       <a href="#next-steps">Opportunities</a>
     </nav>
     ${adaptiveTopHtml}
+    ${institutesHtml}
     <section id="overview" class="cr-prose">
       ${item.summary_en ? `<p>${escHtml(item.summary_en)}</p>` : ''}
       ${item.summary_or ? `<p>${escHtml(item.summary_or)}</p>` : ''}
     </section>
     <section id="details" class="cr-prose">
-      ${item.body_en ? `<div class="cr-body-text">${escHtml(item.body_en)}</div>` : ''}
-      ${item.body_or ? `<div class="cr-body-text">${escHtml(item.body_or)}</div>` : ''}
+      ${item.body_en ? `<div class="cr-body-md">${renderSafeMarkdownHtml(item.body_en)}</div>` : ''}
+      ${item.body_or ? `<div class="cr-body-md">${renderSafeMarkdownHtml(item.body_or)}</div>` : ''}
     </section>
+    ${checklistHtml}
+    ${launchpadHtml}
     ${faqsHtml}
     <section id="next-steps" class="cr-crosslinks">
       <h2>Live Jobs &amp; Exam Updates</h2>

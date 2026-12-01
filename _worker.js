@@ -800,8 +800,13 @@ export default {
         pathname === '/api/admin/exam-updates/'
       ) {
         adminRes = await handleAdminExamsStudioApi(request, env, ctx);
-      } else if (pathname === '/api/admin/careers-studio' || pathname === '/api/admin/careers-studio/') {
-        adminRes = await handleAdminCareersStudioApi(request, env);
+      } else if (
+        pathname === '/api/admin/careers-studio' ||
+        pathname === '/api/admin/careers-studio/' ||
+        pathname === '/api/admin/careers' ||
+        pathname === '/api/admin/careers/'
+      ) {
+        adminRes = await handleAdminCareersStudioApi(request, env, ctx);
       } else if (pathname === '/api/admin/schemes-studio' || pathname === '/api/admin/schemes-studio/') {
         adminRes = await handleAdminSchemesStudioApi(request, env);
       } else if (pathname === '/api/admin/study-studio' || pathname === '/api/admin/study-studio/') {

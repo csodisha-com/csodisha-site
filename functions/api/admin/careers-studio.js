@@ -1,12 +1,484 @@
 /**
- * Admin Studio & Public Sync — Careers Studio API (v520)
+ * Admin Studio & Public Sync — Careers Studio API (v547 Overhaul)
  * Routes:
- *   GET/POST /api/admin/careers-studio   (requireAdmin -> clean HTTP 401; CSRF enforced on POST)
- *   GET      /api/public/careers-live    (public SWR, or ?preview=draft no-store for admins)
- * Non-destructive companion tables — preserves 100% of Bucket A career pathways & insights.
+ *   GET/POST /api/admin/careers-studio & /api/admin/careers (requireAdmin -> HTTP 401; CSRF enforced on POST)
+ *   GET      /api/public/careers-live (public SWR, or ?preview=draft no-store for admins)
+ * Non-destructive Seed-If-Absent for 6 Core Odisha Qualification Pathways, $0 AI Batch Enrichment,
+ * Brochure PDF-to-Post R2 Auto-Attach, 4s HEAD->GET Link Verification, Trash Restore/Empty & Edge Purge.
  */
 import { requireAdmin } from './ai-providers.js';
 import { ensureCareersHubSchema, sanitizeCareerSlug } from '../../_lib/careers-hub-v475.js';
+import { invokeStudioAi } from '../../_lib/studio-ai-router.js';
+import { invalidateAllPublicCaches } from '../../_lib/edge-cache-invalidator.js';
+
+const CAREERS_PURGE_PATHS = [
+  '/careers/',
+  '/careers/by-qualification/',
+  '/api/public/careers-live',
+  '/api/public/careers/list',
+  '/api/public/careers/bootstrap',
+  '/api/public/careers/qualification-paths',
+  '/api/public/search-index',
+  '/sitemap.xml',
+  '/feed.xml',
+  '/'
+];
+
+async function purgeCareersCaches(request, ctx, extraPaths = []) {
+  try {
+    const paths = extraPaths.length ? [...CAREERS_PURGE_PATHS, ...extraPaths] : CAREERS_PURGE_PATHS;
+    await invalidateAllPublicCaches(request, paths, ctx);
+  } catch {}
+}
+
+const CORE_ODISHA_PATHWAY_SEEDS = [
+  {
+    qual_level: '10th',
+    stream_key: 'vocational',
+    stream_label_en: 'ITI / Vocational Trade',
+    stream_label_or: 'ITI / ବୃତ୍ତିମୂଳକ ଶିକ୍ଷା',
+    stream_tags: ['any', 'vocational'],
+    pathway_bucket: 'direct-roles',
+    related_pillar: 'skills-craft',
+    title_en: 'After 10th: ITI / Polytechnic Diploma (SCTEVT)',
+    title_or: 'ଦଶମ ପରେ: ITI / ପଲିଟେକ୍ନିକ୍ ଡିପ୍ଲୋମା (SCTEVT)',
+    summary_en: 'Hands-on technical trades (Electrician, Fitter, Welder, COPA) and 3-year SCTEVT Polytechnic Engineering Diplomas across Government ITIs and Polytechnics in Odisha with lateral B.Tech entry.',
+    summary_or: 'ଓଡ଼ିଶାର ସରକାରୀ ITI ଓ ପଲିଟେକ୍ନିକ୍ କଲେଜରେ ଇଲେକ୍ଟ୍ରିସିଆନ୍, ଫିଟର୍, ୱେଲ୍ଡର୍ ଓ ୩-ବର୍ଷିଆ ଡିପ୍ଲୋମା ଇଞ୍ଜିନିୟରିଂ ପାଠ୍ୟକ୍ରମ।',
+    ncrf_level: 'Level 4',
+    duration_text: '2–3 Years',
+    orsp_level: 'Level 6',
+    salary_range: 'ORSP Level 6 (₹23,600–₹74,800) / ₹18,000–₹45,000 Private',
+    admission_portal: 'SAMS Odisha (samsodisha.gov.in)',
+    official_url: 'https://samsodisha.gov.in',
+    top_odisha_institutes: 'Govt. ITI Cuttack, Govt. ITI Berhampur, Bose Cuttack, Govt. Polytechnic Bhubaneswar, World Skill Center Bhubaneswar',
+    skills_tags: 'ITI, SCTEVT, Polytechnic, Diploma, Technician, NAPS Apprenticeship, Odisha',
+    next_steps_en: [
+      'Register online on SAMS Odisha (samsodisha.gov.in) during May–June ITI / Diploma admission cycle.',
+      'Prepare Class 10th marksheet, Resident, Caste & Income certificates via Odisha e-District.',
+      'Select top Govt. ITI trades or 3-year SCTEVT Polytechnic branches matching district preference.',
+      'Apply for NAPS Apprenticeship (apprenticeshipindia.gov.in) or Odisha PSU/Railway Technician exams upon completion.'
+    ],
+    next_steps_or: [
+      'ମେ–ଜୁନ୍ ମାସରେ SAMS ଓଡ଼ିଶା (samsodisha.gov.in) ପୋର୍ଟାଲରେ ଅନଲାଇନ୍ ଆବେଦନ କରନ୍ତୁ।',
+      'ଦଶମ ମାର୍କସିଟ୍ ସହିତ e-District ରୁ ବାସିନ୍ଦା, ଜାତି ଓ ଆୟ ପ୍ରମାଣପତ୍ର ପ୍ରସ୍ତୁତ ରଖନ୍ତୁ।',
+      'ସରକାରୀ ITI ଟ୍ରେଡ୍ କିମ୍ବା SCTEVT ପଲିଟେକ୍ନିକ୍ ଶାଖା ଚୟନ କରନ୍ତୁ।',
+      'ପାଠ୍ୟକ୍ରମ ଶେଷ ପରେ NAPS ଅପ୍ରେଣ୍ଟିସ୍ କିମ୍ବା ରେଳବାଇ/PSU ଟେକ୍ନିସିଆନ୍ ପରୀକ୍ଷା ପାଇଁ ଆବେଦନ କରନ୍ତୁ।'
+    ],
+    cross_links: { jobs: '/jobs/apprenticeships/', exams: '/exam-updates/', schemes: '/schemes/scholarship-finder/', utilities: '/utilities/age-calculator', study: '/study-library/' },
+    sort_order: 1
+  },
+  {
+    qual_level: '12th',
+    stream_key: 'science',
+    stream_label_en: '+2 Science (PCM / PCB)',
+    stream_label_or: '+୨ ବିଜ୍ଞାନ (PCM / PCB)',
+    stream_tags: ['science', 'pcm', 'pcb'],
+    pathway_bucket: 'higher-courses',
+    related_pillar: 'higher-studies',
+    title_en: 'After +2 Science: OJEE B.Tech / OUAT Agriculture / Nursing',
+    title_or: '+୨ ବିଜ୍ଞାନ ପରେ: OJEE B.Tech / OUAT କୃଷି / ନର୍ସିଂ',
+    summary_en: 'Premier Odisha engineering, agriculture, veterinary, pharmacy and B.Sc. Nursing tracks via JEE Main, OJEE, OUAT CEE and NEET UG counselling across Odisha state institutions.',
+    summary_or: 'JEE Main, OJEE, OUAT ଓ NEET ମାଧ୍ୟମରେ ଓଡ଼ିଶାରେ B.Tech, କୃଷି ବିଜ୍ଞାନ, ଫାର୍ମାସୀ ଓ B.Sc. ନର୍ସିଂ ପାଠ୍ୟକ୍ରମ।',
+    ncrf_level: 'Level 6',
+    duration_text: '4 Years',
+    orsp_level: 'Level 10',
+    salary_range: 'ORSP Level 10 (₹44,900–₹1,42,400) / ₹4.5–₹18 LPA Private',
+    admission_portal: 'OJEE (ojee.nic.in)',
+    official_url: 'https://ojee.nic.in',
+    top_odisha_institutes: 'NIT Rourkela, OUTR Bhubaneswar (CET), VSSUT Burla, OUAT Bhubaneswar, SCB Medical & Nursing Cuttack, AIIMS Bhubaneswar',
+    skills_tags: 'OJEE, JEE Main, OUAT, B.Tech, Agriculture, B.Sc Nursing, PCM, PCB',
+    next_steps_en: [
+      'Appear for JEE Main (B.Tech), NEET UG (MBBS/BDS/AYUSH), OUAT CEE (Agriculture/BVSc) or OJEE (B.Pharm/B.CAT).',
+      'Track OJEE & DMET Odisha counselling schedules on ojee.nic.in and dmetodisha.gov.in.',
+      'Apply for Odisha State Scholarship Portal (scholarship.odisha.gov.in) Post-Matric & Gopabandhu Sikhya Sahayata.',
+      'Build technical internships, NATS apprenticeship or GATE / OPSC AEE prep from 3rd year onwards.'
+    ],
+    next_steps_or: [
+      'JEE Main, NEET UG, OUAT CEE କିମ୍ବା OJEE ପ୍ରବେଶିକା ପରୀକ୍ଷାରେ ଅଂଶଗ୍ରହଣ କରନ୍ତୁ।',
+      'ojee.nic.in ଓ dmetodisha.gov.in ରେ କାଉନସେଲିଂ ସମୟସୂଚୀ ଯାଞ୍ଚ କରନ୍ତୁ।',
+      'ଓଡ଼ିଶା ରାଜ୍ୟ ବୃତ୍ତି ପୋର୍ଟାଲରେ ପୋଷ୍ଟ-ମାଟ୍ରିକ୍ ବୃତ୍ତି ପାଇଁ ଆବେଦନ କରନ୍ତୁ।',
+      'ତୃତୀୟ ବର୍ଷରୁ ଇଣ୍ଟର୍ନସିପ୍, NATS କିମ୍ବା GATE / OPSC AEE ପ୍ରସ୍ତୁତି ଆରମ୍ଭ କରନ୍ତୁ।'
+    ],
+    cross_links: { jobs: '/jobs/odisha-govt/', exams: '/exam-updates/exam-dates/', schemes: '/schemes/scholarship-finder/', utilities: '/utilities/cgpa-percentage-converter', study: '/study-library/notes/' },
+    sort_order: 2
+  },
+  {
+    qual_level: '12th',
+    stream_key: 'arts',
+    stream_label_en: '+2 Arts & Commerce',
+    stream_label_or: '+୨ କଳା ଓ ବାଣିଜ୍ୟ',
+    stream_tags: ['arts', 'commerce', 'any'],
+    pathway_bucket: 'higher-courses',
+    related_pillar: 'higher-studies',
+    title_en: 'After +2 Arts & Commerce: SAMS +3 Honours & Integrated 4-Yr ITEP B.Ed',
+    title_or: '+୨ କଳା ଓ ବାଣିଜ୍ୟ ପରେ: SAMS +3 ଅନର୍ସ ଓ ୪-ବର୍ଷିଆ ITEP B.Ed',
+    summary_en: 'NEP 2020 4-Year Honours Degrees across Odisha universities via SAMS +3 plus NCTE 4-Year Integrated Teacher Education Programme (ITEP B.A./B.Sc./B.Com B.Ed) for teaching careers.',
+    summary_or: 'SAMS +3 ମାଧ୍ୟମରେ NEP 2020 ୪-ବର୍ଷିଆ ଅନର୍ସ ଡିଗ୍ରୀ ଓ ଶିକ୍ଷକତା ପାଇଁ ୪-ବର୍ଷିଆ ITEP B.Ed ପାଠ୍ୟକ୍ରମ।',
+    ncrf_level: 'Level 6',
+    duration_text: '4 Years (NEP 2020 Hons)',
+    orsp_level: 'Level 9',
+    salary_range: 'ORSP Level 9 (₹35,400–₹1,12,400) for TGT/PGT & Govt Roles',
+    admission_portal: 'SAMS Odisha (samsodisha.gov.in)',
+    official_url: 'https://samsodisha.gov.in',
+    top_odisha_institutes: 'Ravenshaw University Cuttack, Utkal University Bhubaneswar, RIE Bhubaneswar (NCERT), Ramadevi Women’s University, Gangadhar Meher University',
+    skills_tags: 'SAMS +3, ITEP B.Ed, NCET, CUET, Honours, Teaching, Arts, Commerce',
+    next_steps_en: [
+      'Submit Common Application Form (CAF) on SAMS +3 portal (samsodisha.gov.in) after CHSE/CBSE +2 results.',
+      'For teaching careers, register for NTA NCET for 4-Year Integrated ITEP B.Ed at RIE Bhubaneswar & Odisha colleges.',
+      'Combine Honours subjects with Odisha GK, Odia language & Computer proficiency for future OPSC/OSSC/OSSSC exams.',
+      'Qualify OTET / OSSTET / CTET during final year to become eligible for Odisha Govt TGT & OAVS recruitments.'
+    ],
+    next_steps_or: [
+      '+୨ ଫଳାଫଳ ପରେ SAMS +3 ପୋର୍ଟାଲରେ Common Application Form (CAF) ପୂରଣ କରନ୍ତୁ।',
+      'ଶିକ୍ଷକତା ପାଇଁ NTA NCET ମାଧ୍ୟମରେ ୪-ବର୍ଷିଆ ITEP B.Ed ପାଇଁ ଆବେଦନ କରନ୍ତୁ।',
+      'ଅନର୍ସ ସହିତ ଓଡ଼ିଶା GK, ଓଡ଼ିଆ ଓ କମ୍ପ୍ୟୁଟର ଦକ୍ଷତା ଅଭ୍ୟାସ କରନ୍ତୁ।',
+      'ଶେଷ ବର୍ଷରେ OTET / OSSTET / CTET ଉତ୍ତୀର୍ଣ୍ଣ ହୋଇ ସରକାରୀ ଶିକ୍ଷକ ନିଯୁକ୍ତି ପାଇଁ ପ୍ରସ୍ତୁତ ହୁଅନ୍ତୁ।'
+    ],
+    cross_links: { jobs: '/jobs/teaching/', exams: '/exam-updates/', schemes: '/schemes/scholarship-finder/', utilities: '/utilities/odisha-salary-calculator', study: '/study-library/syllabus/' },
+    sort_order: 3
+  },
+  {
+    qual_level: 'graduate',
+    stream_key: 'any',
+    stream_label_en: 'Any Graduate',
+    stream_label_or: 'ଯେକୌଣସି ସ୍ନାତକ',
+    stream_tags: ['any', 'arts', 'science', 'commerce'],
+    pathway_bucket: 'public-service',
+    related_pillar: 'public-impact',
+    title_en: 'Graduate Civil & State Services: OPSC OAS / OSSC CGL / OSSSC',
+    title_or: 'ସ୍ନାତକ ସରକାରୀ ସେବା: OPSC OAS / OSSC CGL / OSSSC',
+    summary_en: 'Flagship Odisha Group A, B & C administrative, finance, police and district revenue officer pathways via OPSC OCS (OAS/OPS/OFS), OSSC Combined Graduate Level (CGL) and OSSSC CRE.',
+    summary_or: 'OPSC OAS/OPS/OFS, OSSC CGL ଓ OSSSC CRE ମାଧ୍ୟମରେ ଓଡ଼ିଶା ସରକାରଙ୍କ ଗ୍ରୁପ୍ A, B ଓ C ଅଧିକାରୀ ନିଯୁକ୍ତି ପଥ।',
+    ncrf_level: 'Level 6',
+    duration_text: '12–18 Months Prep Cycle',
+    orsp_level: 'Level 12',
+    salary_range: 'ORSP Level 12 (₹56,100–₹1,77,500) for OAS; Level 9–10 for OSSC CGL',
+    admission_portal: 'OPSC / OSSC / OSSSC Recruitment',
+    official_url: 'https://www.opsc.gov.in',
+    top_odisha_institutes: 'OPSC (opsc.gov.in), OSSC (ossc.gov.in), OSSSC (osssc.gov.in), Gopabandhu Academy of Administration Bhubaneswar',
+    skills_tags: 'OPSC OAS, OSSC CGL, OSSSC, Civil Services, Odisha Govt, Group A, Group B',
+    next_steps_en: [
+      'Complete One-Time Registration (OTR) on opsc.gov.in, ossc.gov.in and osssc.gov.in with Aadhaar & Odia 10th proof.',
+      'Download official OPSC OCS / OSSC CGL syllabus and previous 5 years PYQs from CSO Study Library.',
+      'Build daily notes on Odisha History, Geography, Economy, Polity & Current Affairs alongside Prelims CSAT/Quant.',
+      'Practice timed Mains answer writing (EN/ଓଡ଼ିଆ) and Computer Skill Test before final DV & interview.'
+    ],
+    next_steps_or: [
+      'opsc.gov.in, ossc.gov.in ଓ osssc.gov.in ରେ One-Time Registration (OTR) ସମ୍ପୂର୍ଣ୍ଣ କରନ୍ତୁ।',
+      'CSO ଅଧ୍ୟୟନ ପାଠାଗାରରୁ ସରକାରୀ ସିଲାବସ୍ ଓ ଗତ ୫ ବର୍ଷର PYQ ଡାଉନଲୋଡ୍ କରନ୍ତୁ।',
+      'ଓଡ଼ିଶା ଇତିହାସ, ଭୂଗୋଳ, ଅର୍ଥନୀତି ଓ ସାମ୍ପ୍ରତିକ ଘଟଣାବଳୀ ଉପରେ ଦୈନିକ ନୋଟ୍ସ ପ୍ରସ୍ତୁତ କରନ୍ତୁ।',
+      'ମେନ୍ସ ଉତ୍ତର ଲେଖା ଓ କମ୍ପ୍ୟୁଟର ଦକ୍ଷତା ପରୀକ୍ଷା ଅଭ୍ୟାସ କରନ୍ତୁ।'
+    ],
+    cross_links: { jobs: '/jobs/odisha-govt/', exams: '/exam-updates/', schemes: '/schemes/', utilities: '/utilities/odisha-salary-calculator', study: '/study-library/pyqs/' },
+    sort_order: 4
+  },
+  {
+    qual_level: 'graduate',
+    stream_key: 'commerce',
+    stream_label_en: 'Graduate (Any / Engg / Commerce)',
+    stream_label_or: 'ସ୍ନାତକ (ବାଣିଜ୍ୟ / ଇଞ୍ଜିନିୟରିଂ / ଯେକୌଣସି)',
+    stream_tags: ['commerce', 'engineering', 'any'],
+    pathway_bucket: 'public-service',
+    related_pillar: 'growth',
+    title_en: 'Banking, Regulatory & PSU Track: IBPS / SBI / RBI / GATE',
+    title_or: 'ବ୍ୟାଙ୍କିଂ, ନିୟାମକ ଓ PSU ପଥ: IBPS / SBI / RBI / GATE',
+    summary_en: 'National public-sector banking (IBPS PO/Clerk, SBI PO, RRB), regulatory bodies (RBI Grade B, NABARD, SEBI) and Maharatna PSU engineering roles (NALCO, MCL, NTPC, IOCL via GATE).',
+    summary_or: 'IBPS PO/Clerk, SBI, RBI Grade B, NABARD ଓ GATE ମାଧ୍ୟମରେ NALCO, MCL, NTPC ପରି PSU ରେ ଚାକିରି ସୁଯୋଗ।',
+    ncrf_level: 'Level 6',
+    duration_text: '6–12 Months Prep Cycle',
+    orsp_level: 'Level 10',
+    salary_range: '₹52,000–₹1,45,000/month + Allowances (IBA Bipartite / PSU IDA)',
+    admission_portal: 'NTA / CUET / JEE / NEET National Portal',
+    official_url: 'https://www.ibps.in',
+    top_odisha_institutes: 'IBPS (ibps.in), SBI Careers (sbi.co.in), RBI (rbi.org.in), NALCO Bhubaneswar, MCL Sambalpur, NTPC Talcher',
+    skills_tags: 'IBPS PO, SBI PO, RBI Grade B, NABARD, GATE PSU, NALCO, Banking',
+    next_steps_en: [
+      'Track annual IBPS Calendar (ibps.in) for RRB, Clerk & PO notifications and GATE registration (gate2026).',
+      'Master speed Quant, Reasoning, English & Banking/Financial Awareness with sectional mock tests.',
+      'For Odisha RRB & Local Bank Officer posts, ensure Class 10th Odia proficiency certificate is ready.',
+      'Use CSO Negative Marking Simulator to optimize Prelims accuracy under strict sectional cut-offs.'
+    ],
+    next_steps_or: [
+      'ibps.in ରେ ବାର୍ଷିକ IBPS କ୍ୟାଲେଣ୍ଡର ଓ GATE ବିଜ୍ଞପ୍ତି ନିୟମିତ ଯାଞ୍ଚ କରନ୍ତୁ।',
+      'ଗଣିତ, ଯୁକ୍ତି, ଇଂରାଜୀ ଓ ବ୍ୟାଙ୍କିଂ ସଚେତନତା ପାଇଁ ପ୍ରତିଦିନ ମକ୍ ଟେଷ୍ଟ ଦିଅନ୍ତୁ।',
+      'ଓଡ଼ିଶା RRB ପଦବୀ ପାଇଁ ଦଶମ ଶ୍ରେଣୀ ଓଡ଼ିଆ ପ୍ରମାଣପତ୍ର ପ୍ରସ୍ତୁତ ରଖନ୍ତୁ।',
+      'CSO ନେଗେଟିଭ୍ ମାର୍କିଂ ସିମୁଲେଟର୍ ବ୍ୟବହାର କରି ପ୍ରିଲିମ୍ସ ସଠିକତା ବଢ଼ାନ୍ତୁ।'
+    ],
+    cross_links: { jobs: '/jobs/central-govt/', exams: '/exam-updates/exam-dates/', schemes: '/schemes/', utilities: '/utilities/negative-marking-calculator', study: '/study-library/current-affairs/' },
+    sort_order: 5
+  },
+  {
+    qual_level: 'graduate',
+    stream_key: 'engineering',
+    stream_label_en: 'IT, Tech & Skill Builders',
+    stream_label_or: 'ଆଇଟି, ପ୍ରଯୁକ୍ତି ଓ ଦକ୍ଷତା ବିକାଶ',
+    stream_tags: ['engineering', 'any', 'vocational'],
+    pathway_bucket: 'skills-freelance',
+    related_pillar: 'entrepreneurship',
+    title_en: 'Odisha IT, GCC & Skill Mastery: OSDA / NIELIT / Startup Odisha',
+    title_or: 'ଓଡ଼ିଶା IT, GCC ଓ ଦକ୍ଷତା ବିକାଶ: OSDA / NIELIT / Startup Odisha',
+    summary_en: 'High-growth Bhubaneswar IT Parks, Global Capability Centres (GCCs), World Skill Center finishing courses, NIELIT O/A Level certifications, and Startup Odisha MSME entrepreneurship grants.',
+    summary_or: 'ଭୁବନେଶ୍ୱର IT ପାର୍କ, ୱାର୍ଲ୍ଡ ସ୍କିଲ୍ ସେଣ୍ଟର୍, NIELIT ସାର୍ଟିଫିକେଟ୍ ଓ Startup Odisha ମାଧ୍ୟମରେ ପ୍ରଯୁକ୍ତି ଓ ଉଦ୍ୟମିତା ପଥ।',
+    ncrf_level: 'Level 5.5',
+    duration_text: '6–12 Months',
+    orsp_level: '',
+    salary_range: '₹3.6–₹16 LPA (IT/GCC) · Up to ₹20L Startup Odisha Seed Support',
+    admission_portal: 'World Skill Center / OSDA (worldskillcenter.org)',
+    official_url: 'https://worldskillcenter.org',
+    top_odisha_institutes: 'World Skill Center Bhubaneswar, IIIT Bhubaneswar, STPI Bhubaneswar, NIELIT Bhubaneswar, O-Hub Startup Odisha',
+    skills_tags: 'World Skill Center, OSDA, NIELIT, Startup Odisha, IT Jobs, Cloud, AI, Freelancing',
+    next_steps_en: [
+      'Explore finishing school & advanced automation/cloud courses at World Skill Center (worldskillcenter.org).',
+      'Build 2–3 verified GitHub/portfolio projects targeting Bhubaneswar IT/GCC recruiters (TCS, Infosys, Deloitte, IBM, PWC).',
+      'Register DPIIT & Startup Odisha (startupodisha.gov.in) if launching a tech/MSME venture for seed assistance.',
+      'Generate a clean ATS-friendly resume using CSO Odisha Resume Maker and apply on direct company career portals.'
+    ],
+    next_steps_or: [
+      'ୱାର୍ଲ୍ଡ ସ୍କିଲ୍ ସେଣ୍ଟର୍ (worldskillcenter.org) ରେ ଆଧୁନିକ ପ୍ରଯୁକ୍ତି ପାଠ୍ୟକ୍ରମ ଦେଖନ୍ତୁ।',
+      'ଭୁବନେଶ୍ୱର IT/GCC କମ୍ପାନୀ ପାଇଁ ୨–୩ଟି ପ୍ରକୃତ ପ୍ରୋଜେକ୍ଟ ପୋର୍ଟଫୋଲିଓ ପ୍ରସ୍ତୁତ କରନ୍ତୁ।',
+      'ନୂତନ ଉଦ୍ୟୋଗ ପାଇଁ Startup Odisha (startupodisha.gov.in) ରେ ପଞ୍ଜୀକରଣ କରନ୍ତୁ।',
+      'CSO ରିଜ୍ୟୁମ୍ ମେକର୍ ବ୍ୟବହାର କରି ପ୍ରଫେସନାଲ୍ ବାୟୋଡାଟା ତିଆରି କରନ୍ତୁ।'
+    ],
+    cross_links: { jobs: '/jobs/private/', exams: '/exam-updates/', schemes: '/schemes/?domain=skill-startup-msme', utilities: '/utilities/resume-maker', study: '/study-library/notes/' },
+    sort_order: 6
+  }
+];
+
+function inferOdishaCareerDefaults(item) {
+  const hay = `${item.title_en || ''} ${item.summary_en || ''} ${item.slug || ''}`.toLowerCase();
+  if (/opsc|oas|ocs|civil\s*service|ossc|osssc|ri\b|ari\b|amin|police|si\b|aso|ombc|state\s*govt/.test(hay)) {
+    const isOpsc = /opsc|oas|ocs|civil\s*service|aso/.test(hay);
+    return {
+      forceGrad: true,
+      qualification_tier: 'graduate',
+      pillar_slug: 'public-impact',
+      ncrf_level: 'Level 6',
+      duration_text: '12–18 Months Prep Cycle',
+      orsp_level: isOpsc ? 'Level 12' : 'Level 9',
+      salary_range: isOpsc ? 'ORSP Level 12 (₹56,100–₹1,77,500)' : 'ORSP Level 9 (₹35,400–₹1,12,400)',
+      admission_portal: 'OPSC / OSSC / OSSSC Recruitment',
+      official_url: isOpsc ? 'https://www.opsc.gov.in' : (/osssc/.test(hay) ? 'https://www.osssc.gov.in' : 'https://www.ossc.gov.in'),
+      top_odisha_institutes: 'OPSC (opsc.gov.in), OSSC (ossc.gov.in), OSSSC (osssc.gov.in), Gopabandhu Academy of Administration Bhubaneswar',
+      skills_tags: 'OPSC, OSSC, OSSSC, Odisha Govt, Civil Services, General Studies, Odia',
+      next_steps_en: [
+        'Complete One-Time Registration (OTR) on opsc.gov.in / ossc.gov.in / osssc.gov.in.',
+        'Download official Odisha exam syllabus and last 5 years PYQ papers from CSO Study Library.',
+        'Prepare Odisha GK, Current Affairs, Odia language & Quantitative Reasoning daily.',
+        'Verify age cutoff & category reservation certificates (SEBC/SC/ST) via Odisha e-District.'
+      ],
+      next_steps_or: [
+        'opsc.gov.in / ossc.gov.in / osssc.gov.in ରେ One-Time Registration (OTR) ପୂରଣ କରନ୍ତୁ।',
+        'CSO ଅଧ୍ୟୟନ ପାଠାଗାରରୁ ସିଲାବସ୍ ଓ ଗତ ୫ ବର୍ଷର PYQ ଡାଉନଲୋଡ୍ କରନ୍ତୁ।',
+        'ଓଡ଼ିଶା GK, ସାମ୍ପ୍ରତିକ ଘଟଣାବଳୀ, ଓଡ଼ିଆ ଓ ଗଣିତ ଦୈନିକ ଅଭ୍ୟାସ କରନ୍ତୁ।',
+        'e-District ରୁ ଜାତି ଓ ବାସିନ୍ଦା ପ୍ରମାଣପତ୍ର ପ୍ରସ୍ତୁତ ରଖନ୍ତୁ।'
+      ],
+      cross_links: { jobs: '/jobs/odisha-govt/', exams: '/exam-updates/', schemes: '/schemes/', utilities: '/utilities/odisha-salary-calculator', study: '/study-library/pyqs/' }
+    };
+  }
+  if (/bank|ibps|sbi|rbi|nabard|insurance|lic|gate|psu|ssc|rail|rrb|upsc/.test(hay)) {
+    return {
+      forceGrad: true,
+      qualification_tier: 'graduate',
+      pillar_slug: 'growth',
+      ncrf_level: 'Level 6',
+      duration_text: '6–12 Months Prep Cycle',
+      orsp_level: 'Level 10',
+      salary_range: '₹48,000–₹1,45,000/month (Central / IBA / PSU Scale)',
+      admission_portal: 'NTA / CUET / JEE / NEET National Portal',
+      official_url: /ibps|bank/.test(hay) ? 'https://www.ibps.in' : (/upsc/.test(hay) ? 'https://upsc.gov.in' : 'https://ssc.gov.in'),
+      top_odisha_institutes: 'IBPS (ibps.in), SBI Careers, RBI, NALCO Bhubaneswar, MCL Sambalpur, NTPC Odisha',
+      skills_tags: 'Banking, IBPS, SBI, SSC, GATE, PSU, Quantitative Aptitude, Reasoning',
+      next_steps_en: [
+        'Check official 2026 IBPS / SSC / UPSC / GATE exam calendar and eligibility criteria.',
+        'Practice speed Quant, Reasoning, English & Financial/General Awareness sectional mocks.',
+        'Use CSO Negative Marking Simulator to minimize penalty losses in Prelims.',
+        'Keep Class 10th Odia certificate & graduation marksheet ready for Document Verification.'
+      ],
+      next_steps_or: [
+        '୨୦୨୬ IBPS / SSC / UPSC / GATE ପରୀକ୍ଷା କ୍ୟାଲେଣ୍ଡର ଓ ଯୋଗ୍ୟତା ଯାଞ୍ଚ କରନ୍ତୁ।',
+        'ଗଣିତ, ଯୁକ୍ତି, ଇଂରାଜୀ ଓ ସାଧାରଣ ଜ୍ଞାନ ପାଇଁ ନିୟମିତ ମକ୍ ଟେଷ୍ଟ ଦିଅନ୍ତୁ।',
+        'CSO ନେଗେଟିଭ୍ ମାର୍କିଂ ସିମୁଲେଟର୍ ବ୍ୟବହାର କରି ସଠିକତା ବଢ଼ାନ୍ତୁ।',
+        'ଡକ୍ୟୁମେଣ୍ଟ ଯାଞ୍ଚ ପାଇଁ ଦଶମ ଓଡ଼ିଆ ଓ ସ୍ନାତକ ପ୍ରମାଣପତ୍ର ପ୍ରସ୍ତୁତ ରଖନ୍ତୁ।'
+      ],
+      cross_links: { jobs: '/jobs/central-govt/', exams: '/exam-updates/exam-dates/', schemes: '/schemes/', utilities: '/utilities/negative-marking-calculator', study: '/study-library/current-affairs/' }
+    };
+  }
+  if (/teach|b\.?ed|itep|otet|osstet|ctet|oav|ssb|lecturer|professor/.test(hay)) {
+    return {
+      forceGrad: true,
+      qualification_tier: 'graduate',
+      pillar_slug: 'higher-studies',
+      ncrf_level: 'Level 6',
+      duration_text: '2–4 Years (B.Ed / ITEP)',
+      orsp_level: 'Level 9',
+      salary_range: 'ORSP Level 9 (₹35,400–₹1,12,400) to Level 10 (₹44,900–₹1,42,400)',
+      admission_portal: 'SAMS Odisha (samsodisha.gov.in)',
+      official_url: 'https://samsodisha.gov.in',
+      top_odisha_institutes: 'RIE Bhubaneswar (NCERT), Ravenshaw University, Utkal University, RNIASE Cuttack, SSB Odisha',
+      skills_tags: 'Teaching, ITEP B.Ed, OTET, OSSTET, OAVS, SSB Odisha, Pedagogy',
+      next_steps_en: [
+        'Apply via SAMS Odisha B.Ed / NTA NCET (4-Year ITEP) during the admission window.',
+        'Prepare Pedagogy, Odia, English & Subject Content for OTET / OSSTET / CTET.',
+        'Track OAVS, SSD & Odisha Govt TGT/PGT recruitment drives on CSOdisha Jobs.',
+        'Keep NCTE recognition verification & academic marksheets archived in DigiLocker.'
+      ],
+      next_steps_or: [
+        'SAMS ଓଡ଼ିଶା B.Ed କିମ୍ବା NTA NCET (ITEP) ମାଧ୍ୟମରେ ନାମଲେଖା ଆବେଦନ କରନ୍ତୁ।',
+        'OTET / OSSTET / CTET ପାଇଁ ଶିକ୍ଷାଦାନ ପଦ୍ଧତି ଓ ବିଷୟଗତ ପ୍ରସ୍ତୁତି କରନ୍ତୁ।',
+        'CSOdisha ଚାକିରି ବିଭାଗରେ OAVS ଓ ସରକାରୀ ଶିକ୍ଷକ ନିଯୁକ୍ତି ଟ୍ରାକ୍ କରନ୍ତୁ।',
+        'ସମସ୍ତ ଶିକ୍ଷାଗତ ପ୍ରମାଣପତ୍ର DigiLocker ରେ ସୁରକ୍ଷିତ ରଖନ୍ତୁ।'
+      ],
+      cross_links: { jobs: '/jobs/teaching/', exams: '/exam-updates/', schemes: '/schemes/scholarship-finder/', utilities: '/utilities/odisha-salary-calculator', study: '/study-library/syllabus/' }
+    };
+  }
+  if (/startup|freelanc|msme|business|entrepreneur|it\b|software|coding|cloud|ai\b|gcc|skill|world\s*skill|nielit|osda/.test(hay)) {
+    return {
+      forceGrad: false,
+      qualification_tier: 'graduate',
+      pillar_slug: /startup|freelanc|msme|business|entrepreneur/.test(hay) ? 'entrepreneurship' : 'skills-craft',
+      ncrf_level: 'Level 5.5',
+      duration_text: '6–12 Months Skill Track',
+      orsp_level: '',
+      salary_range: '₹3.6–₹16 LPA (IT/GCC) · Startup Odisha Seed Support',
+      admission_portal: 'World Skill Center / OSDA (worldskillcenter.org)',
+      official_url: /startup|msme/.test(hay) ? 'https://startupodisha.gov.in' : 'https://worldskillcenter.org',
+      top_odisha_institutes: 'World Skill Center Bhubaneswar, IIIT Bhubaneswar, STPI Bhubaneswar, NIELIT Bhubaneswar, O-Hub Startup Odisha',
+      skills_tags: 'OSDA, World Skill Center, Startup Odisha, IT, Cloud, AI, Digital Skills',
+      next_steps_en: [
+        'Enroll in industry-certified finishing programs via World Skill Center / OSDA or NIELIT Bhubaneswar.',
+        'Build a verified project portfolio and ATS-ready resume using CSO Odisha Resume Maker.',
+        'Explore Startup Odisha (startupodisha.gov.in) & PMEGP MSME subsidies for new ventures.',
+        'Apply directly on Bhubaneswar IT Park / GCC company portals with zero placement fee.'
+      ],
+      next_steps_or: [
+        'World Skill Center / OSDA କିମ୍ବା NIELIT ଭୁବନେଶ୍ୱରରେ ଦକ୍ଷତା ପାଠ୍ୟକ୍ରମରେ ଯୋଗ ଦିଅନ୍ତୁ।',
+        'CSO ରିଜ୍ୟୁମ୍ ମେକର୍ ବ୍ୟବହାର କରି ପ୍ରଫେସନାଲ୍ ପୋର୍ଟଫୋଲିଓ ଓ ବାୟୋଡାଟା ପ୍ରସ୍ତୁତ କରନ୍ତୁ।',
+        'ନୂତନ ଉଦ୍ୟୋଗ ପାଇଁ Startup Odisha ଓ MSME ସହାୟତା ଯାଞ୍ଚ କରନ୍ତୁ।',
+        'ଭୁବନେଶ୍ୱର IT ପାର୍କ / GCC କମ୍ପାନୀ ପୋର୍ଟାଲରେ ସିଧାସଳଖ ଆବେଦନ କରନ୍ତୁ।'
+      ],
+      cross_links: { jobs: '/jobs/private/', exams: '/exam-updates/', schemes: '/schemes/?domain=skill-startup-msme', utilities: '/utilities/resume-maker', study: '/study-library/notes/' }
+    };
+  }
+  if (/iti|polytechnic|diploma|apprentice|naps|nats|sctevt|10th/.test(hay)) {
+    return {
+      forceGrad: false,
+      qualification_tier: /diploma|polytechnic/.test(hay) ? 'diploma' : '10th',
+      pillar_slug: 'skills-craft',
+      ncrf_level: 'Level 4',
+      duration_text: '2–3 Years',
+      orsp_level: 'Level 6',
+      salary_range: 'ORSP Level 6 (₹23,600–₹74,800) / ₹18,000–₹42,000 Industry',
+      admission_portal: 'SAMS Odisha (samsodisha.gov.in)',
+      official_url: 'https://samsodisha.gov.in',
+      top_odisha_institutes: 'Govt. ITI Cuttack, BOSE Cuttack, Govt. Polytechnic Bhubaneswar, World Skill Center Bhubaneswar',
+      skills_tags: 'ITI, SCTEVT, Polytechnic, Diploma, NAPS, NATS, Odisha Technical',
+      next_steps_en: [
+        'Submit online application on SAMS Odisha (samsodisha.gov.in) for Govt. ITI or Polytechnic admission.',
+        'Keep Class 10th marksheet and e-District Resident/Caste/Income certificates ready.',
+        'Register on apprenticeshipindia.gov.in (NAPS) or nats.education.gov.in (NATS) for paid industrial training.',
+        'Target Railway Technician, OPTCL/OHPC Junior Engineer & PSU trade vacancies.'
+      ],
+      next_steps_or: [
+        'SAMS ଓଡ଼ିଶା ପୋର୍ଟାଲରେ ସରକାରୀ ITI କିମ୍ବା ପଲିଟେକ୍ନିକ୍ ପାଇଁ ଆବେଦନ କରନ୍ତୁ।',
+        'ଦଶମ ମାର୍କସିଟ୍ ଓ e-District ପ୍ରମାଣପତ୍ର ପ୍ରସ୍ତୁତ ରଖନ୍ତୁ।',
+        'NAPS କିମ୍ବା NATS ପୋର୍ଟାଲରେ ଅପ୍ରେଣ୍ଟିସ୍ ତାଲିମ ପାଇଁ ପଞ୍ଜୀକରଣ କରନ୍ତୁ।',
+        'ରେଳବାଇ, OPTCL/OHPC ଓ PSU ଟେକ୍ନିସିଆନ୍ ନିଯୁକ୍ତି ପାଇଁ ପ୍ରସ୍ତୁତି କରନ୍ତୁ।'
+      ],
+      cross_links: { jobs: '/jobs/apprenticeships/', exams: '/exam-updates/', schemes: '/schemes/scholarship-finder/', utilities: '/utilities/age-calculator', study: '/study-library/' }
+    };
+  }
+  if (/ojee|jee|neet|ouat|nursing|medical|b\.?tech|engineering|agriculture|science|\+2/.test(hay)) {
+    return {
+      forceGrad: false,
+      qualification_tier: '12th',
+      pillar_slug: 'higher-studies',
+      ncrf_level: 'Level 6',
+      duration_text: '3–4 Years',
+      orsp_level: 'Level 10',
+      salary_range: 'ORSP Level 10 (₹44,900–₹1,42,400) / ₹4.5–₹16 LPA',
+      admission_portal: /ouat/.test(hay) ? 'OUAT Bhubaneswar (ouat.ac.in)' : 'OJEE (ojee.nic.in)',
+      official_url: /ouat/.test(hay) ? 'https://ouat.ac.in' : 'https://ojee.nic.in',
+      top_odisha_institutes: 'NIT Rourkela, OUTR Bhubaneswar, VSSUT Burla, OUAT Bhubaneswar, SCB Medical College Cuttack, AIIMS Bhubaneswar',
+      skills_tags: 'OJEE, OUAT, JEE Main, NEET, B.Tech, Nursing, Higher Studies Odisha',
+      next_steps_en: [
+        'Register for JEE Main, OJEE, OUAT CEE or NEET UG within the official 2026 schedule.',
+        'Participate in OJEE / SAMS Odisha centralized web counselling with verified rank card.',
+        'Apply for Odisha State Post-Matric & Medhabruti scholarships at scholarship.odisha.gov.in.',
+        'Explore campus placements, NATS apprenticeships or GATE / OPSC technical exams in final year.'
+      ],
+      next_steps_or: [
+        'JEE Main, OJEE, OUAT CEE କିମ୍ବା NEET UG ପାଇଁ ନିର୍ଦ୍ଧାରିତ ସମୟରେ ଆବେଦନ କରନ୍ତୁ।',
+        'OJEE / SAMS ଓଡ଼ିଶା କାଉନସେଲିଂରେ ଅଂଶଗ୍ରହଣ କରନ୍ତୁ।',
+        'scholarship.odisha.gov.in ରେ ରାଜ୍ୟ ବୃତ୍ତି ଓ ମେଧାବୃତ୍ତି ପାଇଁ ଆବେଦନ କରନ୍ତୁ।',
+        'ଶେଷ ବର୍ଷରେ କ୍ୟାମ୍ପସ୍ ପ୍ଲେସମେଣ୍ଟ, NATS କିମ୍ବା GATE / OPSC ପରୀକ୍ଷା ପାଇଁ ପ୍ରସ୍ତୁତ ହୁଅନ୍ତୁ।'
+      ],
+      cross_links: { jobs: '/jobs/odisha-govt/', exams: '/exam-updates/exam-dates/', schemes: '/schemes/scholarship-finder/', utilities: '/utilities/cgpa-percentage-converter', study: '/study-library/notes/' }
+    };
+  }
+  return {
+    forceGrad: false,
+    qualification_tier: 'graduate',
+    pillar_slug: 'growth',
+    ncrf_level: 'Level 5.5',
+    duration_text: '6–12 Months',
+    orsp_level: 'Level 7',
+    salary_range: 'ORSP Level 7 (₹25,500–₹81,100) / ₹3.5–₹10 LPA',
+    admission_portal: 'SAMS Odisha (samsodisha.gov.in)',
+    official_url: 'https://samsodisha.gov.in',
+    top_odisha_institutes: 'Utkal University, Ravenshaw University, OUAT Bhubaneswar, World Skill Center Bhubaneswar',
+    skills_tags: 'Odisha Careers, NCrF, Skill Development, Government & Private Jobs',
+    next_steps_en: [
+      'Check official 2026 qualification, age & stream eligibility requirements on the Odisha portal.',
+      'Download curated bilingual notes & previous year papers from CSO Study Library.',
+      'Check Odisha State Scholarship eligibility & prepare e-District certificates early.',
+      'Track matching active recruitment openings & exam dates on CSOdisha.'
+    ],
+    next_steps_or: [
+      'ଓଡ଼ିଶା ସରକାରୀ ପୋର୍ଟାଲରେ ୨୦୨୬ ଯୋଗ୍ୟତା ଓ ବୟସ ସୀମା ଯାଞ୍ଚ କରନ୍ତୁ।',
+      'CSO ଅଧ୍ୟୟନ ପାଠାଗାରରୁ ଦ୍ୱିଭାଷୀ ନୋଟ୍ସ ଓ PYQ ଡାଉନଲୋଡ୍ କରନ୍ତୁ।',
+      'ଓଡ଼ିଶା ରାଜ୍ୟ ବୃତ୍ତି ଯୋଗ୍ୟତା ଯାଞ୍ଚ କରନ୍ତୁ ଓ e-District ପ୍ରମାଣପତ୍ର ପ୍ରସ୍ତୁତ ରଖନ୍ତୁ।',
+      'CSOdisha ରେ ସକ୍ରିୟ ନିଯୁକ୍ତି ଓ ପରୀକ୍ଷା ତାରିଖ ଟ୍ରାକ୍ କରନ୍ତୁ।'
+    ],
+    cross_links: { jobs: '/jobs/', exams: '/exam-updates/', schemes: '/schemes/scholarship-finder/', utilities: '/utilities/age-calculator', study: '/study-library/' }
+  };
+}
+
+async function seedCoreOdishaPathwaysIfEmpty(db) {
+  try {
+    const cnt = await safeFirst(db, 'SELECT COUNT(*) AS n FROM career_qualification_paths');
+    if (Number((cnt && cnt.n) || 0) > 0) return;
+    const nowIso = new Date().toISOString();
+    for (const s of CORE_ODISHA_PATHWAY_SEEDS) {
+      const ins = await db.prepare(`
+        INSERT INTO career_qualification_paths (
+          qual_level, stream_key, stream_label_en, stream_label_or, pathway_bucket,
+          title_en, title_or, summary_en, summary_or, next_steps_en, next_steps_or,
+          skills_tags, related_pillar, job_qual_filter, sort_order, status, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'published', ?)
+      `).bind(
+        s.qual_level, s.stream_key, s.stream_label_en, s.stream_label_or, s.pathway_bucket,
+        s.title_en, s.title_or, s.summary_en, s.summary_or, s.next_steps_en.join('\n'), s.next_steps_or.join('\n'),
+        s.skills_tags, s.related_pillar, s.qual_level, s.sort_order, nowIso
+      ).run();
+      const pid = Number(ins?.meta?.last_row_id || 0);
+      if (pid) {
+        await db.prepare(`
+          INSERT OR IGNORE INTO career_studio_meta (
+            item_key, item_kind, qualification_tier, stream_tags_json, pillar_slug, pathway_group,
+            ncrf_level, duration_text, salary_range, orsp_level, admission_portal, official_url,
+            brochure_pdf_url, top_odisha_institutes, next_steps_en_json, next_steps_or_json,
+            progression_ids_json, cross_links_json, is_pinned, is_enabled, verified_gov, deleted_at, updated_at
+          ) VALUES (?, 'pathway', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, '[]', ?, 0, 1, 1, '', ?)
+        `).bind(
+          `path:${pid}`, s.qual_level, JSON.stringify(s.stream_tags), s.related_pillar, s.pathway_bucket,
+          s.ncrf_level, s.duration_text, s.salary_range, s.orsp_level, s.admission_portal, s.official_url,
+          s.top_odisha_institutes, JSON.stringify(s.next_steps_en), JSON.stringify(s.next_steps_or),
+          JSON.stringify(s.cross_links), nowIso
+        ).run().catch(() => {});
+      }
+    }
+  } catch {}
+}
 
 const NO_STORE_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -133,6 +605,7 @@ async function ensureCareersStudioSchema(db) {
       updated_at TEXT NOT NULL
     )`)
   ]);
+  await seedCoreOdishaPathwaysIfEmpty(db);
 }
 
 async function saveCareerRevision(db, itemKey, label, snapshot) {
@@ -490,7 +963,7 @@ export async function handlePublicCareersLiveApi(request, env) {
 // ============================================================================
 // ADMIN CAREERS STUDIO API: GET & POST /api/admin/careers-studio
 // ============================================================================
-export async function handleAdminCareersStudioApi(request, env) {
+export async function handleAdminCareersStudioApi(request, env, ctx = null) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: NO_STORE_HEADERS });
   if (!env || !env.DB) return json({ ok: false, error: 'Database unavailable' }, 500);
 
@@ -546,6 +1019,120 @@ export async function handleAdminCareersStudioApi(request, env) {
     if (request.headers.get('X-CSO-CSRF') !== '1') {
       return json({ ok: false, error: 'Missing X-CSO-CSRF header' }, 403);
     }
+
+    // Multipart Upload Brochure PDF-to-Post + R2 CSO_FILES Auto-Attach (v547)
+    const contentType = String(request.headers.get('content-type') || '').toLowerCase();
+    if (contentType.includes('multipart/form-data')) {
+      const fd = await request.formData().catch(() => null);
+      const action = String((fd && fd.get('action')) || 'pdf_to_post').trim();
+      const file = fd && fd.get('file');
+      if (action !== 'pdf_to_post' || !file || typeof file.arrayBuffer !== 'function') {
+        return json({ ok: false, error: 'PDF brochure file is required for pdf_to_post' }, 400);
+      }
+      const bytes = await file.arrayBuffer();
+      if (!bytes.byteLength || bytes.byteLength > 20 * 1024 * 1024) {
+        return json({ ok: false, error: 'PDF must be between 1 byte and 20 MB' }, 400);
+      }
+
+      const origName = String(file.name || 'career-brochure.pdf').trim();
+      const baseSlug = sanitizeCareerSlug(origName.replace(/\.pdf$/i, ''), `career-brochure-${Date.now()}`);
+      const r2Key = `careers/${baseSlug}-${Date.now().toString(36)}.pdf`;
+      const pdfUrl = `/files/${r2Key}`;
+      const bucket = env.CSO_FILES || env.MEDIA;
+
+      if (bucket && typeof bucket.put === 'function') {
+        await bucket.put(r2Key, bytes, {
+          httpMetadata: { contentType: 'application/pdf' },
+          customMetadata: { source: 'careers_pdf_to_post', originalName: origName }
+        });
+      }
+
+      try {
+        await env.DB.prepare(`
+          INSERT OR IGNORE INTO media_files (id, file_key, original_name, title_en, mime_type, size_bytes, folder_slug, clean_url, created_at, updated_at)
+          VALUES (?, ?, ?, ?, 'application/pdf', ?, 'careers', ?, ?, ?)
+        `).bind(
+          `mf_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          r2Key,
+          origName,
+          origName.replace(/\.pdf$/i, '').replace(/[-_]+/g, ' ').slice(0, 120),
+          bytes.byteLength,
+          pdfUrl,
+          nowIso,
+          nowIso
+        ).run();
+      } catch {}
+
+      let extractedText = '';
+      if (env.AI && typeof env.AI.toMarkdown === 'function') {
+        try {
+          const mdRes = await env.AI.toMarkdown([{ name: origName, blob: new Blob([bytes], { type: 'application/pdf' }) }]);
+          const first = Array.isArray(mdRes) ? mdRes[0] : mdRes;
+          extractedText = String((first && (first.data || first.markdown || first.text)) || '').trim();
+        } catch {}
+      }
+      if (!extractedText) {
+        try {
+          const ascii = new TextDecoder('latin1').decode(bytes);
+          extractedText = (ascii.match(/[A-Za-z0-9][A-Za-z0-9 ,.:;/()\-₹%]{6,}/g) || []).join(' ').slice(0, 9000);
+        } catch {}
+      }
+
+      const aiRes = await invokeStudioAi(env, {
+        task: 'parse_and_structure',
+        structuredJson: true,
+        maxTokens: 2000,
+        systemPrompt: [
+          'You are CSOdisha Careers Brochure & Prospectus Extractor for Odisha SAMS, OJEE, OPSC, OSSC, AICTE & NCrF guides.',
+          'Extract structured career fields from the provided PDF text and filename.',
+          'Return STRICT JSON only: {"title_en":"","title_or":"","summary_en":"","summary_or":"","body_en":"","body_or":"","qualification_tier":"graduate","pillar_slug":"higher-studies","ncrf_level":"Level 6","duration_text":"","orsp_level":"","salary_range":"","admission_portal":"","top_odisha_institutes":"","skills_tags":"","official_url":"","next_steps_en":["","","",""],"next_steps_or":["","","",""]}.',
+          'Valid qualification_tier: 10th, 12th, iti, diploma, graduate, postgraduate.',
+          'Valid pillar_slug: discovery, skills-craft, higher-studies, entrepreneurship, public-impact, growth.',
+          'Use Unicode NFC Odia and NEVER invent fake URLs or bracketed placeholders.'
+        ].join(' '),
+        userPrompt: JSON.stringify({ filename: origName, extractedText: extractedText.slice(0, 11000) })
+      });
+
+      const p = (aiRes && aiRes.ok && aiRes.parsed && typeof aiRes.parsed === 'object') ? aiRes.parsed : {};
+      const fallbackTitle = origName.replace(/\.pdf$/i, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 115);
+      const validTiers = new Set(['10th', '12th', 'iti', 'diploma', 'graduate', 'postgraduate']);
+      const validPillars = new Set(['discovery', 'skills-craft', 'higher-studies', 'entrepreneurship', 'public-impact', 'growth']);
+      const extracted = {
+        title_en: String(p.title_en || fallbackTitle).trim(),
+        title_or: String(p.title_or || '').trim().normalize('NFC'),
+        slug: sanitizeCareerSlug(p.title_en || fallbackTitle),
+        summary_en: String(p.summary_en || `Complete Odisha career guide and prospectus highlights for ${p.title_en || fallbackTitle}.`).trim(),
+        summary_or: String(p.summary_or || '').trim().normalize('NFC'),
+        body_en: String(p.body_en || extractedText.slice(0, 2400)).trim(),
+        body_or: String(p.body_or || '').trim().normalize('NFC'),
+        qualification_tier: validTiers.has(String(p.qualification_tier || '').trim()) ? String(p.qualification_tier).trim() : 'graduate',
+        qual_level: validTiers.has(String(p.qualification_tier || '').trim()) ? String(p.qualification_tier).trim() : 'graduate',
+        pillar_slug: validPillars.has(String(p.pillar_slug || '').trim()) ? String(p.pillar_slug).trim() : 'higher-studies',
+        ncrf_level: String(p.ncrf_level || 'Level 6').trim(),
+        duration_text: String(p.duration_text || '').trim(),
+        orsp_level: String(p.orsp_level || '').trim(),
+        salary_range: String(p.salary_range || '').trim(),
+        admission_portal: String(p.admission_portal || '').trim(),
+        top_odisha_institutes: String(p.top_odisha_institutes || '').trim(),
+        skills_tags: String(p.skills_tags || '').trim(),
+        official_url: /^https?:\/\//i.test(String(p.official_url || '')) ? String(p.official_url).trim() : '',
+        brochure_pdf_url: pdfUrl,
+        next_steps_en_list: Array.isArray(p.next_steps_en) ? p.next_steps_en.map((x) => String(x || '').trim()).filter(Boolean) : [],
+        next_steps_or_list: Array.isArray(p.next_steps_or) ? p.next_steps_or.map((x) => String(x || '').trim().normalize('NFC')).filter(Boolean) : [],
+        status: 'draft'
+      };
+
+      return json({
+        ok: true,
+        action: 'pdf_to_post',
+        pdfUrl,
+        r2Key,
+        extractedChars: extractedText.length,
+        provider: (aiRes && aiRes.providerLabel) || 'pdf_extractor',
+        extracted
+      });
+    }
+
     let body = {};
     try {
       body = await request.json();
@@ -637,6 +1224,7 @@ export async function handleAdminCareersStudioApi(request, env) {
         verifiedGov, nowIso
       ).run();
 
+      await purgeCareersCaches(request, ctx);
       return json({ ok: true, item_key: itemKey, id: pathId });
     }
 
@@ -724,6 +1312,7 @@ export async function handleAdminCareersStudioApi(request, env) {
         verifiedGov, nowIso
       ).run();
 
+      await purgeCareersCaches(request, ctx, slug ? [`/careers/${encodeURIComponent(slug)}`] : []);
       return json({ ok: true, item_key: itemKey });
     }
 
@@ -769,6 +1358,7 @@ export async function handleAdminCareersStudioApi(request, env) {
         .bind(k, kind === 'path' ? 'pathway' : 'insight', nextPin, nowIso).run();
       if (kind === 'guide') await env.DB.prepare('UPDATE informative_guides SET is_pinned=?, updated_at=? WHERE id=?').bind(nextPin, nowIso, rawId).run().catch(() => {});
       if (kind === 'article') await env.DB.prepare('UPDATE careers_articles SET featured=?, updated_at=? WHERE id=?').bind(nextPin, nowIso, rawId).run().catch(() => {});
+      await purgeCareersCaches(request, ctx);
       return json({ ok: true, is_pinned: nextPin });
     }
 
@@ -808,6 +1398,7 @@ export async function handleAdminCareersStudioApi(request, env) {
       }
       await env.DB.prepare('INSERT INTO career_studio_meta (item_key, item_kind, is_enabled, deleted_at, updated_at) VALUES (?, ?, 0, ?, ?) ON CONFLICT(item_key) DO UPDATE SET is_enabled=0, deleted_at=excluded.deleted_at, updated_at=excluded.updated_at')
         .bind(k, kind === 'path' ? 'pathway' : 'insight', nowIso, nowIso).run();
+      await purgeCareersCaches(request, ctx);
       return json({ ok: true });
     }
 
@@ -815,11 +1406,12 @@ export async function handleAdminCareersStudioApi(request, env) {
       const k = String(body.item_key);
       const [kind, rawId] = k.split(':');
       if (kind === 'path') {
-        await env.DB.prepare('UPDATE career_qualification_paths SET deleted_at=NULL, updated_at=? WHERE id=?').bind(nowIso, rawId).run();
+        await env.DB.prepare("UPDATE career_qualification_paths SET deleted_at=NULL, status='draft', updated_at=? WHERE id=?").bind(nowIso, rawId).run();
       } else if (kind === 'guide') {
-        await env.DB.prepare('UPDATE informative_guides SET deleted_at=NULL, updated_at=? WHERE id=?').bind(nowIso, rawId).run();
+        await env.DB.prepare("UPDATE informative_guides SET deleted_at=NULL, status='draft', updated_at=? WHERE id=?").bind(nowIso, rawId).run();
       }
-      await env.DB.prepare("UPDATE career_studio_meta SET deleted_at='', updated_at=? WHERE item_key=?").bind(nowIso, k).run();
+      await env.DB.prepare("UPDATE career_studio_meta SET deleted_at='', is_enabled=0, updated_at=? WHERE item_key=?").bind(nowIso, k).run();
+      await purgeCareersCaches(request, ctx);
       return json({ ok: true });
     }
 
@@ -830,7 +1422,201 @@ export async function handleAdminCareersStudioApi(request, env) {
       if (kind === 'path') await env.DB.prepare('DELETE FROM career_qualification_paths WHERE id=?').bind(rawId).run();
       else if (kind === 'guide') await env.DB.prepare('DELETE FROM informative_guides WHERE id=?').bind(rawId).run();
       else if (kind === 'article') await env.DB.prepare('DELETE FROM careers_articles WHERE id=?').bind(rawId).run();
+      await purgeCareersCaches(request, ctx);
       return json({ ok: true });
+    }
+
+    if (action === 'empty_trash') {
+      const data = await loadHydratedCareers(env.DB);
+      const trashed = data.trashedItems || [];
+      for (const it of trashed) {
+        const k = String(it.item_key || '');
+        const [kind, rawId] = k.split(':');
+        await env.DB.prepare('DELETE FROM career_studio_meta WHERE item_key=?').bind(k).run().catch(() => {});
+        if (kind === 'path') await env.DB.prepare('DELETE FROM career_qualification_paths WHERE id=?').bind(rawId).run().catch(() => {});
+        else if (kind === 'guide') await env.DB.prepare('DELETE FROM informative_guides WHERE id=?').bind(rawId).run().catch(() => {});
+        else if (kind === 'article') await env.DB.prepare('DELETE FROM careers_articles WHERE id=?').bind(rawId).run().catch(() => {});
+      }
+      await purgeCareersCaches(request, ctx);
+      return json({ ok: true, deleted: trashed.length });
+    }
+
+    if (action === 'generate_next_steps') {
+      const draft = (body.item && typeof body.item === 'object') ? body.item : {};
+      const titleEn = String(draft.title_en || '').trim();
+      if (!titleEn) return json({ ok: false, error: 'Enter Title (EN) first to generate Odisha 2026 Next Steps.' }, 400);
+      const aiRes = await invokeStudioAi(env, {
+        task: 'suggest_and_draft',
+        structuredJson: true,
+        maxTokens: 1100,
+        systemPrompt: [
+          'You are CSOdisha Odisha Career Mentor AI.',
+          'Generate 4 to 6 sequential, actionable Odisha 2026 Next Steps (with accurate Unicode NFC Odia translation for each step) for this career pathway or insight.',
+          'Return STRICT JSON only: {"steps":[{"en":"","or":""}]}. Mention real Odisha portals (samsodisha.gov.in, opsc.gov.in, ossc.gov.in, osssc.gov.in, ojee.nic.in, scholarship.odisha.gov.in) where relevant. NEVER use bracketed placeholders.'
+        ].join(' '),
+        userPrompt: JSON.stringify({
+          title_en: titleEn,
+          summary_en: draft.summary_en || '',
+          qualification_tier: draft.qualification_tier || draft.qual_level || '',
+          pillar_slug: draft.pillar_slug || '',
+          admission_portal: draft.admission_portal || ''
+        })
+      });
+      const rawSteps = (aiRes && aiRes.ok && aiRes.parsed && Array.isArray(aiRes.parsed.steps)) ? aiRes.parsed.steps : [];
+      const steps = rawSteps
+        .map((s) => ({ en: String((s && s.en) || '').trim(), or: String((s && s.or) || '').trim().normalize('NFC') }))
+        .filter((s) => s.en)
+        .slice(0, 6);
+      const finalSteps = steps.length ? steps : [
+        { en: `Verify official 2026 eligibility, qualification & age rules for ${titleEn}.`, or: `${titleEn} ପାଇଁ ୨୦୨୬ ସରକାରୀ ଯୋଗ୍ୟତା ଓ ବୟସ ସୀମା ଯାଞ୍ଚ କରନ୍ତୁ।` },
+        { en: 'Complete One-Time Registration (OTR) / SAMS CAF with Aadhaar & Odisha e-District certificates.', or: 'ଆଧାର ଓ e-District ପ୍ରମାଣପତ୍ର ସହିତ OTR / SAMS ପଞ୍ଜୀକରଣ ସମ୍ପୂର୍ଣ୍ଣ କରନ୍ତୁ।' },
+        { en: 'Download the latest syllabus & PYQ sets from CSO Study Library and start structured practice.', or: 'CSO ଅଧ୍ୟୟନ ପାଠାଗାରରୁ ସିଲାବସ୍ ଓ PYQ ଡାଉନଲୋଡ୍ କରି ଅଭ୍ୟାସ ଆରମ୍ଭ କରନ୍ତୁ।' },
+        { en: 'Apply for applicable Odisha State Scholarships and track live dates on CSOdisha Exam Updates.', or: 'ଓଡ଼ିଶା ରାଜ୍ୟ ବୃତ୍ତି ପାଇଁ ଆବେଦନ କରନ୍ତୁ ଓ CSOdisha ରେ ପରୀକ୍ଷା ତାରିଖ ଟ୍ରାକ୍ କରନ୍ତୁ।' }
+      ];
+      return json({ ok: true, steps: finalSteps, provider: (aiRes && aiRes.providerLabel) || 'career_helper' });
+    }
+
+    if (action === 'enrich_career') {
+      const draft = (body.item && typeof body.item === 'object') ? body.item : {};
+      const titleEn = String(draft.title_en || '').trim();
+      if (!titleEn) return json({ ok: false, error: 'Enter Title (EN) before enriching.' }, 400);
+      const inferDefaults = inferOdishaCareerDefaults(draft);
+      const aiRes = await invokeStudioAi(env, {
+        task: 'suggest_and_draft',
+        structuredJson: true,
+        maxTokens: 1400,
+        systemPrompt: [
+          'You are CSOdisha Careers Enrichment AI for Odisha & India career pathways.',
+          'Fill ONLY empty or misclassified fields for this career item. Return STRICT JSON only: {"qualification_tier":"graduate","pillar_slug":"public-impact","ncrf_level":"Level 6","duration_text":"","orsp_level":"","salary_range":"","admission_portal":"","top_odisha_institutes":"","skills_tags":"","official_url":"","next_steps_en":["","","",""],"next_steps_or":["","","",""]}.',
+          'Valid qualification_tier: 10th, 12th, iti, diploma, graduate, postgraduate. Valid pillar_slug: discovery, skills-craft, higher-studies, entrepreneurship, public-impact, growth.',
+          'Use real Odisha portals (opsc.gov.in, ossc.gov.in, osssc.gov.in, samsodisha.gov.in, ojee.nic.in, ouat.ac.in, ibps.in, worldskillcenter.org) and NEVER invent fake URLs or bracketed placeholders.'
+        ].join(' '),
+        userPrompt: JSON.stringify(draft)
+      });
+      const p = (aiRes && aiRes.ok && aiRes.parsed && typeof aiRes.parsed === 'object') ? aiRes.parsed : {};
+      const validTiers = new Set(['10th', '12th', 'iti', 'diploma', 'graduate', 'postgraduate']);
+      const validPillars = new Set(['discovery', 'skills-craft', 'higher-studies', 'entrepreneurship', 'public-impact', 'growth']);
+      const filled = {};
+      const curQual = String(draft.qualification_tier || draft.qual_level || '').trim().toLowerCase();
+      if (!curQual || (curQual === '12th' && inferDefaults.forceGrad)) {
+        filled.qualification_tier = validTiers.has(String(p.qualification_tier || '').trim()) ? String(p.qualification_tier).trim() : inferDefaults.qualification_tier;
+      }
+      if (!String(draft.pillar_slug || '').trim() || draft.pillar_slug === 'discovery') {
+        const candP = String(p.pillar_slug || '').trim();
+        filled.pillar_slug = validPillars.has(candP) ? candP : inferDefaults.pillar_slug;
+      }
+      if (!String(draft.ncrf_level || '').trim()) filled.ncrf_level = String(p.ncrf_level || inferDefaults.ncrf_level).trim();
+      if (!String(draft.duration_text || '').trim()) filled.duration_text = String(p.duration_text || inferDefaults.duration_text).trim();
+      if (!String(draft.orsp_level || '').trim() && (p.orsp_level || inferDefaults.orsp_level)) filled.orsp_level = String(p.orsp_level || inferDefaults.orsp_level).trim();
+      if (!String(draft.salary_range || '').trim()) filled.salary_range = String(p.salary_range || inferDefaults.salary_range).trim();
+      if (!String(draft.admission_portal || '').trim()) filled.admission_portal = String(p.admission_portal || inferDefaults.admission_portal).trim();
+      if (!String(draft.top_odisha_institutes || '').trim()) filled.top_odisha_institutes = String(p.top_odisha_institutes || inferDefaults.top_odisha_institutes).trim();
+      if (!String(draft.skills_tags || '').trim()) filled.skills_tags = String(p.skills_tags || inferDefaults.skills_tags).trim();
+      if (!String(draft.official_url || '').trim()) {
+        const candUrl = String(p.official_url || '').trim();
+        filled.official_url = /^https?:\/\//i.test(candUrl) ? candUrl : inferDefaults.official_url;
+      }
+      if (!Array.isArray(draft.next_steps_en_list) || !draft.next_steps_en_list.length) {
+        filled.next_steps_en_list = Array.isArray(p.next_steps_en) && p.next_steps_en.length ? p.next_steps_en.map((x) => String(x || '').trim()).filter(Boolean) : inferDefaults.next_steps_en;
+        filled.next_steps_or_list = Array.isArray(p.next_steps_or) && p.next_steps_or.length ? p.next_steps_or.map((x) => String(x || '').trim().normalize('NFC')).filter(Boolean) : inferDefaults.next_steps_or;
+      }
+      return json({ ok: true, filled, provider: (aiRes && aiRes.providerLabel) || 'career_enricher' });
+    }
+
+    if (action === 'batch_enrich_careers') {
+      const data = await loadHydratedCareers(env.DB);
+      const targets = [...(data.insights || []), ...(data.pathways || [])].filter((it) => {
+        const infer = inferOdishaCareerDefaults(it);
+        const needsGradFix = String(it.qualification_tier || it.qual_level || '') === '12th' && infer.forceGrad;
+        return needsGradFix || !it.ncrf_level || !it.salary_range || !it.top_odisha_institutes || !it.official_url || !(it.next_steps_en_list && it.next_steps_en_list.length);
+      }).slice(0, 24);
+
+      let enrichedCount = 0;
+      let lastProvider = 'odisha_career_enricher';
+      for (const it of targets) {
+        const dflt = inferOdishaCareerDefaults(it);
+        let p = {};
+        if (enrichedCount < 10) {
+          const aiRes = await invokeStudioAi(env, {
+            task: 'suggest_and_draft',
+            structuredJson: true,
+            maxTokens: 900,
+            systemPrompt: 'Fill missing Odisha career metadata. Return STRICT JSON: {"qualification_tier":"","pillar_slug":"","ncrf_level":"","duration_text":"","orsp_level":"","salary_range":"","top_odisha_institutes":"","skills_tags":"","official_url":"","next_steps_en":["","","",""],"next_steps_or":["","","",""]}. Never invent fake URLs.',
+            userPrompt: JSON.stringify({ title_en: it.title_en, summary_en: it.summary_en, current_tier: it.qualification_tier || it.qual_level, current_pillar: it.pillar_slug })
+          });
+          if (aiRes && aiRes.ok && aiRes.parsed && typeof aiRes.parsed === 'object') {
+            p = aiRes.parsed;
+            if (aiRes.providerLabel) lastProvider = aiRes.providerLabel;
+          }
+        }
+        const validTiers = new Set(['10th', '12th', 'iti', 'diploma', 'graduate', 'postgraduate']);
+        const validPillars = new Set(['discovery', 'skills-craft', 'higher-studies', 'entrepreneurship', 'public-impact', 'growth']);
+        const curTier = String(it.qualification_tier || it.qual_level || '').trim().toLowerCase();
+        const nextTier = (!curTier || (curTier === '12th' && dflt.forceGrad))
+          ? (validTiers.has(String(p.qualification_tier || '').trim()) ? String(p.qualification_tier).trim() : dflt.qualification_tier)
+          : curTier;
+        const nextPillar = (!it.pillar_slug || it.pillar_slug === 'discovery')
+          ? (validPillars.has(String(p.pillar_slug || '').trim()) ? String(p.pillar_slug).trim() : dflt.pillar_slug)
+          : it.pillar_slug;
+        const nextNcrf = it.ncrf_level || String(p.ncrf_level || dflt.ncrf_level).trim();
+        const nextDur = it.duration_text || String(p.duration_text || dflt.duration_text).trim();
+        const nextOrsp = it.orsp_level || String(p.orsp_level || dflt.orsp_level).trim();
+        const nextSalary = it.salary_range || String(p.salary_range || dflt.salary_range).trim();
+        const nextPortal = it.admission_portal || dflt.admission_portal;
+        const nextInst = it.top_odisha_institutes || String(p.top_odisha_institutes || dflt.top_odisha_institutes).trim();
+        const nextUrl = it.official_url || (/^https?:\/\//i.test(String(p.official_url || '')) ? String(p.official_url).trim() : dflt.official_url);
+        const nextStepsEn = (it.next_steps_en_list && it.next_steps_en_list.length)
+          ? it.next_steps_en_list
+          : (Array.isArray(p.next_steps_en) && p.next_steps_en.length ? p.next_steps_en.map((x) => String(x || '').trim()).filter(Boolean) : dflt.next_steps_en);
+        const nextStepsOr = (it.next_steps_or_list && it.next_steps_or_list.length)
+          ? it.next_steps_or_list
+          : (Array.isArray(p.next_steps_or) && p.next_steps_or.length ? p.next_steps_or.map((x) => String(x || '').trim().normalize('NFC')).filter(Boolean) : dflt.next_steps_or);
+        const curCross = (it.cross_links && typeof it.cross_links === 'object') ? it.cross_links : {};
+        const nextCross = {
+          jobs: curCross.jobs || dflt.cross_links.jobs,
+          exams: curCross.exams || dflt.cross_links.exams,
+          schemes: curCross.schemes || dflt.cross_links.schemes,
+          utilities: curCross.utilities || dflt.cross_links.utilities,
+          study: curCross.study || dflt.cross_links.study
+        };
+        const verifiedGov = (VERIFIED_GOV_RE.test(nextUrl) || VERIFIED_GOV_RE.test(it.brochure_pdf_url || '')) ? 1 : 0;
+
+        await env.DB.prepare(`
+          INSERT INTO career_studio_meta (
+            item_key, item_kind, qualification_tier, stream_tags_json, pillar_slug, pathway_group,
+            ncrf_level, duration_text, salary_range, orsp_level, admission_portal, official_url,
+            brochure_pdf_url, top_odisha_institutes, next_steps_en_json, next_steps_or_json,
+            progression_ids_json, cross_links_json, is_pinned, is_enabled, verified_gov, deleted_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
+          ON CONFLICT(item_key) DO UPDATE SET
+            qualification_tier=excluded.qualification_tier, pillar_slug=excluded.pillar_slug,
+            ncrf_level=excluded.ncrf_level, duration_text=excluded.duration_text,
+            salary_range=excluded.salary_range, orsp_level=excluded.orsp_level,
+            admission_portal=excluded.admission_portal, official_url=excluded.official_url,
+            top_odisha_institutes=excluded.top_odisha_institutes,
+            next_steps_en_json=excluded.next_steps_en_json, next_steps_or_json=excluded.next_steps_or_json,
+            cross_links_json=excluded.cross_links_json, verified_gov=excluded.verified_gov, updated_at=excluded.updated_at
+        `).bind(
+          it.item_key, it.item_kind, nextTier, JSON.stringify(it.stream_tags || ['any']), nextPillar,
+          it.pathway_group || it.career_format || 'guide', nextNcrf, nextDur, nextSalary, nextOrsp,
+          nextPortal, nextUrl, it.brochure_pdf_url || '', nextInst,
+          JSON.stringify(nextStepsEn), JSON.stringify(nextStepsOr),
+          JSON.stringify(it.progression_ids || []), JSON.stringify(nextCross),
+          it.is_pinned ? 1 : 0, it.is_enabled ? 1 : 0, verifiedGov, nowIso
+        ).run().catch(() => {});
+
+        if (it.item_key.startsWith('guide:')) {
+          await env.DB.prepare('UPDATE informative_guides SET pursuit_pillar=?, updated_at=? WHERE id=?').bind(nextPillar, nowIso, it.id).run().catch(() => {});
+        } else if (it.item_key.startsWith('path:')) {
+          const nextSkills = it.skills_tags || String(p.skills_tags || dflt.skills_tags).trim();
+          await env.DB.prepare('UPDATE career_qualification_paths SET qual_level=?, related_pillar=?, skills_tags=?, next_steps_en=?, next_steps_or=?, updated_at=? WHERE id=?')
+            .bind(nextTier, nextPillar, nextSkills, nextStepsEn.join('\n'), nextStepsOr.join('\n'), nowIso, it.id).run().catch(() => {});
+        }
+        enrichedCount += 1;
+      }
+
+      await purgeCareersCaches(request, ctx);
+      return json({ ok: true, enrichedCount, totalScanned: targets.length, provider: lastProvider });
     }
 
     if (action === 'bulk_action' && Array.isArray(body.item_keys)) {
@@ -877,30 +1663,48 @@ export async function handleAdminCareersStudioApi(request, env) {
     }
 
     if (action === 'verify_links') {
-      const metaRows = await safeAll(env.DB, "SELECT item_key, official_url, brochure_pdf_url FROM career_studio_meta WHERE deleted_at = '' AND (official_url != '' OR brochure_pdf_url != '') LIMIT 30");
+      const origin = new URL(request.url).origin;
+      const metaRows = await safeAll(env.DB, "SELECT item_key, official_url, brochure_pdf_url FROM career_studio_meta WHERE deleted_at = '' AND (official_url != '' OR brochure_pdf_url != '') LIMIT 40");
       const results = {};
+      let okCount = 0;
+      let brokenCount = 0;
       await Promise.all(metaRows.map(async (r) => {
         const u = String(r.official_url || r.brochure_pdf_url || '').trim();
-        const checkUrl = u.startsWith('/') ? `https://csodisha.com${u}` : u;
+        const checkUrl = u.startsWith('/') ? `${origin}${u}` : u;
         if (!/^https?:\/\//i.test(checkUrl)) {
-          results[r.item_key] = { status: 0, ms: 0, url: u };
+          results[r.item_key] = { id: r.item_key, ok: false, status: 400, latencyMs: 1, ms: 1, url: u };
+          brokenCount += 1;
           return;
         }
         const t0 = Date.now();
+        const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
         try {
-          const resp = await fetch(checkUrl, { method: 'HEAD', redirect: 'follow' });
-          results[r.item_key] = { status: resp.status, ms: Math.max(1, Date.now() - t0), url: u };
+          let resp = await fetch(checkUrl, { method: 'HEAD', redirect: 'follow', signal: ctrl ? ctrl.signal : undefined });
+          if (resp.status === 405 || resp.status === 501) {
+            resp = await fetch(checkUrl, { method: 'GET', redirect: 'follow', signal: ctrl ? ctrl.signal : undefined });
+          }
+          const latencyMs = Math.max(1, Date.now() - t0);
+          const isOk = resp.status >= 200 && resp.status < 400;
+          results[r.item_key] = { id: r.item_key, ok: isOk, status: resp.status, latencyMs, ms: latencyMs, url: u };
+          if (isOk) okCount += 1;
+          else brokenCount += 1;
         } catch {
-          results[r.item_key] = { status: 0, ms: Math.max(1, Date.now() - t0), url: u };
+          const latencyMs = Math.max(1, Date.now() - t0);
+          results[r.item_key] = { id: r.item_key, ok: false, status: 0, latencyMs, ms: latencyMs, url: u };
+          brokenCount += 1;
+        } finally {
+          if (timer) clearTimeout(timer);
         }
       }));
-      return json({ ok: true, results, checked: metaRows.length });
+      return json({ ok: true, results, checked: metaRows.length, okCount, brokenCount });
     }
 
     if (action === 'save_portal_config' || action === 'import_config') {
       const cfg = body.config && typeof body.config === 'object' ? body.config : {};
       await env.DB.prepare("INSERT INTO careers_portal_config (config_key, config_json, updated_at) VALUES ('portal_settings', ?, ?) ON CONFLICT(config_key) DO UPDATE SET config_json=excluded.config_json, updated_at=excluded.updated_at")
         .bind(JSON.stringify(cfg), nowIso).run();
+      await purgeCareersCaches(request, ctx);
       return json({ ok: true, portalConfig: await loadPortalConfig(env.DB) });
     }
 

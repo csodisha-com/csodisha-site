@@ -60,6 +60,23 @@
   color: var(--cso-err-fg);
 }
 
+.cr520-btn--ok {
+  background: var(--cso-ok-bg);
+  border-color: var(--cso-ok-border);
+  color: var(--cso-ok-fg);
+}
+
+.cr520-btn--info {
+  background: var(--cso-info-bg, var(--cso-surface-alt));
+  border-color: var(--cso-info-border, var(--cso-accent));
+  color: var(--cso-info-fg, var(--cso-accent));
+}
+
+.cr520-btn--sm {
+  padding: 0.25rem 0.56rem;
+  font-size: 0.72rem;
+}
+
 .cr520-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -169,7 +186,9 @@
 
 .cr520-row.is-selected {
   border-color: var(--cso-accent);
-  box-shadow: 0 0 0 1px var(--cso-accent);
+  border-left: 4px solid var(--cso-accent);
+  background: var(--cso-surface);
+  box-shadow: 0 0 0 2px var(--cso-accent-soft, var(--cso-accent));
 }
 
 .cr520-row__main {
@@ -231,13 +250,17 @@
 .cr520-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem;
+  grid-auto-rows: minmax(min-content, max-content);
+  gap: 0.78rem 0.72rem;
+  align-items: start;
 }
 
 .cr520-field {
   display: flex;
   flex-direction: column;
-  gap: 0.22rem;
+  gap: 0.26rem;
+  min-width: 0;
+  min-height: 0;
 }
 
 .cr520-field--full {
@@ -248,7 +271,19 @@
 .cr520-subhead {
   font-size: 0.73rem;
   font-weight: 700;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
   color: var(--cso-ink-muted);
+}
+
+.cr520-prev-bridges {
+  margin-top: 0.5rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--cso-border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
 }
 
 .cr520-preview {
