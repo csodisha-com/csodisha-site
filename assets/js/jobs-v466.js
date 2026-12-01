@@ -64,12 +64,26 @@
     return cats;
   }
 
+  function istDateKey(ms) {
+    var d = new Date(ms + 330 * 60 * 1000);
+    var y = d.getUTCFullYear();
+    var m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    var day = String(d.getUTCDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
   function daysLeft(j, now) {
     var d = j.walkin_date || j.last_date;
     if (!d) return null;
-    var end = new Date(String(d).slice(0, 10) + 'T23:59:59+05:30').getTime();
+    var iso = String(d).trim().slice(0, 10);
+    var end = new Date(iso + 'T23:59:59+05:30').getTime();
     if (isNaN(end)) return null;
-    return { ms: end - now, days: Math.ceil((end - now) / 86400000), expired: end < now };
+    var targetStart = Date.parse(iso + 'T00:00:00+05:30');
+    var todayStart = Date.parse(istDateKey(now) + 'T00:00:00+05:30');
+    var calDays = (isFinite(targetStart) && isFinite(todayStart))
+      ? Math.round((targetStart - todayStart) / 86400000)
+      : Math.ceil((end - now) / 86400000);
+    return { ms: end - now, days: calDays, expired: end < now };
   }
 
   function el(tag, cls, text) {
@@ -141,8 +155,11 @@
     if (j.location_district) {
       top.appendChild(el('span', 'jv-chip jv-chip--dist', String(j.location_district)));
     }
-    if (dl && !dl.expired && dl.ms <= 72 * 3600 * 1000) {
-      top.appendChild(el('span', 'jv-urgency', t('Closing in ' + Math.max(1, dl.days) + (dl.days === 1 ? ' Day' : ' Days'), Math.max(1, dl.days) + ' ଦିନରେ ବନ୍ଦ')));
+    if (dl && !dl.expired && dl.days <= 3) {
+      var urgTxt = dl.days <= 0
+        ? t('Closes Today', 'ଆଜି ଶେଷ ତାରିଖ')
+        : t('Closing in ' + dl.days + (dl.days === 1 ? ' Day' : ' Days'), dl.days + ' ଦିନରେ ବନ୍ଦ');
+      top.appendChild(el('span', 'jv-urgency', urgTxt));
     } else if (dl && dl.expired) {
       top.appendChild(el('span', 'jv-expired', t('Closed', 'ବନ୍ଦ')));
     } else {
@@ -322,6 +339,153 @@
     return [j.title_en, org, 'Last Date: ' + (j.walkin_date || j.last_date || 'See notice'), (origin || 'https://csodisha.com') + '/jobs/' + j.slug].join('\n');
   }
 
+  function computeExactAge(dobIso, cutoffIso) {
+    var d1 = String(dobIso || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    var d2 = String(cutoffIso || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!d1 || !d2) return null;
+    var by = parseInt(d1[1], 10), bm = parseInt(d1[2], 10), bd = parseInt(d1[3], 10);
+    var cy = parseInt(d2[1], 10), cm = parseInt(d2[2], 10), cd = parseInt(d2[3], 10);
+    var bUtc = Date.UTC(by, bm - 1, bd);
+    var cUtc = Date.UTC(cy, cm - 1, cd);
+    if (!isFinite(bUtc) || !isFinite(cUtc) || bUtc > cUtc) return null;
+    var years = cy - by;
+    var months = cm - bm;
+    var days = cd - bd;
+    if (days < 0) {
+      months -= 1;
+      var prevMonthDays = new Date(Date.UTC(cy, cm - 1, 0)).getUTCDate();
+      days += prevMonthDays;
+    }
+    if (months < 0) {
+      years -= 1;
+      months += 12;
+    }
+    return { years: years, months: months, days: days };
+  }
+
+  function buildAgeEligibilityWidget(j) {
+    var cutoffIso = String(j.age_cutoff_date || '').trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cutoffIso)) return null;
+    var minAge = Number(j.min_age || j.age_min || 18);
+    if (!isFinite(minAge) || minAge <= 0) minAge = 18;
+    var baseMaxAge = Number(j.max_age || j.age_max || 38);
+    if (!isFinite(baseMaxAge) || baseMaxAge <= 0) baseMaxAge = 38;
+
+    var card = el('div', 'jv-age-card');
+    card.id = 'cso-job-age-widget';
+    card.appendChild(el('h2', 'jv-h2', '🎯 ' + t('Check My Age Eligibility', 'ମୋର ବୟସ ଯୋଗ୍ୟତା ଯାଞ୍ଚ କରନ୍ତୁ')));
+    card.appendChild(el('p', 'jv-age-sub', t(
+      'Cutoff Date: ' + cutoffIso + ' · Base Age Limit: ' + minAge + '–' + baseMaxAge + ' yrs (Odisha relaxation rules included)',
+      'କଟ୍-ଅଫ୍ ତାରିଖ: ' + cutoffIso + ' · ମୂଳ ବୟସ ସୀମା: ' + minAge + '–' + baseMaxAge + ' ବର୍ଷ (ଓଡ଼ିଶା ବୟସ କୋହଳ ସହିତ)'
+    )));
+
+    var grid = el('div', 'jv-age-grid');
+
+    var dobWrap = el('div', 'jv-age-field');
+    var dobLbl = el('label', 'jv-age-lbl', t('Date of Birth', 'ଜନ୍ମ ତାରିଖ'));
+    dobLbl.setAttribute('for', 'cso-age-dob');
+    var dobInp = el('input', 'jv-age-input');
+    dobInp.id = 'cso-age-dob';
+    dobInp.type = 'date';
+    dobInp.max = cutoffIso;
+    dobWrap.append(dobLbl, dobInp);
+
+    var catWrap = el('div', 'jv-age-field');
+    var catLbl = el('label', 'jv-age-lbl', t('Odisha Category Relaxation', 'ଓଡ଼ିଶା ବର୍ଗ କୋହଳ'));
+    catLbl.setAttribute('for', 'cso-age-cat');
+    var catSel = el('select', 'jv-age-input');
+    catSel.id = 'cso-age-cat';
+    [
+      ['0', t('General / UR (+0 yrs)', 'ସାଧାରଣ / UR (+0 ବର୍ଷ)')],
+      ['3', t('SEBC (+3 yrs)', 'SEBC (+3 ବର୍ଷ)')],
+      ['5', t('SC / ST / Women (+5 yrs)', 'SC / ST / ମହିଳା (+5 ବର୍ଷ)')],
+      ['10', t('PwD (+10 yrs)', 'PwD / ଦିବ୍ୟାଙ୍ଗ (+10 ବର୍ଷ)')]
+    ].forEach(function (opt) {
+      var o = document.createElement('option');
+      o.value = opt[0];
+      o.textContent = opt[1];
+      catSel.appendChild(o);
+    });
+    catWrap.append(catLbl, catSel);
+
+    var btnWrap = el('div', 'jv-age-field jv-age-field--btn');
+    var checkBtn = el('button', 'jv-btn jv-btn--primary', t('Check Eligibility', 'ଯୋଗ୍ୟତା ଯାଞ୍ଚ କରନ୍ତୁ'));
+    checkBtn.type = 'button';
+    btnWrap.appendChild(checkBtn);
+
+    grid.append(dobWrap, catWrap, btnWrap);
+    card.appendChild(grid);
+
+    var out = el('div', 'jv-age-result');
+    out.setAttribute('role', 'status');
+    out.setAttribute('aria-live', 'polite');
+    card.appendChild(out);
+
+    function evaluate() {
+      var dobVal = dobInp.value;
+      if (!dobVal) {
+        out.className = 'jv-age-result jv-age-result--warn';
+        out.textContent = t('Select your Date of Birth to calculate exact age on ' + cutoffIso + '.', cutoffIso + ' ରେ ସଠିକ୍ ବୟସ ଗଣିବା ପାଇଁ ଜନ୍ମ ତାରିଖ ବାଛନ୍ତୁ।');
+        return;
+      }
+      var age = computeExactAge(dobVal, cutoffIso);
+      if (!age) {
+        out.className = 'jv-age-result jv-age-result--err';
+        out.textContent = t('Date of Birth must be on or before the cutoff date (' + cutoffIso + ').', 'ଜନ୍ମ ତାରିଖ କଟ୍-ଅଫ୍ ତାରିଖ ପୂର୍ବରୁ ହେବା ଆବଶ୍ୟକ।');
+        return;
+      }
+      var relax = parseInt(catSel.value, 10) || 0;
+      var effMax = baseMaxAge + relax;
+      var ageStr = age.years + ' ' + t('Years', 'ବର୍ଷ') + ', ' + age.months + ' ' + t('Months', 'ମାସ') + ', ' + age.days + ' ' + t('Days', 'ଦିନ');
+      var underMin = age.years < minAge;
+      var overMax = age.years > effMax || (age.years === effMax && (age.months > 0 || age.days > 0));
+      if (!underMin && !overMax) {
+        out.className = 'jv-age-result jv-age-result--ok';
+        out.textContent = '✓ ' + t('Eligible! Exact age as of ' + cutoffIso + ': ', 'ଯୋଗ୍ୟ! ' + cutoffIso + ' ରେ ସଠିକ୍ ବୟସ: ') + ageStr + ' (' + t('Allowed: ' + minAge + '–' + effMax + ' yrs', 'ଅନୁମୋଦିତ: ' + minAge + '–' + effMax + ' ବର୍ଷ') + ').';
+      } else if (underMin) {
+        out.className = 'jv-age-result jv-age-result--err';
+        out.textContent = '✕ ' + t('Under Minimum Age. Exact age as of ' + cutoffIso + ': ', 'ସର୍ବନିମ୍ନ ବୟସରୁ କମ୍। ' + cutoffIso + ' ରେ ବୟସ: ') + ageStr + ' (' + t('Min required: ' + minAge + ' yrs', 'ସର୍ବନିମ୍ନ: ' + minAge + ' ବର୍ଷ') + ').';
+      } else {
+        out.className = 'jv-age-result jv-age-result--err';
+        out.textContent = '✕ ' + t('Exceeds Upper Age Limit. Exact age as of ' + cutoffIso + ': ', 'ସର୍ବାଧିକ ବୟସ ସୀମା ଅତିକ୍ରମ କରିଛି। ' + cutoffIso + ' ରେ ବୟସ: ') + ageStr + ' (' + t('Max allowed with relaxation: ' + effMax + ' yrs', 'କୋହଳ ସହିତ ସର୍ବାଧିକ: ' + effMax + ' ବର୍ଷ') + ').';
+      }
+    }
+    checkBtn.addEventListener('click', evaluate);
+    dobInp.addEventListener('change', evaluate);
+    catSel.addEventListener('change', evaluate);
+    return card;
+  }
+
+  function buildRelatedStudyCard(j) {
+    var hay = [j.title_en, j.organisation_en, j.sector_badge, j.qualification_summary, j.public_route].join(' ').toLowerCase();
+    var links = [
+      { href: '/study-library/', label: t('Study Library Hub', 'ଅଧ୍ୟୟନ ପାଠାଗାର') },
+      { href: '/study-library/notes/', label: t('Exam Study Notes', 'ପରୀକ୍ଷା ନୋଟ୍ସ') },
+      { href: '/study-library/pyqs/', label: t('Previous Year Papers (PYQs)', 'ପୂର୍ବ ବର୍ଷ ପ୍ରଶ୍ନପତ୍ର (PYQ)') },
+      { href: '/study-library/syllabus/', label: t('Official Exam Syllabus', 'ସରକାରୀ ସିଲାବସ୍') }
+    ];
+    if (/opsc|ossc|osssc|odisha|ri\b|ari\b|amin|forest|police|oav|ssb|teaching|teacher|otet|osstet/.test(hay)) {
+      links.push({ href: '/study-library/gk/', label: t('Odisha GK & History', 'ଓଡ଼ିଶା ସାଧାରଣ ଜ୍ଞାନ') });
+    }
+    links.push({ href: '/study-library/current-affairs/', label: t('Odisha & India Current Affairs', 'ସାମ୍ପ୍ରତିକ ଘଟଣାବଳୀ') });
+
+    var card = el('div', 'jv-study-card');
+    card.id = 'cso-job-study-links';
+    card.appendChild(el('h2', 'jv-h2', '📚 ' + t('Related Study Library Notes & PYQs', 'ସମ୍ବନ୍ଧିତ ଅଧ୍ୟୟନ ନୋଟ୍ସ ଓ PYQ')));
+    card.appendChild(el('p', 'jv-age-sub', t(
+      'Prepare for this recruitment drive with verified bilingual notes, Odisha GK, syllabus guides and previous year papers.',
+      'ଏହି ନିଯୁକ୍ତି ପରୀକ୍ଷା ପାଇଁ ଯାଞ୍ଚିତ ଦ୍ୱିଭାଷୀ ନୋଟ୍ସ, ଓଡ଼ିଶା GK, ସିଲାବସ୍ ଓ ପୂର୍ବ ବର୍ଷ ପ୍ରଶ୍ନପତ୍ର ପଢ଼ନ୍ତୁ।'
+    )));
+    var list = el('div', 'jv-study-links');
+    links.forEach(function (item) {
+      var a = el('a', 'jv-btn', item.label + ' →');
+      a.href = item.href;
+      list.appendChild(a);
+    });
+    card.appendChild(list);
+    return card;
+  }
+
   function buildDetailExtras(j) {
     var now = Date.now();
     var wrap = el('section', 'jv-extras');
@@ -354,6 +518,11 @@
       if (/\.(gov|ac|nic)\.in$|\.gov\.in$|\.nic\.in$|\.ac\.in$/i.test(host)) strip.appendChild(el('span', 'jv-trust-chip', '🏛 ' + host));
     }
     wrap.appendChild(strip);
+
+    var ageWidget = buildAgeEligibilityWidget(j);
+    if (ageWidget) wrap.appendChild(ageWidget);
+
+    wrap.appendChild(buildRelatedStudyCard(j));
 
     var chk = el('div', 'jv-checklist');
     chk.appendChild(el('h2', 'jv-h2', t('Ready-to-Apply Checklist', 'ଆବେଦନ ପ୍ରସ୍ତୁତି ତାଲିକା')));

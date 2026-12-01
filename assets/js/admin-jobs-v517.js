@@ -1,6 +1,8 @@
 /**
- * Admin Studio — Jobs Publishing House (v522 Gold Standard)
+ * Admin Studio — Jobs Publishing House (v545 Overhaul)
  * 7 Live Routes · 5-Sub-Tab Bilingual Composer · Exact 1:1 /jobs/ Card Preview
+ * IST Countdown Math · Multi-Page PDF-to-Post R2 Auto-Attach · ORSP 2017 Level 1-17
+ * 9/9 Google JobPosting Interactive Checklist & Auto-Fill · Inline Link Verification
  * Strict CSP · Safe DOM APIs only · X-CSO-CSRF: 1 · data-cso-native-actions="1"
  */
 (function () {
@@ -12,6 +14,73 @@
     if (text !== undefined && text !== null) n.textContent = String(text);
     return n;
   }
+
+  function todayIsoIst() {
+    try {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(new Date());
+    } catch {
+      const d = new Date(Date.now() + 330 * 60 * 1000);
+      return d.toISOString().slice(0, 10);
+    }
+  }
+
+  function istDaysRemaining(isoDate) {
+    const clean = String(isoDate || '').trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
+    const targetMs = Date.parse(`${clean}T00:00:00+05:30`);
+    const todayMs = Date.parse(`${todayIsoIst()}T00:00:00+05:30`);
+    if (!Number.isFinite(targetMs) || !Number.isFinite(todayMs)) return null;
+    return Math.round((targetMs - todayMs) / 86400000);
+  }
+
+  function formatIstCountdown(days) {
+    if (days === null || days === undefined) return 'Open';
+    if (days < 0) return `${Math.abs(days)}d overdue`;
+    if (days === 0) return 'Closes Today';
+    return `${days}d left`;
+  }
+
+  function formatIstSync(isoStr) {
+    if (!isoStr) return '';
+    try {
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return `Synced ${String(isoStr).slice(11, 19)} IST`;
+      const formatted = new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      }).format(d);
+      return `Synced ${formatted} IST`;
+    } catch {
+      return `Synced ${String(isoStr).slice(11, 19)} IST`;
+    }
+  }
+
+  const ORSP_2017_LEVELS = [
+    ['Level 1', 'ORSP Level 1 (₹16,600–₹52,400)', 16600, 52400],
+    ['Level 2', 'ORSP Level 2 (₹17,200–₹54,600)', 17200, 54600],
+    ['Level 3', 'ORSP Level 3 (₹18,000–₹56,900)', 18000, 56900],
+    ['Level 4', 'ORSP Level 4 (₹19,900–₹63,200)', 19900, 63200],
+    ['Level 5', 'ORSP Level 5 (₹21,700–₹69,100)', 21700, 69100],
+    ['Level 6', 'ORSP Level 6 (₹23,600–₹74,800)', 23600, 74800],
+    ['Level 7', 'ORSP Level 7 (₹25,500–₹81,100)', 25500, 81100],
+    ['Level 8', 'ORSP Level 8 (₹29,200–₹92,300)', 29200, 92300],
+    ['Level 9', 'ORSP Level 9 (₹35,400–₹1,12,400)', 35400, 112400],
+    ['Level 10', 'ORSP Level 10 (₹44,900–₹1,42,400)', 44900, 142400],
+    ['Level 11', 'ORSP Level 11 (₹47,600–₹1,51,100)', 47600, 151100],
+    ['Level 12', 'ORSP Level 12 (₹56,100–₹1,77,500)', 56100, 177500],
+    ['Level 13', 'ORSP Level 13 (₹67,700–₹2,08,700)', 67700, 208700],
+    ['Level 14', 'ORSP Level 14 (₹78,800–₹2,09,200)', 78800, 209200],
+    ['Level 15', 'ORSP Level 15 (₹1,18,500–₹2,14,100)', 118500, 214100],
+    ['Level 16', 'ORSP Level 16 (₹1,23,100–₹2,15,900)', 123100, 215900],
+    ['Level 17', 'ORSP Level 17 (₹1,35,100–₹2,16,800)', 135100, 216800]
+  ];
 
   const STAGES = [
     ['short_notice', 'Short Notice'],
@@ -82,6 +151,9 @@
     showTaxDrawer: false,
     search: '',
     selectedId: null,
+    pdfDraft: null,
+    pdfUploading: false,
+    schemaAutoFilling: false,
     checkedIds: new Set(),
     linkResults: {},
     previewLang: 'en',
@@ -97,6 +169,7 @@
   function guardDirty(nextFn) {
     if (state.dirty && !window.confirm('You have unsaved changes in the Jobs composer. Discard them?')) return;
     state.dirty = false;
+    state.pdfDraft = null;
     nextFn();
   }
 
@@ -152,8 +225,14 @@
         if (payload.action === 'verify_links' && res.results) {
           state.linkResults = res.results;
           state.toastKind = 'ok';
-          state.toast = `Verified ${res.checked || 0} official .gov.in & PDF links.`;
+          state.toast = `Verified ${res.checked || 0} links (${res.okCount || 0} OK · ${res.brokenCount || 0} broken).`;
           render();
+          return;
+        }
+        if (payload.action === 'empty_trash') {
+          state.toastKind = 'ok';
+          state.toast = `Permanently emptied ${res.deleted || 0} trashed job drive(s).`;
+          await loadStudio();
           return;
         }
         if (payload.action === 'ping_indexing') {
@@ -184,6 +263,9 @@
           await loadStudio();
           return;
         }
+        if (payload.action === 'save_job') {
+          state.pdfDraft = null;
+        }
         if (res.id) state.selectedId = res.id;
         state.checkedIds.clear();
         state.dirty = false;
@@ -198,6 +280,42 @@
     } catch {
       state.toastKind = 'err';
       state.toast = 'Network error saving to D1.';
+      render();
+    }
+  }
+
+  async function uploadPdfToPost(file) {
+    if (!file) return;
+    state.pdfUploading = true;
+    state.toastKind = 'ok';
+    state.toast = `Uploading "${file.name}" to R2 & extracting recruitment fields via $0 AI…`;
+    render();
+    try {
+      const fd = new FormData();
+      fd.append('action', 'pdf_to_post');
+      fd.append('file', file);
+      const r = await fetch('/api/admin/jobs-studio', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-CSO-CSRF': '1' },
+        body: fd
+      });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok || !res.ok || !res.extracted) {
+        throw new Error((res && res.error) || `HTTP ${r.status}`);
+      }
+      state.pdfDraft = res.extracted;
+      state.tab = 'jobs';
+      state.selectedId = '__new__';
+      state.composerTab = 'core';
+      state.dirty = true;
+      state.toastKind = 'ok';
+      state.toast = `PDF attached to R2 (${res.pdfUrl}) & extracted ${res.extractedChars || 0} chars via ${res.provider || 'AI'}. Review fields & click Save.`;
+    } catch (err) {
+      state.toastKind = 'err';
+      state.toast = `PDF-to-Post failed: ${(err && err.message) || 'Unknown error'}`;
+    } finally {
+      state.pdfUploading = false;
       render();
     }
   }
@@ -326,6 +444,16 @@
       b.addEventListener('click', () => { state.deadlineTab = k; render(); });
       dTabs.appendChild(b);
     });
+    if (d.deadlines.expiredStillOpen.length > 0) {
+      const autoClose = el('button', 'jb517-btn jb517-btn--danger', `Auto-Close Expired (${d.deadlines.expiredStillOpen.length})`);
+      autoClose.type = 'button';
+      autoClose.addEventListener('click', () => {
+        if (window.confirm(`Mark all ${d.deadlines.expiredStillOpen.length} expired-still-open recruitment drive(s) as Closed?`)) {
+          postStudio({ action: 'bulk_archive_overdue' });
+        }
+      });
+      dTabs.appendChild(autoClose);
+    }
     dCard.appendChild(dTabs);
 
     const dRows = (d.deadlines[state.deadlineTab] || []).slice(0, 5);
@@ -335,7 +463,8 @@
         const row = el('div', 'jb517-row');
         const main = el('div', 'jb517-row__main');
         main.appendChild(el('div', 'jb517-row__title', j.title_en));
-        main.appendChild(el('div', 'jb517-row__meta', `${j.organisation_en || 'Odisha Govt'} · Due: ${j.effective_last_date || 'TBA'} (${j.days_left === null ? 'Open' : j.days_left < 0 ? Math.abs(j.days_left) + 'd overdue' : j.days_left + 'd left'})`));
+        const dLeft = istDaysRemaining(j.effective_last_date);
+        main.appendChild(el('div', 'jb517-row__meta', `${j.organisation_en || 'Odisha Govt'} · Due: ${j.effective_last_date || 'TBA'} (${formatIstCountdown(dLeft)})`));
         const acts = el('div', 'jb517-group');
         const ext = el('button', 'jb517-btn', '+7 Days'); ext.type = 'button';
         ext.addEventListener('click', () => postStudio({ action: 'extend_deadline', id: j.id }, 'Extended deadline +7 days.'));
@@ -455,16 +584,30 @@
       if (!d.trashedJobs.length) {
         list.appendChild(el('div', 'jb517-empty', 'Trash Bin is empty.'));
       } else {
+        const trashHead = el('div', 'jb517-group');
+        trashHead.appendChild(el('span', 'jb517-row__meta', `${d.trashedJobs.length} job drive(s) in Trash Bin.`));
+        const emptyBtn = el('button', 'jb517-btn jb517-btn--danger', `Empty Trash (${d.trashedJobs.length})`);
+        emptyBtn.type = 'button';
+        emptyBtn.addEventListener('click', () => {
+          if (window.confirm(`Permanently delete all ${d.trashedJobs.length} trashed job drive(s)? This cannot be undone.`)) {
+            postStudio({ action: 'empty_trash' });
+          }
+        });
+        trashHead.appendChild(emptyBtn);
+        list.appendChild(trashHead);
+
         d.trashedJobs.forEach((j) => {
           const row = el('div', 'jb517-row');
-          row.appendChild(el('div', 'jb517-row__title', j.title_en));
+          const main = el('div', 'jb517-row__main');
+          main.appendChild(el('div', 'jb517-row__title', j.title_en));
+          main.appendChild(el('div', 'jb517-row__meta', `${j.organisation_en || 'Odisha Govt'} · Trashed ${String(j.deleted_at || '').slice(0, 10)}`));
           const acts = el('div', 'jb517-group');
-          const res = el('button', 'jb517-btn jb517-btn--primary', 'Restore'); res.type = 'button';
-          res.addEventListener('click', () => postStudio({ action: 'restore_job', id: j.id }, 'Restored job drive.'));
+          const res = el('button', 'jb517-btn jb517-btn--primary', 'Restore to Draft'); res.type = 'button';
+          res.addEventListener('click', () => postStudio({ action: 'restore_job', id: j.id }, 'Restored job drive to Draft.'));
           const del = el('button', 'jb517-btn jb517-btn--danger', 'Delete Permanently'); del.type = 'button';
           del.addEventListener('click', () => { if (window.confirm(`Permanently delete "${j.title_en}"?`)) postStudio({ action: 'delete_permanent', id: j.id }, 'Deleted permanently.'); });
           acts.append(res, del);
-          row.appendChild(acts);
+          row.append(main, acts);
           list.appendChild(row);
         });
       }
@@ -495,17 +638,28 @@
           const main = el('div', 'jb517-row__main');
           main.appendChild(el('div', 'jb517-row__title', `${j.is_pinned ? '📌 ' : ''}${j.title_en}`));
           const meta = el('div', 'jb517-row__meta');
+          const dLeft = istDaysRemaining(j.effective_last_date);
+          const dueLbl = j.effective_last_date
+            ? `Due ${j.effective_last_date}${dLeft !== null ? ` · ${formatIstCountdown(dLeft)}` : ''}`
+            : 'No Last Date';
           meta.append(
             el('span', 'jb517-pill', ROUTE_LABEL[j.public_route] || j.public_route),
             el('span', 'jb517-pill', j.location_district || 'All Odisha'),
             el('span', `jb517-pill ${j.lifecycle_stage === 'closed' ? 'jb517-pill--err' : 'jb517-pill--ok'}`, STAGE_LABEL[j.lifecycle_stage] || j.lifecycle_stage),
             el('span', 'jb517-pill', `${j.total_vacancies || 'See Notice'} posts`),
-            el('span', 'jb517-pill', j.effective_last_date ? `Due ${j.effective_last_date}` : 'No Last Date'),
+            el('span', `jb517-pill ${dLeft !== null && dLeft < 0 ? 'jb517-pill--err' : (dLeft !== null && dLeft <= 3 ? 'jb517-pill--warn' : '')}`, dueLbl),
             el('span', `jb517-pill ${j.schema_score >= 70 ? 'jb517-pill--ok' : 'jb517-pill--warn'}`, `SEO ${j.schema_score}%`)
           );
           if (state.linkResults[j.id]) {
             const lr = state.linkResults[j.id];
-            meta.appendChild(el('span', `jb517-pill ${lr.status >= 200 && lr.status < 400 ? 'jb517-pill--ok' : 'jb517-pill--err'}`, `HTTP ${lr.status} (${lr.ms}ms)`));
+            const okLink = lr.ok === true || (lr.status >= 200 && lr.status < 400);
+            const lBadge = el(
+              'span',
+              `jb517-pill ${okLink ? 'jb517-pill--ok' : 'jb517-pill--err'}`,
+              okLink ? `✓ ${lr.status} · ${lr.ms}ms` : `✕ Broken (${lr.status || 'ERR'})`
+            );
+            if (lr.url) lBadge.title = lr.url;
+            meta.appendChild(lBadge);
           }
           main.appendChild(meta);
 
@@ -544,7 +698,7 @@
 
     // 4. Right Pane: Exact 1:1 Live /jobs/ Card Preview + 5-Sub-Tab Sticky Composer
     const right = el('div', 'jb517-card jb517-sticky');
-    const active = d.jobs.find((x) => x.id === state.selectedId) || {
+    const baseBlank = {
       id: '', slug: '', title_en: '', title_or: '', summary_en: '', summary_or: '', body_en: '', body_or: '',
       schema_title: '', lifecycle_stage: 'notification_open', organisation_en: '', advt_number: '', total_vacancies: 0,
       public_route: 'odisha-govt', geo_scope: 'odisha', location_district: 'All Odisha', employment_type: 'FULL_TIME',
@@ -556,20 +710,27 @@
       official_apply_url: '', official_website_url: '', official_pdf_url: '', extra_links_json: '[]',
       corrigenda: [], schema_score: 0, schema_checklist: [], is_pinned: 0, is_published: 1
     };
+    const foundJob = d.jobs.find((x) => x.id === state.selectedId);
+    const active = foundJob || (state.pdfDraft ? {
+      ...baseBlank,
+      ...state.pdfDraft,
+      effective_last_date: state.pdfDraft.final_last_date || state.pdfDraft.effective_last_date || ''
+    } : baseBlank);
 
     const pHead = el('div', 'jb517-group');
-    pHead.appendChild(el('strong', '', active.id ? 'Edit Recruitment Drive' : 'Publish New Recruitment Drive'));
-    pHead.appendChild(el('span', `jb517-pill ${active.schema_score >= 70 ? 'jb517-pill--ok' : 'jb517-pill--warn'}`, `JobPosting ${active.schema_score || 0}%`));
-    const pView = el('button', 'jb517-btn', state.previewViewport === 'mobile' ? 'Mobile 390px' : 'Desktop'); pView.type = 'button';
+    pHead.appendChild(el('strong', '', active.id ? 'Edit Recruitment Drive' : (state.pdfDraft ? 'New Draft from PDF' : 'Publish New Recruitment Drive')));
+    const schemaScorePill = el('span', `jb517-pill ${active.schema_score >= 70 ? 'jb517-pill--ok' : 'jb517-pill--warn'}`, `JobPosting ${active.schema_score || 0}%`);
+    pHead.appendChild(schemaScorePill);
+    const pView = el('button', `jb517-btn${state.previewViewport === 'mobile' ? ' is-active' : ''}`, state.previewViewport === 'mobile' ? '📱 Mobile (390px)' : '🖥 Desktop'); pView.type = 'button';
     pView.addEventListener('click', () => { state.previewViewport = state.previewViewport === 'mobile' ? 'desktop' : 'mobile'; render(); });
-    const pLang = el('button', 'jb517-btn', state.previewLang === 'or' ? 'ଓଡ଼ିଆ' : 'EN'); pLang.type = 'button';
+    const pLang = el('button', `jb517-btn${state.previewLang === 'or' ? ' is-active' : ''}`, state.previewLang === 'or' ? 'ଓଡ଼ିଆ' : 'EN'); pLang.type = 'button';
     pLang.addEventListener('click', () => { state.previewLang = state.previewLang === 'or' ? 'en' : 'or'; render(); });
-    const pTheme = el('button', 'jb517-btn', state.previewTheme === 'dark' ? 'Dark' : 'Light'); pTheme.type = 'button';
+    const pTheme = el('button', `jb517-btn${state.previewTheme === 'dark' ? ' is-active' : ''}`, state.previewTheme === 'dark' ? '🌙 Dark Mode' : '☀️ Light Mode'); pTheme.type = 'button';
     pTheme.addEventListener('click', () => { state.previewTheme = state.previewTheme === 'dark' ? 'light' : 'dark'; render(); });
     pHead.append(pView, pLang, pTheme);
     if (active.slug) {
       const vl = el('a', 'jb517-btn', 'View Live ↗'); vl.href = `https://csodisha.com/jobs/${encodeURIComponent(active.slug)}`; vl.target = '_blank'; vl.rel = 'noopener noreferrer';
-      const pd = el('a', 'jb517-btn', 'Preview Draft ↗'); pd.href = `https://csodisha.com/jobs/?preview=draft`; pd.target = '_blank'; pd.rel = 'noopener noreferrer';
+      const pd = el('a', 'jb517-btn', 'Preview Draft ↗'); pd.href = 'https://csodisha.com/jobs/?preview=draft'; pd.target = '_blank'; pd.rel = 'noopener noreferrer';
       pHead.append(vl, pd);
     }
     right.appendChild(pHead);
@@ -586,22 +747,28 @@
     prev.append(prevPills, prevTitle, prevOrg, prevMetrics, prevMeta, prevBtns);
     right.appendChild(prev);
 
-    // Expandable Google JobPosting Checklist
-    if ((active.schema_checklist || []).length) {
-      const det = el('details', 'jb517-schema-det');
-      const missingCount = active.schema_checklist.filter((c) => !c.passed).length;
-      det.appendChild(el('summary', '', `Google JobPosting Schema Checklist (${active.schema_checklist.length - missingCount}/${active.schema_checklist.length} passed${missingCount ? ` · ${missingCount} missing` : ''})`));
-      const ul = el('ul', 'jb517-schema-list');
-      active.schema_checklist.forEach((c) => {
-        ul.appendChild(el('li', '', `${c.passed ? '✅' : (c.required ? '❌' : '⚠️')} ${c.label}${c.passed ? '' : ' — ' + c.hint}`));
-      });
-      det.appendChild(ul);
-      right.appendChild(det);
-    }
+    // Interactive 9/9 Google JobPosting Schema Checklist + 1-Click Auto-Fill Bar
+    const schemaBar = el('div', 'jb517-schema-bar');
+    const schemaDet = el('details', 'jb517-schema-det');
+    const schemaSummary = el('summary', '', 'Google JobPosting Schema Checklist (0/9 passed)');
+    const schemaList = el('ul', 'jb517-schema-list');
+    schemaDet.append(schemaSummary, schemaList);
+    const autoFillSchemaBtn = el('button', 'jb517-btn jb517-btn--ok', state.schemaAutoFilling ? 'Auto-Filling…' : '✦ Auto-Fill Missing Schema (9/9)');
+    autoFillSchemaBtn.type = 'button';
+    autoFillSchemaBtn.disabled = state.schemaAutoFilling;
+    const schemaToast = el('div', 'jb517-row__meta');
+    schemaBar.append(schemaDet, autoFillSchemaBtn, schemaToast);
+    right.appendChild(schemaBar);
 
     // 5 Composer Sub-Tabs
     const cTabs = el('div', 'jb517-subtabs');
     const panels = {};
+    const tabKeys = ['core', 'content', 'pay', 'links', 'history'];
+    function switchComposerTab(ck) {
+      state.composerTab = ck;
+      Array.from(cTabs.children).forEach((btn, i) => btn.classList.toggle('is-active', tabKeys[i] === ck));
+      Object.keys(panels).forEach((pk) => panels[pk].classList.toggle('is-hidden', pk !== ck));
+    }
     [
       ['core', '1. Core & Dates'],
       ['content', '2. Bilingual Content'],
@@ -611,11 +778,7 @@
     ].forEach(([ck, cl]) => {
       const b = el('button', `jb517-btn${state.composerTab === ck ? ' is-active' : ''}`, cl);
       b.type = 'button';
-      b.addEventListener('click', () => {
-        state.composerTab = ck;
-        Array.from(cTabs.children).forEach((btn, i) => btn.classList.toggle('is-active', ['core', 'content', 'pay', 'links', 'history'][i] === ck));
-        Object.keys(panels).forEach((pk) => panels[pk].classList.toggle('is-hidden', pk !== ck));
-      });
+      b.addEventListener('click', () => switchComposerTab(ck));
       cTabs.appendChild(b);
     });
     right.appendChild(cTabs);
@@ -641,10 +804,10 @@
     const l1Opts = [['', 'None'], ...(d.taxonomy || []).filter((n) => Number(n.level) === 1).map((n) => [n.id, n.title_en])];
     const l2Opts = [['', 'None'], ...(d.taxonomy || []).filter((n) => Number(n.level) === 2).map((n) => [n.id, n.title_en])];
     const l3Opts = [['', 'None'], ...(d.taxonomy || []).filter((n) => Number(n.level) === 3).map((n) => [n.id, n.title_en])];
-    const fL1 = makeField('5-Sector L1', 'select', active.category_l1_id || '', l1Opts);
+    const fL1 = makeField('L1 Sector', 'select', active.category_l1_id || '', l1Opts);
     const fL2 = makeField('L2 Subcategory', 'select', active.category_l2_id || '', l2Opts);
     const fL3 = makeField('L3 Further', 'select', active.category_l3_id || '', l3Opts);
-    const fReg = makeField('Registration Start / Last Date', 'date', active.reg_last_date);
+    const fReg = makeField('Registration / Apply Start Date', 'date', active.reg_last_date);
     const fFinal = makeField('Final Last Date (Authoritative)', 'date', active.effective_last_date);
     const fEdit = makeField('Edit Window End', 'date', active.edit_window_end);
     const fAgeCut = makeField('Age Cutoff Date', 'date', active.age_cutoff_date);
@@ -691,18 +854,40 @@
     // --- Sub-Tab 3: Vacancies, Pay & Fees ---
     const pPay = el('div', `jb517-tab-panel${state.composerTab !== 'pay' ? ' is-hidden' : ''}`);
     panels.pay = pPay;
+    const orspOptions = [['', 'Select ORSP 2017 Pay Level (Level 1 – Level 17)'], ...ORSP_2017_LEVELS.map(([lvl, label]) => [lvl, label])];
+    const fOrspLevel = makeField('ORSP 2017 Pay Level (Odisha 7th Pay)', 'select', active.orsp_pay_level || '', orspOptions, true);
     const fPayText = makeField('Pay Level / Compensation (Free Text)', 'text', active.pay_level_text || active.salary_pay_scale || '', null, true);
     const orspQuick = el('div', 'jb517-field jb517-field--full');
     orspQuick.appendChild(el('label', '', 'Quick-Fill ORSP / Consolidated Presets'));
     const orspChips = el('div', 'jb517-group');
     ORSP_PRESETS.forEach((p) => {
       const cb = el('button', 'jb517-btn', p); cb.type = 'button';
-      cb.addEventListener('click', () => { fPayText.inp.value = p; state.dirty = true; syncPreview(); });
+      cb.addEventListener('click', () => {
+        fPayText.inp.value = p;
+        const matched = ORSP_2017_LEVELS.find(([, lbl]) => lbl === p);
+        if (matched) {
+          fOrspLevel.inp.value = matched[0];
+          fSalMin.inp.value = String(matched[2]);
+          fSalMax.inp.value = String(matched[3]);
+        }
+        state.dirty = true;
+        syncPreview();
+      });
       orspChips.appendChild(cb);
     });
     orspQuick.appendChild(orspChips);
     const fSalMin = makeField('Salary Min (INR/month)', 'number', String(active.salary_min || 0));
     const fSalMax = makeField('Salary Max (INR/month)', 'number', String(active.salary_max || 0));
+    fOrspLevel.inp.addEventListener('change', () => {
+      const found = ORSP_2017_LEVELS.find(([lvl]) => lvl === fOrspLevel.inp.value);
+      if (found) {
+        fPayText.inp.value = found[1];
+        fSalMin.inp.value = String(found[2]);
+        fSalMax.inp.value = String(found[3]);
+        state.dirty = true;
+        syncPreview();
+      }
+    });
 
     // Visual Post & Category Vacancy Builder
     const parsedVacs = parseJson(active.vacancies_json, []);
@@ -748,7 +933,7 @@
     const fFeeScst = makeField('Fee: SC / ST', 'text', feeObj.scst || '');
     const fFeePwd = makeField('Fee: PwD / Women', 'text', feeObj.pwd_women || '');
     const fFeeMode = makeField('Fee Payment Mode', 'text', feeObj.payment_mode || 'Online / Exempted (Odisha Govt)', null, true);
-    pPay.append(fPayText.f, orspQuick, fSalMin.f, fSalMax.f, vacBox, fFeeUr.f, fFeeSebc.f, fFeeScst.f, fFeePwd.f, fFeeMode.f);
+    pPay.append(fOrspLevel.f, fPayText.f, orspQuick, fSalMin.f, fSalMax.f, vacBox, fFeeUr.f, fFeeSebc.f, fFeeScst.f, fFeePwd.f, fFeeMode.f);
 
     // --- Sub-Tab 4: Links & R2 PDFs ---
     const pLinks = el('div', `jb517-tab-panel${state.composerTab !== 'links' ? ' is-hidden' : ''}`);
@@ -853,14 +1038,93 @@
       pHistory.appendChild(el('div', 'jb517-empty jb517-field--full', 'Save this recruitment drive first to log corrigenda or restore revisions.'));
     }
 
+    const schemaFieldTargets = {
+      title: { tab: 'core', field: fSchemaTitle },
+      description: { tab: 'content', field: fSumEn },
+      hiringOrganization: { tab: 'core', field: fOrg },
+      validThrough: { tab: 'core', field: fFinal },
+      jobLocation: { tab: 'core', field: fDist },
+      employmentType: { tab: 'core', field: fEmp },
+      baseSalary: { tab: 'pay', field: fOrspLevel },
+      directApply: { tab: 'links', field: fApply },
+      bilingual: { tab: 'core', field: fTitleOr }
+    };
+
+    function focusSchemaTarget(fieldKey) {
+      const target = schemaFieldTargets[fieldKey];
+      if (!target) return;
+      switchComposerTab(target.tab);
+      const fld = target.field && target.field.f;
+      const inp = target.field && target.field.inp;
+      if (fld) {
+        fld.classList.remove('is-schema-focus');
+        void fld.offsetWidth;
+        fld.classList.add('is-schema-focus');
+        fld.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        window.setTimeout(() => fld.classList.remove('is-schema-focus'), 2200);
+      }
+      if (inp && typeof inp.focus === 'function') inp.focus();
+    }
+
+    function refreshSchemaChecklist() {
+      const titleOk = String(fSchemaTitle.inp.value || fTitleEn.inp.value || '').trim().length >= 6;
+      const descOk = String(fSumEn.inp.value || fBodyEn.inp.value || '').trim().length >= 30;
+      const orgOk = Boolean(String(fOrg.inp.value || '').trim());
+      const dateOk = Boolean(String(fFinal.inp.value || '').trim());
+      const locOk = Boolean(String(fDist.inp.value || '').trim());
+      const empOk = Boolean(String(fEmp.inp.value || '').trim());
+      const salOk = Number(fSalMin.inp.value || 0) > 0 || Boolean(String(fPayText.inp.value || fOrspLevel.inp.value || '').trim());
+      const urlOk = Boolean(String(fApply.inp.value || fWeb.inp.value || '').trim());
+      const odiaOk = Boolean(String(fTitleOr.inp.value || '').trim());
+
+      const items = [
+        { field: 'title', label: 'Clean Job Title (schema_title / title_en)', required: true, passed: titleOk, hint: 'Click to jump to Clean Schema Title.', weight: 20 },
+        { field: 'description', label: 'Recruitment Summary / Body (>= 30 chars)', required: true, passed: descOk, hint: 'Click to jump to Summary (EN).', weight: 15 },
+        { field: 'hiringOrganization', label: 'Hiring Organisation Name', required: true, passed: orgOk, hint: 'Click to jump to Organisation (EN).', weight: 15 },
+        { field: 'validThrough', label: 'Authoritative Last Date (validThrough)', required: true, passed: dateOk, hint: 'Click to jump to Final Last Date.', weight: 15 },
+        { field: 'jobLocation', label: 'Odisha District / Location', required: true, passed: locOk, hint: 'Click to jump to District / Location.', weight: 10 },
+        { field: 'employmentType', label: 'Employment Type (FULL_TIME / CONTRACT)', required: false, passed: empOk, hint: 'Click to jump to Employment Type.', weight: 5 },
+        { field: 'baseSalary', label: 'Pay Level / Salary (ORSP 2017 or INR)', required: false, passed: salOk, hint: 'Click to jump to ORSP 2017 Pay Level.', weight: 10 },
+        { field: 'directApply', label: 'Verified Official Portal / Apply URL', required: false, passed: urlOk, hint: 'Click to jump to Official Apply Portal URL.', weight: 5 },
+        { field: 'bilingual', label: 'Odia Title Parity (title_or)', required: false, passed: odiaOk, hint: 'Click to jump to Title (ଓଡ଼ିଆ).', weight: 5 }
+      ];
+      const passedCount = items.filter((c) => c.passed).length;
+      const missingCount = items.length - passedCount;
+      const liveScore = Math.min(100, items.reduce((s, c) => s + (c.passed ? c.weight : 0), 0));
+
+      schemaScorePill.className = `jb517-pill ${liveScore >= 70 ? 'jb517-pill--ok' : 'jb517-pill--warn'}`;
+      schemaScorePill.textContent = `JobPosting ${liveScore}% (${passedCount}/9)`;
+      schemaSummary.textContent = `Google JobPosting Schema Checklist (${passedCount}/${items.length} passed${missingCount ? ` · ${missingCount} missing` : ' · Ready'})`;
+      autoFillSchemaBtn.disabled = state.schemaAutoFilling || missingCount === 0;
+
+      schemaList.replaceChildren();
+      items.forEach((c) => {
+        const li = document.createElement('li');
+        if (c.passed) {
+          li.textContent = `✅ ${c.label}`;
+        } else {
+          const btn = el('button', 'jb517-schema-item-btn', `${c.required ? '❌' : '⚠️'} ${c.label} — ${c.hint}`);
+          btn.type = 'button';
+          btn.addEventListener('click', () => focusSchemaTarget(c.field));
+          li.appendChild(btn);
+        }
+        schemaList.appendChild(li);
+      });
+    }
+
     function syncPreview() {
       const isOr = state.previewLang === 'or';
       const lastD = fFinal.inp.value;
       let urgPill = el('span', 'jb517-pill jb517-pill--ok', STAGE_LABEL[fStage.inp.value] || 'Notification Open');
       if (lastD) {
-        const diff = Math.ceil((Date.parse(`${lastD}T23:59:59+05:30`) - Date.now()) / 86400000);
-        if (diff < 0 || fStage.inp.value === 'closed') urgPill = el('span', 'jb517-pill jb517-pill--err', 'Closed');
-        else if (diff <= 7) urgPill = el('span', 'jb517-pill jb517-pill--warn', `Closing in ${Math.max(1, diff)} ${diff === 1 ? 'Day' : 'Days'}`);
+        const diff = istDaysRemaining(lastD);
+        if (diff !== null && (diff < 0 || fStage.inp.value === 'closed')) {
+          urgPill = el('span', 'jb517-pill jb517-pill--err', 'Closed');
+        } else if (diff === 0) {
+          urgPill = el('span', 'jb517-pill jb517-pill--warn', 'Closes Today (IST)');
+        } else if (diff !== null && diff <= 7) {
+          urgPill = el('span', 'jb517-pill jb517-pill--warn', `Closing in ${diff} ${diff === 1 ? 'Day' : 'Days'}`);
+        }
       }
       prevPills.replaceChildren(
         el('span', 'jb517-pill', ROUTE_LABEL[fRoute.inp.value] || 'Odisha Govt'),
@@ -880,9 +1144,14 @@
       prevMeta.replaceChildren();
       if (fAdvt.inp.value.trim()) prevMeta.appendChild(el('span', 'jb517-pill', `Advt: ${fAdvt.inp.value.trim()}`));
       if (fPayText.inp.value.trim()) prevMeta.appendChild(el('span', 'jb517-pill', `Pay: ${fPayText.inp.value.trim()}`));
+      refreshSchemaChecklist();
     }
 
-    [fTitleEn.inp, fTitleOr.inp, fOrg.inp, fRoute.inp, fDist.inp, fStage.inp, fVac.inp, fFinal.inp, fAdvt.inp, fPayText.inp].forEach((inp) => {
+    [
+      fTitleEn.inp, fTitleOr.inp, fSchemaTitle.inp, fOrg.inp, fRoute.inp, fDist.inp, fEmp.inp,
+      fStage.inp, fVac.inp, fFinal.inp, fAdvt.inp, fSumEn.inp, fBodyEn.inp,
+      fOrspLevel.inp, fPayText.inp, fSalMin.inp, fSalMax.inp, fApply.inp, fWeb.inp
+    ].forEach((inp) => {
       inp.addEventListener('input', syncPreview);
       inp.addEventListener('change', syncPreview);
     });
@@ -928,6 +1197,7 @@
       selection_process_or: fSelOr.inp.value.trim(),
       how_to_apply_en: fHowEn.inp.value.trim(),
       how_to_apply_or: fHowOr.inp.value.trim(),
+      orsp_pay_level: fOrspLevel.inp.value,
       pay_level_text: fPayText.inp.value.trim(),
       salary_pay_scale: fPayText.inp.value.trim(),
       salary_min: Number(fSalMin.inp.value || 0),
@@ -946,6 +1216,54 @@
       extra_links_json: JSON.stringify(linkRows.filter((l) => l.label_en.trim() || l.url.trim())),
       is_pinned: active.is_pinned ? 1 : 0,
       is_published: pub
+    });
+
+    autoFillSchemaBtn.addEventListener('click', async () => {
+      if (!fTitleEn.inp.value.trim()) {
+        state.toastKind = 'err';
+        state.toast = 'Enter Title (EN) first before auto-filling Google JobPosting schema.';
+        render();
+        return;
+      }
+      state.schemaAutoFilling = true;
+      autoFillSchemaBtn.disabled = true;
+      autoFillSchemaBtn.textContent = 'Auto-Filling…';
+      try {
+        const r = await fetch('/api/admin/jobs-studio', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
+          body: JSON.stringify({ action: 'auto_fill_schema', job: buildPayload(active.is_published) })
+        });
+        const res = await r.json().catch(() => ({}));
+        if (!r.ok || !res.ok || !res.filled) throw new Error((res && res.error) || `HTTP ${r.status}`);
+        const fl = res.filled;
+        let updated = 0;
+        if (fl.schema_title && !fSchemaTitle.inp.value.trim()) { fSchemaTitle.inp.value = fl.schema_title; updated += 1; }
+        if (fl.title_or && !fTitleOr.inp.value.trim()) { fTitleOr.inp.value = fl.title_or; updated += 1; }
+        if (fl.summary_en && fSumEn.inp.value.trim().length < 30) { fSumEn.inp.value = fl.summary_en; updated += 1; }
+        if (fl.summary_or && !fSumOr.inp.value.trim()) { fSumOr.inp.value = fl.summary_or; updated += 1; }
+        if (fl.organisation_en && !fOrg.inp.value.trim()) { fOrg.inp.value = fl.organisation_en; updated += 1; }
+        if (fl.location_district && DISTRICTS.includes(fl.location_district) && !fDist.inp.value) { fDist.inp.value = fl.location_district; updated += 1; }
+        if (fl.employment_type && !fEmp.inp.value) { fEmp.inp.value = fl.employment_type; updated += 1; }
+        if (fl.pay_level_text && !fPayText.inp.value.trim()) { fPayText.inp.value = fl.pay_level_text; updated += 1; }
+        if (fl.salary_min && Number(fSalMin.inp.value || 0) <= 0) { fSalMin.inp.value = String(fl.salary_min); updated += 1; }
+        if (fl.salary_max && Number(fSalMax.inp.value || 0) <= 0) { fSalMax.inp.value = String(fl.salary_max); updated += 1; }
+        if (fl.age_relaxation_note && !fAgeRel.inp.value.trim()) { fAgeRel.inp.value = fl.age_relaxation_note; updated += 1; }
+        if (updated > 0) state.dirty = true;
+        syncPreview();
+        state.toastKind = 'ok';
+        state.toast = `Auto-filled ${updated} Google JobPosting schema field(s) via ${res.provider || '$0 AI'}. Click Save to persist.`;
+        schemaToast.textContent = `✓ ${state.toast}`;
+      } catch (err) {
+        state.toastKind = 'err';
+        state.toast = `Schema auto-fill failed: ${(err && err.message) || 'Unknown error'}`;
+        schemaToast.textContent = `✕ ${state.toast}`;
+      } finally {
+        state.schemaAutoFilling = false;
+        autoFillSchemaBtn.textContent = '✦ Auto-Fill Missing Schema (9/9)';
+        refreshSchemaChecklist();
+      }
     });
 
     const acts = el('div', 'jb517-actions');
@@ -1087,19 +1405,26 @@
     const root = state.mountEl;
     if (!root) return;
     const wrap = el('div', 'jb517-wrap');
+    wrap.setAttribute('data-cso-active-view', 'jobs-v545');
     const d = state.data;
 
     // Restored Sticky Top Action Bar
     const bar = el('section', 'jb517-bar');
     const barL = el('div', 'jb517-group');
     const addBtn = el('button', 'jb517-btn jb517-btn--primary', '+ Publish New Job'); addBtn.type = 'button';
-    addBtn.addEventListener('click', () => guardDirty(() => { state.tab = 'jobs'; state.composerTab = 'core'; state.selectedId = '__new__'; render(); }));
-    const pdfPost = el('button', 'jb517-btn', '📄 Upload PDF-to-Post'); pdfPost.type = 'button';
-    pdfPost.addEventListener('click', () => {
-      if (window.CSOJobsPublishingStudio && typeof window.CSOJobsPublishingStudio.openPdfToPostModal === 'function') window.CSOJobsPublishingStudio.openPdfToPostModal();
-      else if (window.CSOAdminFullSiteSync && typeof window.CSOAdminFullSiteSync.openPdfToPost === 'function') window.CSOAdminFullSiteSync.openPdfToPost();
-      else { state.composerTab = 'links'; render(); }
+    addBtn.addEventListener('click', () => guardDirty(() => { state.tab = 'jobs'; state.composerTab = 'core'; state.selectedId = '__new__'; state.pdfDraft = null; render(); }));
+    const pdfToPostInput = el('input', 'jb517-file-hidden');
+    pdfToPostInput.type = 'file';
+    pdfToPostInput.accept = 'application/pdf,.pdf';
+    pdfToPostInput.addEventListener('change', () => {
+      const f = pdfToPostInput.files && pdfToPostInput.files[0];
+      pdfToPostInput.value = '';
+      if (f) uploadPdfToPost(f);
     });
+    const pdfPost = el('button', 'jb517-btn jb517-btn--info', state.pdfUploading ? '📄 Extracting PDF…' : '📄 Upload PDF-to-Post');
+    pdfPost.type = 'button';
+    pdfPost.disabled = state.pdfUploading;
+    pdfPost.addEventListener('click', () => pdfToPostInput.click());
     const bulkImp = el('button', 'jb517-btn', '📥 Bulk CSV/JSON Import'); bulkImp.type = 'button';
     bulkImp.addEventListener('click', () => {
       if (window.CSOPublishTools && typeof window.CSOPublishTools.openBulkImporter === 'function') window.CSOPublishTools.openBulkImporter('jobs', () => loadStudio());
@@ -1113,10 +1438,14 @@
     verBtn.addEventListener('click', () => postStudio({ action: 'verify_links' }));
     const prevDraft = el('a', 'jb517-btn', 'Preview Draft Portal ↗'); prevDraft.href = 'https://csodisha.com/jobs/?preview=draft'; prevDraft.target = '_blank'; prevDraft.rel = 'noopener noreferrer';
     const liveUrl = el('a', 'jb517-btn', 'Open Live Jobs Portal ↗'); liveUrl.href = 'https://csodisha.com/jobs/'; liveUrl.target = '_blank'; liveUrl.rel = 'noopener noreferrer';
-    barL.append(addBtn, pdfPost, bulkImp, archOverdue, verBtn, prevDraft, liveUrl);
+    barL.append(addBtn, pdfToPostInput, pdfPost, bulkImp, archOverdue, verBtn, prevDraft, liveUrl);
 
     const barR = el('div', 'jb517-group');
-    if (d && d.syncedAt) barR.appendChild(el('span', 'jb517-pill', `Synced ${d.syncedAt.slice(11, 19)} UTC`));
+    if (d && d.syncedAt) {
+      const syncPill = el('span', 'jb517-pill', formatIstSync(d.syncedAt));
+      syncPill.title = `Raw UTC: ${d.syncedAt}`;
+      barR.appendChild(syncPill);
+    }
     const refBtn = el('button', 'jb517-btn', '↻ Refresh'); refBtn.type = 'button';
     refBtn.addEventListener('click', () => guardDirty(loadStudio));
     barR.appendChild(refBtn);

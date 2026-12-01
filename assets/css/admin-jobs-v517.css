@@ -65,6 +65,24 @@
   color: var(--cso-err-fg);
 }
 
+.jb517-btn--ok {
+  background: var(--cso-ok-bg);
+  border-color: var(--cso-ok-border);
+  color: var(--cso-ok-fg);
+}
+
+.jb517-btn--info {
+  background: var(--cso-info-bg);
+  border-color: var(--cso-info-border);
+  color: var(--cso-info-fg);
+}
+
+.jb517-btn--warn {
+  background: var(--cso-warn-bg);
+  border-color: var(--cso-warn-border);
+  color: var(--cso-warn-fg);
+}
+
 .jb517-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -157,7 +175,9 @@
 }
 
 .jb517-input {
-  height: 34px;
+  min-height: 36px;
+  height: auto;
+  line-height: 1.3;
 }
 
 .jb517-textarea {
@@ -205,6 +225,8 @@
 
 .jb517-row.is-selected {
   border-color: var(--cso-accent);
+  border-left: 4px solid var(--cso-accent);
+  background: var(--cso-info-bg);
   box-shadow: 0 0 0 1px var(--cso-accent);
 }
 
@@ -275,7 +297,9 @@
 .jb517-tab-panel {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.6rem;
+  grid-auto-rows: minmax(min-content, max-content);
+  gap: 0.82rem 0.78rem;
+  align-items: start;
 }
 
 .jb517-wrap .is-hidden,
@@ -286,7 +310,16 @@
 .jb517-field {
   display: flex;
   flex-direction: column;
-  gap: 0.22rem;
+  gap: 0.3rem;
+  min-width: 0;
+  min-height: 0;
+}
+
+.jb517-field.is-schema-focus {
+  padding: 0.4rem;
+  border-radius: 9px;
+  border: 2px solid var(--cso-accent);
+  background: var(--cso-info-bg);
 }
 
 .jb517-field--full {
@@ -295,9 +328,41 @@
 
 .jb517-field label,
 .jb517-subhead {
-  font-size: 0.73rem;
+  font-size: 0.74rem;
   font-weight: 700;
+  line-height: 1.35;
+  white-space: normal;
+  word-break: break-word;
+  overflow-wrap: anywhere;
   color: var(--cso-ink-muted);
+}
+
+.jb517-schema-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  margin-bottom: 0.45rem;
+}
+
+.jb517-schema-item-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.32rem 0.5rem;
+  border-radius: 7px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface);
+  color: var(--cso-ink);
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.jb517-schema-item-btn:hover {
+  border-color: var(--cso-accent);
 }
 
 /* Exact 1:1 Live /jobs/ Card Preview */

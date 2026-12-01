@@ -198,6 +198,19 @@ body[data-cso-job-detail="1"] #cso-jobs-v466-root { display: none; }
 .jv-checklist { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--cso-border); background: var(--cso-surface); }
 .jv-h2 { margin: 0 0 6px; font-size: 1rem; }
 .jv-checklist-list { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.jv-age-card, .jv-study-card { padding: 14px 16px; border-radius: 12px; border: 1px solid var(--cso-border); background: var(--cso-surface); display: grid; gap: 10px; }
+.jv-age-sub { margin: 0; font-size: 0.86rem; color: var(--cso-ink-secondary, var(--cso-ink)); }
+.jv-age-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; align-items: end; }
+.jv-age-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.jv-age-field--btn { justify-content: flex-end; }
+.jv-age-lbl { font-size: 0.78rem; font-weight: 700; color: var(--cso-ink-secondary, var(--cso-ink)); }
+.jv-age-input { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--cso-border); background: var(--cso-card-subtle, var(--cso-surface)); color: var(--cso-ink); font: inherit; font-size: 0.9rem; width: 100%; box-sizing: border-box; }
+.jv-age-result { font-size: 0.88rem; font-weight: 700; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--cso-border); background: var(--cso-card-subtle, var(--cso-surface)); color: var(--cso-ink); }
+.jv-age-result:empty { display: none; }
+.jv-age-result--ok { background: var(--cso-badge-verified-bg, var(--cso-card-subtle)); color: var(--cso-badge-verified-fg, var(--cso-ink)); border-color: var(--cso-badge-verified-fg, var(--cso-border)); }
+.jv-age-result--warn { background: var(--cso-warn-bg, var(--cso-card-subtle)); color: var(--cso-warn-fg, var(--cso-ink)); border-color: var(--cso-warn-fg, var(--cso-border)); }
+.jv-age-result--err { background: var(--cso-danger-bg, var(--cso-card-subtle)); color: var(--cso-danger-fg, var(--cso-ink)); border-color: var(--cso-danger-fg, var(--cso-border)); }
+.jv-study-links { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---- Study sections + generic editorial hub grids ---- */
 .ss-hero { padding: 1.25rem 1.5rem; border-radius: 16px; border: 1px solid var(--cso-border); background: var(--cso-hero-gradient, var(--cso-surface)); color: var(--cso-hero-ink, var(--cso-ink)); margin-bottom: 14px; }

@@ -1,11 +1,37 @@
 /**
- * Admin Studio & Public Sync — Jobs Publishing House API (v522)
+ * Admin Studio & Public Sync — Jobs Publishing House API (v545 Overhaul)
  * Routes:
- *   GET/POST /api/admin/jobs-studio   (requireAdmin -> clean HTTP 401; CSRF enforced on POST)
+ *   GET/POST /api/admin/jobs-studio   (also /api/admin/jobs; requireAdmin -> HTTP 401; CSRF enforced on POST)
  *   GET      /api/public/jobs-live    (public SWR, or ?preview=draft no-store for admins)
- * Non-destructive companion tables — preserves 100% of Bucket A `job_articles`.
+ * IST calendar-day countdown math, Multi-Page PDF-to-Post + R2 Auto-Attach, 9/9 Google JobPosting
+ * Auto-Fill, ORSP 2017 Level 1-17 Pay Matrix, Inline Link Verification, Trash Restore/Empty.
+ * Non-destructive companion tables — preserves 100% of Bucket A `job_articles` & R2 `CSO_FILES`.
  */
 import { requireAdmin } from './ai-providers.js';
+import { invokeStudioAi } from '../../_lib/studio-ai-router.js';
+import { invalidateAllPublicCaches } from '../../_lib/edge-cache-invalidator.js';
+
+const JOBS_PURGE_PATHS = ['/jobs/', '/api/public/jobs-live', '/api/public/jobs/list', '/api/public/jobs/bootstrap', '/api/public/search-index', '/sitemap.xml'];
+
+function todayIsoIst() {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+  } catch {
+    const d = new Date(Date.now() + 330 * 60 * 1000);
+    return d.toISOString().slice(0, 10);
+  }
+}
+
+async function purgeJobsCaches(request, ctx) {
+  try {
+    await invalidateAllPublicCaches(request, JOBS_PURGE_PATHS, ctx);
+  } catch {}
+}
 
 const NO_STORE_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -219,14 +245,17 @@ function computeSchemaEvaluation(job, meta, effectiveLastDate, daysLeft) {
   return {
     score: Math.min(100, score),
     checklist,
-    jobPostingAllowed: !expired && normalizeStage(meta.lifecycle_stage || job.lifecycle_stage, effectiveLastDate, new Date().toISOString().slice(0, 10)) !== 'closed'
+    jobPostingAllowed: !expired && normalizeStage(meta.lifecycle_stage || job.lifecycle_stage, effectiveLastDate, todayIsoIst()) !== 'closed'
   };
 }
 
 function daysDiff(isoDate, todayIso) {
   if (!isoDate) return null;
-  const a = Date.parse(`${isoDate.slice(0, 10)}T00:00:00Z`);
-  const b = Date.parse(`${todayIso}T00:00:00Z`);
+  const cleanTarget = String(isoDate).trim().slice(0, 10);
+  const cleanToday = String(todayIso || todayIsoIst()).trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanTarget) || !/^\d{4}-\d{2}-\d{2}$/.test(cleanToday)) return null;
+  const a = Date.parse(`${cleanTarget}T00:00:00+05:30`);
+  const b = Date.parse(`${cleanToday}T00:00:00+05:30`);
   if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
   return Math.round((a - b) / 86400000);
 }
@@ -383,7 +412,7 @@ export async function handlePublicJobsLiveApi(request, env) {
   }
 
   const nowIso = new Date().toISOString();
-  const todayIso = nowIso.slice(0, 10);
+  const todayIso = todayIsoIst();
   const [{ jobs }, portalConfig] = await Promise.all([
     loadHydratedJobs(env.DB, todayIso, nowIso),
     loadPortalConfig(env.DB)
@@ -412,9 +441,9 @@ export async function handlePublicJobsLiveApi(request, env) {
 }
 
 // ============================================================================
-// ADMIN JOBS STUDIO API: GET & POST /api/admin/jobs-studio
+// ADMIN JOBS STUDIO API: GET & POST /api/admin/jobs-studio (also /api/admin/jobs)
 // ============================================================================
-export async function handleAdminJobsStudioApi(request, env) {
+export async function handleAdminJobsStudioApi(request, env, ctx) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: NO_STORE_HEADERS });
   if (!env || !env.DB) return json({ ok: false, error: 'Database unavailable' }, 500);
 
@@ -428,7 +457,7 @@ export async function handleAdminJobsStudioApi(request, env) {
 
   await ensureJobsStudioSchema(env.DB);
   const nowIso = new Date().toISOString();
-  const todayIso = nowIso.slice(0, 10);
+  const todayIso = todayIsoIst();
 
   if (request.method === 'GET') {
     const url = new URL(request.url);
@@ -486,6 +515,123 @@ export async function handleAdminJobsStudioApi(request, env) {
     if (request.headers.get('X-CSO-CSRF') !== '1') {
       return json({ ok: false, error: 'Missing X-CSO-CSRF header' }, 403);
     }
+
+    // Multi-Page Upload PDF-to-Post + R2 CSO_FILES Auto-Attach (v545)
+    const contentType = String(request.headers.get('content-type') || '').toLowerCase();
+    if (contentType.includes('multipart/form-data')) {
+      const fd = await request.formData().catch(() => null);
+      const action = String((fd && fd.get('action')) || 'pdf_to_post').trim();
+      const file = fd && fd.get('file');
+      if (action !== 'pdf_to_post' || !file || typeof file.arrayBuffer !== 'function') {
+        return json({ ok: false, error: 'PDF file is required for pdf_to_post' }, 400);
+      }
+      const bytes = await file.arrayBuffer();
+      if (!bytes.byteLength || bytes.byteLength > 20 * 1024 * 1024) {
+        return json({ ok: false, error: 'PDF must be between 1 byte and 20 MB' }, 400);
+      }
+
+      const origName = String(file.name || 'recruitment-notice.pdf').trim();
+      const baseSlug = slugify(origName.replace(/\.pdf$/i, '')) || `job-notice-${Date.now()}`;
+      const r2Key = `jobs/${baseSlug}-${Date.now().toString(36)}.pdf`;
+      const pdfUrl = `/files/${r2Key}`;
+      const bucket = env.CSO_FILES || env.MEDIA;
+
+      if (bucket && typeof bucket.put === 'function') {
+        await bucket.put(r2Key, bytes, {
+          httpMetadata: { contentType: 'application/pdf' },
+          customMetadata: { source: 'jobs_pdf_to_post', originalName: origName }
+        });
+      }
+
+      // Register uploaded PDF non-destructively in media_files
+      try {
+        await env.DB.prepare(`
+          INSERT OR IGNORE INTO media_files (id, file_key, original_name, title_en, mime_type, size_bytes, folder_slug, clean_url, created_at, updated_at)
+          VALUES (?, ?, ?, ?, 'application/pdf', ?, 'jobs', ?, ?, ?)
+        `).bind(
+          `mf_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          r2Key,
+          origName,
+          origName.replace(/\.pdf$/i, '').replace(/[-_]+/g, ' ').slice(0, 120),
+          bytes.byteLength,
+          pdfUrl,
+          nowIso,
+          nowIso
+        ).run();
+      } catch {}
+
+      // Extract multi-page PDF text via Workers AI toMarkdown()
+      let extractedText = '';
+      if (env.AI && typeof env.AI.toMarkdown === 'function') {
+        try {
+          const mdRes = await env.AI.toMarkdown([{ name: origName, blob: new Blob([bytes], { type: 'application/pdf' }) }]);
+          const first = Array.isArray(mdRes) ? mdRes[0] : mdRes;
+          extractedText = String((first && (first.data || first.markdown || first.text)) || '').trim();
+        } catch {}
+      }
+      if (!extractedText) {
+        try {
+          const ascii = new TextDecoder('latin1').decode(bytes);
+          extractedText = (ascii.match(/[A-Za-z0-9][A-Za-z0-9 ,.:;/()\-₹%]{6,}/g) || []).join(' ').slice(0, 9000);
+        } catch {}
+      }
+
+      const aiRes = await invokeStudioAi(env, {
+        task: 'parse_and_structure',
+        structuredJson: true,
+        maxTokens: 2000,
+        systemPrompt: [
+          'You are CSOdisha Recruitment PDF Extractor for Odisha & India government job notifications.',
+          'Extract structured recruitment fields from the provided PDF text and filename.',
+          'Return STRICT JSON only: {"title_en":"","title_or":"","schema_title":"","advt_number":"","organisation_en":"","organisation_or":"","total_vacancies":0,"location_district":"All Odisha","reg_last_date":"","final_last_date":"","age_cutoff_date":"","age_min":0,"age_max":0,"orsp_pay_level":"","pay_level_text":"","salary_min":0,"salary_max":0,"education_req":"","selection_process_en":"","selection_process_or":"","summary_en":"","summary_or":"","official_apply_url":"","public_route":"odisha-govt"}.',
+          'Use YYYY-MM-DD for dates, Unicode NFC for Odia (ଓଡ଼ିଆ), clean title without emojis in schema_title, and NEVER invent fake URLs or bracketed placeholders.'
+        ].join(' '),
+        userPrompt: JSON.stringify({ filename: origName, extractedText: extractedText.slice(0, 11000) })
+      });
+
+      const p = (aiRes && aiRes.ok && aiRes.parsed && typeof aiRes.parsed === 'object') ? aiRes.parsed : {};
+      const fallbackTitle = origName.replace(/\.pdf$/i, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 110);
+      const extracted = {
+        title_en: String(p.title_en || fallbackTitle).trim(),
+        title_or: String(p.title_or || '').trim().normalize('NFC'),
+        schema_title: String(p.schema_title || p.title_en || fallbackTitle).trim().slice(0, 100),
+        slug: slugify(p.title_en || fallbackTitle),
+        advt_number: String(p.advt_number || '').trim(),
+        organisation_en: String(p.organisation_en || 'Government of Odisha').trim(),
+        organisation_or: String(p.organisation_or || '').trim().normalize('NFC'),
+        total_vacancies: Math.max(0, Number(p.total_vacancies || 0)),
+        location_district: String(p.location_district || 'All Odisha').trim(),
+        reg_last_date: String(p.reg_last_date || '').trim().slice(0, 10),
+        final_last_date: String(p.final_last_date || '').trim().slice(0, 10),
+        age_cutoff_date: String(p.age_cutoff_date || '').trim().slice(0, 10),
+        age_min: Math.max(0, Number(p.age_min || 0)),
+        age_max: Math.max(0, Number(p.age_max || 0)),
+        orsp_pay_level: String(p.orsp_pay_level || '').trim(),
+        pay_level_text: String(p.pay_level_text || p.orsp_pay_level || '').trim(),
+        salary_min: Math.max(0, Number(p.salary_min || 0)),
+        salary_max: Math.max(0, Number(p.salary_max || 0)),
+        education_req: String(p.education_req || '').trim(),
+        selection_process_en: String(p.selection_process_en || '').trim(),
+        selection_process_or: String(p.selection_process_or || '').trim().normalize('NFC'),
+        summary_en: String(p.summary_en || `Official recruitment notification for ${p.title_en || fallbackTitle}. Verify eligibility, dates & fee in the attached PDF.`).trim(),
+        summary_or: String(p.summary_or || '').trim().normalize('NFC'),
+        official_apply_url: /^https?:\/\//i.test(String(p.official_apply_url || '')) ? String(p.official_apply_url).trim() : '',
+        official_pdf_url: pdfUrl,
+        public_route: String(p.public_route || 'odisha-govt').trim()
+      };
+
+      return json({
+        ok: true,
+        action: 'pdf_to_post',
+        pdfUrl,
+        r2Key,
+        extractedChars: extractedText.length,
+        provider: (aiRes && aiRes.providerLabel) || 'pdf_extractor',
+        model: (aiRes && aiRes.model) || '',
+        extracted
+      });
+    }
+
     const body = await request.json().catch(() => null);
     if (!body || !body.action) return json({ ok: false, error: 'Missing action' }, 400);
 
@@ -615,6 +761,7 @@ export async function handleAdminJobsStudioApi(request, env) {
         String(body.publish_at || ''), String(body.expire_at || ''), verifiedGov, nowIso
       ).run();
 
+      await purgeJobsCaches(request, ctx);
       return json({ ok: true, id, slug });
     }
 
@@ -626,6 +773,7 @@ export async function handleAdminJobsStudioApi(request, env) {
         await env.DB.prepare("UPDATE job_articles SET lifecycle_stage='closed', updated_at=? WHERE id=?").bind(nowIso, item.id).run();
         await env.DB.prepare("INSERT INTO job_studio_meta (job_id, lifecycle_stage, updated_at) VALUES (?, 'closed', ?) ON CONFLICT(job_id) DO UPDATE SET lifecycle_stage='closed', updated_at=excluded.updated_at").bind(item.id, nowIso).run();
       }
+      await purgeJobsCaches(request, ctx);
       return json({ ok: true, archived: overdue.length });
     }
 
@@ -683,6 +831,7 @@ export async function handleAdminJobsStudioApi(request, env) {
       const next = Number(cur.is_published) === 1 ? 0 : 1;
       await env.DB.prepare('UPDATE job_articles SET is_published=?, updated_at=? WHERE id=?').bind(next, nowIso, body.id).run();
       await env.DB.prepare('INSERT INTO job_studio_meta (job_id, is_enabled, updated_at) VALUES (?, ?, ?) ON CONFLICT(job_id) DO UPDATE SET is_enabled=excluded.is_enabled, updated_at=excluded.updated_at').bind(body.id, next, nowIso).run();
+      await purgeJobsCaches(request, ctx);
       return json({ ok: true, is_published: next });
     }
 
@@ -691,6 +840,7 @@ export async function handleAdminJobsStudioApi(request, env) {
       const next = Number(cur?.is_pinned || 0) === 1 ? 0 : 1;
       await env.DB.prepare('INSERT INTO job_studio_meta (job_id, is_pinned, updated_at) VALUES (?, ?, ?) ON CONFLICT(job_id) DO UPDATE SET is_pinned=excluded.is_pinned, updated_at=excluded.updated_at').bind(body.id, next, nowIso).run();
       await env.DB.prepare('UPDATE job_articles SET is_featured=?, updated_at=? WHERE id=?').bind(next, nowIso, body.id).run().catch(() => {});
+      await purgeJobsCaches(request, ctx);
       return json({ ok: true, is_pinned: next });
     }
 
@@ -701,6 +851,7 @@ export async function handleAdminJobsStudioApi(request, env) {
       if (body.mode === 'mark_closed') {
         await env.DB.prepare("UPDATE job_articles SET lifecycle_stage='closed', updated_at=? WHERE id=?").bind(nowIso, body.id).run();
         await env.DB.prepare("INSERT INTO job_studio_meta (job_id, lifecycle_stage, updated_at) VALUES (?, 'closed', ?) ON CONFLICT(job_id) DO UPDATE SET lifecycle_stage='closed', updated_at=excluded.updated_at").bind(body.id, nowIso).run();
+        await purgeJobsCaches(request, ctx);
         return json({ ok: true, stage: 'closed' });
       }
       let newDate = String(body.newDate || '').slice(0, 10);
@@ -711,6 +862,7 @@ export async function handleAdminJobsStudioApi(request, env) {
       }
       await env.DB.prepare("UPDATE job_articles SET last_date=?, lifecycle_stage='date_extended', updated_at=? WHERE id=?").bind(newDate, nowIso, body.id).run();
       await env.DB.prepare("INSERT INTO job_studio_meta (job_id, final_last_date, lifecycle_stage, updated_at) VALUES (?, ?, 'date_extended', ?) ON CONFLICT(job_id) DO UPDATE SET final_last_date=excluded.final_last_date, lifecycle_stage='date_extended', updated_at=excluded.updated_at").bind(body.id, newDate, nowIso).run();
+      await purgeJobsCaches(request, ctx);
       return json({ ok: true, newDate });
     }
 
@@ -755,11 +907,14 @@ export async function handleAdminJobsStudioApi(request, env) {
     if (body.action === 'trash_job' && body.id) {
       await env.DB.prepare('UPDATE job_articles SET is_published=0, updated_at=? WHERE id=?').bind(nowIso, body.id).run();
       await env.DB.prepare('INSERT INTO job_studio_meta (job_id, is_enabled, deleted_at, updated_at) VALUES (?, 0, ?, ?) ON CONFLICT(job_id) DO UPDATE SET is_enabled=0, deleted_at=excluded.deleted_at, updated_at=excluded.updated_at').bind(body.id, nowIso, nowIso).run();
+      await purgeJobsCaches(request, ctx);
       return json({ ok: true });
     }
 
     if (body.action === 'restore_job' && body.id) {
+      await env.DB.prepare('UPDATE job_articles SET is_published=0, updated_at=? WHERE id=?').bind(nowIso, body.id).run();
       await env.DB.prepare("UPDATE job_studio_meta SET deleted_at='', is_enabled=1, updated_at=? WHERE job_id=?").bind(nowIso, body.id).run();
+      await purgeJobsCaches(request, ctx);
       return json({ ok: true });
     }
 
@@ -767,7 +922,63 @@ export async function handleAdminJobsStudioApi(request, env) {
       await env.DB.prepare('DELETE FROM job_studio_meta WHERE job_id=?').bind(body.id).run();
       await env.DB.prepare('DELETE FROM job_corrigenda WHERE job_id=?').bind(body.id).run();
       await env.DB.prepare('DELETE FROM job_articles WHERE id=?').bind(body.id).run();
+      await purgeJobsCaches(request, ctx);
       return json({ ok: true });
+    }
+
+    if (body.action === 'empty_trash') {
+      const trashed = await safeAll(env.DB, "SELECT job_id FROM job_studio_meta WHERE deleted_at != ''");
+      for (const row of trashed) {
+        await env.DB.prepare('DELETE FROM job_corrigenda WHERE job_id=?').bind(row.job_id).run().catch(() => {});
+        await env.DB.prepare('DELETE FROM job_studio_meta WHERE job_id=?').bind(row.job_id).run().catch(() => {});
+        await env.DB.prepare('DELETE FROM job_articles WHERE id=?').bind(row.job_id).run().catch(() => {});
+      }
+      await purgeJobsCaches(request, ctx);
+      return json({ ok: true, deleted: trashed.length });
+    }
+
+    if (body.action === 'auto_fill_schema') {
+      const draft = (body.job && typeof body.job === 'object') ? body.job : {};
+      const titleEn = String(draft.title_en || '').trim();
+      if (!titleEn) return json({ ok: false, error: 'Enter Title (EN) before auto-filling schema.' }, 400);
+
+      const aiRes = await invokeStudioAi(env, {
+        task: 'suggest_and_draft',
+        structuredJson: true,
+        maxTokens: 1200,
+        systemPrompt: [
+          'You are the CSOdisha Google JobPosting 9/9 Schema Completion AI.',
+          'Fill ONLY the missing fields needed to achieve a 9/9 Google JobPosting score for this Odisha/India job drive.',
+          'Return STRICT JSON only: {"schema_title":"","title_or":"","summary_en":"","summary_or":"","organisation_en":"","location_district":"","employment_type":"FULL_TIME","pay_level_text":"","salary_min":0,"salary_max":0,"age_relaxation_note":""}.',
+          'Use clean job role title without emojis for schema_title, natural Unicode NFC Odia for *_or, and never invent fake URLs or bracketed placeholders.'
+        ].join(' '),
+        userPrompt: JSON.stringify(draft)
+      });
+
+      const p = (aiRes && aiRes.ok && aiRes.parsed && typeof aiRes.parsed === 'object') ? aiRes.parsed : {};
+      const filled = {};
+      if (!String(draft.schema_title || '').trim()) filled.schema_title = String(p.schema_title || titleEn).replace(/[^\w\s\-/&(),.:+]/g, '').trim().slice(0, 95);
+      if (!String(draft.title_or || '').trim() && p.title_or) filled.title_or = String(p.title_or).trim().normalize('NFC');
+      if (String(draft.summary_en || '').trim().length < 30) {
+        filled.summary_en = String(p.summary_en || `${titleEn} recruitment by ${draft.organisation_en || 'Government of Odisha'}. Check official eligibility, pay scale, important dates and application process on CSOdisha.`).trim();
+      }
+      if (!String(draft.summary_or || '').trim() && p.summary_or) filled.summary_or = String(p.summary_or).trim().normalize('NFC');
+      if (!String(draft.organisation_en || '').trim()) filled.organisation_en = String(p.organisation_en || 'Government of Odisha').trim();
+      if (!String(draft.location_district || '').trim()) filled.location_district = String(p.location_district || 'All Odisha').trim();
+      if (!String(draft.employment_type || '').trim()) filled.employment_type = String(p.employment_type || 'FULL_TIME').trim();
+      if (!String(draft.pay_level_text || '').trim() && Number(draft.salary_min || 0) <= 0) {
+        filled.pay_level_text = String(p.pay_level_text || 'ORSP Level 7 (₹25,500–₹81,100)').trim();
+        filled.salary_min = Number(p.salary_min || 25500);
+        filled.salary_max = Number(p.salary_max || 81100);
+      }
+      if (!String(draft.age_relaxation_note || '').trim()) {
+        filled.age_relaxation_note = String(p.age_relaxation_note || 'Odisha Govt norms: SEBC +3 yrs, SC/ST/Women +5 yrs, PwD +10 yrs.').trim();
+      }
+      return json({
+        ok: true,
+        filled,
+        provider: (aiRes && aiRes.providerLabel) || 'schema_helper'
+      });
     }
 
     if (body.action === 'bulk_action' && Array.isArray(body.ids)) {
@@ -807,22 +1018,40 @@ export async function handleAdminJobsStudioApi(request, env) {
     }
 
     if (body.action === 'verify_links') {
+      const origin = new URL(request.url).origin;
       const { jobs } = await loadHydratedJobs(env.DB, todayIso, nowIso);
-      const targets = jobs.filter((j) => j.official_apply_url || j.official_website_url || j.official_pdf_url).slice(0, 30);
+      const targets = jobs.filter((j) => j.official_apply_url || j.official_website_url || j.official_pdf_url).slice(0, 40);
       const results = {};
+      let okCount = 0;
+      let brokenCount = 0;
       await Promise.all(targets.map(async (r) => {
         const u = String(r.official_apply_url || r.official_website_url || r.official_pdf_url || '').trim();
-        const checkUrl = u.startsWith('/') ? `https://csodisha.com${u}` : u;
-        if (!/^https?:\/\//i.test(checkUrl)) { results[r.id] = { status: 0, ms: 0, gov: false }; return; }
+        const checkUrl = u.startsWith('/') ? `${origin}${u}` : u;
+        if (!/^https?:\/\//i.test(checkUrl)) {
+          results[r.id] = { ok: false, status: 400, ms: 1, gov: false, url: u };
+          brokenCount += 1;
+          return;
+        }
         const t0 = Date.now();
+        const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
         try {
-          const resp = await fetch(checkUrl, { method: 'HEAD', redirect: 'follow' });
-          results[r.id] = { status: resp.status, ms: Math.max(1, Date.now() - t0), gov: GOV_DOMAIN_RE.test(checkUrl) };
+          let resp = await fetch(checkUrl, { method: 'HEAD', redirect: 'follow', signal: ctrl ? ctrl.signal : undefined });
+          if (resp.status === 405 || resp.status === 501) {
+            resp = await fetch(checkUrl, { method: 'GET', redirect: 'follow', signal: ctrl ? ctrl.signal : undefined });
+          }
+          const isOk = resp.status >= 200 && resp.status < 400;
+          results[r.id] = { ok: isOk, status: resp.status, ms: Math.max(1, Date.now() - t0), gov: GOV_DOMAIN_RE.test(checkUrl), url: u };
+          if (isOk) okCount += 1;
+          else brokenCount += 1;
         } catch {
-          results[r.id] = { status: 0, ms: Math.max(1, Date.now() - t0), gov: GOV_DOMAIN_RE.test(checkUrl) };
+          results[r.id] = { ok: false, status: 0, ms: Math.max(1, Date.now() - t0), gov: GOV_DOMAIN_RE.test(checkUrl), url: u };
+          brokenCount += 1;
+        } finally {
+          if (timer) clearTimeout(timer);
         }
       }));
-      return json({ ok: true, results, checked: targets.length });
+      return json({ ok: true, results, checked: targets.length, okCount, brokenCount });
     }
 
     if (body.action === 'save_portal_config' || body.action === 'import_config') {

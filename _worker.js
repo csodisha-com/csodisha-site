@@ -784,8 +784,13 @@ export default {
         pathname === '/api/admin/homepage/'
       ) {
         adminRes = await handleAdminHomepageStudioApi(request, env, ctx);
-      } else if (pathname === '/api/admin/jobs-studio' || pathname === '/api/admin/jobs-studio/') {
-        adminRes = await handleAdminJobsStudioApi(request, env);
+      } else if (
+        pathname === '/api/admin/jobs-studio' ||
+        pathname === '/api/admin/jobs-studio/' ||
+        pathname === '/api/admin/jobs' ||
+        pathname === '/api/admin/jobs/'
+      ) {
+        adminRes = await handleAdminJobsStudioApi(request, env, ctx);
       } else if (pathname === '/api/admin/exams-studio' || pathname === '/api/admin/exams-studio/') {
         adminRes = await handleAdminExamsStudioApi(request, env);
       } else if (pathname === '/api/admin/careers-studio' || pathname === '/api/admin/careers-studio/') {

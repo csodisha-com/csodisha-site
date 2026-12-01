@@ -247,13 +247,28 @@ export function buildJobDetailJsonLdBlocks(row, origin = SITE_ORIGIN) {
     jobPostingLd.jobLocationType = 'TELECOMMUTE';
     jobPostingLd.applicantLocationRequirements = { '@type': 'Country', name: 'IN' };
     delete jobPostingLd.jobLocation;
+  } else {
+    const isCentral = /central|all\s*india|upsc|ssc|rrb|ibps|nta/i.test(`${row.organisation_en || ''} ${row.location_district || ''} ${row.geo_scope || ''}`);
+    jobPostingLd.applicantLocationRequirements = isCentral
+      ? { '@type': 'Country', name: 'IN' }
+      : { '@type': 'State', name: 'Odisha' };
   }
   const qualStr = String(row.qualification_summary || row.qualification_level || '').trim();
   if (qualStr) {
     jobPostingLd.qualifications = qualStr;
   }
-  const payRaw = String(row.salary_pay_scale || '').trim();
-  if (payRaw) {
+  const payRaw = String(row.salary_pay_scale || row.pay_level_text || '').trim();
+  const minSalNum = Number(row.salary_min || 0);
+  const maxSalNum = Number(row.salary_max || 0);
+  if (minSalNum >= 1000) {
+    jobPostingLd.baseSalary = {
+      '@type': 'MonetaryAmount',
+      currency: 'INR',
+      value: maxSalNum > minSalNum
+        ? { '@type': 'QuantitativeValue', minValue: minSalNum, maxValue: maxSalNum, unitText: 'MONTH' }
+        : { '@type': 'QuantitativeValue', value: minSalNum, unitText: 'MONTH' }
+    };
+  } else if (payRaw) {
     const nums = payRaw.replace(/,/g, '').match(/\b(\d{4,7})\b/g);
     if (nums && nums.length) {
       const vals = nums.map(Number).filter((n) => n >= 1000 && n <= 5000000);
@@ -274,7 +289,44 @@ export function buildJobDetailJsonLdBlocks(row, origin = SITE_ORIGIN) {
     }
   }
 
-  return [jobPostingLd, newsArticleLd, breadcrumbLd];
+  // v545: Bilingual-ready FAQPage JSON-LD for Google Rich Results
+  const faqEntities = [
+    {
+      '@type': 'Question',
+      name: `What is the last date to apply for ${title}?`,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: rowLastDate
+          ? `The authoritative closing date for ${title} is ${rowLastDate} (IST). Verify official updates on ${officialPortal || orgName}.`
+          : `Check the official ${orgName} notification PDF for the exact application deadline.`
+      }
+    },
+    {
+      '@type': 'Question',
+      name: `How many vacancies and what is the pay scale for ${title}?`,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: `${Number(row.total_vacancies || 0) > 0 ? `Total vacancies: ${row.total_vacancies}. ` : ''}${payRaw ? `Pay scale: ${payRaw}.` : 'Pay scale is as per official Government of Odisha / recruiting board norms.'}`
+      }
+    }
+  ];
+  if (row.age_cutoff_date || row.qualification_summary) {
+    faqEntities.push({
+      '@type': 'Question',
+      name: `What is the eligibility & age cutoff for ${title}?`,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: `${row.qualification_summary ? `Qualification: ${row.qualification_summary}. ` : ''}${row.age_cutoff_date ? `Age cutoff date: ${row.age_cutoff_date} (with Odisha SEBC/SC/ST/Women/PwD relaxations as applicable).` : 'Verify age limits in the official advertisement PDF.'}`
+      }
+    });
+  }
+  const faqPageLd = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqEntities
+  };
+
+  return [jobPostingLd, newsArticleLd, breadcrumbLd, faqPageLd];
 }
 
 export function buildJobSsrFallbackArticleHtml(row, origin = SITE_ORIGIN) {
