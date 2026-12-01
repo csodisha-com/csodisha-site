@@ -81,13 +81,52 @@
     return String(slug).replace(/-/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
   }
 
-  function fmtUtcTime(iso) {
-    if (!iso) return 'Just now';
+  function fmtIstSync(iso) {
+    if (!iso) return { text: 'Just now (IST)', utc: '' };
     var d = new Date(iso);
-    if (isNaN(d.getTime())) return String(iso).slice(0, 16);
-    var hh = String(d.getUTCHours()).padStart(2, '0');
-    var mm = String(d.getUTCMinutes()).padStart(2, '0');
-    return hh + ':' + mm + ' UTC';
+    if (isNaN(d.getTime())) return { text: String(iso).slice(0, 16) + ' IST', utc: String(iso) };
+    var ist = '';
+    try {
+      ist = new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      }).format(d) + ' IST';
+    } catch (_) {
+      var hh = String(d.getUTCHours()).padStart(2, '0');
+      var mm = String(d.getUTCMinutes()).padStart(2, '0');
+      ist = hh + ':' + mm + ' UTC';
+    }
+    return { text: ist, utc: d.toISOString() };
+  }
+
+  function fmtUtcTime(iso) {
+    return fmtIstSync(iso).text;
+  }
+
+  function slugifyLocal(raw, fallback) {
+    var s = String(raw || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 72);
+    return s || (fallback || 'thread');
+  }
+
+  function makeSlaPill(bucket, ageHours) {
+    var lbl = String(bucket || (Number(ageHours || 0) < 24 ? '< 24h' : (Number(ageHours || 0) <= 48 ? '24–48h' : 'Overdue > 48h')));
+    var cls = lbl.indexOf('Overdue') >= 0 ? 'cm526-sla--overdue' : (lbl.indexOf('24–48') >= 0 || lbl.indexOf('24-48') >= 0 ? 'cm526-sla--warn' : 'cm526-sla--ok');
+    return el('span', 'cm526-pill ' + cls, 'SLA: ' + lbl + (ageHours != null ? ' (' + ageHours + 'h)' : ''));
+  }
+
+  function resolveAdminFixTarget(pageUrl) {
+    var u = String(pageUrl || '').toLowerCase();
+    if (u.indexOf('/jobs') >= 0) return { studioTab: 'jobs', label: 'Jobs Studio', href: pageUrl || '/jobs/' };
+    if (u.indexOf('/exam-updates') >= 0) return { studioTab: 'exam-updates', label: 'Exam Updates Studio', href: pageUrl || '/exam-updates/' };
+    if (u.indexOf('/schemes') >= 0) return { studioTab: 'schemes', label: 'Schemes Studio', href: pageUrl || '/schemes/' };
+    if (u.indexOf('/study-library') >= 0) return { studioTab: 'study-library', label: 'Study Library Studio', href: pageUrl || '/study-library/' };
+    if (u.indexOf('/utilities') >= 0) return { studioTab: 'utilities', label: 'Utilities Studio', href: pageUrl || '/utilities/' };
+    if (u.indexOf('/careers') >= 0) return { studioTab: 'careers', label: 'Careers Studio', href: pageUrl || '/careers/' };
+    return { studioTab: '', label: 'Open Target Page', href: pageUrl || '/community/' };
   }
 
   function toast(msg, kind) {
@@ -240,11 +279,15 @@
       vcKindFilter: 'all',
       vcSearch: '',
       activeVcDraft: emptyChannelDraft(),
+      channelLinkChecks: {},
 
       // Tab 5 grievances
       grievFilter: 'all',
       activeGriev: null,
-      indexNowResult: null
+      indexNowResult: null,
+      aiBusy: false,
+      cbtAiSummary: null,
+      triageResults: {}
     };
 
     var keyHandler = function (e) {
@@ -401,6 +444,132 @@
       }).catch(function (err) { toast(err.message, 'err'); });
     }
 
+    function runDraftEditorialAnswer(postObj) {
+      var target = postObj || state.activePostDraft;
+      if (!target || (!String(target.title || '').trim() && !String(target.body || '').trim())) {
+        return toast('Enter a thread title or question body before drafting an AI answer.', 'err');
+      }
+      state.aiBusy = true;
+      draw();
+      apiPost({
+        action: 'draft_editorial_answer',
+        id: target.id || '',
+        title: target.title || '',
+        body: target.body || '',
+        exam_tag: target.exam_tag || 'Odisha Competitive Exams'
+      }).then(function (res) {
+        state.aiBusy = false;
+        if (postObj && postObj.id !== state.activePostDraft.id) {
+          state.activePostDraft = Object.assign({}, postObj);
+        }
+        state.activePostDraft.mentor_reply_en = res.reply_en || state.activePostDraft.mentor_reply_en;
+        state.activePostDraft.mentor_reply_or = res.reply_or || state.activePostDraft.mentor_reply_or;
+        if (res.pii_redacted) {
+          state.activePostDraft.title = res.scrubbed_title || state.activePostDraft.title;
+          state.activePostDraft.body = res.scrubbed_body || state.activePostDraft.body;
+          state.activePostDraft.hasPiiWarning = false;
+        }
+        if (state.activePostDraft.id) {
+          state.triageResults[state.activePostDraft.id] = {
+            spam_score: res.spam_score,
+            spam_flags: res.spam_flags || [],
+            recommended_status: res.recommended_status
+          };
+        }
+        state.postDirty = true;
+        toast('✦ Drafted EN + ଓଡ଼ିଆ answer via ' + (res.provider || '$0 AI') + (res.pii_redacted ? ' (PII redacted)' : '') + ' · Spam risk: ' + Number(res.spam_score || 0) + '/100', 'ok');
+        draw();
+      }).catch(function (err) {
+        state.aiBusy = false;
+        toast(err.message, 'err');
+        draw();
+      });
+    }
+
+    function runSeedStarterThreads() {
+      state.aiBusy = true;
+      draw();
+      apiPost({ action: 'seed_starter_threads' }).then(function (res) {
+        state.aiBusy = false;
+        toast('✦ ' + (res.message || ('Seeded ' + res.seeded + ' bilingual Odisha Q&As.')), 'ok');
+        state.statusFilter = 'all';
+        loadData(false);
+      }).catch(function (err) {
+        state.aiBusy = false;
+        toast(err.message, 'err');
+        draw();
+      });
+    }
+
+    function runTriageQueue() {
+      state.aiBusy = true;
+      draw();
+      apiPost({ action: 'triage_moderation_queue' }).then(function (res) {
+        state.aiBusy = false;
+        (res.results || []).forEach(function (r) { state.triageResults[r.id] = r; });
+        toast('✦ Triaged ' + Number(res.triaged || 0) + ' pending thread(s) · PII redacted: ' + Number(res.piiRedactedCount || 0), 'ok');
+        loadData(true);
+      }).catch(function (err) {
+        state.aiBusy = false;
+        toast(err.message, 'err');
+        draw();
+      });
+    }
+
+    function runRestoreSelected(targetStatus) {
+      var ids = Array.from(state.selectedIds);
+      if (!ids.length) return toast('Select at least one trashed thread to restore.', 'err');
+      apiPost({ action: 'restore_item', ids: ids, targetStatus: targetStatus || 'approved' }).then(function (res) {
+        state.selectedIds.clear();
+        toast('↺ Restored ' + Number(res.restored || 0) + ' thread(s) to ' + (res.status || 'approved') + '.', 'ok');
+        loadData(false);
+      }).catch(function (err) { toast(err.message, 'err'); });
+    }
+
+    function runEmptyTrash() {
+      if (!state.trashedItems.length) return toast('Trash Bin is already empty.', 'ok');
+      if (!window.confirm('Permanently delete all ' + state.trashedItems.length + ' trashed thread(s) from D1? Active threads, CBT polls, and channels will NOT be touched.')) return;
+      apiPost({ action: 'empty_trash', confirm: true }).then(function (res) {
+        state.selectedIds.clear();
+        toast('🔥 Permanently purged ' + Number(res.purged || 0) + ' trashed thread(s).', 'ok');
+        loadData(false);
+      }).catch(function (err) { toast(err.message, 'err'); });
+    }
+
+    function runSummarizeCbtPoll(pollId) {
+      state.aiBusy = true;
+      draw();
+      apiPost({ action: 'summarize_cbt_poll', id: pollId || '', apply: Boolean(pollId) }).then(function (res) {
+        state.aiBusy = false;
+        state.cbtAiSummary = res;
+        if (pollId && state.activePollDraft && state.activePollDraft.id === pollId) {
+          state.activePollDraft.mentor_takeaway = res.summary_en || state.activePollDraft.mentor_takeaway;
+          state.activePollDraft.good_attempts_range = res.good_attempts_range || state.activePollDraft.good_attempts_range;
+        }
+        toast('✦ CBT shift summary generated via ' + (res.provider || '$0 AI') + '.', 'ok');
+        loadData(true);
+      }).catch(function (err) {
+        state.aiBusy = false;
+        toast(err.message, 'err');
+        draw();
+      });
+    }
+
+    function runVerifyChannelLinks(singleId) {
+      state.aiBusy = true;
+      draw();
+      apiPost({ action: 'verify_channel_links', id: singleId || '' }).then(function (res) {
+        state.aiBusy = false;
+        (res.results || []).forEach(function (r) { state.channelLinkChecks[r.id] = r; });
+        toast('🔗 Verified ' + Number(res.checked || 0) + ' channel link(s): ' + Number(res.okCount || 0) + ' OK, ' + Number(res.brokenCount || 0) + ' issue(s).', res.brokenCount ? 'err' : 'ok');
+        draw();
+      }).catch(function (err) {
+        state.aiBusy = false;
+        toast(err.message, 'err');
+        draw();
+      });
+    }
+
     function buildTopBar() {
       var bar = el('div', 'cm526-bar');
       var left = el('div', 'cm526-group');
@@ -422,6 +591,9 @@
         state.activeVcDraft = emptyChannelDraft();
         draw();
       }));
+      if (state.kpis.pendingModeration > 0) {
+        left.appendChild(btn(state.aiBusy ? 'Triaging…' : '✦ Triage Pending Queue ($0 AI)', 'cm526-btn--info', runTriageQueue, { disabled: state.aiBusy }));
+      }
 
       var right = el('div', 'cm526-group');
       var prevA = el('a', 'cm526-btn', 'Preview Draft Portal ↗');
@@ -436,7 +608,10 @@
       liveA.rel = 'noopener noreferrer';
       right.appendChild(liveA);
 
-      right.appendChild(el('span', 'cm526-pill', 'Synced ' + fmtUtcTime(state.syncedAt)));
+      var syncInfo = fmtIstSync(state.syncedAt);
+      var syncPill = el('span', 'cm526-pill', 'Synced ' + syncInfo.text);
+      if (syncInfo.utc) syncPill.title = 'Raw UTC: ' + syncInfo.utc;
+      right.appendChild(syncPill);
       right.appendChild(btn('↻ Refresh', '', function () { loadData(true); }));
 
       bar.appendChild(left);
@@ -589,7 +764,14 @@
       bulk.appendChild(bLeft);
 
       var bRight = el('div', 'cm526-group');
-      if (selCount > 0) {
+      if (state.statusFilter === 'trashed') {
+        if (selCount > 0) {
+          bRight.appendChild(btn('↺ Restore Selected (Approved)', 'cm526-btn--ok cm526-btn--sm', function () { runRestoreSelected('approved'); }));
+          bRight.appendChild(btn('↺ Restore Selected (Pending)', 'cm526-btn--info cm526-btn--sm', function () { runRestoreSelected('pending'); }));
+          bRight.appendChild(btn('Clear Selection', 'cm526-btn--sm', function () { state.selectedIds.clear(); draw(); }));
+        }
+        bRight.appendChild(btn('🔥 Empty Trash Permanently', 'cm526-btn--danger cm526-btn--sm', runEmptyTrash, { disabled: state.trashedItems.length === 0 }));
+      } else if (selCount > 0) {
         bRight.appendChild(btn('Approve', 'cm526-btn--ok cm526-btn--sm', function () { runBulk('approve'); }));
         bRight.appendChild(btn('Reject', 'cm526-btn--warn cm526-btn--sm', function () { runBulk('reject'); }));
         bRight.appendChild(btn('Pin', 'cm526-btn--sm', function () { runBulk('pin'); }));
@@ -616,12 +798,41 @@
       bulk.appendChild(bRight);
       frag.appendChild(bulk);
 
+      if (state.statusFilter === 'trashed') {
+        var tBar = el('div', 'cm526-trash-bar');
+        tBar.appendChild(el('span', '', '🗑️ Trash Bin (' + state.trashedItems.length + ') — Select threads to restore or permanently empty Trash without affecting active polls or channels.'));
+        var tActs = el('div', 'cm526-group');
+        tActs.appendChild(btn('↺ Restore Selected', 'cm526-btn--ok cm526-btn--sm', function () { runRestoreSelected('approved'); }, { disabled: selCount === 0 }));
+        tActs.appendChild(btn('🔥 Empty Trash Permanently', 'cm526-btn--danger cm526-btn--sm', runEmptyTrash, { disabled: state.trashedItems.length === 0 }));
+        tBar.appendChild(tActs);
+        frag.appendChild(tBar);
+      }
+
       // Split screen
       var split = el('div', 'cm526-split');
       var listCol = el('div', 'cm526-list');
 
       if (!items.length) {
-        listCol.appendChild(el('div', 'cm526-empty', 'No community threads match the active filter.'));
+        if (state.statusFilter !== 'trashed' && state.posts.length === 0) {
+          var smartBox = el('div', 'cm526-empty-cta');
+          smartBox.appendChild(el('h4', '', 'No Active Forum Threads (CSO-Q*) Yet'));
+          smartBox.appendChild(el('p', '', 'Seed 6 flagship bilingual (EN + ଓଡ଼ିଆ) Odisha aspirant Q&As with verified editorial answers in 1 click, or jump directly to your active CBT Shift Polls & Official Channels.'));
+          var ctaRow = el('div', 'cm526-group');
+          ctaRow.appendChild(btn(state.aiBusy ? 'Seeding Starter Q&As…' : '✦ Seed 6 Bilingual Starter Q&As', 'cm526-btn--primary', runSeedStarterThreads, { disabled: state.aiBusy }));
+          if (state.cbtPolls.length > 0) {
+            ctaRow.appendChild(btn('View Active CBT Reviews (' + state.cbtPolls.length + ') →', 'cm526-btn--info', function () { state.tab = 'polls'; draw(); }));
+          }
+          if (state.channelsVolunteers.length > 0) {
+            ctaRow.appendChild(btn('View Official Channels (' + state.channelsVolunteers.length + ') →', 'cm526-btn--ok', function () { state.tab = 'channels'; draw(); }));
+          }
+          if (state.trashedItems.length > 0) {
+            ctaRow.appendChild(btn('Inspect Trash Bin (' + state.trashedItems.length + ')', 'cm526-btn--warn', function () { state.statusFilter = 'trashed'; draw(); }));
+          }
+          smartBox.appendChild(ctaRow);
+          listCol.appendChild(smartBox);
+        } else {
+          listCol.appendChild(el('div', 'cm526-empty', 'No community threads match the active filter.'));
+        }
       } else {
         items.forEach(function (item) {
           var row = el('article', 'cm526-row' + (state.activePostDraft.id === item.id ? ' is-selected' : ''));
@@ -649,17 +860,33 @@
           if (item.is_pinned) pills.appendChild(el('span', 'cm526-pill cm526-pill--ok', 'Pinned'));
           if (item.mentor_reply_en || item.mentor_reply_or) pills.appendChild(el('span', 'cm526-pill cm526-pill--info', item.enOrParity === 'bilingual' ? 'EN+ଓଡ଼ିଆ Reply' : 'Mentor Replied'));
           if (item.hasPiiWarning) pills.appendChild(el('span', 'cm526-pill cm526-pill--err', 'PII Warning'));
+          var trInfo = state.triageResults[item.id];
+          if (trInfo) {
+            pills.appendChild(el('span', 'cm526-pill ' + (Number(trInfo.spam_score || 0) >= 50 ? 'cm526-pill--err' : 'cm526-pill--ok'), 'Spam Risk: ' + Number(trInfo.spam_score || 0) + '/100'));
+          }
           body.appendChild(pills);
           top.appendChild(body);
           row.appendChild(top);
 
           var acts = el('div', 'cm526-row__acts');
           if (state.statusFilter === 'trashed') {
-            acts.appendChild(btn('Restore', 'cm526-btn--ok cm526-btn--act', function () { moderateSingle(item.id, 'restore'); }));
+            acts.appendChild(btn('↺ Restore (Approved)', 'cm526-btn--ok cm526-btn--act', function () {
+              apiPost({ action: 'restore_item', id: item.id, targetStatus: 'approved' }).then(function () {
+                toast('Restored thread to Approved.', 'ok');
+                loadData(false);
+              }).catch(function (err) { toast(err.message, 'err'); });
+            }));
+            acts.appendChild(btn('↺ Restore (Pending)', 'cm526-btn--info cm526-btn--act', function () {
+              apiPost({ action: 'restore_item', id: item.id, targetStatus: 'pending' }).then(function () {
+                toast('Restored thread to Pending.', 'ok');
+                loadData(false);
+              }).catch(function (err) { toast(err.message, 'err'); });
+            }));
             acts.appendChild(btn('Delete Forever', 'cm526-btn--danger cm526-btn--act', function () { moderateSingle(item.id, 'delete_permanent'); }));
           } else {
             if (item.status !== 'approved') {
               acts.appendChild(btn('Approve', 'cm526-btn--ok cm526-btn--act', function () { moderateSingle(item.id, 'approve'); }));
+              acts.appendChild(btn('✦ Draft Verified Answer (EN + ଓଡ଼ିଆ)', 'cm526-btn--info cm526-btn--act', function () { runDraftEditorialAnswer(item); }, { disabled: state.aiBusy }));
             } else {
               acts.appendChild(btn('Reject', 'cm526-btn--warn cm526-btn--act', function () { moderateSingle(item.id, 'reject'); }));
             }
@@ -784,7 +1011,21 @@
         return f;
       }
 
-      addInputField('Thread Headline / Doubt Title *', d.title, true, function (v) { d.title = v; }, 'e.g., OSSSC CRE e-District Resident Certificate Validity');
+      // Thread Headline + live CSO-Q* · /community/q/<slug>/ preview pill
+      var titleField = el('div', 'cm526-field cm526-field--full');
+      titleField.appendChild(el('label', '', 'Thread Headline / Doubt Title *'));
+      var titleInp = el('input', 'cm526-input');
+      titleInp.value = d.title || '';
+      titleInp.placeholder = 'e.g., OSSSC CRE e-District Resident Certificate Validity';
+      var pathPill = el('span', 'cm526-path-pill', (d.ticket_id && d.ticket_id !== 'NEW' ? d.ticket_id : 'CSO-Q*') + ' · /community/q/' + (d.slug || slugifyLocal(d.title, 'new-thread')) + '/');
+      titleInp.addEventListener('input', function () {
+        d.title = titleInp.value;
+        var previewSlug = d.id && d.slug ? d.slug : slugifyLocal(d.title, 'new-thread');
+        pathPill.textContent = (d.ticket_id && d.ticket_id !== 'NEW' ? d.ticket_id : 'CSO-Q*') + ' · /community/q/' + previewSlug + '/';
+        markDirty();
+      });
+      titleField.append(titleInp, pathPill);
+      grid.appendChild(titleField);
       addSelectField('Live Dropdown Category', d.post_kind, [
         ['doubt', 'Ask a Doubt / Exam Q&A'],
         ['review', 'Exam Reviews & Shift Analysis'],
@@ -805,10 +1046,11 @@
 
       addAreaField('Thread Body / Aspirant Post', d.body, function (v) { d.body = v; }, 'Write detailed question, shift feedback, or topper guide...');
 
-      // 4 One-Click Odisha Mentor Reply Templates
+      // 4 One-Click Odisha Mentor Reply Templates + $0 AI Verified Answer Drafter
       var tplField = el('div', 'cm526-field cm526-field--full');
-      tplField.appendChild(el('label', '', 'Quick Odisha Mentor Reply Templates (1-Click EN + ଓଡ଼ିଆ Fill)'));
+      tplField.appendChild(el('label', '', 'Quick Odisha Mentor Reply Templates & $0 AI Drafter (EN + ଓଡ଼ିଆ)'));
       var tplBar = el('div', 'cm526-tpl-bar');
+      tplBar.appendChild(btn(state.aiBusy ? '✦ Drafting EN + ଓଡ଼ିଆ…' : '✦ Draft Verified Answer (EN + ଓଡ଼ିଆ)', 'cm526-btn--primary cm526-btn--sm', function () { runDraftEditorialAnswer(d); }, { disabled: state.aiBusy }));
       MENTOR_TEMPLATES.forEach(function (tpl) {
         tplBar.appendChild(btn(tpl.label, 'cm526-btn--sm', function () {
           d.mentor_reply_en = tpl.en;
@@ -884,6 +1126,20 @@
     // TAB 2: MULTI-SHIFT CBT POLL & REVIEW MONITOR
     // -----------------------------------------------------------------------
     function buildPollsTab() {
+      var frag = document.createDocumentFragment();
+      var topBar = el('div', 'cm526-card cm526-head');
+      topBar.appendChild(el('h3', '', 'CBT Shift Poll & Student Review Monitor (' + state.cbtPolls.length + ' active shift polls)'));
+      topBar.appendChild(btn(state.aiBusy ? 'Summarizing…' : '✦ Summarize Shift Reviews ($0 AI)', 'cm526-btn--primary cm526-btn--sm', function () { runSummarizeCbtPoll(''); }, { disabled: state.aiBusy || !state.cbtPolls.length }));
+      frag.appendChild(topBar);
+
+      if (state.cbtAiSummary) {
+        var sumBox = el('div', 'cm526-ai-summary');
+        sumBox.appendChild(el('strong', '', '✦ Bilingual CBT Shift Summary (' + (state.cbtAiSummary.provider || '$0 AI') + ') · Good Attempts: ' + (state.cbtAiSummary.good_attempts_range || 'See shift')));
+        sumBox.appendChild(el('div', '', 'EN: ' + (state.cbtAiSummary.summary_en || '')));
+        if (state.cbtAiSummary.summary_or) sumBox.appendChild(el('div', '', 'ଓଡ଼ିଆ: ' + state.cbtAiSummary.summary_or));
+        frag.appendChild(sumBox);
+      }
+
       var split = el('div', 'cm526-split');
       var listCol = el('div', 'cm526-list');
 
@@ -923,6 +1179,9 @@
             state.activePollDraft = Object.assign({}, pl, { hard_sections_csv: (pl.hard_sections || []).join(', ') });
             draw();
           }));
+          acts.appendChild(btn('✦ Summarize Shift Reviews', 'cm526-btn--ok cm526-btn--act', function () {
+            runSummarizeCbtPoll(pl.id);
+          }, { disabled: state.aiBusy }));
           acts.appendChild(btn(Number(pl.is_active) === 1 ? 'Pause' : 'Activate', 'cm526-btn--act', function () {
             apiPost({ action: 'toggle_cbt_poll', id: pl.id }).then(function () {
               toast('Updated CBT shift poll visibility.', 'ok');
@@ -1010,7 +1269,8 @@
       form.appendChild(foot);
       card.appendChild(form);
       split.appendChild(card);
-      return split;
+      frag.appendChild(split);
+      return frag;
     }
 
     // -----------------------------------------------------------------------
@@ -1056,6 +1316,7 @@
 
           var pills = el('div', 'cm526-meta-pills');
           pills.appendChild(el('span', 'cm526-pill ' + (c.status === 'fixed' ? 'cm526-pill--ok' : c.status === 'open' ? 'cm526-pill--warn' : ''), String(c.status || 'open').toUpperCase()));
+          pills.appendChild(makeSlaPill(c.sla_bucket, c.age_hours));
           pills.appendChild(el('span', 'cm526-pill cm526-pill--info', c.source_hub || 'Portal'));
           if (c.page_url) pills.appendChild(el('span', 'cm526-pill', c.page_url));
           var chk = state.urlChecks[c.id];
@@ -1065,6 +1326,15 @@
           row.appendChild(pills);
 
           var acts = el('div', 'cm526-row__acts');
+          var fixTarget = resolveAdminFixTarget(c.page_url);
+          acts.appendChild(btn('🔧 Open Target Item & Fix (' + fixTarget.label + ')', 'cm526-btn--primary cm526-btn--act', function () {
+            if (fixTarget.studioTab && window.CSOStudio && typeof window.CSOStudio.navigate === 'function') {
+              window.CSOStudio.navigate(fixTarget.studioTab);
+              toast('Opened ' + fixTarget.label + ' to fix ' + (c.page_url || 'reported target') + '.', 'ok');
+            } else if (fixTarget.href) {
+              window.open(fixTarget.href, '_blank', 'noopener,noreferrer');
+            }
+          }));
           acts.appendChild(btn('Test Reported URL Live', 'cm526-btn--info cm526-btn--act', function () {
             apiPost({ action: 'resolve_correction', id: c.id, op: 'verify_reported_url' }).then(function (res) {
               state.urlChecks[c.id] = res.result;
@@ -1120,6 +1390,9 @@
           draw();
         }));
       });
+      pRow.appendChild(btn(state.aiBusy ? 'Verifying…' : '🔗 Verify Channel Links', 'cm526-btn--info cm526-btn--sm', function () {
+        runVerifyChannelLinks('');
+      }, { disabled: state.aiBusy }));
       var sIn = el('input', 'cm526-input');
       sIn.type = 'search';
       sIn.placeholder = 'Search channel, Telegram/WhatsApp handle, or Odisha district...';
@@ -1157,6 +1430,10 @@
           if (item.exam_focus) pills.appendChild(el('span', 'cm526-pill', item.exam_focus));
           if (Number(item.verified_badge) === 1) pills.appendChild(el('span', 'cm526-pill cm526-pill--ok', 'Verified'));
           if (Number(item.is_featured_join) === 1) pills.appendChild(el('span', 'cm526-pill cm526-pill--info', 'Featured in Join Banner'));
+          var chChk = state.channelLinkChecks[item.id];
+          if (chChk) {
+            pills.appendChild(el('span', 'cm526-pill ' + (chChk.ok ? 'cm526-pill--ok' : 'cm526-pill--err'), chChk.ok ? ('✓ ' + chChk.status + ' · ' + chChk.latencyMs + 'ms') : ('✕ Broken (' + (chChk.status || chChk.note || 'ERR') + ')')));
+          }
           row.appendChild(pills);
 
           var acts = el('div', 'cm526-row__acts');
@@ -1164,6 +1441,9 @@
             state.activeVcDraft = Object.assign({}, item);
             draw();
           }));
+          if (item.entry_kind === 'official_channel' && item.handle_or_url) {
+            acts.appendChild(btn('🔗 Verify Link', 'cm526-btn--act', function () { runVerifyChannelLinks(item.id); }, { disabled: state.aiBusy }));
+          }
           acts.appendChild(btn(Number(item.is_active) === 1 ? 'Pause' : 'Activate', 'cm526-btn--act', function () {
             apiPost({ action: 'toggle_volunteer_channel', id: item.id }).then(function () {
               toast('Updated channel/volunteer status.', 'ok');
@@ -1314,7 +1594,8 @@
           var pills = el('div', 'cm526-meta-pills');
           pills.appendChild(el('span', 'cm526-pill ' + (g.priority === 'urgent' ? 'cm526-pill--err' : 'cm526-pill--info'), 'Priority: ' + String(g.priority || 'normal').toUpperCase()));
           pills.appendChild(el('span', 'cm526-pill ' + ((g.status === 'resolved' || g.status === 'closed') ? 'cm526-pill--ok' : 'cm526-pill--warn'), String(g.status || 'acknowledged').toUpperCase()));
-          pills.appendChild(el('span', 'cm526-pill ' + (Number(g.sla_days_left) <= 3 ? 'cm526-pill--err' : ''), 'SLA: ' + g.sla_days_left + 'd left · ' + g.age_hours + 'h old'));
+          pills.appendChild(makeSlaPill(g.sla_bucket, g.age_hours));
+          pills.appendChild(el('span', 'cm526-pill ' + (Number(g.sla_days_left) <= 3 ? 'cm526-pill--err' : ''), 'IT Rules Window: ' + g.sla_days_left + 'd left'));
           row.appendChild(pills);
 
           var acts = el('div', 'cm526-row__acts');
@@ -1322,6 +1603,16 @@
             state.activeGriev = Object.assign({}, g);
             draw();
           }));
+          if (g.page_url || g.reference_url) {
+            var gTarget = resolveAdminFixTarget(g.page_url || g.reference_url);
+            acts.appendChild(btn('🔧 Open Target Item & Fix', 'cm526-btn--primary cm526-btn--act', function () {
+              if (gTarget.studioTab && window.CSOStudio && typeof window.CSOStudio.navigate === 'function') {
+                window.CSOStudio.navigate(gTarget.studioTab);
+              } else {
+                window.open(gTarget.href, '_blank', 'noopener,noreferrer');
+              }
+            }));
+          }
           row.appendChild(acts);
           gList.appendChild(row);
         });
@@ -1511,12 +1802,12 @@
 
       // Right Card: 2026 SEO Readiness, IndexNow & Config JSON Export/Import
       var seoCard = el('div', 'cm526-card');
-      seoCard.appendChild(el('h3', '', '2026 SEO, DiscussionForumPosting Schema & Config Backup'));
-      seoCard.appendChild(el('p', 'cm526-row__sub', 'Live /api/public/community-live emits active 2026 DiscussionForumPosting, BreadcrumbList, and ItemList JSON-LD (zero retired FAQPage/HowTo) and enforces rel="ugc nofollow noopener noreferrer" on user links.'));
+      seoCard.appendChild(el('h3', '', '2026 SEO: QAPage + DiscussionForumPosting Schema & Config Backup'));
+      seoCard.appendChild(el('p', 'cm526-row__sub', 'Single-question interactive Q&As (/community/q/<slug>/) emit valid 2026 QAPage JSON-LD (Question + acceptedAnswer/suggestedAnswer); general discussions emit DiscussionForumPosting + BreadcrumbList with rel="ugc nofollow noopener noreferrer" on user links.'));
 
       var sPills = el('div', 'cm526-meta-pills');
+      sPills.appendChild(el('span', 'cm526-pill cm526-pill--ok', 'QAPage (Single Q&As)'));
       sPills.appendChild(el('span', 'cm526-pill cm526-pill--ok', 'DiscussionForumPosting Active'));
-      sPills.appendChild(el('span', 'cm526-pill cm526-pill--ok', 'BreadcrumbList + ItemList'));
       sPills.appendChild(el('span', 'cm526-pill cm526-pill--info', 'UGC Nofollow Guard'));
       sPills.appendChild(el('span', 'cm526-pill', state.posts.filter(function (p) { return p.enOrParity === 'bilingual'; }).length + ' Bilingual Replies'));
       seoCard.appendChild(sPills);

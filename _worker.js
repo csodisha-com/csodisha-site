@@ -215,7 +215,7 @@ import { handleAdminCareersStudioApi, handlePublicCareersLiveApi } from './funct
 import { handleAdminSchemesStudioApi, handlePublicSchemesLiveApi } from './functions/api/admin/schemes-studio.js';
 import { handleAdminStudyStudioApi, handlePublicStudyLiveApi } from './functions/api/admin/study-studio.js';
 import { handleAdminUtilitiesStudioApi, handlePublicUtilitiesLiveApi } from './functions/api/admin/utilities-studio.js';
-import { handleAdminCommunityStudioApi, handlePublicCommunityLiveApi } from './functions/api/admin/community-studio.js';
+import { handleAdminCommunityStudioApi, handlePublicCommunityLiveApi, renderCommunityThreadPage } from './functions/api/admin/community-studio.js';
 import { handleAdminAboutStudioApi, handlePublicAboutLiveApi } from './functions/api/admin/about-studio.js';
 import { handleAdminLmsStudioApi, handlePublicLmsLiveApi } from './functions/api/admin/lms-studio.js';
 import { handleAdminSeoStudioApi, handlePublicSeoOverridesApi, matchEdgeSeoRedirect } from './functions/api/admin/seo-studio.js';
@@ -828,8 +828,13 @@ export default {
         pathname === '/api/admin/utilities/'
       ) {
         adminRes = await handleAdminUtilitiesStudioApi(request, env, ctx);
-      } else if (pathname === '/api/admin/community-studio' || pathname === '/api/admin/community-studio/') {
-        adminRes = await handleAdminCommunityStudioApi(request, env);
+      } else if (
+        pathname === '/api/admin/community-studio' ||
+        pathname === '/api/admin/community-studio/' ||
+        pathname === '/api/admin/community' ||
+        pathname === '/api/admin/community/'
+      ) {
+        adminRes = await handleAdminCommunityStudioApi(request, env, ctx);
       } else if (pathname === '/api/admin/about-studio' || pathname === '/api/admin/about-studio/') {
         adminRes = await handleAdminAboutStudioApi(request, env);
       } else if (pathname === '/api/admin/lms-studio' || pathname === '/api/admin/lms-studio/') {
@@ -1134,7 +1139,7 @@ export default {
       }
       return fdRes;
     }
-    if (/^\/api\/public\/community\/(posts|tickets|channels|submit|reply|upvote|report|join|erasure)\/?$/i.test(pathname)) {
+    if (/^\/api\/public\/community\/(posts|tickets|channels|submit|reply|upvote|report|join|erasure|poll-vote)\/?$/i.test(pathname)) {
       const commSub = pathname.replace(/^\/api\/public\/community\/?/, '');
       if ((commSub === 'posts' || commSub === 'channels') && (request.method === 'GET' || request.method === 'HEAD')) {
         return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicCommunityV480Api(request, env, commSub));
@@ -2435,6 +2440,13 @@ export default {
     if (pathname === '/guides' || pathname.startsWith('/guides/')) {
       const guidesRes = await handlePublicGuidesRoute(request, env, url);
       if (guidesRes) return guidesRes;
+    }
+    if (pathname.startsWith('/community/q/')) {
+      const qSlug = decodeURIComponent(pathname.slice('/community/q/'.length).replace(/\/+$/, ''));
+      if (qSlug && !qSlug.includes('/') && (request.method === 'GET' || request.method === 'HEAD')) {
+        const threadRes = await renderCommunityThreadPage(request, env, qSlug);
+        if (threadRes) return threadRes;
+      }
     }
     if (pathname.startsWith('/community/')) {
       const communityRes = await handlePublicCommunityRoute(request, env, pathname);

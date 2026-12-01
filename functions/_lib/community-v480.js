@@ -261,7 +261,7 @@ export async function handlePublicCommunityV480Api(request, env, sub) {
       binds.push(like, like, like, like);
     }
 
-    const sql = `SELECT id, ticket_code, post_type, lang, exam_tag, district_slug, author_name,
+    const sql = `SELECT id, slug, ticket_code, post_type, lang, exam_tag, district_slug, author_name,
       COALESCE(NULLIF(title, ''), title_en) AS title,
       COALESCE(NULLIF(body, ''), body_en) AS body,
       shift_label, exam_date, category_code, toughest_section, difficulty_rating, good_attempts,
@@ -271,7 +271,9 @@ export async function handlePublicCommunityV480Api(request, env, sub) {
     const rows = (await env.DB.prepare(sql).bind(...binds, limit).all()).results || [];
 
     const postIds = rows.map((r) => String(r.id));
+    const ticketCodes = rows.map((r) => String(r.ticket_code || r.id)).filter(Boolean);
     let repliesByPost = new Map();
+    let metaByTicket = new Map();
     if (postIds.length) {
       const ph = postIds.map(() => '?').join(',');
       const repRows = (await env.DB.prepare(
@@ -283,27 +285,79 @@ export async function handlePublicCommunityV480Api(request, env, sub) {
         if (!repliesByPost.has(k)) repliesByPost.set(k, []);
         repliesByPost.get(k).push(rr);
       }
+      if (ticketCodes.length) {
+        try {
+          const phT = ticketCodes.map(() => '?').join(',');
+          const mRows = (await env.DB.prepare(
+            `SELECT ticket_id, mentor_reply_en, mentor_reply_or, mentor_badge FROM community_studio_meta WHERE ticket_id IN (${phT})`
+          ).bind(...ticketCodes).all()).results || [];
+          for (const m of mRows) metaByTicket.set(String(m.ticket_id), m);
+        } catch {}
+      }
     }
-    const items = rows.map((r) => ({ ...r, replies: repliesByPost.get(String(r.id)) || [] }));
+    const items = rows.map((r) => {
+      const m = metaByTicket.get(String(r.ticket_code || r.id)) || null;
+      return {
+        ...r,
+        mentor_reply_en: (m && m.mentor_reply_en) || r.admin_reply || '',
+        mentor_reply_or: (m && m.mentor_reply_or) || '',
+        mentor_badge: (m && m.mentor_badge) || r.replied_by || 'CSOdisha Verified Mentor',
+        replies: repliesByPost.get(String(r.id)) || []
+      };
+    });
     const review_aggregates = type === 'review' ? computeReviewAggregates(items) : undefined;
     return json({ ok: true, count: items.length, posts: items, items, ...(review_aggregates ? { review_aggregates } : {}) });
   }
 
-  // 2. GET /api/public/community/tickets (zero-login status-only tracker, zero contact info exposed)
+  // 2. GET /api/public/community/tickets (zero-login status-only tracker for CSO-Q*, CSO-R* & CSO-G*, zero PII exposed)
   if (route === 'tickets' && (method === 'GET' || method === 'HEAD')) {
     const raw = (url.searchParams.get('codes') || url.searchParams.get('code') || '').trim();
-    const codes = raw.split(',').map((s) => s.trim().toUpperCase()).filter((s) => /^CSO-[QR][A-Z0-9]{4,10}$/.test(s)).slice(0, 20);
+    const codes = raw.split(',').map((s) => s.trim().toUpperCase()).filter((s) => /^CSO-[QRG][A-Z0-9-]{4,14}$/.test(s)).slice(0, 20);
     if (!codes.length) return json({ ok: true, tickets: [] });
     const ph = codes.map(() => '?').join(',');
-    const [qRows, rRows] = await Promise.all([
-      env.DB.prepare(`SELECT ticket_code, post_type AS kind, COALESCE(NULLIF(title,''), title_en) AS title, status, admin_reply AS admin_note, created_at FROM community_posts WHERE ticket_code IN (${ph}) AND deleted_at IS NULL`).bind(...codes).all(),
-      env.DB.prepare(`SELECT ticket_code, issue_type AS kind, page_url AS title, status, admin_note, created_at FROM citizen_corrections WHERE ticket_code IN (${ph})`).bind(...codes).all()
+    const [qRows, rRows, gRows] = await Promise.all([
+      env.DB.prepare(`SELECT ticket_code, post_type AS kind, COALESCE(NULLIF(title,''), title_en) AS title, status, admin_reply AS admin_note, created_at FROM community_posts WHERE ticket_code IN (${ph}) AND deleted_at IS NULL`).bind(...codes).all().catch(() => ({ results: [] })),
+      env.DB.prepare(`SELECT ticket_code, issue_type AS kind, page_url AS title, status, admin_note, created_at FROM citizen_corrections WHERE ticket_code IN (${ph})`).bind(...codes).all().catch(() => ({ results: [] })),
+      env.DB.prepare(`SELECT ticket_code, category AS kind, subject AS title, status, admin_response AS admin_note, created_at FROM grievance_tickets WHERE ticket_code IN (${ph}) AND deleted_at IS NULL`).bind(...codes).all().catch(() => ({ results: [] }))
     ]);
     const tickets = [
       ...(qRows.results || []).map((x) => ({ ...x, source: 'post' })),
-      ...(rRows.results || []).map((x) => ({ ...x, source: 'correction' }))
+      ...(rRows.results || []).map((x) => ({ ...x, source: 'correction' })),
+      ...(gRows.results || []).map((x) => ({ ...x, source: 'grievance' }))
     ];
     return json({ ok: true, tickets }, 200, { 'Cache-Control': 'no-store, max-age=0' });
+  }
+
+  // 2b. POST /api/public/community/poll-vote (v551 live CBT Shift Poll voting)
+  if (route === 'poll-vote' && method === 'POST') {
+    if (!(await checkRateLimit(request, 'comm-poll-vote', 20, 5 * 60 * 1000))) {
+      return json({ ok: false, error: 'Too many poll votes. Please wait a moment.' }, 429);
+    }
+    const body = await readJson(request);
+    const pollId = String(body.poll_id || body.id || '').trim();
+    const choice = String(body.choice || '').trim().toLowerCase();
+    const colMap = { easy: 'easy_votes', moderate: 'moderate_votes', hard: 'hard_votes' };
+    const col = colMap[choice];
+    if (!pollId || !col) return json({ ok: false, error: 'poll_id and choice (easy | moderate | hard) are required.' }, 400);
+    await env.DB.prepare(`UPDATE community_cbt_polls SET ${col} = COALESCE(${col}, 0) + 1, updated_at = datetime('now') WHERE id = ? AND is_active = 1`).bind(pollId).run();
+    const row = await env.DB.prepare('SELECT id, easy_votes, moderate_votes, hard_votes FROM community_cbt_polls WHERE id = ?').bind(pollId).first();
+    if (!row) return json({ ok: false, error: 'Active CBT shift poll not found.' }, 404);
+    const e = Number(row.easy_votes || 0);
+    const m = Number(row.moderate_votes || 0);
+    const h = Number(row.hard_votes || 0);
+    const tot = Math.max(1, e + m + h);
+    await invalidateAllPublicCaches(request, ['/community/', '/community/exam-reviews', '/api/public/community-live']).catch(() => {});
+    return json({
+      ok: true,
+      id: row.id,
+      easy_votes: e,
+      moderate_votes: m,
+      hard_votes: h,
+      total_votes: e + m + h,
+      easy_pct: Math.round((e / tot) * 100),
+      moderate_pct: Math.round((m / tot) * 100),
+      hard_pct: Math.round((h / tot) * 100)
+    }, 200, { 'Cache-Control': 'no-store, max-age=0' });
   }
 
   // 3. GET /api/public/community/channels

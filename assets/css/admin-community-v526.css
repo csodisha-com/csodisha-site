@@ -221,6 +221,7 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
+    padding-bottom: 3.5rem;
   }
 }
 
@@ -608,6 +609,98 @@
   border: 1px dashed var(--cso-border);
   color: var(--cso-ink-muted);
   font-size: 0.82rem;
+}
+
+.cm526-empty-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.72rem;
+  text-align: center;
+  padding: 1.45rem 1.1rem;
+  border-radius: 12px;
+  border: 1px dashed var(--cso-accent);
+  background: var(--cso-surface);
+  color: var(--cso-ink);
+}
+
+.cm526-empty-cta h4 {
+  margin: 0;
+  font-size: 0.94rem;
+  color: var(--cso-ink);
+}
+
+.cm526-empty-cta p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--cso-ink-soft);
+  max-width: 520px;
+}
+
+.cm526-path-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.2rem;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--cso-info-fg);
+  background: var(--cso-info-bg);
+  color: var(--cso-info-fg);
+  font-size: 0.71rem;
+  font-weight: 700;
+  font-family: var(--cso-font-mono, monospace);
+  word-break: break-all;
+}
+
+.cm526-trash-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.52rem 0.78rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-warn-fg);
+  background: var(--cso-warn-bg);
+  color: var(--cso-warn-fg);
+  font-size: 0.77rem;
+  font-weight: 700;
+}
+
+.cm526-ai-summary {
+  margin-top: 0.55rem;
+  padding: 0.65rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-accent);
+  background: var(--cso-surface-alt);
+  color: var(--cso-ink);
+  font-size: 0.77rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+}
+
+.cm526-ai-summary strong {
+  color: var(--cso-ink);
+}
+
+.cm526-sla--ok {
+  background: var(--cso-ok-bg);
+  border-color: var(--cso-ok-fg);
+  color: var(--cso-ok-fg);
+}
+
+.cm526-sla--warn {
+  background: var(--cso-warn-bg);
+  border-color: var(--cso-warn-fg);
+  color: var(--cso-warn-fg);
+}
+
+.cm526-sla--overdue {
+  background: var(--cso-err-bg);
+  border-color: var(--cso-err-fg);
+  color: var(--cso-err-fg);
 }
 
 .cm526-muted {

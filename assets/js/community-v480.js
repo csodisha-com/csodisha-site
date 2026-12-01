@@ -32,8 +32,37 @@
 
   var TICKETS_Q_KEY = 'cso_v480_tickets_q';
   var TICKETS_R_KEY = 'cso_v480_tickets_r';
+  var TICKETS_ALL_KEY = 'cso_v551_tickets_all';
+  var SAVED_THREADS_KEY = 'cso_v551_saved_threads';
+  var VOTED_POLLS_KEY = 'cso_v551_voted_polls';
   var ERASURE_KEY = 'cso_v480_erasure_token';
   var MEMBER_META_KEY = 'cso_v480_member_meta';
+
+  function loadSavedThreads() {
+    return loadList(SAVED_THREADS_KEY);
+  }
+  function isThreadSaved(id) {
+    return loadSavedThreads().indexOf(String(id || '')) >= 0;
+  }
+  function toggleSavedThread(id) {
+    var s = String(id || '');
+    if (!s) return false;
+    var arr = loadSavedThreads();
+    var idx = arr.indexOf(s);
+    var saved = false;
+    if (idx >= 0) { arr.splice(idx, 1); saved = false; }
+    else { arr.unshift(s); saved = true; }
+    try { localStorage.setItem(SAVED_THREADS_KEY, JSON.stringify(arr.slice(0, 40))); } catch (_) {}
+    return saved;
+  }
+  function loadVotedPolls() {
+    try { return JSON.parse(localStorage.getItem(VOTED_POLLS_KEY) || '{}') || {}; } catch (_) { return {}; }
+  }
+  function markPollVoted(pollId, choice) {
+    var map = loadVotedPolls();
+    map[pollId] = choice;
+    try { localStorage.setItem(VOTED_POLLS_KEY, JSON.stringify(map)); } catch (_) {}
+  }
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -152,10 +181,17 @@
 
     card.appendChild(el('div', 'cm-post-body', post.body || ''));
 
-    if (post.admin_reply) {
+    var officialEn = post.mentor_reply_en || post.admin_reply || '';
+    var officialOr = post.mentor_reply_or || '';
+    if (officialEn || officialOr) {
       var rep = el('div', 'cm-official-reply');
-      rep.appendChild(el('div', 'cm-official-reply__head', '✓ Official Reply · ' + (post.replied_by || 'CSO Editorial Mentor')));
-      rep.appendChild(el('div', '', post.admin_reply));
+      rep.appendChild(el('div', 'cm-official-reply__head', '✓ Verified Editorial Answer · ' + (post.mentor_badge || post.replied_by || 'CSOdisha Verified Mentor')));
+      if (officialEn) rep.appendChild(el('div', '', officialEn));
+      if (officialOr) {
+        var orDiv = el('div', 'cm-official-reply__or', officialOr);
+        orDiv.setAttribute('lang', 'or');
+        rep.appendChild(orDiv);
+      }
       card.appendChild(rep);
     }
 
@@ -188,9 +224,23 @@
       }).catch(function () { upBtn.disabled = false; });
     });
 
-    var repToggle = el('button', 'jv-btn', '💬 Reply');
+    var repToggle = el('button', 'jv-btn', '💬 Submit Your Answer / Tip');
     repToggle.type = 'button';
-    actions.append(upBtn, repToggle);
+
+    var saveBtn = el('button', 'jv-btn cm-save-btn' + (isThreadSaved(post.id) ? ' is-saved' : ''), isThreadSaved(post.id) ? '★ Saved' : '☆ Save');
+    saveBtn.type = 'button';
+    saveBtn.addEventListener('click', function () {
+      var on = toggleSavedThread(post.id);
+      saveBtn.classList.toggle('is-saved', on);
+      saveBtn.textContent = on ? '★ Saved' : '☆ Save';
+    });
+
+    actions.append(upBtn, repToggle, saveBtn);
+    if (post.slug || post.ticket_code) {
+      var threadLink = el('a', 'jv-btn', 'Open Q&A →');
+      threadLink.href = '/community/q/' + encodeURIComponent(post.slug || post.ticket_code) + '/';
+      actions.appendChild(threadLink);
+    }
     foot.appendChild(actions);
     card.appendChild(foot);
 
@@ -278,7 +328,7 @@
 
     addBtn.addEventListener('click', function () {
       var v = codeIn.value.trim().toUpperCase();
-      if (/^CSO-[QR][A-Z0-9]{4,10}$/.test(v)) {
+      if (/^CSO-[QRG][A-Z0-9-]{4,14}$/.test(v)) {
         saveTicket(storageKey, v);
         codeIn.value = '';
         poll();
@@ -290,8 +340,215 @@
     return { refresh: poll };
   }
 
-  // 1. /community/ — Filterable Hub & Aspirant Forum
-  function mountHub(host) {
+  function renderLiveCbtPollsSection(polls) {
+    var sec = el('section', 'cm-card cm-card--accent');
+    sec.setAttribute('aria-label', 'Live CBT Shift Polls');
+    sec.appendChild(el('h2', '', '📊 Live CBT Shift Difficulty Polls — Vote & Compare'));
+    var grid = el('div', 'cm-grid--3');
+    var votedMap = loadVotedPolls();
+    (polls || []).forEach(function (pl) {
+      var card = el('article', 'cm-poll-card');
+      var top = el('div', 'cm-badges');
+      top.appendChild(el('span', 'cm-badge cm-badge--helper', pl.exam_slug || 'CBT'));
+      if (pl.exam_date) top.appendChild(el('span', 'cm-badge', pl.exam_date));
+      if (pl.good_attempts_range) top.appendChild(el('span', 'cm-badge', 'Good: ' + pl.good_attempts_range));
+      card.appendChild(top);
+      card.appendChild(el('h3', '', pl.exam_title + ' — ' + pl.shift_label));
+
+      var barsBox = el('div', 'cm-poll-bars');
+      var msgEl = el('div', 'cm-help', pl.mentor_takeaway || 'Tap your difficulty rating to update live shift stats.');
+      var voteRow = el('div', 'cm-poll-votes');
+
+      function drawBars(st) {
+        barsBox.replaceChildren();
+        [
+          ['Easy', st.easy_pct + '% (' + st.easy_votes + ')', st.easy_pct],
+          ['Moderate', st.moderate_pct + '% (' + st.moderate_votes + ')', st.moderate_pct],
+          ['Lengthy / Hard', st.hard_pct + '% (' + st.hard_votes + ')', st.hard_pct]
+        ].forEach(function (r) {
+          var row = el('div', 'cm-bar-row');
+          var hd = el('div', 'cm-bar-head');
+          hd.append(el('span', '', r[0]), el('span', '', r[1]));
+          var pr = el('progress', 'cm-meter');
+          pr.max = 100;
+          pr.value = Math.min(100, Math.max(0, Number(r[2] || 0)));
+          row.append(hd, pr);
+          barsBox.appendChild(row);
+        });
+      }
+      drawBars(pl);
+
+      var curVoted = votedMap[pl.id] || '';
+      [['easy', 'Easy'], ['moderate', 'Moderate'], ['hard', 'Lengthy / Hard']].forEach(function (opt) {
+        var b = el('button', 'jv-btn' + (curVoted === opt[0] ? ' jv-btn--primary' : ''), (curVoted === opt[0] ? '✓ ' : '') + opt[1]);
+        b.type = 'button';
+        if (curVoted) b.disabled = true;
+        b.addEventListener('click', function () {
+          Array.prototype.forEach.call(voteRow.querySelectorAll('button'), function (x) { x.disabled = true; });
+          fetch('/api/public/community/poll-vote', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ poll_id: pl.id, choice: opt[0] })
+          }).then(function (r) { return r.json(); }).then(function (d) {
+            if (d && d.ok) {
+              markPollVoted(pl.id, opt[0]);
+              drawBars(d);
+              b.classList.add('jv-btn--primary');
+              b.textContent = '✓ ' + opt[1];
+              msgEl.textContent = '✓ Vote recorded! Total votes: ' + d.total_votes;
+            }
+          }).catch(function () {});
+        });
+        voteRow.appendChild(b);
+      });
+
+      card.append(barsBox, voteRow, msgEl);
+      grid.appendChild(card);
+    });
+    sec.appendChild(grid);
+    return sec;
+  }
+
+  // 1. /community/ — Interactive Q&A Hub, Submission Drawer, Live CBT Polls, CSO-Q*/G* Tracker & Channels
+  function mountHub(host, liveData) {
+    var savedOnly = false;
+    var actionRow = el('div', 'cm-hub-actions');
+    var leftActs = el('div', 'cm-post-actions');
+    var drawerToggle = el('button', 'jv-btn jv-btn--primary', '＋ Ask a Doubt / Share CBT Shift Review / Report Dead Link');
+    drawerToggle.type = 'button';
+    var savedToggle = el('button', 'jv-btn', '★ Saved Threads (' + loadSavedThreads().length + ')');
+    savedToggle.type = 'button';
+    leftActs.append(drawerToggle, savedToggle);
+    actionRow.appendChild(leftActs);
+    host.appendChild(actionRow);
+
+    // Interactive 3-Mode Submission Drawer (Doubt / CBT Review / Dead Link) with PII guard
+    var drawer = el('section', 'cm-drawer');
+    drawer.hidden = true;
+    drawer.setAttribute('aria-label', 'Ask a Doubt, Share CBT Review, or Report Dead Link');
+    var dMode = 'doubt';
+    var dTabs = el('div', 'cm-drawer-tabs');
+    var dFormHost = el('div', '');
+    drawer.append(dTabs, dFormHost);
+    host.appendChild(drawer);
+
+    var trackerApi = null;
+
+    function renderDrawerForm() {
+      dTabs.replaceChildren();
+      [
+        ['doubt', '❓ Ask a Doubt (CSO-Q*)'],
+        ['review', '📊 Share CBT Shift Review'],
+        ['report', '🚩 Report Dead Link / Correction']
+      ].forEach(function (pair) {
+        var tb = el('button', 'jv-btn' + (dMode === pair[0] ? ' jv-btn--primary' : ''), pair[1]);
+        tb.type = 'button';
+        tb.addEventListener('click', function () { dMode = pair[0]; renderDrawerForm(); });
+        dTabs.appendChild(tb);
+      });
+
+      dFormHost.replaceChildren();
+      var form = el('form', 'cm-form');
+      var msg = el('div', 'cm-status-msg'); msg.hidden = true;
+      var piiWarn = el('div', 'cm-card cm-card--warn'); piiWarn.hidden = true;
+      piiWarn.textContent = '⚠️ Privacy Guard: Phone numbers, Aadhaar IDs, or email addresses detected — they are automatically redacted before moderation.';
+
+      if (dMode === 'report') {
+        var fUrl = el('input', 'cm-input'); fUrl.type = 'text'; fUrl.placeholder = 'Page URL or broken link path (e.g., /jobs/ossc-cgl/)';
+        var fIssue = el('select', 'cm-select');
+        [['broken-link', '🔗 Broken Official PDF / Portal Link'], ['outdated-date', '📅 Outdated Deadline / Exam Date'], ['wrong-eligibility', '📋 Eligibility / Fee Correction']].forEach(function (o) { fIssue.appendChild(new Option(o[1], o[0])); });
+        var fDet = el('textarea', 'cm-textarea'); fDet.required = true; fDet.placeholder = 'Describe the broken link or correction with official .gov.in notice reference...';
+        fDet.addEventListener('input', function () { piiWarn.hidden = !hasPiiWarning(fDet.value); });
+        var subBtn = el('button', 'jv-btn jv-btn--primary', 'Submit Dead Link / Correction'); subBtn.type = 'submit';
+        form.append(fUrl, fIssue, fDet, piiWarn, subBtn, msg);
+        form.addEventListener('submit', function (ev) {
+          ev.preventDefault();
+          subBtn.disabled = true;
+          fetch('/api/public/community/report', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ page_url: fUrl.value.trim(), issue_type: fIssue.value, details: fDet.value.trim() })
+          }).then(function (r) { return r.json(); }).then(function (d) {
+            subBtn.disabled = false;
+            if (d && d.ok) {
+              saveTicket(TICKETS_ALL_KEY, d.ticket_code);
+              saveTicket(TICKETS_R_KEY, d.ticket_code);
+              showMsg(msg, '✓ Logged! Reference ID: ' + d.ticket_code + ' — track live status below.', true);
+              fDet.value = '';
+              if (trackerApi) trackerApi.refresh();
+            } else {
+              showMsg(msg, (d && d.error) || 'Could not log report.', false);
+            }
+          }).catch(function () { subBtn.disabled = false; showMsg(msg, 'Network error.', false); });
+        });
+      } else {
+        var r1 = el('div', 'cm-form-row--3');
+        var fExam = buildExamSelect('cmDrExam', false, dMode === 'review' ? 'OSSC-CGL' : 'OSSSC-CRE');
+        var fDist = buildDistrictSelect('cmDrDist', false, 'khordha');
+        var fAuthor = el('input', 'cm-input'); fAuthor.type = 'text'; fAuthor.placeholder = 'Your Name / Nickname (optional)';
+        r1.append(fExam, fDist, fAuthor);
+
+        var fShift = null, fAttempts = null;
+        if (dMode === 'review') {
+          var rRev = el('div', 'cm-form-row');
+          fShift = el('select', 'cm-select');
+          ['Shift 1 (Morning)', 'Shift 2 (Afternoon)', 'Shift 3 (Evening)'].forEach(function (s) { fShift.appendChild(new Option(s, s)); });
+          fAttempts = el('input', 'cm-input'); fAttempts.type = 'number'; fAttempts.min = '1'; fAttempts.max = '250'; fAttempts.placeholder = 'Good Attempts (e.g., 88)';
+          rRev.append(fShift, fAttempts);
+          form.appendChild(rRev);
+        }
+
+        var fTitle = el('input', 'cm-input'); fTitle.type = 'text'; fTitle.required = true;
+        fTitle.placeholder = dMode === 'review' ? 'Shift Review Headline (e.g., OSSC CGL Shift 1: DI lengthy, Computer easy)' : 'One-line Exam Doubt (e.g., OSSSC CRE SEBC certificate validity?)';
+        var fBody = el('textarea', 'cm-textarea'); fBody.required = true;
+        fBody.placeholder = 'Write details here (never share phone numbers, Aadhaar, or roll numbers)...';
+        var chk = function () { piiWarn.hidden = !(hasPiiWarning(fTitle.value) || hasPiiWarning(fBody.value) || hasPiiWarning(fAuthor.value)); };
+        [fTitle, fBody, fAuthor].forEach(function (x) { x.addEventListener('input', chk); });
+        var subB = el('button', 'jv-btn jv-btn--primary', dMode === 'review' ? 'Submit CBT Shift Review' : 'Submit Doubt for Verified Answer'); subB.type = 'submit';
+        form.append(r1, fTitle, fBody, piiWarn, subB, msg);
+        form.addEventListener('submit', function (ev) {
+          ev.preventDefault();
+          subB.disabled = true;
+          fetch('/api/public/community/submit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              post_type: dMode,
+              exam_tag: fExam.value,
+              district_slug: fDist.value,
+              author_name: fAuthor.value.trim() || 'Odisha Aspirant',
+              title: fTitle.value.trim(),
+              body: fBody.value.trim(),
+              shift_label: fShift ? fShift.value : '',
+              good_attempts: fAttempts ? Number(fAttempts.value || 0) : 0
+            })
+          }).then(function (r) { return r.json(); }).then(function (d) {
+            subB.disabled = false;
+            if (d && d.ok) {
+              saveTicket(TICKETS_ALL_KEY, d.ticket_code);
+              saveTicket(TICKETS_Q_KEY, d.ticket_code);
+              showMsg(msg, '✓ Submitted! Reference ID: ' + d.ticket_code + (d.pii_scrubbed ? ' (PII masked automatically)' : '') + ' — tracked below.', true);
+              fTitle.value = ''; fBody.value = ''; piiWarn.hidden = true;
+              if (trackerApi) trackerApi.refresh();
+            } else {
+              showMsg(msg, (d && d.error) || 'Could not submit.', false);
+            }
+          }).catch(function () { subB.disabled = false; showMsg(msg, 'Network error.', false); });
+        });
+      }
+      dFormHost.appendChild(form);
+    }
+
+    drawerToggle.addEventListener('click', function () {
+      drawer.hidden = !drawer.hidden;
+      if (!drawer.hidden) renderDrawerForm();
+    });
+
+    // Live CBT Shift Polls strip when available
+    if (liveData && Array.isArray(liveData.cbtPolls) && liveData.cbtPolls.length) {
+      host.appendChild(renderLiveCbtPollsSection(liveData.cbtPolls.slice(0, 3)));
+    }
+
     var filters = el('div', 'cm-filters');
     var typeSel = el('select', 'cm-select');
     [['', 'All Post Types'], ['doubt', '❓ Doubts & Q&A'], ['review', '📊 Exam Reviews'], ['story', '🏆 Success Stories'], ['logistics', '🚌 Center Logistics']].forEach(function (x) {
@@ -327,13 +584,19 @@
         .then(function (d) {
           feed.replaceChildren();
           var items = (d && d.posts) || [];
+          if (savedOnly) {
+            var savedSet = loadSavedThreads();
+            items = items.filter(function (p) { return savedSet.indexOf(String(p.id)) >= 0; });
+          }
+          savedToggle.textContent = (savedOnly ? '★ Showing Saved (' : '★ Saved Threads (') + loadSavedThreads().length + ')';
           if (!items.length) {
             var empty = el('div', 'cm-card');
-            empty.appendChild(el('h3', '', 'No matching discussions yet'));
-            empty.appendChild(el('p', '', 'Be the first Odisha aspirant to ask a doubt or share a verified tip for this filter.'));
-            var askLink = el('a', 'jv-btn jv-btn--primary', '❓ Ask a Doubt / Post Now');
-            askLink.href = '/community/ask-doubt' + (examSel.value ? '?exam=' + encodeURIComponent(examSel.value) : '');
-            empty.appendChild(askLink);
+            empty.appendChild(el('h3', '', savedOnly ? 'No saved threads yet' : 'No matching discussions yet'));
+            empty.appendChild(el('p', '', savedOnly ? 'Tap "☆ Save" on any verified Q&A card to bookmark it in this browser.' : 'Be the first Odisha aspirant to ask a doubt or share a verified tip for this filter.'));
+            var askBtn = el('button', 'jv-btn jv-btn--primary', '❓ Ask a Doubt / Post Now');
+            askBtn.type = 'button';
+            askBtn.addEventListener('click', function () { drawer.hidden = false; dMode = 'doubt'; renderDrawerForm(); drawer.scrollIntoView({ behavior: 'smooth' }); });
+            empty.appendChild(askBtn);
             feed.appendChild(empty);
             return;
           }
@@ -342,6 +605,39 @@
         .catch(function () {
           feed.replaceChildren(el('div', 'cm-card', 'Unable to load community feed right now. Please refresh.'));
         });
+    }
+
+    savedToggle.addEventListener('click', function () {
+      savedOnly = !savedOnly;
+      savedToggle.classList.toggle('jv-btn--primary', savedOnly);
+      load();
+    });
+
+    // Track My CSO-Q* / CSO-G* / CSO-R* Status Lookup Box right on /community/
+    trackerApi = renderTicketStrip(host, TICKETS_ALL_KEY, 'Track My CSO-Q* / CSO-G* / CSO-R* Status', 'CSO-Q55101 or CSO-G1001');
+
+    // Verified Official Channels Cards Strip right on /community/
+    if (liveData && Array.isArray(liveData.channels) && liveData.channels.length) {
+      var chWrap = el('section', 'cm-grid');
+      chWrap.appendChild(el('h2', '', '📢 Verified Official CSOdisha Channels'));
+      var chGrid = el('div', 'cm-grid--3');
+      liveData.channels.slice(0, 6).forEach(function (c) {
+        var card = el('article', 'cm-card');
+        var b = el('div', 'cm-badges');
+        b.appendChild(el('span', 'cm-badge cm-badge--helper', '✓ Verified Official'));
+        b.appendChild(el('span', 'cm-badge', String(c.role_or_platform || 'Channel').toUpperCase()));
+        card.appendChild(b);
+        card.appendChild(el('h3', '', c.name_label || 'CSOdisha Official Channel'));
+        if (c.exam_focus) card.appendChild(el('p', 'cm-help', 'Focus: ' + c.exam_focus));
+        if (c.handle_or_url && /^https?:\/\//i.test(c.handle_or_url)) {
+          var a = el('a', 'jv-btn jv-btn--primary', 'Open Channel ↗');
+          a.href = c.handle_or_url; a.target = '_blank'; a.rel = 'ugc nofollow noopener noreferrer';
+          card.appendChild(a);
+        }
+        chGrid.appendChild(card);
+      });
+      chWrap.appendChild(chGrid);
+      host.appendChild(chWrap);
     }
 
     var timer = null;
@@ -572,7 +868,10 @@
   }
 
   // 4. /community/exam-reviews — Multi-Shift CBT Poll & Category-Wise Good-Attempt Bars
-  function mountExamReviews(host) {
+  function mountExamReviews(host, liveData) {
+    if (liveData && Array.isArray(liveData.cbtPolls) && liveData.cbtPolls.length) {
+      host.appendChild(renderLiveCbtPollsSection(liveData.cbtPolls));
+    }
     var aggCard = el('section', 'cm-card cm-card--accent');
     aggCard.appendChild(el('h2', '', '📊 Live Multi-Shift CBT Poll & Category-Wise Good-Attempt Averages'));
     var filterBar = el('div', 'cm-filters');
@@ -856,9 +1155,72 @@
     });
   }
 
+  // 8. /community/q/<slug>/ — Interactive Hydrator for SSR Single-Question Q&A & Discussion Pages (v551)
+  function mountThreadReader(host) {
+    var postId = host.getAttribute('data-post-id') || '';
+    var upCount = Number(host.getAttribute('data-upvotes') || 0);
+    if (!postId) return;
+    var box = el('section', 'cm-card');
+    box.appendChild(el('h2', '', '💬 Community Actions — Upvote, Save or Submit Your Answer'));
+    var acts = el('div', 'cm-post-actions');
+    var upBtn = el('button', 'jv-btn', '👍 Helpful (' + upCount + ')');
+    upBtn.type = 'button';
+    upBtn.addEventListener('click', function () {
+      upBtn.disabled = true;
+      fetch('/api/public/community/upvote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ post_id: postId })
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.ok) upBtn.textContent = '👍 Helpful (' + d.upvotes + ')';
+        else upBtn.disabled = false;
+      }).catch(function () { upBtn.disabled = false; });
+    });
+    var saveBtn = el('button', 'jv-btn cm-save-btn' + (isThreadSaved(postId) ? ' is-saved' : ''), isThreadSaved(postId) ? '★ Saved' : '☆ Save Thread');
+    saveBtn.type = 'button';
+    saveBtn.addEventListener('click', function () {
+      var on = toggleSavedThread(postId);
+      saveBtn.classList.toggle('is-saved', on);
+      saveBtn.textContent = on ? '★ Saved' : '☆ Save Thread';
+    });
+    acts.append(upBtn, saveBtn);
+    box.appendChild(acts);
+
+    var repForm = el('form', 'cm-form');
+    var rName = el('input', 'cm-input'); rName.type = 'text'; rName.placeholder = 'Your Name (optional)'; rName.maxLength = 60;
+    var rBody = el('textarea', 'cm-textarea'); rBody.required = true; rBody.placeholder = 'Submit your verified answer or Odisha exam tip (no personal phone numbers or Aadhaar)...';
+    var rBtn = el('button', 'jv-btn jv-btn--primary', 'Submit Your Answer / Tip'); rBtn.type = 'submit';
+    var rMsg = el('div', 'cm-status-msg'); rMsg.hidden = true;
+    repForm.append(rName, rBody, rBtn, rMsg);
+    repForm.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      rBtn.disabled = true;
+      fetch('/api/public/community/reply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ post_id: postId, author_name: rName.value.trim() || 'Odisha Aspirant', body: rBody.value.trim() })
+      }).then(function (r) { return r.json(); }).then(function (d) {
+        rBtn.disabled = false;
+        if (d && d.ok) {
+          showMsg(rMsg, d.message || 'Answer submitted for quick moderation.', true);
+          rBody.value = '';
+        } else {
+          showMsg(rMsg, (d && d.error) || 'Could not submit answer.', false);
+        }
+      }).catch(function () { rBtn.disabled = false; showMsg(rMsg, 'Network error.', false); });
+    });
+    box.appendChild(repForm);
+    host.appendChild(box);
+  }
+
   function init() {
     var host = document.getElementById('cso-comm-v480-host');
     if (!host) return;
+    var mode = host.getAttribute('data-comm-page') || 'hub';
+    if (mode === 'thread') {
+      mountThreadReader(host);
+      return;
+    }
     var wantDraft = qp('preview') === 'draft';
     fetch('/api/public/community-live' + (wantDraft ? '?preview=draft' : ''), { credentials: 'same-origin' })
       .then(function (r) { return r.ok ? r.json() : null; })
@@ -868,15 +1230,14 @@
           var pv = el('div', 'cm-card', '👁️ Admin Draft Preview Mode — live synced from Community & Inbox Studio (D1).');
           host.parentNode.insertBefore(pv, host);
         }
+        if (mode === 'hub') mountHub(host, live);
+        else if (mode === 'join') mountJoin(host);
+        else if (mode === 'ask-doubt') mountAskDoubt(host);
+        else if (mode === 'exam-reviews') mountExamReviews(host, live);
+        else if (mode === 'success-stories') mountStories(host);
+        else if (mode === 'report-correction') mountReport(host);
+        else if (mode === 'channels') mountChannels(host);
       });
-    var mode = host.getAttribute('data-comm-page') || 'hub';
-    if (mode === 'hub') mountHub(host);
-    else if (mode === 'join') mountJoin(host);
-    else if (mode === 'ask-doubt') mountAskDoubt(host);
-    else if (mode === 'exam-reviews') mountExamReviews(host);
-    else if (mode === 'success-stories') mountStories(host);
-    else if (mode === 'report-correction') mountReport(host);
-    else if (mode === 'channels') mountChannels(host);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

@@ -1017,6 +1017,128 @@ export function buildUtilityToolJsonLdBlocks(tool, origin = SITE_ORIGIN) {
   return [webAppLd, howToLd, faqLd, breadcrumbLd];
 }
 
+/**
+ * v551: Build strict 2026 Google Rich Results JSON-LD for /community/q/<slug>/ single-thread pages:
+ *  - Emits QAPage (mainEntity: Question, answerCount, acceptedAnswer / suggestedAnswer) + BreadcrumbList
+ *    ONLY on single-question interactive Q&A threads (post_type === 'doubt').
+ *  - Emits DiscussionForumPosting + BreadcrumbList on general review, story & logistics discussion threads.
+ *  - NEVER applies QAPage to static FAQ lists.
+ */
+export function buildCommunityThreadJsonLdBlocks(post, replies = [], origin = SITE_ORIGIN) {
+  const cleanOrigin = String(origin || SITE_ORIGIN).replace(/\/+$/, '');
+  const slug = String((post && (post.slug || post.ticket_code || post.id)) || '').trim();
+  const canonical = `${cleanOrigin}/community/q/${encodeURIComponent(slug)}/`;
+  const title = cleanHeadline((post && (post.title || post.title_en)) || 'Odisha Aspirant Community Discussion', 110);
+  const body = String((post && (post.body || post.body_en)) || title).trim();
+  const authorName = String((post && (post.author_name || post.author_display_name)) || 'Odisha Aspirant').trim();
+  const dateCreated = toIso8601Ist((post && post.created_at) || new Date().toISOString(), false) || new Date().toISOString();
+  const dateModified = toIso8601Ist((post && (post.updated_at || post.created_at)) || dateCreated, false) || dateCreated;
+  const upvotes = Math.max(0, Number((post && post.upvotes) || 0));
+  const kind = String((post && (post.post_type || post.post_kind)) || 'doubt').toLowerCase();
+
+  const officialText = String((post && (post.mentor_reply_en || post.admin_reply)) || '').trim();
+  const officialBadge = String((post && (post.mentor_badge || post.replied_by)) || 'CSOdisha Verified Mentor').trim();
+  const approvedReplies = Array.isArray(replies) ? replies.filter((r) => r && String(r.body || '').trim()) : [];
+
+  const breadcrumbLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+      { '@type': 'ListItem', position: 2, name: 'Community & Aspirant Forum', item: `${cleanOrigin}/community/` },
+      { '@type': 'ListItem', position: 3, name: title, item: canonical }
+    ]
+  };
+
+  if (kind === 'doubt') {
+    const suggestedAnswers = approvedReplies.slice(0, 10).map((r, idx) => ({
+      '@type': 'Answer',
+      text: String(r.body || '').trim(),
+      url: `${canonical}#reply-${r.id || idx + 1}`,
+      dateCreated: toIso8601Ist(r.created_at || dateModified, false) || dateModified,
+      upvoteCount: Math.max(0, Number(r.upvotes || 0)),
+      author: {
+        '@type': r.is_official ? 'Organization' : 'Person',
+        name: String(r.author_name || 'Odisha Aspirant').trim()
+      }
+    }));
+
+    const acceptedAnswer = officialText
+      ? {
+          '@type': 'Answer',
+          text: officialText,
+          url: `${canonical}#official-answer`,
+          dateCreated: dateModified,
+          upvoteCount: upvotes,
+          author: {
+            '@type': 'Organization',
+            name: officialBadge,
+            url: `${cleanOrigin}/about/`
+          }
+        }
+      : undefined;
+
+    const totalAnswers = (acceptedAnswer ? 1 : 0) + suggestedAnswers.length;
+    const questionNode = {
+      '@type': 'Question',
+      name: title,
+      text: body,
+      answerCount: totalAnswers,
+      upvoteCount: upvotes,
+      dateCreated,
+      dateModified,
+      author: { '@type': 'Person', name: authorName },
+      url: canonical
+    };
+    if (acceptedAnswer) questionNode.acceptedAnswer = acceptedAnswer;
+    if (suggestedAnswers.length) questionNode.suggestedAnswer = suggestedAnswers;
+
+    const qaPageLd = {
+      '@context': 'https://schema.org',
+      '@type': 'QAPage',
+      mainEntity: questionNode
+    };
+    return [qaPageLd, breadcrumbLd];
+  }
+
+  const comments = [];
+  if (officialText) {
+    comments.push({
+      '@type': 'Comment',
+      text: officialText,
+      datePublished: dateModified,
+      author: { '@type': 'Organization', name: officialBadge, url: `${cleanOrigin}/about/` }
+    });
+  }
+  approvedReplies.slice(0, 10).forEach((r) => {
+    comments.push({
+      '@type': 'Comment',
+      text: String(r.body || '').trim(),
+      datePublished: toIso8601Ist(r.created_at || dateModified, false) || dateModified,
+      author: { '@type': r.is_official ? 'Organization' : 'Person', name: String(r.author_name || 'Odisha Aspirant').trim() }
+    });
+  });
+
+  const forumPostLd = {
+    '@context': 'https://schema.org',
+    '@type': 'DiscussionForumPosting',
+    headline: title,
+    text: body,
+    url: canonical,
+    datePublished: dateCreated,
+    dateModified,
+    author: { '@type': 'Person', name: authorName },
+    interactionStatistic: {
+      '@type': 'InteractionCounter',
+      interactionType: 'https://schema.org/LikeAction',
+      userInteractionCount: upvotes
+    },
+    ...(comments.length ? { comment: comments } : {})
+  };
+
+  return [forumPostLd, breadcrumbLd];
+}
+
 export function buildSchemeSsrFallbackArticleHtml(row, origin = SITE_ORIGIN) {
   if (!row || typeof row !== 'object') return '';
   const cleanOrigin = String(origin || SITE_ORIGIN).replace(/\/+$/, '');

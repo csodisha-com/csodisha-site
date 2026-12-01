@@ -1071,6 +1071,48 @@
         drForm.addEventListener('submit', function (e) { e.preventDefault(); runDraftGenerator(); });
         drCard.appendChild(drForm);
 
+        if (hub && hub.slug === 'community') {
+          var commQuick = el('div', 'ai533-group');
+          commQuick.appendChild(btn(state.busy ? 'Drafting Answer…' : '✦ Draft Verified Answer (EN + ଓଡ଼ିଆ)', 'ai533-btn--ok ai533-btn--sm', function () {
+            var qText = String(state.draftPrompt || '').trim();
+            if (!qText) {
+              var activeTitle = document.querySelector('#viewContainer input.cm526-input');
+              var activeBody = document.querySelector('#viewContainer textarea.cm526-textarea');
+              qText = [activeTitle ? activeTitle.value : '', activeBody ? activeBody.value : ''].filter(Boolean).join('\n');
+            }
+            if (!qText) return toast('Enter a question or select a Community thread first.', 'err');
+            state.busy = true;
+            draw();
+            fetch('/api/admin/community-studio', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
+              body: JSON.stringify({ action: 'draft_editorial_answer', title: qText.slice(0, 180), body: qText })
+            }).then(function (r) { return r.json(); }).then(function (d) {
+              state.busy = false;
+              if (d && d.ok) {
+                state.draftResult = {
+                  draft: {
+                    title_en: 'Verified Editorial Reply (Spam Risk: ' + Number(d.spam_score || 0) + '/100)',
+                    summary_en: d.reply_en,
+                    summary_or: d.reply_or,
+                    body_en: d.reply_en + '\n\n[ଓଡ଼ିଆ]\n' + d.reply_or
+                  }
+                };
+                toast('✦ Drafted Verified EN + ଓଡ଼ିଆ Answer via ' + (d.provider || '$0 AI') + '.', 'ok');
+              } else {
+                toast((d && d.error) || 'Could not draft editorial answer.', 'err');
+              }
+              draw();
+            }).catch(function (err) {
+              state.busy = false;
+              toast(err.message || 'AI draft failed.', 'err');
+              draw();
+            });
+          }, { disabled: state.busy }));
+          drCard.appendChild(commQuick);
+        }
+
         if (state.draftResult && state.draftResult.draft) {
           var dr = state.draftResult.draft;
           var out = el('div', 'ai533-item');
