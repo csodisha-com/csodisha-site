@@ -788,7 +788,7 @@
     clearNode(dom.moduleHeaderActions);
     if (tabKey === 'homepage' && window.CSOHomepageStudioV513 && typeof window.CSOHomepageStudioV513.render === 'function') {
       if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Home Page Studio';
-      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'Live D1';
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v540 · 11 Zones + $0 AI';
       window.CSOHomepageStudioV513.render(dom.workspaceRoot);
       return;
     }

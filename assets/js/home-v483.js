@@ -746,6 +746,29 @@
             if (state.feed) renderJobsBoard();
           } catch (_) {}
         }
+
+        // 4. Live-sync Study Library Spotlight card from Home Page Studio
+        var studySpotEl = document.getElementById('cso-home-study-spotlight');
+        if (studySpotEl && Array.isArray(live.items)) {
+          var studyItem = live.items.find(function (it) {
+            return it && (it.id === 'hl_aspirant_study_library' || (it.section_key === 'aspirant_desk' && String(it.target_url || '').indexOf('/study-library') === 0));
+          });
+          if (studyItem) {
+            studySpotEl.href = safeHref(studyItem.target_url, '/study-library/');
+            var titleNode = studySpotEl.querySelector('.h483-row-title');
+            var badgeNode = studySpotEl.querySelector('.h483-pill');
+            if (titleNode) {
+              var enTxt = studyItem.title_en + (studyItem.subtitle_en ? ' — ' + studyItem.subtitle_en : '');
+              var orTxt = (studyItem.title_or || studyItem.title_en) + (studyItem.subtitle_or ? ' — ' + studyItem.subtitle_or : '');
+              titleNode.setAttribute('data-en', enTxt);
+              titleNode.setAttribute('data-or', orTxt);
+              titleNode.textContent = pickBi(enTxt, orTxt, enTxt);
+            }
+            if (badgeNode && studyItem.badge_text) {
+              badgeNode.textContent = studyItem.badge_text;
+            }
+          }
+        }
       })
       .catch(function () {});
   }
