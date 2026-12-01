@@ -848,8 +848,15 @@ export default {
         adminRes = await handleAdminSeoStudioApi(request, env);
       } else if (pathname === '/api/admin/security-studio' || pathname === '/api/admin/security-studio/') {
         adminRes = await handleAdminSecurityStudioApi(request, env);
-      } else if (pathname === '/api/admin/media-studio' || pathname === '/api/admin/media-studio/') {
-        adminRes = await handleAdminMediaStudioApi(request, env);
+      } else if (
+        pathname === '/api/admin/media-studio' ||
+        pathname === '/api/admin/media-studio/' ||
+        pathname === '/api/admin/media' ||
+        pathname === '/api/admin/media/' ||
+        pathname === '/api/admin/media-vault' ||
+        pathname === '/api/admin/media-vault/'
+      ) {
+        adminRes = await handleAdminMediaStudioApi(request, env, ctx);
       } else if (pathname === '/api/admin/studio-ai' || pathname === '/api/admin/studio-ai/') {
         adminRes = await handleAdminStudioAiApi(request, env);
       } else if (pathname === '/api/admin/neural' || pathname.startsWith('/api/admin/neural/')) {

@@ -23,6 +23,7 @@ import {
 } from '../../_lib/edge-cache-invalidator.js';
 import { requireCandidateSession } from '../../_lib/candidate-hub-governance.js';
 import { CSO_SHELL_HEAD_LINKS, CSO_SHELL_HEADER, CSO_SHELL_FOOTER } from '../../_lib/ssr-shell.js';
+import { invokeStudioAi } from '../../_lib/studio-ai-router.js';
 
 const NO_STORE_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -713,9 +714,179 @@ export async function handlePublicMediaLiteApi(request, env) {
 }
 
 // ============================================================================
-// ADMIN ENDPOINT: GET & POST /api/admin/media-studio
+// V554 HELPERS: SHA-256 UNUSED DUPLICATE PLANNER & OFFICE XML (.PPTX/.DOCX/.XLSX) FALLBACK
 // ============================================================================
-export async function handleAdminMediaStudioApi(request, env) {
+function computeUnusedDuplicates(activeItems) {
+  const byHash = new Map();
+  for (const it of (activeItems || [])) {
+    const h = String(it.sha256_hex || '').trim().toLowerCase();
+    if (!h) continue;
+    if (!byHash.has(h)) byHash.set(h, []);
+    byHash.get(h).push(it);
+  }
+  const unusedDuplicates = [];
+  for (const [, group] of byHash.entries()) {
+    if (group.length < 2) continue;
+    const sorted = group.slice().sort((a, b) => {
+      if (Boolean(a.isInUse) !== Boolean(b.isInUse)) return a.isInUse ? -1 : 1;
+      return String(a.created_at || '').localeCompare(String(b.created_at || ''));
+    });
+    const keeper = sorted[0];
+    for (let i = 1; i < sorted.length; i += 1) {
+      const cand = sorted[i];
+      if (!cand.isInUse && cand.file_key !== keeper.file_key) {
+        unusedDuplicates.push(cand);
+      }
+    }
+  }
+  const reclaimableBytes = unusedDuplicates.reduce((s, it) => s + Number(it.size_bytes || 0), 0);
+  return {
+    items: unusedDuplicates,
+    count: unusedDuplicates.length,
+    reclaimableBytes,
+    reclaimableLabel: fmtBytes(reclaimableBytes)
+  };
+}
+
+async function inflateRawBytes(compressedBytes) {
+  if (typeof DecompressionStream !== 'function') return null;
+  try {
+    const ds = new DecompressionStream('deflate-raw');
+    const writer = ds.writable.getWriter();
+    writer.write(compressedBytes);
+    writer.close();
+    const out = await new Response(ds.readable).arrayBuffer();
+    return new Uint8Array(out);
+  } catch {
+    return null;
+  }
+}
+
+function decodeXmlEntities(str) {
+  return String(str || '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+async function extractOfficeXmlFallback(ab, fileName, ext) {
+  const bytes = new Uint8Array(ab);
+  if (bytes.length < 30 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) return '';
+  const view = new DataView(ab);
+  const decoder = new TextDecoder('utf-8', { fatal: false });
+  const entries = [];
+
+  // Locate ZIP End of Central Directory (EOCD)
+  let eocdOffset = -1;
+  const searchStart = Math.max(0, bytes.length - 65557);
+  for (let i = bytes.length - 22; i >= searchStart; i -= 1) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset < 0) return '';
+
+  const cdCount = view.getUint16(eocdOffset + 10, true);
+  let cdOff = view.getUint32(eocdOffset + 16, true);
+  for (let i = 0; i < cdCount && cdOff + 46 <= bytes.length; i += 1) {
+    if (view.getUint32(cdOff, true) !== 0x02014b50) break;
+    const method = view.getUint16(cdOff + 10, true);
+    const compSize = view.getUint32(cdOff + 20, true);
+    const nameLen = view.getUint16(cdOff + 28, true);
+    const extraLen = view.getUint16(cdOff + 30, true);
+    const commentLen = view.getUint16(cdOff + 32, true);
+    const localOff = view.getUint32(cdOff + 42, true);
+    const name = decoder.decode(bytes.subarray(cdOff + 46, cdOff + 46 + nameLen));
+    cdOff += 46 + nameLen + extraLen + commentLen;
+
+    const isTarget =
+      (ext === 'pptx' && /^ppt\/slides\/slide\d+\.xml$/i.test(name)) ||
+      (ext === 'docx' && /^word\/document\.xml$/i.test(name)) ||
+      (ext === 'xlsx' && /^xl\/(?:sharedStrings|worksheets\/sheet\d+)\.xml$/i.test(name));
+    if (!isTarget) continue;
+
+    if (localOff + 30 > bytes.length || view.getUint32(localOff, true) !== 0x04034b50) continue;
+    const lNameLen = view.getUint16(localOff + 26, true);
+    const lExtraLen = view.getUint16(localOff + 28, true);
+    const dataStart = localOff + 30 + lNameLen + lExtraLen;
+    if (dataStart + compSize > bytes.length) continue;
+
+    const rawSlice = bytes.subarray(dataStart, dataStart + compSize);
+    let plainBytes = null;
+    if (method === 0) plainBytes = rawSlice;
+    else if (method === 8) plainBytes = await inflateRawBytes(rawSlice);
+    if (!plainBytes) continue;
+
+    const xml = decoder.decode(plainBytes);
+    entries.push({ name, xml });
+    if (entries.length >= 60) break;
+  }
+
+  if (!entries.length) return '';
+  entries.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+  if (ext === 'pptx') {
+    const out = [`# ${fileName} (Lite Slide Text)`];
+    for (const ent of entries) {
+      const numMatch = ent.name.match(/slide(\d+)\.xml/i);
+      const slideNum = numMatch ? numMatch[1] : '?';
+      const chunks = [];
+      const re = /<a:t[^>]*>([\s\S]*?)<\/a:t>/gi;
+      let m;
+      while ((m = re.exec(ent.xml)) !== null) {
+        const txt = decodeXmlEntities(m[1]);
+        if (txt) chunks.push(txt);
+      }
+      if (chunks.length) {
+        out.push('', `## Slide ${slideNum}`, chunks.join(' '));
+      }
+    }
+    return out.length > 1 ? out.join('\n') : '';
+  }
+
+  if (ext === 'docx') {
+    const paras = [];
+    const pRe = /<w:p\b[^>]*>([\s\S]*?)<\/w:p>/gi;
+    let pm;
+    while ((pm = pRe.exec(entries[0].xml)) !== null) {
+      const runs = [];
+      const tRe = /<w:t[^>]*>([\s\S]*?)<\/w:t>/gi;
+      let tm;
+      while ((tm = tRe.exec(pm[1])) !== null) {
+        const txt = decodeXmlEntities(tm[1]);
+        if (txt) runs.push(txt);
+      }
+      if (runs.length) paras.push(runs.join(''));
+    }
+    return paras.length ? `# ${fileName} (Lite Document Text)\n\n${paras.join('\n\n')}` : '';
+  }
+
+  if (ext === 'xlsx') {
+    const tokens = [];
+    for (const ent of entries) {
+      const tRe = /<t[^>]*>([\s\S]*?)<\/t>/gi;
+      let tm;
+      while ((tm = tRe.exec(ent.xml)) !== null) {
+        const txt = decodeXmlEntities(tm[1]);
+        if (txt) tokens.push(txt);
+      }
+    }
+    return tokens.length ? `# ${fileName} (Lite Spreadsheet Text)\n\n${tokens.slice(0, 400).join(' | ')}` : '';
+  }
+
+  return '';
+}
+
+// ============================================================================
+// ADMIN ENDPOINT: GET & POST /api/admin/media-studio (+ /media, /media-vault)
+// ============================================================================
+export async function handleAdminMediaStudioApi(request, env, ctx) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: NO_STORE_HEADERS });
   if (!env || !env.DB) return json({ ok: false, error: 'Database unavailable' }, 500);
 
@@ -748,6 +919,10 @@ export async function handleAdminMediaStudioApi(request, env) {
     const inUseCloud = activeCloudLinks.filter((c) => c.isInUse).length;
     const brokenOrExpiring = activeCloudLinks.filter((c) => c.isBroken || c.isExpired || c.isExpiringSoon).length;
     const totalCloudClicks = activeCloudLinks.reduce((s, c) => s + Number(c.click_count || 0), 0);
+    const dupSummary = computeUnusedDuplicates(activeItems);
+    const largeUnoptimizedImages = activeItems.filter((it) => (
+      /^image\/(?:png|jpeg|jpg)$/i.test(String(it.mime_type || '')) && Number(it.size_bytes || 0) > 400 * 1024
+    )).length;
 
     const folderCounts = { all: activeItems.length, trash: trashedItems.length };
     for (const f of VAULT_FOLDERS) folderCounts[f.slug] = 0;
@@ -775,7 +950,11 @@ export async function handleAdminMediaStudioApi(request, env) {
         totalCloudClicks,
         trashedFiles: trashedItems.length,
         trashedCloudLinks: trashedCloudLinks.length,
-        missingOdiaMeta: activeItems.filter((it) => !String(it.title_or || '').trim()).length
+        missingOdiaMeta: activeItems.filter((it) => !String(it.title_or || '').trim()).length,
+        unusedDuplicateCount: dupSummary.count,
+        reclaimableDuplicateBytes: dupSummary.reclaimableBytes,
+        reclaimableDuplicateLabel: dupSummary.reclaimableLabel,
+        largeUnoptimizedImages
       },
       folderCounts,
       items: activeItems,
@@ -903,6 +1082,8 @@ export async function handleAdminMediaStudioApi(request, env) {
          ON CONFLICT(file_key) DO UPDATE SET title_en = excluded.title_en, folder_slug = excluded.folder_slug, sha256_hex = excluded.sha256_hex, updated_at = excluded.updated_at`
       ).bind(fileKey, validated.originalName, folderSlugVal, sha256, nowIso).run();
 
+      await invalidateAllPublicCaches(request, [cleanUrl]).catch(() => {});
+
       return json({
         ok: true,
         duplicateOf: dupRow ? { file_key: dupRow.file_key, title_en: dupRow.title_en } : null,
@@ -911,7 +1092,7 @@ export async function handleAdminMediaStudioApi(request, env) {
           folder_label: folderLabel, mime_type: validated.mimeType, size_bytes: validated.sizeBytes,
           size_label: fmtBytes(validated.sizeBytes), sha256_hex: sha256, clean_url: cleanUrl, created_at: nowIso
         }
-      }, 201);
+      }, 201, { 'X-CSO-Cache-Purged': '1' });
     }
 
     // ---------- JSON MUTATION ACTIONS ----------
@@ -988,6 +1169,10 @@ export async function handleAdminMediaStudioApi(request, env) {
         } catch {
           mdText = '';
         }
+      }
+      if (!mdText && /\.(?:pptx|docx|xlsx)$/i.test(fileName)) {
+        const officeExt = fileName.slice(fileName.lastIndexOf('.') + 1).toLowerCase();
+        mdText = await extractOfficeXmlFallback(ab, fileName, officeExt).catch(() => '');
       }
       if (!mdText && (mime.startsWith('text/') || fileKey.toLowerCase().endsWith('.csv'))) {
         const rawText = new TextDecoder('utf-8', { fatal: false }).decode(new Uint8Array(ab)).slice(0, 24000);
@@ -1110,22 +1295,34 @@ export async function handleAdminMediaStudioApi(request, env) {
       });
     }
 
-    // 5. TRASH / RESTORE / DELETE / BULK FOR R2 FILES
+    // 5. TRASH / RESTORE / DELETE / BULK / PURGE DUPLICATES / EMPTY TRASH / $0 AI ENRICH FOR R2 FILES
     if (action === 'trash_file') {
       const fileKey = String(body.file_key || '').trim();
       if (!fileKey) return json({ ok: false, error: 'Missing file_key' }, 400);
       await env.DB.prepare(
         'INSERT INTO media_studio_meta (file_key, deleted_at, updated_at) VALUES (?, ?, ?) ON CONFLICT(file_key) DO UPDATE SET deleted_at = excluded.deleted_at, updated_at = excluded.updated_at'
       ).bind(fileKey, nowIso, nowIso).run();
-      return json({ ok: true, trashed: true, file_key: fileKey });
+      await invalidateAllPublicCaches(request, [`/files/${fileKey}`]).catch(() => {});
+      return json({ ok: true, trashed: true, file_key: fileKey }, 200, { 'X-CSO-Cache-Purged': '1' });
     }
-    if (action === 'restore_file') {
-      const fileKey = String(body.file_key || '').trim();
-      if (!fileKey) return json({ ok: false, error: 'Missing file_key' }, 400);
-      await env.DB.prepare(
-        "INSERT INTO media_studio_meta (file_key, deleted_at, updated_at) VALUES (?, '', ?) ON CONFLICT(file_key) DO UPDATE SET deleted_at = '', updated_at = excluded.updated_at"
-      ).bind(fileKey, nowIso).run();
-      return json({ ok: true, restored: true, file_key: fileKey });
+    if (action === 'restore_file' || action === 'restore_item') {
+      if (body.kind === 'cloud_link' && body.id) {
+        const cid = String(body.id || '').trim();
+        await env.DB.prepare("UPDATE media_cloud_links SET deleted_at = '', updated_at = ? WHERE id = ?").bind(nowIso, cid).run();
+        await invalidateAllPublicCaches(request, ['/api/public/media-cloud']).catch(() => {});
+        return json({ ok: true, restored: true, kind: 'cloud_link', id: cid }, 200, { 'X-CSO-Cache-Purged': '1' });
+      }
+      const keyList = Array.isArray(body.file_keys || body.ids)
+        ? (body.file_keys || body.ids).map((k) => String(k || '').trim()).filter(Boolean).slice(0, 100)
+        : [String(body.file_key || body.id || '').trim()].filter(Boolean);
+      if (!keyList.length) return json({ ok: false, error: 'Missing file_key' }, 400);
+      for (const fk of keyList) {
+        await env.DB.prepare(
+          "INSERT INTO media_studio_meta (file_key, deleted_at, updated_at) VALUES (?, '', ?) ON CONFLICT(file_key) DO UPDATE SET deleted_at = '', updated_at = excluded.updated_at"
+        ).bind(fk, nowIso).run();
+      }
+      await invalidateAllPublicCaches(request, keyList.map((k) => `/files/${k}`)).catch(() => {});
+      return json({ ok: true, restored: true, restoredCount: keyList.length, file_key: keyList[0], file_keys: keyList }, 200, { 'X-CSO-Cache-Purged': '1' });
     }
     if (action === 'delete_permanent') {
       const fileKey = String(body.file_key || '').trim();
@@ -1144,13 +1341,107 @@ export async function handleAdminMediaStudioApi(request, env) {
       await invalidateAllPublicCaches(request, [`/files/${fileKey}`]).catch(() => {});
       return json({ ok: true, deleted: true, file_key: fileKey }, 200, { 'X-CSO-Cache-Purged': '1' });
     }
+    if (action === 'purge_unused_duplicates') {
+      const { activeItems } = await loadVaultState(env.DB);
+      const plan = computeUnusedDuplicates(activeItems);
+      const permanent = Boolean(body.permanent === true && body.confirm === true);
+      if (!plan.count) {
+        return json({
+          ok: true,
+          mode: permanent ? 'permanent' : 'trash',
+          trashedCount: 0,
+          deletedCount: 0,
+          reclaimedBytes: 0,
+          reclaimedLabel: '0 B',
+          affectedKeys: []
+        });
+      }
+      let trashedCount = 0;
+      let deletedCount = 0;
+      let reclaimedBytes = 0;
+      const affectedKeys = [];
+      for (const dup of plan.items) {
+        const fk = String(dup.file_key || '').trim();
+        if (!fk || dup.isInUse) continue;
+        if (permanent) {
+          if (bucket && typeof bucket.delete === 'function') await bucket.delete(fk).catch(() => {});
+          if (schema.hasLegacyCols) await env.DB.prepare('DELETE FROM media_files WHERE file_key = ? OR r2_key = ?').bind(fk, fk).run();
+          else await env.DB.prepare('DELETE FROM media_files WHERE file_key = ?').bind(fk).run();
+          await env.DB.prepare('DELETE FROM media_studio_meta WHERE file_key = ?').bind(fk).run();
+          await env.DB.prepare('DELETE FROM media_extracted_text WHERE asset_key = ?').bind(fk).run().catch(() => {});
+          deletedCount += 1;
+        } else {
+          await env.DB.prepare(
+            'INSERT INTO media_studio_meta (file_key, deleted_at, updated_at) VALUES (?, ?, ?) ON CONFLICT(file_key) DO UPDATE SET deleted_at = excluded.deleted_at, updated_at = excluded.updated_at'
+          ).bind(fk, nowIso, nowIso).run();
+          trashedCount += 1;
+        }
+        reclaimedBytes += Number(dup.size_bytes || 0);
+        affectedKeys.push(fk);
+      }
+      const paths = affectedKeys.map((k) => `/files/${k}`);
+      if (permanent) await invalidateEdgePaths(request, paths).catch(() => {});
+      await invalidateAllPublicCaches(request, paths).catch(() => {});
+      return json({
+        ok: true,
+        mode: permanent ? 'permanent' : 'trash',
+        trashedCount,
+        deletedCount,
+        reclaimedBytes,
+        reclaimedLabel: fmtBytes(reclaimedBytes),
+        affectedKeys
+      }, 200, { 'X-CSO-Cache-Purged': '1' });
+    }
+    if (action === 'empty_trash') {
+      if (body.confirm !== true) {
+        return json({ ok: false, error: 'Explicit confirmation (confirm: true) is required to permanently empty Trash.' }, 400);
+      }
+      const { trashedItems } = await loadVaultState(env.DB);
+      const force = Boolean(body.force === true);
+      let deletedCount = 0;
+      let skippedInUseCount = 0;
+      let reclaimedBytes = 0;
+      const purgedPaths = [];
+      for (const item of trashedItems) {
+        const fk = String(item.file_key || '').trim();
+        if (!fk) continue;
+        if (item.isInUse && !force) {
+          skippedInUseCount += 1;
+          continue;
+        }
+        if (bucket && typeof bucket.delete === 'function') await bucket.delete(fk).catch(() => {});
+        if (schema.hasLegacyCols) await env.DB.prepare('DELETE FROM media_files WHERE file_key = ? OR r2_key = ?').bind(fk, fk).run();
+        else await env.DB.prepare('DELETE FROM media_files WHERE file_key = ?').bind(fk).run();
+        await env.DB.prepare('DELETE FROM media_studio_meta WHERE file_key = ?').bind(fk).run();
+        await env.DB.prepare('DELETE FROM media_extracted_text WHERE asset_key = ?').bind(fk).run().catch(() => {});
+        deletedCount += 1;
+        reclaimedBytes += Number(item.size_bytes || 0);
+        purgedPaths.push(`/files/${fk}`);
+      }
+      if (purgedPaths.length) {
+        await invalidateEdgePaths(request, purgedPaths).catch(() => {});
+        await invalidateAllPublicCaches(request, purgedPaths).catch(() => {});
+      }
+      return json({
+        ok: true,
+        emptied: true,
+        deletedCount,
+        skippedInUseCount,
+        reclaimedBytes,
+        reclaimedLabel: fmtBytes(reclaimedBytes)
+      }, 200, { 'X-CSO-Cache-Purged': '1' });
+    }
     if (action === 'bulk_action') {
       const op = String(body.op || '').trim();
-      const keys = Array.isArray(body.file_keys) ? body.file_keys.map((k) => String(k || '').trim()).filter(Boolean).slice(0, 100) : [];
+      const rawKeys = Array.isArray(body.file_keys) ? body.file_keys : (Array.isArray(body.ids) ? body.ids : []);
+      const keys = rawKeys.map((k) => String(k || '').trim()).filter(Boolean).slice(0, 100);
       if (!keys.length) return json({ ok: false, error: 'Select at least one file.' }, 400);
       const targetSlug = op === 'move_folder' ? normalizeFolderSlug(body.folder_slug || body.folder) : '';
       const targetLabel = targetSlug ? folderLabelFromSlug(targetSlug) : '';
+      const corpus = op === 'delete_permanent' ? await loadCrossHubCorpus(env.DB) : null;
+      const force = Boolean(body.force === true);
       let affected = 0;
+      let skippedInUse = 0;
       for (const k of keys) {
         if (op === 'move_folder') {
           await env.DB.prepare('INSERT INTO media_studio_meta (file_key, folder_slug, updated_at) VALUES (?, ?, ?) ON CONFLICT(file_key) DO UPDATE SET folder_slug = excluded.folder_slug, updated_at = excluded.updated_at').bind(k, targetSlug, nowIso).run();
@@ -1163,9 +1454,107 @@ export async function handleAdminMediaStudioApi(request, env) {
         } else if (op === 'restore') {
           await env.DB.prepare("INSERT INTO media_studio_meta (file_key, deleted_at, updated_at) VALUES (?, '', ?) ON CONFLICT(file_key) DO UPDATE SET deleted_at = '', updated_at = excluded.updated_at").bind(k, nowIso).run();
           affected += 1;
+        } else if (op === 'delete_permanent') {
+          const usedIn = corpus ? findUsedInCorpus(corpus, [k, `/files/${k}`]) : [];
+          if (usedIn.length > 0 && !force) {
+            skippedInUse += 1;
+            continue;
+          }
+          if (bucket && typeof bucket.delete === 'function') await bucket.delete(k).catch(() => {});
+          if (schema.hasLegacyCols) await env.DB.prepare('DELETE FROM media_files WHERE file_key = ? OR r2_key = ?').bind(k, k).run();
+          else await env.DB.prepare('DELETE FROM media_files WHERE file_key = ?').bind(k).run();
+          await env.DB.prepare('DELETE FROM media_studio_meta WHERE file_key = ?').bind(k).run();
+          await env.DB.prepare('DELETE FROM media_extracted_text WHERE asset_key = ?').bind(k).run().catch(() => {});
+          affected += 1;
         }
       }
-      return json({ ok: true, op, affected });
+      const paths = keys.map((k) => `/files/${k}`);
+      if (op === 'delete_permanent') await invalidateEdgePaths(request, paths).catch(() => {});
+      await invalidateAllPublicCaches(request, paths).catch(() => {});
+      return json({ ok: true, op, affected, skippedInUse }, 200, { 'X-CSO-Cache-Purged': '1' });
+    }
+    if (action === 'ai_enrich_media') {
+      const fileKey = String(body.file_key || '').trim();
+      const rawName = String(body.original_name || body.title_en || (fileKey ? fileKey.split('/').pop() : '') || 'Odisha Civic Document').trim();
+      const folderHint = String(body.folder_slug || 'jobs').trim();
+      const mimeHint = String(body.mime_type || (fileKey ? inferMimeFromKey(fileKey) : 'application/pdf')).trim();
+      let extractedSnippet = String(body.extracted_text || '').trim();
+      if (!extractedSnippet && fileKey) {
+        const liteRow = await safeFirst(env.DB, 'SELECT markdown_text FROM media_extracted_text WHERE asset_key = ?', [fileKey]);
+        if (liteRow && liteRow.markdown_text) extractedSnippet = String(liteRow.markdown_text).slice(0, 2600);
+      }
+      const cleanStem = rawName
+        .replace(/\.[a-z0-9]{2,5}$/i, '')
+        .replace(/-[a-f0-9]{8,12}$/i, '')
+        .replace(/[-_]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim() || 'CSOdisha Official Resource';
+
+      const t0 = Date.now();
+      let providerUsed = 'deterministic_fallback';
+      let modelUsed = 'local_rules';
+      let result = null;
+      try {
+        const aiRes = await invokeStudioAi(env, {
+          task: 'suggest_and_draft',
+          structuredJson: true,
+          maxTokens: 900,
+          temperature: 0.2,
+          systemPrompt: 'You are CSOdisha.com Bilingual Media Metadata Specialist for Odisha citizens & exam aspirants. Return STRICT JSON only with keys: title_en, title_or, alt_text_en, alt_text_or, seo_slug, summary_en, summary_or. Keep official acronyms (OPSC, OSSC, OSSSC, OAVS, SAMS, DBT, PDF, PPTX) intact in English and Odia. Make alt_text concise, WCAG-accessible, and descriptive (<=180 chars).',
+          userPrompt: `Generate bilingual English + Odia metadata, accessible alt-text, SEO slug, and concise 1-sentence summary for this Media Vault asset:\n- File Key: ${fileKey || 'draft'}\n- Original Filename: ${rawName}\n- Folder: ${folderHint}\n- MIME Type: ${mimeHint}\n- Extracted Lite Text Context:\n${extractedSnippet || '(No extracted text yet — infer accurately from filename and folder context.)'}`
+        });
+        if (aiRes && aiRes.ok) {
+          providerUsed = aiRes.provider || providerUsed;
+          modelUsed = aiRes.model || modelUsed;
+          const parsed = aiRes.json && typeof aiRes.json === 'object'
+            ? aiRes.json
+            : parseJson(String(aiRes.text || '').replace(/^```json\s*/i, '').replace(/```$/i, '').trim(), null);
+          if (parsed && (parsed.title_en || parsed.alt_text_en)) {
+            result = parsed;
+          }
+        }
+      } catch {
+        result = null;
+      }
+
+      const fallbackTitleEn = cleanStem.replace(/\b\w/g, (ch) => ch.toUpperCase()).slice(0, 160);
+      const isImg = /^image\//i.test(mimeHint);
+      const enriched = {
+        title_en: String(result?.title_en || fallbackTitleEn).trim().slice(0, 200),
+        title_or: String(result?.title_or || `${fallbackTitleEn} — CSOdisha ଓଡ଼ିଶା ସୂଚନା`).trim().slice(0, 240),
+        alt_text_en: String(result?.alt_text_en || (isImg ? `Official CSOdisha visual for ${fallbackTitleEn}` : `Verified ${inferFormatLabel(mimeHint, rawName)} document: ${fallbackTitleEn} (CSOdisha)`)).trim().slice(0, 280),
+        alt_text_or: String(result?.alt_text_or || `${fallbackTitleEn} ସମ୍ପର୍କିତ CSOdisha ଯାଞ୍ଚିତ ଦସ୍ତାବେଜ`).trim().slice(0, 300),
+        seo_slug: slugify(result?.seo_slug || result?.title_en || fallbackTitleEn, 'csodisha-asset'),
+        summary_en: String(result?.summary_en || `Verified ${inferFormatLabel(mimeHint, rawName)} resource for ${fallbackTitleEn} stored in CSOdisha Media Vault.`).trim().slice(0, 320),
+        summary_or: String(result?.summary_or || `${fallbackTitleEn} ପାଇଁ CSOdisha ମିଡିଆ ଭଲ୍ଟରେ ସଂରକ୍ଷିତ ଯାଞ୍ଚିତ ଦସ୍ତାବେଜ।`).trim().slice(0, 340)
+      };
+
+      if (body.save === true && fileKey) {
+        const folderSlugVal = normalizeFolderSlug(folderHint, mimeHint, fileKey);
+        await env.DB.prepare(
+          `INSERT INTO media_studio_meta (file_key, title_en, title_or, alt_text_en, alt_text_or, folder_slug, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(file_key) DO UPDATE SET
+             title_en = excluded.title_en, title_or = excluded.title_or,
+             alt_text_en = excluded.alt_text_en, alt_text_or = excluded.alt_text_or,
+             updated_at = excluded.updated_at`
+        ).bind(fileKey, enriched.title_en, enriched.title_or, enriched.alt_text_en, enriched.alt_text_or, folderSlugVal, nowIso).run().catch(() => {});
+        await invalidateAllPublicCaches(request, [`/files/${fileKey}`]).catch(() => {});
+      }
+
+      const logId = `ai_med_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      await env.DB.prepare(
+        `INSERT INTO studio_ai_logs (id, hub_slug, action_mode, provider_used, model_used, summary, issues_found, applied_count, latency_ms, created_at)
+         VALUES (?, 'media-vault', 'ai_enrich_media', ?, ?, ?, 0, ?, ?, ?)`
+      ).bind(logId, providerUsed, modelUsed, `Enriched bilingual title & alt-text for ${rawName.slice(0, 90)}`, body.save ? 1 : 0, Date.now() - t0, nowIso).run().catch(() => {});
+
+      return json({
+        ok: true,
+        file_key: fileKey,
+        provider: providerUsed,
+        model: modelUsed,
+        ...enriched
+      });
     }
 
     // ---------- CLOUD STORAGE FOLDERS & LINKS ACTIONS (v534) ----------

@@ -67,6 +67,56 @@
     return String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0') + ' UTC';
   }
 
+  function fmtIstSync(iso) {
+    if (!iso) return 'Just now';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso).slice(0, 19);
+    try {
+      return new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      }).format(d) + ' IST';
+    } catch (_) {
+      var istMs = d.getTime() + 330 * 60000;
+      var ist = new Date(istMs);
+      return String(ist.getUTCHours()).padStart(2, '0') + ':' + String(ist.getUTCMinutes()).padStart(2, '0') + ' IST';
+    }
+  }
+
+  function openWhereUsedHub(ref) {
+    if (!ref) return;
+    var hub = String(ref.hub || '').toLowerCase();
+    var btnMap = {
+      'jobs': 'navTabJobs',
+      'exam updates': 'navTabExamUpdates',
+      'careers': 'navTabCareers',
+      'schemes': 'navTabSchemes',
+      'study library': 'navTabStudyLibrary',
+      'utilities': 'navTabUtilities',
+      'community': 'navTabCommunity',
+      'about & legal': 'navTabAboutLegal',
+      'student lms': 'navTabStudentLms'
+    };
+    var targetId = btnMap[hub] || '';
+    try {
+      window.CSOStudioDeepLink = {
+        hub: ref.hub || '',
+        table: ref.table || '',
+        id: ref.id || '',
+        title: ref.title || ''
+      };
+    } catch (_) {}
+    var navBtn = targetId ? document.getElementById(targetId) : null;
+    if (navBtn && typeof navBtn.click === 'function') {
+      navBtn.click();
+      toast('Opened ' + ref.hub + ' Studio for "' + String(ref.title || ref.id).slice(0, 60) + '".', 'ok');
+      return;
+    }
+    toast('Referenced in [' + ref.hub + '] ' + (ref.title || ref.id), 'ok');
+  }
+
   function fmtDateUtc(iso) {
     if (!iso) return '—';
     var d = new Date(iso);
@@ -165,9 +215,12 @@
     img.src = objUrl;
   }
 
-  // Optional client-side WebP compression for PNG/JPG images
-  function maybeCompressImageToWebp(file, enabled) {
+  // Client-side WebP compression for oversized PNG/JPG images (>400 KB on upload, or forced on Re-Optimize)
+  function maybeCompressImageToWebp(file, enabled, force) {
     if (!enabled || !file || !/^image\/(?:png|jpeg|jpg)$/i.test(file.type || '')) {
+      return Promise.resolve(file);
+    }
+    if (!force && Number(file.size || 0) <= 400 * 1024) {
       return Promise.resolve(file);
     }
     return new Promise(function (resolve) {
@@ -175,7 +228,7 @@
       var objUrl = URL.createObjectURL(file);
       img.onload = function () {
         URL.revokeObjectURL(objUrl);
-        var maxDim = 1800;
+        var maxDim = 1600;
         var w = img.naturalWidth || img.width;
         var h = img.naturalHeight || img.height;
         if (w > maxDim || h > maxDim) {
@@ -188,10 +241,10 @@
         c.height = h;
         c.getContext('2d').drawImage(img, 0, 0, w, h);
         c.toBlob(function (blob) {
-          if (!blob || blob.size >= file.size) { resolve(file); return; }
+          if (!blob || (!force && blob.size >= file.size)) { resolve(file); return; }
           var newName = file.name.replace(/\.[^.]+$/, '') + '.webp';
           resolve(new File([blob], newName, { type: 'image/webp' }));
-        }, 'image/webp', 0.84);
+        }, 'image/webp', 0.85);
       };
       img.onerror = function () { URL.revokeObjectURL(objUrl); resolve(file); };
       img.src = objUrl;
@@ -321,7 +374,11 @@
         brokenOrExpiring: 0,
         totalCloudClicks: 0,
         trashedFiles: 0,
-        trashedCloudLinks: 0
+        trashedCloudLinks: 0,
+        unusedDuplicateCount: 0,
+        reclaimableDuplicateBytes: 0,
+        reclaimableDuplicateLabel: '0 B',
+        largeUnoptimizedImages: 0
       },
       folderCounts: { all: 0, jobs: 0, 'exam-updates': 0, schemes: 0, 'study-pdfs': 0, images: 0, legal: 0, 'lms-ebooks': 0, trash: 0 },
       items: [],
@@ -339,11 +396,16 @@
       bulkMoveFolder: 'jobs',
       uploadOpen: true,
       uploadFolder: 'jobs',
-      compressWebp: false,
+      compressWebp: true,
       uploading: false,
       uploadQueue: [],
       reconciling: false,
       reconcileReport: null,
+      purgingDuplicates: false,
+      emptyingTrash: false,
+      optimizingWebp: false,
+      enrichingAi: false,
+      aiEnrichNote: '',
       activeKey: '',
       draftMeta: null,
       metaDirty: false,
@@ -408,6 +470,7 @@
 
     function selectR2(item, skipGuard) {
       if (!skipGuard && state.metaDirty && !window.confirm('Discard unsaved R2 file metadata edits?')) return;
+      state.aiEnrichNote = '';
       if (!item) { state.activeKey = ''; state.draftMeta = null; state.metaDirty = false; draw(); return; }
       state.activeKey = item.file_key;
       state.draftMeta = {
@@ -569,6 +632,119 @@
         toast('Extracted Lite Reader Markdown (' + res.byte_length + ' chars)' + (res.pii_warning ? (' · ⚠️ ' + res.pii_warning) : ''), res.pii_warning ? 'err' : 'ok');
         loadData(false, fileKey);
       }).catch(function (err) { state.extractingLite = false; toast(err.message, 'err'); draw(); });
+    }
+
+    function purgeUnusedDuplicates() {
+      var cnt = Number(state.kpis.unusedDuplicateCount || 0);
+      var lbl = state.kpis.reclaimableDuplicateLabel || '0 B';
+      if (cnt <= 0) {
+        toast('No unused SHA-256 duplicates detected. All active files are unique or in use!', 'ok');
+        return;
+      }
+      if (!window.confirm('Move ' + cnt + ' unused duplicate SHA-256 asset(s) (' + lbl + ') to Trash Bin?\n\nActive referenced files and canonical originals are 100% preserved.')) return;
+      state.purgingDuplicates = true;
+      draw();
+      apiPostJson({ action: 'purge_unused_duplicates' }).then(function (res) {
+        state.purgingDuplicates = false;
+        toast('Moved ' + Number(res.trashedCount || 0) + ' unused duplicate(s) (' + (res.reclaimedLabel || '0 B') + ') to Trash Bin.', 'ok');
+        loadData(false);
+      }).catch(function (err) {
+        state.purgingDuplicates = false;
+        toast(err.message || 'Duplicate cleanup failed.', 'err');
+        draw();
+      });
+    }
+
+    function emptyTrashPermanently() {
+      var n = state.trashedItems.length;
+      if (!n) { toast('Trash Bin is already empty.', 'ok'); return; }
+      if (!window.confirm('Permanently delete ' + n + ' trashed file(s) from Cloudflare R2 (CSO_FILES) and D1?\n\nThis cannot be undone. Any file still referenced in a live post will be skipped safely.')) return;
+      state.emptyingTrash = true;
+      draw();
+      apiPostJson({ action: 'empty_trash', confirm: true }).then(function (res) {
+        state.emptyingTrash = false;
+        state.selectedKeys.clear();
+        var msg = 'Emptied Trash: permanently deleted ' + Number(res.deletedCount || 0) + ' file(s) (' + (res.reclaimedLabel || '0 B') + ' reclaimed).';
+        if (Number(res.skippedInUseCount || 0) > 0) msg += ' Skipped ' + res.skippedInUseCount + ' in-use file(s).';
+        toast(msg, 'ok');
+        loadData(false);
+      }).catch(function (err) {
+        state.emptyingTrash = false;
+        toast(err.message || 'Empty Trash failed.', 'err');
+        draw();
+      });
+    }
+
+    function compressExistingImageToWebp(item) {
+      if (!item || !item.clean_url || state.optimizingWebp || state.replacingBlob) return;
+      if (!/^image\/(?:png|jpeg|jpg)$/i.test(item.mime_type || '')) {
+        toast('This asset is already WebP or not a PNG/JPG image.', 'ok');
+        return;
+      }
+      state.optimizingWebp = true;
+      draw();
+      fetch(item.clean_url + '?cb=' + Date.now(), { credentials: 'same-origin', cache: 'no-store' })
+        .then(function (r) {
+          if (!r.ok) throw new Error('Could not fetch original image (HTTP ' + r.status + ')');
+          return r.blob();
+        })
+        .then(function (origBlob) {
+          var srcFile = new File([origBlob], item.original_name || 'image.png', { type: item.mime_type || origBlob.type || 'image/png' });
+          return maybeCompressImageToWebp(srcFile, true, true).then(function (webpFile) {
+            return { origSize: origBlob.size, webpFile: webpFile };
+          });
+        })
+        .then(function (res) {
+          if (!res.webpFile || res.webpFile.type !== 'image/webp') {
+            throw new Error('Browser Canvas could not encode WebP for this image.');
+          }
+          if (res.webpFile.size >= res.origSize) {
+            state.optimizingWebp = false;
+            toast('Original image is already smaller than WebP (' + res.origSize + ' B). Keeping original.', 'ok');
+            draw();
+            return;
+          }
+          var savedKb = Math.max(1, Math.round((res.origSize - res.webpFile.size) / 1024));
+          toast('Compressed to WebP (saved ~' + savedKb + ' KB). Replacing R2 blob at same URL…', 'ok');
+          state.optimizingWebp = false;
+          replaceBlob(item.file_key, res.webpFile);
+        })
+        .catch(function (err) {
+          state.optimizingWebp = false;
+          toast(err.message || 'WebP optimization failed.', 'err');
+          draw();
+        });
+    }
+
+    function aiEnrichR2Asset(item) {
+      if (!item || !state.draftMeta || state.enrichingAi) return;
+      state.enrichingAi = true;
+      state.aiEnrichNote = '';
+      draw();
+      apiPostJson({
+        action: 'ai_enrich_media',
+        file_key: item.file_key,
+        original_name: item.original_name,
+        title_en: state.draftMeta.title_en,
+        folder_slug: state.draftMeta.folder_slug,
+        mime_type: item.mime_type
+      }).then(function (res) {
+        state.enrichingAi = false;
+        if (state.draftMeta && state.draftMeta.file_key === item.file_key) {
+          if (res.title_en) state.draftMeta.title_en = res.title_en;
+          if (res.title_or) state.draftMeta.title_or = res.title_or;
+          if (res.alt_text_en) state.draftMeta.alt_text_en = res.alt_text_en;
+          if (res.alt_text_or) state.draftMeta.alt_text_or = res.alt_text_or;
+          state.metaDirty = true;
+          state.aiEnrichNote = '✦ AI (' + (res.provider || '$0') + ') · Slug: ' + (res.seo_slug || '') + (res.summary_en ? (' · ' + res.summary_en) : '') + ' — Review & click Save Metadata (Ctrl+S).';
+        }
+        toast('✦ Generated bilingual EN + ଓଡ଼ିଆ Title & Alt-Text via ' + (res.provider || '$0 AI') + '!', 'ok');
+        draw();
+      }).catch(function (err) {
+        state.enrichingAi = false;
+        toast(err.message || 'AI metadata generation failed.', 'err');
+        draw();
+      });
     }
 
     function toggleDisposition(item) {
@@ -791,8 +967,8 @@
         });
         var dzTop = el('div', 'mv531-dropzone__top');
         var dzText = el('div');
-        dzText.appendChild(el('h2', 'mv531-h2', 'Drop PDFs, Images, DOCX, XLSX or CSV to upload to Cloudflare R2 (CSO_FILES)'));
-        dzText.appendChild(el('div', 'mv531-muted', 'Caps: 15 MB docs / 3 MB images · SHA-256 duplicate check · Blocks HTML/JS/SVG/EXE.'));
+        dzText.appendChild(el('h2', 'mv531-h2', 'Drop PDFs, PPTX, DOCX, XLSX, CSV or images to upload to Cloudflare R2 (CSO_FILES)'));
+        dzText.appendChild(el('div', 'mv531-muted', 'Caps: 15 MB docs / 3 MB images · Auto-WebP (>400 KB, max 1600px) · SHA-256 duplicate check · Blocks HTML/JS/SVG/EXE.'));
         var dzCtrl = el('div', 'mv531-dropzone__controls');
         var targetSel = el('select', 'mv531-select');
         targetSel.setAttribute('aria-label', 'Target upload folder');
@@ -801,10 +977,11 @@
         });
         targetSel.addEventListener('change', function () { state.uploadFolder = targetSel.value; });
         var webpLbl = el('label', 'mv531-group');
+        webpLbl.title = 'Unchecked = Auto-compress oversized PNG/JPG (>400 KB) to WebP before R2 upload';
         var webpChk = el('input', 'mv531-checkbox');
-        webpChk.type = 'checkbox'; webpChk.checked = state.compressWebp;
-        webpChk.addEventListener('change', function () { state.compressWebp = webpChk.checked; });
-        webpLbl.append(webpChk, el('span', 'mv531-muted', 'Auto-WebP'));
+        webpChk.type = 'checkbox'; webpChk.checked = !state.compressWebp;
+        webpChk.addEventListener('change', function () { state.compressWebp = !webpChk.checked; });
+        webpLbl.append(webpChk, el('span', 'mv531-muted', 'Keep Original Lossless'));
         dzCtrl.append(targetSel, webpLbl, btn(state.uploading ? 'Uploading…' : 'Choose Files', 'mv531-btn--primary mv531-btn--sm', function () { filePicker.click(); }, { disabled: state.uploading || !state.r2.bound }));
         dzTop.append(dzText, dzCtrl);
         dz.appendChild(dzTop);
@@ -839,13 +1016,22 @@
       [['all', 'Usage: All'], ['in_use', 'Usage: In Use'], ['unused', 'Usage: Unused']].forEach(function (p) { var o = el('option', '', p[1]); o.value = p[0]; if (state.usageFilter === p[0]) o.selected = true; uSel.appendChild(o); });
       uSel.addEventListener('change', function () { state.usageFilter = uSel.value; draw(); });
       var mSel = el('select', 'mv531-select');
-      [['all', 'MIME: All'], ['pdf', 'PDF Docs'], ['image', 'Images'], ['doc', 'DOCX/XLSX/CSV']].forEach(function (p) { var o = el('option', '', p[1]); o.value = p[0]; if (state.mimeFilter === p[0]) o.selected = true; mSel.appendChild(o); });
+      [['all', 'MIME: All'], ['pdf', 'PDF Docs'], ['image', 'Images'], ['doc', 'PPTX/DOCX/XLSX/CSV']].forEach(function (p) { var o = el('option', '', p[1]); o.value = p[0]; if (state.mimeFilter === p[0]) o.selected = true; mSel.appendChild(o); });
       mSel.addEventListener('change', function () { state.mimeFilter = mSel.value; draw(); });
       var sIn = el('input', 'mv531-input'); sIn.type = 'search'; sIn.placeholder = 'Search title, Odia name, or /files/ key…'; sIn.value = state.searchQ;
       sIn.addEventListener('input', function () { state.searchQ = sIn.value; draw(); });
       fg.append(uSel, mSel, sIn);
       fCard.appendChild(fg);
       leftCol.appendChild(fCard);
+
+      if (state.folderFilter === 'trash') {
+        var trashBanner = el('div', 'mv531-trash-bar');
+        trashBanner.appendChild(el('strong', '', '🗑️ Trash Bin (' + state.trashedItems.length + ' file' + (state.trashedItems.length === 1 ? '' : 's') + ') — Restore to Active or Empty Trash permanently.'));
+        var trashActs = el('div', 'mv531-group');
+        trashActs.appendChild(btn(state.emptyingTrash ? 'Emptying Trash…' : '🔥 Empty Trash Permanently', 'mv531-btn--danger mv531-btn--sm', emptyTrashPermanently, { disabled: state.emptyingTrash || !state.trashedItems.length }));
+        trashBanner.appendChild(trashActs);
+        leftCol.appendChild(trashBanner);
+      }
 
       var base = state.folderFilter === 'trash' ? state.trashedItems : state.items;
       var qL = state.searchQ.trim().toLowerCase();
@@ -872,12 +1058,36 @@
         var mvS = el('select', 'mv531-select');
         UPLOAD_FOLDERS.forEach(function (f) { var o = el('option', '', f.label); o.value = f.slug; if (state.bulkMoveFolder === f.slug) o.selected = true; mvS.appendChild(o); });
         mvS.addEventListener('change', function () { state.bulkMoveFolder = mvS.value; });
-        bL.append(mvS, btn('Move', 'mv531-btn--sm', function () {
-          apiPostJson({ action: 'bulk_action', op: 'move_folder', file_keys: Array.from(state.selectedKeys), folder_slug: state.bulkMoveFolder }).then(function () { state.selectedKeys.clear(); loadData(false); });
+        bL.append(mvS, btn('Move Folder', 'mv531-btn--sm', function () {
+          apiPostJson({ action: 'bulk_action', op: 'move_folder', file_keys: Array.from(state.selectedKeys), folder_slug: state.bulkMoveFolder }).then(function () {
+            toast('Moved ' + selN + ' file(s) to folder "' + state.bulkMoveFolder + '".', 'ok');
+            state.selectedKeys.clear(); loadData(false);
+          }).catch(function (e) { toast(e.message, 'err'); });
         }));
-        bL.appendChild(btn(state.folderFilter === 'trash' ? 'Restore' : 'Trash', state.folderFilter === 'trash' ? 'mv531-btn--ok mv531-btn--sm' : 'mv531-btn--warn mv531-btn--sm', function () {
-          apiPostJson({ action: 'bulk_action', op: state.folderFilter === 'trash' ? 'restore' : 'trash', file_keys: Array.from(state.selectedKeys) }).then(function () { state.selectedKeys.clear(); loadData(false); });
-        }));
+        if (state.folderFilter === 'trash') {
+          bL.appendChild(btn('↺ Restore Selected', 'mv531-btn--ok mv531-btn--sm', function () {
+            apiPostJson({ action: 'restore_item', file_keys: Array.from(state.selectedKeys) }).then(function () {
+              toast('Restored ' + selN + ' file(s) back to Active.', 'ok');
+              state.selectedKeys.clear(); loadData(false);
+            }).catch(function (e) { toast(e.message, 'err'); });
+          }));
+          bL.appendChild(btn('Delete Selected Forever', 'mv531-btn--danger mv531-btn--sm', function () {
+            if (!window.confirm('Permanently delete ' + selN + ' selected trashed file(s) from R2 & D1?')) return;
+            apiPostJson({ action: 'bulk_action', op: 'delete_permanent', file_keys: Array.from(state.selectedKeys) }).then(function (res) {
+              var msg = 'Deleted ' + Number(res.affected || 0) + ' file(s) permanently.';
+              if (Number(res.skippedInUse || 0) > 0) msg += ' Skipped ' + res.skippedInUse + ' in-use file(s).';
+              toast(msg, 'ok');
+              state.selectedKeys.clear(); loadData(false);
+            }).catch(function (e) { toast(e.message, 'err'); });
+          }));
+        } else {
+          bL.appendChild(btn('Trash Selected', 'mv531-btn--warn mv531-btn--sm', function () {
+            apiPostJson({ action: 'bulk_action', op: 'trash', file_keys: Array.from(state.selectedKeys) }).then(function () {
+              toast('Moved ' + selN + ' file(s) to Trash Bin.', 'ok');
+              state.selectedKeys.clear(); loadData(false);
+            }).catch(function (e) { toast(e.message, 'err'); });
+          }));
+        }
         bL.appendChild(btn('Clear', 'mv531-btn--sm', function () { state.selectedKeys.clear(); draw(); }));
       }
       var bR = el('div', 'mv531-group');
@@ -960,6 +1170,9 @@
         qRow.appendChild(repIn);
         qRow.appendChild(btn('Copy Clean URL', 'mv531-btn--sm', function () { copyText(item.clean_url, 'Copied ' + item.clean_url); }));
         qRow.appendChild(btn(state.replacingBlob ? 'Replacing…' : 'Replace File at Same URL', 'mv531-btn--info mv531-btn--sm', function () { repIn.click(); }, { disabled: state.replacingBlob || !state.r2.bound }));
+        if (/^image\/(?:png|jpeg|jpg)$/i.test(item.mime_type || '')) {
+          qRow.appendChild(btn(state.optimizingWebp ? 'Compressing WebP…' : '⚡ Compress to WebP & Replace', 'mv531-btn--warn mv531-btn--sm', function () { compressExistingImageToWebp(item); }, { disabled: state.optimizingWebp || state.replacingBlob || !state.r2.bound }));
+        }
         qRow.appendChild(btn(state.extractingLite ? 'Extracting…' : (item.has_lite_text ? 'Refresh Lite Reader MD' : 'Extract Lite Reader Text'), 'mv531-btn--ok mv531-btn--sm', function () { extractLite(item.file_key); }, { disabled: state.extractingLite }));
         qRow.appendChild(btn('Mode: ' + (item.disposition_mode === 'attachment' ? 'Download ↓' : 'Inline 👁'), 'mv531-btn--sm', function () { toggleDisposition(item); }));
         pBox.appendChild(qRow);
@@ -970,18 +1183,33 @@
         }
         insp.appendChild(pBox);
 
-        // Publish to Study Library / Student LMS
+        // Publish to Study Library / Student LMS + $0 AI Bilingual Title & Alt-Text Generator
         var pubRow = el('div', 'mv531-group');
+        pubRow.appendChild(btn(state.enrichingAi ? 'Generating EN + ଓଡ଼ିଆ…' : '✦ Generate Bilingual Title & Alt-Text ($0 AI)', 'mv531-btn--primary mv531-btn--sm', function () { aiEnrichR2Asset(item); }, { disabled: state.enrichingAi }));
         pubRow.appendChild(btn('Publish to Study Library', 'mv531-btn--sm', function () { publishToHub('study_library', state.draftMeta.title_en, state.draftMeta.title_or, state.draftMeta.alt_text_en, item.clean_url); }));
         pubRow.appendChild(btn('Publish to Student LMS', 'mv531-btn--sm', function () { publishToHub('student_lms', state.draftMeta.title_en, state.draftMeta.title_or, state.draftMeta.alt_text_en, item.clean_url); }));
         insp.appendChild(pubRow);
+        if (state.aiEnrichNote) insp.appendChild(el('div', 'mv531-ai-note', state.aiEnrichNote));
 
-        // Where Used
+        // Where Used (Clickable Deep-Links to Exact Studio Hub)
         var refBox = el('div', 'mv531-ref-box');
         refBox.appendChild(el('h3', 'mv531-h3', 'Where Used (' + item.usedIn.length + ')'));
         if (item.isInUse) {
           var ul = el('ul', 'mv531-ref-list');
-          item.usedIn.forEach(function (u) { ul.appendChild(el('li', '', '[' + u.hub + '] ' + u.title)); });
+          item.usedIn.forEach(function (u) {
+            var li = el('li');
+            var linkBtn = el('button', 'mv531-ref-link');
+            linkBtn.type = 'button';
+            linkBtn.title = 'Open ' + u.hub + ' Studio (' + u.table + ' #' + u.id + ')';
+            linkBtn.append(
+              el('span', 'mv531-ref-hub', u.hub),
+              el('span', 'mv531-ref-title', u.title || u.id),
+              el('span', 'mv531-muted', 'Open ↗')
+            );
+            linkBtn.addEventListener('click', function () { openWhereUsedHub(u); });
+            li.appendChild(linkBtn);
+            ul.appendChild(li);
+          });
           refBox.appendChild(ul);
         } else {
           refBox.appendChild(el('span', 'mv531-pill mv531-pill--ok', 'Safe to Archive — 0 active references'));
@@ -1332,7 +1560,20 @@
           refB.appendChild(el('h3', 'mv531-h3', 'Where Used (' + liveObj.usedIn.length + ')'));
           if (liveObj.isInUse) {
             var ul = el('ul', 'mv531-ref-list');
-            liveObj.usedIn.forEach(function (u) { ul.appendChild(el('li', '', '[' + u.hub + '] ' + u.title)); });
+            liveObj.usedIn.forEach(function (u) {
+              var li = el('li');
+              var linkBtn = el('button', 'mv531-ref-link');
+              linkBtn.type = 'button';
+              linkBtn.title = 'Open ' + u.hub + ' Studio (' + u.table + ' #' + u.id + ')';
+              linkBtn.append(
+                el('span', 'mv531-ref-hub', u.hub),
+                el('span', 'mv531-ref-title', u.title || u.id),
+                el('span', 'mv531-muted', 'Open ↗')
+              );
+              linkBtn.addEventListener('click', function () { openWhereUsedHub(u); });
+              li.appendChild(linkBtn);
+              ul.appendChild(li);
+            });
             refB.appendChild(ul);
           } else {
             refB.appendChild(el('span', 'mv531-pill mv531-pill--ok', 'Safe to Archive — 0 active references'));
@@ -1376,13 +1617,25 @@
             loadData(true);
           }).catch(function (err) { state.reconciling = false; toast(err.message, 'err'); draw(); });
         }, { disabled: state.reconciling || !state.r2.bound }));
+        var dupCnt = Number(state.kpis.unusedDuplicateCount || 0);
+        var dupLbl = state.kpis.reclaimableDuplicateLabel || '0 B';
+        bL.appendChild(btn(
+          state.purgingDuplicates
+            ? 'Trashing Duplicates…'
+            : ('🧹 Trash Unused Duplicates' + (dupCnt > 0 ? (' (' + dupCnt + ' · ' + dupLbl + ')') : ' (0)')),
+          dupCnt > 0 ? 'mv531-btn--warn' : '',
+          purgeUnusedDuplicates,
+          { disabled: state.purgingDuplicates || dupCnt === 0 }
+        ));
       } else {
         bL.appendChild(btn('+ Add Cloud Folder / Link', 'mv531-btn--primary', function () { selectCloud(null, false); }));
         bL.appendChild(btn('Batch Import / AI Link-Dump Parser', 'mv531-btn--info', function () { state.batchOpen = !state.batchOpen; draw(); }));
         bL.appendChild(btn(state.verifyingCloud ? 'Verifying Links…' : 'Verify All Cloud Links', 'mv531-btn--ok', function () { verifyCloudLinks(''); }, { disabled: state.verifyingCloud }));
       }
       var bR = el('div', 'mv531-group');
-      bR.appendChild(el('span', 'mv531-pill', 'Synced ' + fmtUtc(state.syncedAt)));
+      var syncBadge = el('span', 'mv531-pill', 'Synced ' + fmtIstSync(state.syncedAt));
+      syncBadge.title = 'Raw UTC: ' + fmtDateUtc(state.syncedAt);
+      bR.appendChild(syncBadge);
       bR.appendChild(btn('↻ Refresh', '', function () { loadData(true); }, { disabled: state.loading }));
       bar.append(bL, bR);
       wrap.appendChild(bar);
@@ -1419,8 +1672,17 @@
       root.appendChild(wrap);
     }
 
+    window.CSOMediaStudioV531Active = function () {
+      return findR2(state.activeKey);
+    };
+
     loadData(false);
   }
 
-  window.CSOMediaStudioV531 = { render: render };
+  window.CSOMediaStudioV531 = {
+    render: render,
+    getActiveAsset: function () {
+      return typeof window.CSOMediaStudioV531Active === 'function' ? window.CSOMediaStudioV531Active() : null;
+    }
+  };
 })();

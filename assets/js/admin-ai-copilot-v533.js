@@ -1150,6 +1150,55 @@
           drCard.appendChild(lmsQuick);
         }
 
+        if (hub && hub.slug === 'media') {
+          var mediaQuick = el('div', 'ai533-group');
+          mediaQuick.appendChild(btn(state.busy ? 'Enriching Asset…' : '✦ Generate Bilingual Title & Alt-Text ($0 AI)', 'ai533-btn--ok ai533-btn--sm', function () {
+            var activeAsset = (window.CSOMediaStudioV531 && typeof window.CSOMediaStudioV531.getActiveAsset === 'function')
+              ? window.CSOMediaStudioV531.getActiveAsset()
+              : null;
+            var fallbackName = String(state.draftPrompt || '').trim() || (activeAsset ? activeAsset.original_name : '');
+            if (!activeAsset && !fallbackName) {
+              return toast('Select an R2 asset in Media Vault or enter a filename/topic above first.', 'err');
+            }
+            state.busy = true;
+            draw();
+            fetch('/api/admin/media-studio', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
+              body: JSON.stringify({
+                action: 'ai_enrich_media',
+                file_key: activeAsset ? activeAsset.file_key : '',
+                original_name: fallbackName || 'CSOdisha Resource',
+                folder_slug: activeAsset ? activeAsset.folder_slug : 'jobs',
+                mime_type: activeAsset ? activeAsset.mime_type : 'application/pdf'
+              })
+            }).then(function (r) { return r.json(); }).then(function (d) {
+              state.busy = false;
+              if (d && d.ok) {
+                state.draftResult = {
+                  draft: {
+                    title_en: d.title_en,
+                    title_or: d.title_or,
+                    summary_en: d.alt_text_en,
+                    summary_or: d.alt_text_or,
+                    body_en: 'SEO Slug: ' + (d.seo_slug || '') + '\nSummary (EN): ' + (d.summary_en || '') + '\nSummary (ଓଡ଼ିଆ): ' + (d.summary_or || '')
+                  }
+                };
+                toast('✦ Generated Bilingual Title & Alt-Text via ' + (d.provider || '$0 AI') + '!', 'ok');
+              } else {
+                toast((d && d.error) || 'Could not enrich media asset.', 'err');
+              }
+              draw();
+            }).catch(function (err) {
+              state.busy = false;
+              toast(err.message || 'AI media enrich failed.', 'err');
+              draw();
+            });
+          }, { disabled: state.busy }));
+          drCard.appendChild(mediaQuick);
+        }
+
         if (state.draftResult && state.draftResult.draft) {
           var dr = state.draftResult.draft;
           var out = el('div', 'ai533-item');
