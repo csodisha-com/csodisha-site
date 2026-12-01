@@ -635,9 +635,10 @@ export async function handlePublicSearchIndexApi(request, env) {
   let studyRows = [];
   let caRows = [];
   let examUpdateRows = [];
+  let aliasRows = [];
 
   if (env && env.DB) {
-    const [jobsRes, guidesRes, careersRes, schemesRes, studyRes, caRes, examRes] = await Promise.all([
+    const [jobsRes, guidesRes, careersRes, schemesRes, studyRes, caRes, examRes, aliasesRes] = await Promise.all([
       env.DB.prepare(
         `SELECT slug, title_en, title_or, summary_en, organisation_en, organisation_or,
                 advt_number, sector_badge, location_district, qualification_level,
@@ -689,6 +690,12 @@ export async function handlePublicSearchIndexApi(request, env) {
          WHERE status = 'published' AND deleted_at IS NULL
          ORDER BY updated_at DESC
          LIMIT 120`
+      ).all().catch(() => ({ results: [] })),
+      env.DB.prepare(
+        `SELECT id, query_normalized, target_url, target_title, target_hub, created_at
+         FROM search_aliases
+         ORDER BY created_at DESC
+         LIMIT 200`
       ).all().catch(() => ({ results: [] }))
     ]);
     jobRows = (jobsRes && jobsRes.results) || [];
@@ -698,14 +705,47 @@ export async function handlePublicSearchIndexApi(request, env) {
     studyRows = (studyRes && studyRes.results) || [];
     caRows = (caRes && caRes.results) || [];
     examUpdateRows = (examRes && examRes.results) || [];
+    aliasRows = (aliasesRes && aliasesRes.results) || [];
   }
 
   const items = buildSearchIndexRecords({ jobRows, guideRows, careerRows, schemeRows, studyRows, caRows, examUpdateRows });
+  if (aliasRows.length) {
+    const byUrl = new Map();
+    items.forEach((it) => {
+      if (it && it.url) byUrl.set(String(it.url).toLowerCase(), it);
+    });
+    aliasRows.forEach((al) => {
+      const targetUrl = String(al.target_url || '').trim();
+      const qNorm = String(al.query_normalized || '').trim();
+      if (!targetUrl || !qNorm) return;
+      const existing = byUrl.get(targetUrl.toLowerCase());
+      if (existing) {
+        existing.keywords = `${existing.keywords || ''} ${qNorm}`.trim();
+      } else {
+        items.unshift({
+          id: al.id || `alias-${qNorm}`,
+          type: al.target_hub === 'jobs' ? 'job_alert' : (al.target_hub === 'exam-updates' ? 'exam_update' : 'guide'),
+          url: targetUrl,
+          title_en: al.target_title || qNorm,
+          title_or: '',
+          org: 'CSOdisha Verified Alias',
+          district: 'All Odisha',
+          category_label_en: 'Recommended Match',
+          category_label_or: 'ସୁପାରିଶ ପୃଷ୍ଠା',
+          deadline_iso: '',
+          deadline_label: '',
+          keywords: `${qNorm} ${al.target_title || ''}`.trim(),
+          updated_at: al.created_at || ''
+        });
+      }
+    });
+  }
   const payload = {
     ok: true,
-    version: 'v396',
+    version: 'v539',
     generated_at: new Date().toISOString(),
     total: items.length,
+    aliases_count: aliasRows.length,
     items
   };
 

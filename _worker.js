@@ -770,8 +770,13 @@ export default {
         adminRes = await handleAdminOverviewProbeApi(request, env);
       } else if (pathname === '/api/admin/lms' || pathname === '/api/admin/lms/') {
         adminRes = await handleAdminLmsApi(request, env);
-      } else if (pathname === '/api/admin/analytics-insights' || pathname === '/api/admin/analytics-insights/') {
-        adminRes = await handleAdminAnalyticsInsightsApi(request, env);
+      } else if (
+        pathname === '/api/admin/analytics-insights' ||
+        pathname === '/api/admin/analytics-insights/' ||
+        pathname === '/api/admin/analytics' ||
+        pathname === '/api/admin/analytics/'
+      ) {
+        adminRes = await handleAdminAnalyticsInsightsApi(request, env, ctx);
       } else if (pathname === '/api/admin/homepage-studio' || pathname === '/api/admin/homepage-studio/') {
         adminRes = await handleAdminHomepageStudioApi(request, env);
       } else if (pathname === '/api/admin/jobs-studio' || pathname === '/api/admin/jobs-studio/') {

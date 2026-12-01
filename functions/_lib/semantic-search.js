@@ -649,6 +649,34 @@ export async function runSemanticSearch(env, { q, type = 'all', limit = 6, clien
   let mode = 'keyword_fallback';
   let results = [];
 
+  // v539: Boost mapped Search Aliases from Analytics & Search Insights to top of results
+  let aliasMatches = [];
+  if (env && env.DB) {
+    try {
+      const normAliasQ = cleanQ.toLowerCase().replace(/[?!.,;:]+$/g, '').replace(/\s+/g, ' ').trim();
+      const aliasRes = await env.DB.prepare(
+        `SELECT id, query_normalized, target_url, target_title, target_hub
+         FROM search_aliases
+         WHERE query_normalized = ? OR query_normalized LIKE ? OR ? LIKE ('%' || query_normalized || '%')
+         ORDER BY CASE WHEN query_normalized = ? THEN 0 ELSE 1 END, LENGTH(query_normalized) DESC
+         LIMIT 3`
+      ).bind(normAliasQ, `%${normAliasQ}%`, normAliasQ, normAliasQ).all();
+      const rows = (aliasRes && Array.isArray(aliasRes.results)) ? aliasRes.results : [];
+      aliasMatches = rows.map((a) => ({
+        id: a.id || `alias:${a.query_normalized}`,
+        type: a.target_hub || 'guide',
+        title_en: a.target_title,
+        title_or: '',
+        url: a.target_url,
+        summary: `Direct match for "${a.query_normalized}"`,
+        score: 0.99,
+        alias_match: true
+      }));
+    } catch (_aliasErr) {
+      aliasMatches = [];
+    }
+  }
+
   if (hasVectorize && usage.neurons_used < SEMANTIC_NEURON_CAP) {
     try {
       const vec = await generateEmbedding(env, cleanQ);
@@ -675,6 +703,14 @@ export async function runSemanticSearch(env, { q, type = 'all', limit = 6, clien
     }
   } else {
     results = await runKeywordFallbackSearch(env, { q: cleanQ, type: cleanType, limit });
+  }
+
+  if (aliasMatches.length) {
+    const seenUrls = new Set(aliasMatches.map((m) => String(m.url || '').toLowerCase()));
+    results = aliasMatches.concat(
+      results.filter((r) => !seenUrls.has(String((r && r.url) || '').toLowerCase()))
+    ).slice(0, limit);
+    if (mode === 'keyword_fallback') mode = 'alias_boost';
   }
 
   let aiAnswer = null;

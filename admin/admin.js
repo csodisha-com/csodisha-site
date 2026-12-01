@@ -743,6 +743,7 @@
     renderNavigationTree();
     showWorkspacePanel();
     clearNode(dom.workspaceRoot);
+    if (dom.workspaceRoot) dom.workspaceRoot.removeAttribute('data-cso-active-view');
     clearNode(dom.moduleHeaderActions);
     if (window.CSOOverviewLiveV509 && typeof window.CSOOverviewLiveV509.render === 'function') {
       window.CSOOverviewLiveV509.render(dom.workspaceRoot, dom.moduleHeaderActions, function (hubKey) {
@@ -783,6 +784,7 @@
     renderNavigationTree();
     showWorkspacePanel();
     clearNode(dom.workspaceRoot);
+    if (dom.workspaceRoot) dom.workspaceRoot.removeAttribute('data-cso-active-view');
     clearNode(dom.moduleHeaderActions);
     if (tabKey === 'homepage' && window.CSOHomepageStudioV513 && typeof window.CSOHomepageStudioV513.render === 'function') {
       if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Home Page Studio';
@@ -812,6 +814,7 @@
     renderNavigationTree();
     showWorkspacePanel();
     clearNode(dom.workspaceRoot);
+    if (dom.workspaceRoot) dom.workspaceRoot.removeAttribute('data-cso-active-view');
     clearNode(dom.moduleHeaderActions);
     if (sectionKey === 'exam-updates') {
       if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Exam Updates Studio';
@@ -870,11 +873,41 @@
       }
     }
     if (sectionKey === 'analytics') {
-      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v512 · Live D1';
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v539 · Batched D1 + $0 AI Triage';
       if (window.CSOAnalyticsInsightsV512 && typeof window.CSOAnalyticsInsightsV512.render === 'function') {
-        window.CSOAnalyticsInsightsV512.render(dom.workspaceRoot, dom.moduleHeaderActions, function (_queryText) {
-          openNeuralSection('jobs', 'Website Hubs', 'Jobs', 'new');
-        });
+        var analyticsHubMap = {
+          jobs: ['Website Hubs', 'Jobs'],
+          'exam-updates': ['Website Hubs', 'Exam Updates'],
+          schemes: ['Website Hubs', 'Schemes'],
+          'study-library': ['Website Hubs', 'Study Library'],
+          utilities: ['Website Hubs', 'Utilities & Atlas'],
+          careers: ['Website Hubs', 'Careers'],
+          media: ['Content & Media', 'Media Vault'],
+          homepage: ['Website Hubs', 'Homepage Studio']
+        };
+        var launchHubComposer = function (hubSlug, modeOrId) {
+          var targetSlug = analyticsHubMap[hubSlug] ? hubSlug : 'study-library';
+          var meta = analyticsHubMap[targetSlug];
+          openNeuralSection(targetSlug, meta[0], meta[1], modeOrId || 'new');
+          if (window.CSOFullscreenComposerV536 && typeof window.CSOFullscreenComposerV536.launchAfterRoute === 'function') {
+            window.CSOFullscreenComposerV536.launchAfterRoute(targetSlug);
+          }
+        };
+        window.CSOAnalyticsInsightsV512.render(
+          dom.workspaceRoot,
+          dom.moduleHeaderActions,
+          function (queryText, targetHub) {
+            try {
+              if (queryText) window.sessionStorage.setItem('cso_fc536_prefill_topic', String(queryText));
+            } catch (_e) {}
+            launchHubComposer(targetHub || 'study-library', 'new');
+          },
+          function (blockItem) {
+            var hubSlug = (blockItem && (blockItem.editHub || blockItem.hubKey)) || 'study-library';
+            var recId = (blockItem && (blockItem.slug || blockItem.recordId)) || 'new';
+            launchHubComposer(hubSlug, recId);
+          }
+        );
       }
       return;
     }
@@ -957,6 +990,7 @@
     renderNavigationTree();
     showWorkspacePanel();
     clearNode(dom.workspaceRoot);
+    if (dom.workspaceRoot) dom.workspaceRoot.removeAttribute('data-cso-active-view');
     clearNode(dom.moduleHeaderActions);
     appendMediaVaultTabs('media');
     if (window.CSOMediaStudioV531 && typeof window.CSOMediaStudioV531.render === 'function') {
@@ -990,6 +1024,7 @@
     renderNavigationTree();
     showWorkspacePanel();
     clearNode(dom.workspaceRoot);
+    if (dom.workspaceRoot) dom.workspaceRoot.removeAttribute('data-cso-active-view');
     clearNode(dom.moduleHeaderActions);
     if (window.CSOSystemOps) {
       window.CSOSystemOps.render(dom.workspaceRoot, dom.moduleHeaderActions, tabKey);
@@ -1234,6 +1269,7 @@
     renderNavigationTree();
     showWorkspacePanel();
     clearNode(dom.workspaceRoot);
+    if (dom.workspaceRoot) dom.workspaceRoot.removeAttribute('data-cso-active-view');
     clearNode(dom.moduleHeaderActions);
 
     var openPub = el('a', 'cso-pill-btn', 'Open /utilities/ ↗');
@@ -1363,6 +1399,7 @@
     renderNavigationTree();
     showWorkspacePanel();
     clearNode(dom.workspaceRoot);
+    if (dom.workspaceRoot) dom.workspaceRoot.removeAttribute('data-cso-active-view');
     clearNode(dom.moduleHeaderActions);
     if (window.CSOJobsStudioV517 && typeof window.CSOJobsStudioV517.render === 'function') {
       if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'Live D1 · Google Jobs';
