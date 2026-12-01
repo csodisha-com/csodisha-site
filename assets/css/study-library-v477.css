@@ -300,6 +300,19 @@
 .slr-cross-card { display: flex; flex-direction: column; gap: 3px; padding: 12px; border-radius: 12px; border: 1px solid var(--cso-border-subtle); background: var(--cso-card-bg); color: var(--cso-ink-primary); text-decoration: none; }
 .slr-cross-card span { font-size: 0.82rem; color: var(--cso-ink-secondary); }
 
+/* v535: Clickable Bilingual Subject Category Cards on /study-library/ */
+.sl-cat-cards-host { margin: 12px 0 16px; display: flex; flex-direction: column; gap: 10px; }
+.sl-cat-cards-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sl-cat-cards-title { margin: 0; font-size: 1.05rem; color: var(--cso-ink-primary, var(--cso-ink)); }
+.sl-cat-cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.sl-cat-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--cso-card-bg, var(--cso-surface)); border: 1px solid var(--cso-border-subtle, var(--cso-border)); color: var(--cso-ink-primary, var(--cso-ink)); text-decoration: none; transition: border-color 0.16s ease, transform 0.16s ease; }
+.sl-cat-card:hover, .sl-cat-card:focus-visible { border-color: var(--cso-brand-primary, var(--cso-accent)); transform: translateY(-1px); }
+.sl-cat-card-top { display: flex; align-items: center; gap: 8px; }
+.sl-cat-ico { font-size: 1.1rem; line-height: 1; }
+.sl-cat-en { font-size: 0.94rem; color: var(--cso-ink-primary, var(--cso-ink)); }
+.sl-cat-or { font-size: 0.84rem; color: var(--cso-ink-secondary, var(--cso-ink-muted)); }
+.sl-cat-meta { font-size: 0.78rem; font-weight: 600; color: var(--cso-brand-primary, var(--cso-accent)); margin-top: auto; padding-top: 4px; }
+
 /* 1-Tap Clean Print Mode */
 @media print {
   header.top, nav#cso-main-navbar, footer, .cso-v466-bottombar, .slr-actions-bar, .slr-jump-bar, .slr-pdf-box, .slr-cross-wrap { display: none !important; }

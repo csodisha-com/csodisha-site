@@ -9,6 +9,8 @@
  *    and automatically purged on Admin Studio saves.
  */
 
+import { getStudyHierarchySitemapEntries } from './study-hierarchy-v535.js';
+
 export const SITE_ORIGIN = 'https://csodisha.com';
 
 export const CORE_SITEMAP_HUBS = [
@@ -104,7 +106,7 @@ export function toIsoLastMod(raw, fallbackIso = '') {
   return fallbackIso || new Date().toISOString();
 }
 
-export function buildSitemapXmlString({ origin = SITE_ORIGIN, jobRows = [], guideRows = [], examUpdateRows = [], customModuleRows = [], nowIso = new Date().toISOString() }) {
+export function buildSitemapXmlString({ origin = SITE_ORIGIN, jobRows = [], guideRows = [], examUpdateRows = [], customModuleRows = [], studyHierarchyEntries = [], nowIso = new Date().toISOString() }) {
   const cleanOrigin = String(origin || SITE_ORIGIN).replace(/\/+$/, '');
   const seen = new Set();
   const entries = [];
@@ -159,6 +161,11 @@ export function buildSitemapXmlString({ origin = SITE_ORIGIN, jobRows = [], guid
     if (!slug) continue;
     const lm = eu.updated_at || eu.created_at || nowIso;
     pushUrl(`${cleanOrigin}/exam-updates/${encodeURIComponent(slug)}`, lm, 'daily', '0.85');
+  }
+
+  for (const sh of (Array.isArray(studyHierarchyEntries) ? studyHierarchyEntries : [])) {
+    if (!sh || !sh.loc) continue;
+    pushUrl(sh.loc, sh.lastmod || nowIso, sh.changefreq || 'weekly', sh.priority || '0.84');
   }
 
   return (
@@ -246,6 +253,12 @@ export async function collectLiveSitemapData(env, origin = SITE_ORIGIN) {
     track(`${cleanOrigin}/exam-updates/${encodeURIComponent(slug)}`, eu.updated_at || eu.created_at, 'hub');
   }
 
+  const studyHierarchyEntries = await getStudyHierarchySitemapEntries(env?.DB, cleanOrigin, nowIso).catch(() => []);
+  for (const sh of studyHierarchyEntries) {
+    if (!sh || !sh.loc) continue;
+    track(sh.loc, sh.lastmod || nowIso, 'guide');
+  }
+
   return {
     origin: cleanOrigin,
     nowIso,
@@ -258,7 +271,8 @@ export async function collectLiveSitemapData(env, origin = SITE_ORIGIN) {
     jobRows,
     guideRows,
     examUpdateRows,
-    customModuleRows
+    customModuleRows,
+    studyHierarchyEntries
   };
 }
 
@@ -270,6 +284,7 @@ export async function handleDynamicSitemapXml(request, env) {
     guideRows: data.guideRows,
     examUpdateRows: data.examUpdateRows,
     customModuleRows: data.customModuleRows,
+    studyHierarchyEntries: data.studyHierarchyEntries,
     nowIso: data.nowIso
   });
 

@@ -123,9 +123,11 @@ function verifyRelativePath(sourceFile, rawUrl, type = 'link') {
     && fs.existsSync(path.join(ROOT_DIR, 'functions', '_lib', 'schemes-hub-v476.js'));
   const isSsrCareerDetailRoute = type === 'link' && /^\/careers\/[a-z0-9][a-z0-9-]+\/?$/.test(cleanUrl)
     && fs.existsSync(path.join(ROOT_DIR, 'functions', '_lib', 'careers-hub-v475.js'));
+  const isSsrStudyHierarchyRoute = type === 'link' && /^\/study-library\/[a-z0-9][a-z0-9-]+(\/[a-z0-9][a-z0-9-]+){0,2}\/?$/.test(cleanUrl)
+    && fs.existsSync(path.join(ROOT_DIR, 'functions', '_lib', 'study-hierarchy-v535.js'));
   const isDynamicSeoFeedRoute = (type === 'link' || type === 'fetch') && /^\/(sitemap\.xml|feed\.xml|rss\.xml|feed\.json)$/.test(cleanUrl)
     && fs.existsSync(path.join(ROOT_DIR, 'functions', '_lib', 'syndication-feeds.js'));
-  if (isSsrGuidesRoute || isSsrJobsDetailRoute || isSsrExamDetailRoute || isSsrSchemeDetailRoute || isSsrCareerDetailRoute || isDynamicSeoFeedRoute) {
+  if (isSsrGuidesRoute || isSsrJobsDetailRoute || isSsrExamDetailRoute || isSsrSchemeDetailRoute || isSsrCareerDetailRoute || isSsrStudyHierarchyRoute || isDynamicSeoFeedRoute) {
     stats.internalLinksVerified++;
     return true;
   }

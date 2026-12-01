@@ -15,6 +15,15 @@ import {
   SCHOOL_STAGES,
   SCHOOL_BOARDS
 } from '../../_lib/study-library-v477.js';
+import {
+  ensureStudyHierarchySchema,
+  getStudyCategoriesCatalog,
+  getCanonicalCategory,
+  getCanonicalSubcategory,
+  slugifyHierarchy,
+  humanizeSlug,
+  normalizeNotePath
+} from '../../_lib/study-hierarchy-v535.js';
 
 const NO_STORE_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -118,6 +127,7 @@ function getBucket(env) {
 export async function ensureStudyStudioSchema(db) {
   if (!db) return;
   await ensureStudyLibrarySchema(db);
+  await ensureStudyHierarchySchema(db);
   await db.batch([
     db.prepare(`CREATE TABLE IF NOT EXISTS study_studio_meta (
       resource_key TEXT PRIMARY KEY,
@@ -356,6 +366,16 @@ function hydrateGuideRecord(r, meta, telemetryMap) {
     pdf_size_label: String((meta && meta.pdf_size_label) || r.file_size_label || ''),
     file_size_label: String((meta && meta.pdf_size_label) || r.file_size_label || ''),
     page_count: Number((meta && meta.page_count) || r.page_count || 0),
+    category_slug: String(r.category_slug || 'general-notes'),
+    category_title_en: String(r.category_title_en || 'General Study Notes'),
+    category_title_or: String(r.category_title_or || 'ସାଧାରଣ ଅଧ୍ୟୟନ ନୋଟ୍'),
+    subcategory_slug: String(r.subcategory_slug || ''),
+    subcategory_title_en: String(r.subcategory_title_en || ''),
+    subcategory_title_or: String(r.subcategory_title_or || ''),
+    attached_files: parseJson(r.attached_files_json, []),
+    attached_photos: parseJson(r.attached_photos_json, []),
+    reading_minutes: Number(r.reading_minutes || 3),
+    live_url: normalizeNotePath(r),
     marking_scheme_en: String(r.marking_scheme_en || ''),
     marking_scheme_or: String(r.marking_scheme_or || ''),
     key_topics_en_or: keyTopics,
@@ -690,7 +710,8 @@ export async function handleAdminStudyStudioApi(request, env) {
       revisions,
       lmsCourses,
       liveJobs,
-      examCountRow
+      examCountRow,
+      studyCategories
     ] = await Promise.all([
       loadHydratedStudyLibrary(env.DB),
       safeAll(env.DB, `SELECT * FROM study_presets WHERE deleted_at IS NULL ORDER BY sort_order ASC, id ASC LIMIT 80`),
@@ -701,7 +722,8 @@ export async function handleAdminStudyStudioApi(request, env) {
         : Promise.resolve([]),
       safeAll(env.DB, `SELECT id, title AS title_en, exam_track FROM lms_courses WHERE status = 'published' ORDER BY updated_at DESC LIMIT 40`),
       safeAll(env.DB, `SELECT slug, title_en, organisation_en FROM job_articles WHERE is_published = 1 ORDER BY updated_at DESC LIMIT 40`),
-      safeFirst(env.DB, `SELECT COUNT(*) AS n FROM exam_updates WHERE deleted_at IS NULL`)
+      safeFirst(env.DB, `SELECT COUNT(*) AS n FROM exam_updates WHERE deleted_at IS NULL`),
+      getStudyCategoriesCatalog(env.DB)
     ]);
 
     const kpis = {
@@ -728,6 +750,7 @@ export async function handleAdminStudyStudioApi(request, env) {
       syncedAt: nowIso,
       kpis,
       sectionCounts,
+      studyCategories,
       resources: active,
       trashedItems: trashed,
       presets,
@@ -766,6 +789,40 @@ export async function handleAdminStudyStudioApi(request, env) {
       const statusVal = r.status === 'draft' ? 'draft' : 'published';
       const isEnabled = statusVal === 'published' ? 1 : 0;
 
+      // v535: Hierarchical category, sub-category, multi-format attachments & photos
+      const catSlug = slugifyHierarchy(r.category_slug || 'general-notes', 'general-notes');
+      const canonCat = getCanonicalCategory(catSlug);
+      const catTitleEn = String(r.category_title_en || (canonCat && canonCat.title_en) || humanizeSlug(catSlug)).trim().slice(0, 140);
+      const catTitleOr = String(r.category_title_or || (canonCat && canonCat.title_or) || 'ସାଧାରଣ ଅଧ୍ୟୟନ ନୋଟ୍').trim().slice(0, 180);
+      const subSlug = r.subcategory_slug ? slugifyHierarchy(r.subcategory_slug, '') : '';
+      const canonSub = subSlug ? getCanonicalSubcategory(catSlug, subSlug) : null;
+      const subTitleEn = subSlug ? String(r.subcategory_title_en || (canonSub && canonSub.title_en) || humanizeSlug(subSlug)).trim().slice(0, 140) : '';
+      const subTitleOr = subSlug ? String(r.subcategory_title_or || (canonSub && canonSub.title_or) || '').trim().slice(0, 180) : '';
+      const attachedFiles = Array.isArray(r.attached_files)
+        ? r.attached_files
+            .map((f) => ({
+              title_en: String(f?.title_en || f?.title || '').trim().slice(0, 180),
+              title_or: String(f?.title_or || '').trim().slice(0, 200),
+              url: safeUrl(f?.url || ''),
+              format: String(f?.format || 'pdf').trim().toLowerCase().slice(0, 20),
+              size_label: String(f?.size_label || '').trim().slice(0, 40)
+            }))
+            .filter((f) => f.url)
+            .slice(0, 30)
+        : [];
+      const attachedPhotos = Array.isArray(r.attached_photos)
+        ? r.attached_photos
+            .map((p) => ({
+              url: safeUrl(p?.url || ''),
+              caption_en: String(p?.caption_en || p?.caption || '').trim().slice(0, 220),
+              caption_or: String(p?.caption_or || '').trim().slice(0, 240)
+            }))
+            .filter((p) => p.url)
+            .slice(0, 30)
+        : [];
+      const wordCount = `${r.body_en || ''} ${r.summary_en || ''}`.trim().split(/\s+/).filter(Boolean).length;
+      const readingMinutes = Math.max(1, Math.min(120, Number(r.reading_minutes || 0) || Math.max(2, Math.ceil(wordCount / 180))));
+
       let resourceKey = String(r.resource_key || r.id || '').trim();
       let finalSlug = sanitizeStudySlug(r.slug || titleEn, `study-${Date.now().toString(36)}`);
 
@@ -803,6 +860,9 @@ export async function handleAdminStudyStudioApi(request, env) {
             study_section = ?, school_stage = ?, school_class_label = ?, school_board = ?, school_resource_kind = ?,
             edition_tag = ?, exam_board = ?, subject_tag = ?, paper_year = ?,
             page_count = ?, file_size_label = ?, pdf_url = ?, topics_json = ?,
+            category_slug = ?, category_title_en = ?, category_title_or = ?,
+            subcategory_slug = ?, subcategory_title_en = ?, subcategory_title_or = ?,
+            attached_files_json = ?, attached_photos_json = ?, reading_minutes = ?,
             status = ?, updated_at = ?
           WHERE id = ?
         `).bind(
@@ -825,6 +885,9 @@ export async function handleAdminStudyStudioApi(request, env) {
           String(r.pdf_size_label || '').slice(0, 40),
           pdfUrl,
           JSON.stringify(topicsFlat),
+          catSlug, catTitleEn, catTitleOr,
+          subSlug, subTitleEn, subTitleOr,
+          JSON.stringify(attachedFiles), JSON.stringify(attachedPhotos), readingMinutes,
           statusVal,
           nowIso,
           resourceKey
@@ -839,8 +902,11 @@ export async function handleAdminStudyStudioApi(request, env) {
             id, slug, category, title_en, title_or, summary_en, summary_or, body_en, body_or,
             study_section, school_stage, school_class_label, school_board, school_resource_kind,
             edition_tag, exam_board, subject_tag, paper_year, page_count, file_size_label, pdf_url,
-            topics_json, status, author_email, updated_at
-          ) VALUES (?, ?, 'study-library', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            topics_json, category_slug, category_title_en, category_title_or,
+            subcategory_slug, subcategory_title_en, subcategory_title_or,
+            attached_files_json, attached_photos_json, reading_minutes,
+            status, author_email, updated_at
+          ) VALUES (?, ?, 'study-library', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).bind(
           resourceKey, finalSlug,
           titleEn.slice(0, 240), String(r.title_or || '').slice(0, 260),
@@ -859,6 +925,9 @@ export async function handleAdminStudyStudioApi(request, env) {
           String(r.pdf_size_label || '').slice(0, 40),
           pdfUrl,
           JSON.stringify(topicsFlat),
+          catSlug, catTitleEn, catTitleOr,
+          subSlug, subTitleEn, subTitleOr,
+          JSON.stringify(attachedFiles), JSON.stringify(attachedPhotos), readingMinutes,
           statusVal,
           actor.email || 'admin',
           nowIso

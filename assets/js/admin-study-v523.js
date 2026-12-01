@@ -107,6 +107,16 @@
       pdf_url: '',
       pdf_size_label: '',
       page_count: 0,
+      category_slug: 'odisha-history-culture',
+      category_title_en: 'Odisha History & Culture',
+      category_title_or: 'ଓଡ଼ିଶା ଇତିହାସ ଓ ସଂସ୍କୃତି',
+      subcategory_slug: '',
+      subcategory_title_en: '',
+      subcategory_title_or: '',
+      custom_sub_open: false,
+      attached_files: [],
+      attached_photos: [],
+      reading_minutes: 3,
       key_topics_en_or: [{ en: '', or: '' }],
       related_lms_quiz_id: '',
       related_job_slug: '',
@@ -213,6 +223,26 @@
         pdf_url: item.pdf_url || '',
         pdf_size_label: item.pdf_size_label || '',
         page_count: Number(item.page_count || 0),
+        category_slug: item.category_slug || 'general-notes',
+        category_title_en: item.category_title_en || 'General Study Notes',
+        category_title_or: item.category_title_or || 'ସାଧାରଣ ଅଧ୍ୟୟନ ନୋଟ୍',
+        subcategory_slug: item.subcategory_slug || '',
+        subcategory_title_en: item.subcategory_title_en || '',
+        subcategory_title_or: item.subcategory_title_or || '',
+        custom_sub_open: false,
+        attached_files: Array.isArray(item.attached_files) ? item.attached_files.map((f) => ({
+          title_en: f.title_en || f.title || '',
+          title_or: f.title_or || '',
+          url: f.url || '',
+          format: f.format || 'pdf',
+          size_label: f.size_label || ''
+        })) : [],
+        attached_photos: Array.isArray(item.attached_photos) ? item.attached_photos.map((p) => ({
+          url: p.url || '',
+          caption_en: p.caption_en || p.caption || '',
+          caption_or: p.caption_or || ''
+        })) : [],
+        reading_minutes: Number(item.reading_minutes || 3),
         key_topics_en_or: Array.isArray(item.key_topics_en_or) && item.key_topics_en_or.length
           ? item.key_topics_en_or.map((t) => ({ en: t.en || '', or: t.or || '' }))
           : [{ en: '', or: '' }],
@@ -713,6 +743,134 @@
         mkField('PYQ Year / Issue Year', mkInput('pyq_year', 'e.g. 2025, 2026'))
       );
 
+      // v535: Cascading Hierarchical Category & Sub-Category Box + Live URL Preview
+      const catCatalog = (state.data && Array.isArray(state.data.studyCategories) && state.data.studyCategories.length)
+        ? state.data.studyCategories
+        : [
+            { slug: 'odisha-history-culture', title_en: 'Odisha History & Culture', title_or: 'ଓଡ଼ିଶା ଇତିହାସ ଓ ସଂସ୍କୃତି', subcategories: [] },
+            { slug: 'odisha-geography-economy', title_en: 'Odisha Geography & Economy', title_or: 'ଓଡ଼ିଶା ଭୂଗୋଳ ଓ ଅର୍ଥନୀତି', subcategories: [] },
+            { slug: 'indian-polity-governance', title_en: 'Indian Polity & Governance', title_or: 'ଭାରତୀୟ ରାଜନୀତି ଓ ଶାସନ', subcategories: [] },
+            { slug: 'general-science-environment', title_en: 'General Science & Environment', title_or: 'ସାଧାରଣ ବିଜ୍ଞାନ ଓ ପରିବେଶ', subcategories: [] },
+            { slug: 'arithmetic-reasoning', title_en: 'Arithmetic & Reasoning', title_or: 'ଗଣିତ ଓ ଯୁକ୍ତି', subcategories: [] },
+            { slug: 'odia-english-grammar', title_en: 'Odia & English Grammar', title_or: 'ଓଡ଼ିଆ ଓ ଇଂରାଜୀ ବ୍ୟାକରଣ', subcategories: [] },
+            { slug: 'computer-digital-literacy', title_en: 'Computer & Digital Literacy', title_or: 'କମ୍ପ୍ୟୁଟର ଓ ଡିଜିଟାଲ ସାକ୍ଷରତା', subcategories: [] },
+            { slug: 'current-affairs-notes', title_en: 'Current Affairs & Notes', title_or: 'ସାମ୍ପ୍ରତିକ ଘଟଣାବଳୀ ଓ ନୋଟ୍ସ', subcategories: [] }
+          ];
+
+      const hierBox = el('div', 'st523-hier-box st523-field--full');
+      hierBox.appendChild(el('p', 'st523-hier-box__title', '🗂️ Dedicated Study Category, Sub-Category & Hierarchical URL (v535)'));
+
+      const catSelect = el('select', 'st523-select');
+      const genOpt = el('option', '', 'General Study Notes (Flat URL)');
+      genOpt.value = 'general-notes';
+      catSelect.appendChild(genOpt);
+      catCatalog.forEach((c) => {
+        const opt = el('option', '', `${c.icon ? c.icon + ' ' : ''}${c.title_en}`);
+        opt.value = c.slug;
+        catSelect.appendChild(opt);
+      });
+      if (d.category_slug && !Array.from(catSelect.options).some((o) => o.value === d.category_slug)) {
+        const custOpt = el('option', '', `${d.category_title_en || d.category_slug} (Custom)`);
+        custOpt.value = d.category_slug;
+        catSelect.appendChild(custOpt);
+      }
+      catSelect.value = d.category_slug || 'general-notes';
+      catSelect.addEventListener('change', () => {
+        const chosen = catCatalog.find((c) => c.slug === catSelect.value);
+        d.category_slug = catSelect.value;
+        d.category_title_en = chosen ? chosen.title_en : (catSelect.value === 'general-notes' ? 'General Study Notes' : catSelect.value);
+        d.category_title_or = chosen ? (chosen.title_or || '') : 'ସାଧାରଣ ଅଧ୍ୟୟନ ନୋଟ୍';
+        d.subcategory_slug = '';
+        d.subcategory_title_en = '';
+        d.subcategory_title_or = '';
+        d.custom_sub_open = false;
+        state.dirty = true;
+        paint();
+      });
+
+      const activeCat = catCatalog.find((c) => c.slug === d.category_slug) || null;
+      const subSelect = el('select', 'st523-select');
+      const noneSub = el('option', '', '— Direct under Category (No Sub-Category) —');
+      noneSub.value = '';
+      subSelect.appendChild(noneSub);
+      ((activeCat && activeCat.subcategories) || []).forEach((sc) => {
+        const opt = el('option', '', `${sc.title_en}${sc.title_or ? ' · ' + sc.title_or : ''}`);
+        opt.value = sc.slug;
+        subSelect.appendChild(opt);
+      });
+      if (d.subcategory_slug && !Array.from(subSelect.options).some((o) => o.value === d.subcategory_slug)) {
+        const custSubOpt = el('option', '', `${d.subcategory_title_en || d.subcategory_slug} (Custom)`);
+        custSubOpt.value = d.subcategory_slug;
+        subSelect.appendChild(custSubOpt);
+      }
+      const addCustomSubOpt = el('option', '', '+ Add Custom Sub-Category…');
+      addCustomSubOpt.value = '__custom__';
+      subSelect.appendChild(addCustomSubOpt);
+      subSelect.value = d.custom_sub_open ? '__custom__' : (d.subcategory_slug || '');
+
+      subSelect.addEventListener('change', () => {
+        if (subSelect.value === '__custom__') {
+          d.custom_sub_open = true;
+          paint();
+          return;
+        }
+        d.custom_sub_open = false;
+        const foundSub = ((activeCat && activeCat.subcategories) || []).find((s) => s.slug === subSelect.value);
+        d.subcategory_slug = subSelect.value;
+        d.subcategory_title_en = foundSub ? foundSub.title_en : '';
+        d.subcategory_title_or = foundSub ? (foundSub.title_or || '') : '';
+        state.dirty = true;
+        paint();
+      });
+
+      const hierGrid = el('div', 'st523-hier-grid');
+      hierGrid.append(
+        mkField('Dedicated Category Page', catSelect),
+        mkField('Sub-Category Sub-Page', subSelect)
+      );
+
+      if (d.custom_sub_open) {
+        const csEn = el('input', 'st523-input');
+        csEn.placeholder = 'Custom Sub-Category Title (English), e.g. Paika Rebellion';
+        csEn.value = d.subcategory_title_en || '';
+        csEn.addEventListener('input', () => {
+          d.subcategory_title_en = csEn.value;
+          d.subcategory_slug = csEn.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 72);
+          state.dirty = true;
+        });
+        const csOr = el('input', 'st523-input');
+        csOr.placeholder = 'Custom Sub-Category Title (ଓଡ଼ିଆ), e.g. ପାଇକ ବିଦ୍ରୋହ';
+        csOr.value = d.subcategory_title_or || '';
+        csOr.addEventListener('input', () => {
+          d.subcategory_title_or = csOr.value;
+          state.dirty = true;
+        });
+        hierGrid.append(
+          mkField('Custom Sub-Category (English)', csEn),
+          mkField('Custom Sub-Category (ଓଡ଼ିଆ)', csOr)
+        );
+      }
+
+      const previewSlug = (d.slug || d.title_en || 'new-study-note').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'study-note';
+      const previewPath = (d.category_slug && d.category_slug !== 'general-notes')
+        ? (d.subcategory_slug
+            ? `/study-library/${d.category_slug}/${d.subcategory_slug}/${previewSlug}/`
+            : `/study-library/${d.category_slug}/${previewSlug}/`)
+        : `/study-library/${previewSlug}`;
+      const urlBar = el('div', 'st523-url-preview');
+      urlBar.append(
+        el('span', 'st523-muted', 'Live URL Preview:'),
+        el('code', 'st523-url-code', previewPath)
+      );
+      const openHierLink = el('a', 'st523-btn st523-btn--sm', 'Open Live Page ↗');
+      openHierLink.href = previewPath;
+      openHierLink.target = '_blank';
+      openHierLink.rel = 'noopener noreferrer';
+      urlBar.appendChild(openHierLink);
+
+      hierBox.append(hierGrid, urlBar);
+      grid.appendChild(hierBox);
+
       // Prominent School Desk NEP 5+3+3+4 Stage & Class Box
       if (d.pillar_slug === 'school' || d.school_stage) {
         const sBox = el('div', 'st523-school-box');
@@ -838,9 +996,147 @@
       grid.append(
         mkField('PDF Size Label', mkInput('pdf_size_label', 'e.g. 2.40 MB PDF')),
         mkField('Page Count', mkInput('page_count', '0', 'number')),
+        mkField('Reading Time (mins)', mkInput('reading_minutes', '3', 'number')),
         mkField('Source Attribution', mkSelect('source_attribution', sourceOpts)),
         mkField('URL Slug (auto if blank)', mkInput('slug', 'odisha-history-milestone-capsule'))
       );
+
+      // v535: Multi-Format Attachments Builder (PDF, PPT, DOC, Excel, /go/cloud/:slug wired to CSOVaultPicker)
+      if (!Array.isArray(d.attached_files)) d.attached_files = [];
+      const filesField = el('div', 'st523-field st523-field--full');
+      const fHead = el('div', 'st523-modal__head');
+      fHead.appendChild(el('label', '', '📎 Multi-Format Study Attachments (PDF, PPT, DOC, Excel & Cloud Folders)'));
+      const fBtns = el('div', 'st523-group');
+      const addFileVaultBtn = el('button', 'st523-btn st523-btn--sm st523-btn--primary', '📁 Insert from Vault (R2 / Cloud)');
+      addFileVaultBtn.type = 'button';
+      addFileVaultBtn.addEventListener('click', () => {
+        if (win.CSOVaultPicker && typeof win.CSOVaultPicker.open === 'function') {
+          win.CSOVaultPicker.open({
+            onSelect: (picked) => {
+              const u = String(picked?.url || '').trim();
+              if (!u) return;
+              const low = u.toLowerCase();
+              const fmt = low.startsWith('/go/cloud/') ? 'cloud'
+                : /\.(?:pptx?)$/.test(low) ? 'ppt'
+                : /\.(?:docx?)$/.test(low) ? 'doc'
+                : /\.(?:xlsx?|csv)$/.test(low) ? 'excel' : 'pdf';
+              d.attached_files.push({
+                title_en: picked.title || u.split('/').pop() || 'Study Attachment',
+                title_or: '',
+                url: u,
+                format: fmt,
+                size_label: picked.size || ''
+              });
+              state.dirty = true;
+              paint();
+            }
+          });
+        } else {
+          d.attached_files.push({ title_en: '', title_or: '', url: '', format: 'pdf', size_label: '' });
+          state.dirty = true;
+          paint();
+        }
+      });
+      const addFileRowBtn = el('button', 'st523-btn st523-btn--sm', '+ Add File Row');
+      addFileRowBtn.type = 'button';
+      addFileRowBtn.addEventListener('click', () => {
+        d.attached_files.push({ title_en: '', title_or: '', url: '', format: 'pdf', size_label: '' });
+        state.dirty = true;
+        paint();
+      });
+      fBtns.append(addFileVaultBtn, addFileRowBtn);
+      fHead.appendChild(fBtns);
+      const fList = el('div', 'st523-topics-list');
+      d.attached_files.forEach((af, idx) => {
+        const row = el('div', 'st523-att-row');
+        const selFmt = el('select', 'st523-select');
+        [['pdf', 'PDF'], ['ppt', 'PPT'], ['doc', 'DOC'], ['excel', 'Excel'], ['cloud', 'Cloud']].forEach(([v, lbl]) => {
+          const o = el('option', '', lbl); o.value = v; selFmt.appendChild(o);
+        });
+        selFmt.value = af.format || 'pdf';
+        selFmt.addEventListener('change', () => { af.format = selFmt.value; state.dirty = true; });
+
+        const inTitle = el('input', 'st523-input');
+        inTitle.placeholder = 'Attachment Title (English)';
+        inTitle.value = af.title_en || '';
+        inTitle.addEventListener('input', () => { af.title_en = inTitle.value; state.dirty = true; });
+
+        const inUrl = el('input', 'st523-input');
+        inUrl.placeholder = '/files/... or /go/cloud/...';
+        inUrl.value = af.url || '';
+        inUrl.addEventListener('input', () => { af.url = inUrl.value; state.dirty = true; });
+
+        const rmBtn = el('button', 'st523-btn st523-btn--sm st523-btn--danger', '✕');
+        rmBtn.type = 'button';
+        rmBtn.addEventListener('click', () => { d.attached_files.splice(idx, 1); state.dirty = true; paint(); });
+        row.append(selFmt, inTitle, inUrl, rmBtn);
+        fList.appendChild(row);
+      });
+      if (!d.attached_files.length) fList.appendChild(el('span', 'st523-muted', 'No extra PDF/PPT/DOC/Excel/Cloud attachments yet. Click "Insert from Vault" above.'));
+      filesField.append(fHead, fList);
+      grid.appendChild(filesField);
+
+      // v535: Embedded Photos & Diagrams Builder (wired to CSOVaultPicker with bilingual EN & ଓଡ଼ିଆ captions)
+      if (!Array.isArray(d.attached_photos)) d.attached_photos = [];
+      const photosField = el('div', 'st523-field st523-field--full');
+      const pHead = el('div', 'st523-modal__head');
+      pHead.appendChild(el('label', '', '🖼️ Embedded Study Photos, Maps & Diagrams (EN + ଓଡ଼ିଆ Captions)'));
+      const pBtns = el('div', 'st523-group');
+      const addPhotoVaultBtn = el('button', 'st523-btn st523-btn--sm st523-btn--primary', '📁 Pick Photo from Vault');
+      addPhotoVaultBtn.type = 'button';
+      addPhotoVaultBtn.addEventListener('click', () => {
+        if (win.CSOVaultPicker && typeof win.CSOVaultPicker.open === 'function') {
+          win.CSOVaultPicker.open({
+            onSelect: (picked) => {
+              const u = String(picked?.url || '').trim();
+              if (!u) return;
+              d.attached_photos.push({ url: u, caption_en: picked.title || 'Study Diagram', caption_or: '' });
+              state.dirty = true;
+              paint();
+            }
+          });
+        } else {
+          d.attached_photos.push({ url: '', caption_en: '', caption_or: '' });
+          state.dirty = true;
+          paint();
+        }
+      });
+      const addPhotoRowBtn = el('button', 'st523-btn st523-btn--sm', '+ Add Photo Row');
+      addPhotoRowBtn.type = 'button';
+      addPhotoRowBtn.addEventListener('click', () => {
+        d.attached_photos.push({ url: '', caption_en: '', caption_or: '' });
+        state.dirty = true;
+        paint();
+      });
+      pBtns.append(addPhotoVaultBtn, addPhotoRowBtn);
+      pHead.appendChild(pBtns);
+      const pList = el('div', 'st523-topics-list');
+      d.attached_photos.forEach((ph, idx) => {
+        const row = el('div', 'st523-photo-row');
+        const inUrl = el('input', 'st523-input');
+        inUrl.placeholder = '/files/images/diagram.webp';
+        inUrl.value = ph.url || '';
+        inUrl.addEventListener('input', () => { ph.url = inUrl.value; state.dirty = true; });
+
+        const inCapEn = el('input', 'st523-input');
+        inCapEn.placeholder = 'Caption (English)';
+        inCapEn.value = ph.caption_en || '';
+        inCapEn.addEventListener('input', () => { ph.caption_en = inCapEn.value; state.dirty = true; });
+
+        const inCapOr = el('input', 'st523-input');
+        inCapOr.placeholder = 'କ୍ୟାପ୍ସନ୍ (ଓଡ଼ିଆ)';
+        inCapOr.value = ph.caption_or || '';
+        inCapOr.addEventListener('input', () => { ph.caption_or = inCapOr.value; state.dirty = true; });
+
+        const rmBtn = el('button', 'st523-btn st523-btn--sm st523-btn--danger', '✕');
+        rmBtn.type = 'button';
+        rmBtn.addEventListener('click', () => { d.attached_photos.splice(idx, 1); state.dirty = true; paint(); });
+        row.append(inUrl, inCapEn, inCapOr, rmBtn);
+        pList.appendChild(row);
+      });
+      if (!d.attached_photos.length) pList.appendChild(el('span', 'st523-muted', 'No study diagrams or photos attached yet.'));
+      photosField.append(pHead, pList);
+      grid.appendChild(photosField);
 
       // Cross-Link to Student LMS Quiz / Parent Job
       const lmsOpts = [['', 'None (No LMS Quiz linked)'], ...((state.data.crossLinkOptions && state.data.crossLinkOptions.lmsQuizzes) || []).map((c) => [String(c.id), `${c.title_en} (${c.exam_track || 'LMS'})`])];

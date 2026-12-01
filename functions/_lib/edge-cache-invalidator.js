@@ -78,6 +78,7 @@ export const CONTENT_PUBLIC_PATHS = [
   '/api/public/study',
   '/api/public/study/tree',
   '/api/public/study/bootstrap',
+  '/api/public/study-library/categories',
   '/api/public/study/article',
   '/api/public/study-library/bootstrap',
   '/api/public/study-library/list',

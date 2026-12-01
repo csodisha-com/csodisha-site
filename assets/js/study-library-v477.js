@@ -448,7 +448,35 @@
         });
     }
 
+    function hydrateCategoryCards() {
+      var host = document.getElementById('csoStudyCategoryCards');
+      if (!host) return;
+      var gridEl = host.querySelector('.sl-cat-cards-grid');
+      if (!gridEl) return;
+      fetch('/api/public/study-library/categories', { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (!data || !data.ok || !Array.isArray(data.categories) || !data.categories.length) return;
+          gridEl.replaceChildren();
+          data.categories.forEach(function (cat) {
+            var a = el('a', 'sl-cat-card');
+            a.href = cat.href || ('/study-library/' + encodeURIComponent(cat.slug) + '/');
+            var top = el('div', 'sl-cat-card-top');
+            var ico = el('span', 'sl-cat-ico', cat.icon || '📚');
+            ico.setAttribute('aria-hidden', 'true');
+            top.append(ico, el('strong', 'sl-cat-en', cat.title_en || cat.slug));
+            a.appendChild(top);
+            if (cat.title_or) a.appendChild(el('span', 'sl-cat-or', cat.title_or));
+            var metaTxt = (cat.subcategoriesCount || 0) + ' sub-categories · ' + (cat.notesCount || 0) + ' note' + (cat.notesCount === 1 ? '' : 's') + ' · ' + (cat.filesCount || 0) + ' file' + (cat.filesCount === 1 ? '' : 's');
+            a.appendChild(el('span', 'sl-cat-meta', metaTxt));
+            gridEl.appendChild(a);
+          });
+        })
+        .catch(function () {});
+    }
+
     updatePackPill();
+    hydrateCategoryCards();
     load();
   }
 

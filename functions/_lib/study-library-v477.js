@@ -1088,8 +1088,8 @@ export async function renderStudyDetailPage(request, env, slug) {
   <link rel="icon" href="/assets/img/favicon-32x32.png?v=20261126v330" type="image/png" sizes="32x32">
   <link rel="icon" href="/favicon.ico?v=20261126v330" sizes="any">
   ${CSO_SHELL_HEAD_LINKS}
-  <link rel="stylesheet" href="/assets/css/study-library-v477.css?v=20261201v534">
-  <script src="/assets/js/study-reader-v477.js?v=20261201v534" defer></script>
+  <link rel="stylesheet" href="/assets/css/study-library-v477.css?v=20261201v535">
+  <script src="/assets/js/study-reader-v477.js?v=20261201v535" defer></script>
   <script type="application/ld+json">${JSON.stringify(articleLd)}</script>
   <script type="application/ld+json">${JSON.stringify(breadcrumbLd)}</script>
   <script type="application/ld+json">${JSON.stringify(itemListLd)}</script>

@@ -224,8 +224,14 @@ import {
   handleAdminMediaStudioApi,
   handlePublicCloudRedirect,
   handlePublicMediaCloudApi,
-  handlePublicMediaLiteApi
+  handlePublicMediaLiteApi,
+  handlePublicMediaReportApi,
+  runDailyCloudLinkCron
 } from './functions/api/admin/media-studio.js';
+import {
+  handleStudyHierarchyRoute,
+  handlePublicStudyCategoriesApi
+} from './functions/_lib/study-hierarchy-v535.js';
 import { handleAdminStudioAiApi } from './functions/api/admin/studio-ai.js';
 import { handleCandidateAiAssistant } from './functions/api/candidate/ai-assistant.js';
 import { handlePublicSemanticSearch } from './functions/api/search/semantic.js';
@@ -1496,6 +1502,12 @@ export default {
     if (pathname === '/api/public/utilities/holidays' && (request.method === 'GET' || request.method === 'HEAD')) {
       return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicUtilitiesApi(request, env, 'holidays'));
     }
+    if (pathname === '/api/public/study-library/categories' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicStudyCategoriesApi(request, env), PUBLIC_LIST_EDGE_CACHE_CONTROL);
+    }
+    if (pathname === '/api/public/media-report' && (request.method === 'POST' || request.method === 'OPTIONS')) {
+      return handlePublicMediaReportApi(request, env);
+    }
     if (pathname === '/api/public/study-library/list' && (request.method === 'GET' || request.method === 'HEAD')) {
       return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicStudyLibraryListApi(request, env), PUBLIC_LIST_EDGE_CACHE_CONTROL);
     }
@@ -2215,13 +2227,22 @@ export default {
           return Response.redirect(new URL(`/study-library/${slLower}/`, url.origin).toString(), 301);
         }
         // Let env.ASSETS serve /study-library/<reserved>/index.html directly
-      } else if (slRest && !slRest.includes('/') && !/\.[a-z0-9]{2,5}$/i.test(slRest) && slRest !== 'index.html' && (request.method === 'GET' || request.method === 'HEAD')) {
+      } else if (slRest && !/\.[a-z0-9]{2,5}$/i.test(slRest) && slRest !== 'index.html' && (request.method === 'GET' || request.method === 'HEAD')) {
+        // v535: Hierarchical Study Library Categories (/study-library/:category/), Sub-Categories (/study-library/:category/:subcategory/) & Individual Note Pages
         try {
-          const studyDetailRes = await renderStudyDetailPage(request, env, decodeURIComponent(slRest));
-          if (studyDetailRes) return studyDetailRes;
-        } catch { /* fall through */ }
-        const studyRes = await handlePublicStudyLibraryRoute(request, env, url);
-        if (studyRes) return studyRes;
+          const hierarchyRes = await handleStudyHierarchyRoute(request, env, url);
+          if (hierarchyRes) return hierarchyRes;
+        } catch (err) {
+          console.error('Study hierarchy route error:', err);
+        }
+        if (!slRest.includes('/')) {
+          try {
+            const studyDetailRes = await renderStudyDetailPage(request, env, decodeURIComponent(slRest));
+            if (studyDetailRes) return studyDetailRes;
+          } catch { /* fall through */ }
+          const studyRes = await handlePublicStudyLibraryRoute(request, env, url);
+          if (studyRes) return studyRes;
+        }
       }
     }
     if (pathname.startsWith('/jobs/')) {
@@ -2467,6 +2488,14 @@ export default {
 
   async scheduled(event, env, ctx) {
     const task = (async () => {
+      if (event && event.cron === '0 2 * * *') {
+        try {
+          return await runDailyCloudLinkCron(env);
+        } catch (e) {
+          console.error('Daily cloud link cron error:', e);
+          return { ok: false, error: String(e?.message || e) };
+        }
+      }
       await publishDueScheduledPages(env);
       const maint = await runLifecycleMaintenance(env, { actorId: 'system:cron' });
       try {

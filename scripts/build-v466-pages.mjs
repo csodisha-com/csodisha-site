@@ -8,9 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const V = '20261201v534';
+const V = '20261201v535';
 const header = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-header.part'), 'utf8');
-const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v534');
+const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v535');
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 
@@ -393,12 +393,38 @@ const STUDY_V477_PAGES = [
   { key: 'pyqs', rel: 'study-library/pyq/index.html', path: '/study-library/pyqs/', label: 'PYQs', h1: 'Previous Year Question Papers (PYQs)', title: 'Previous Year Question Papers (PYQs) | Study Library | Common Sense Odisha', desc: 'Previous year question papers, answer keys and PYQ trend analysis for Odisha and national exams.' }
 ];
 
+const STUDY_V535_CAT_CARDS = [
+  { slug: 'odisha-history-culture', icon: '🏛️', en: 'Odisha History & Culture', or: 'ଓଡ଼ିଶା ଇତିହାସ ଓ ସଂସ୍କୃତି', subs: 4 },
+  { slug: 'odisha-geography-economy', icon: '🗺️', en: 'Odisha Geography & Economy', or: 'ଓଡ଼ିଶା ଭୂଗୋଳ ଓ ଅର୍ଥନୀତି', subs: 4 },
+  { slug: 'indian-polity-governance', icon: '⚖️', en: 'Indian Polity & Governance', or: 'ଭାରତୀୟ ରାଜନୀତି ଓ ଶାସନ', subs: 3 },
+  { slug: 'general-science-environment', icon: '🔬', en: 'General Science & Environment', or: 'ସାଧାରଣ ବିଜ୍ଞାନ ଓ ପରିବେଶ', subs: 3 },
+  { slug: 'arithmetic-reasoning', icon: '🧮', en: 'Arithmetic & Reasoning', or: 'ଗଣିତ ଓ ଯୁକ୍ତି', subs: 3 },
+  { slug: 'odia-english-grammar', icon: '✍️', en: 'Odia & English Grammar', or: 'ଓଡ଼ିଆ ଓ ଇଂରାଜୀ ବ୍ୟାକରଣ', subs: 3 },
+  { slug: 'computer-digital-literacy', icon: '💻', en: 'Computer & Digital Literacy', or: 'କମ୍ପ୍ୟୁଟର ଓ ଡିଜିଟାଲ ସାକ୍ଷରତା', subs: 3 },
+  { slug: 'current-affairs-notes', icon: '🗞️', en: 'Current Affairs & Notes', or: 'ସାମ୍ପ୍ରତିକ ଘଟଣାବଳୀ ଓ ନୋଟ୍ସ', subs: 3 }
+];
+
 const STUDY_NAV_ITEMS = STUDY_V477_PAGES.filter((p) => p.rel !== 'study-library/pyq/index.html');
 for (const sp of STUDY_V477_PAGES) {
   const secLinks = STUDY_NAV_ITEMS.map((item) => {
     const active = item.key === sp.key;
     return `        <a class="jv-cat${active ? ' is-active' : ''}" href="${item.path}"${active ? ' aria-current="page"' : ''}>${esc(item.label)}</a>`;
   }).join('\n');
+
+  const catCardsHtml = sp.key === 'all'
+    ? `\n    <section class="sl-cat-cards-host" id="csoStudyCategoryCards" aria-label="Study Library Subject Categories">
+      <div class="sl-cat-cards-head">
+        <h2 class="sl-cat-cards-title">📚 Browse by Subject Category &amp; Sub-Topics (EN + ଓଡ଼ିଆ)</h2>
+      </div>
+      <div class="sl-cat-cards-grid">
+${STUDY_V535_CAT_CARDS.map((c) => `        <a class="sl-cat-card" href="/study-library/${c.slug}/" data-sl-cat-slug="${c.slug}">
+          <div class="sl-cat-card-top"><span class="sl-cat-ico" aria-hidden="true">${c.icon}</span><strong class="sl-cat-en">${esc(c.en)}</strong></div>
+          <span class="sl-cat-or">${esc(c.or)}</span>
+          <span class="sl-cat-meta" data-sl-cat-meta="${c.slug}">${c.subs} sub-categories · Notes &amp; multi-format files</span>
+        </a>`).join('\n')}
+      </div>
+    </section>`
+    : '';
 
   const studyMain = `<div id="study-v477-shell" class="cso-jobs-shell">
 <main id="main-content" class="cso-v466-main">
@@ -415,7 +441,7 @@ ${secLinks}
       <div class="sl-right-tools">
         <button type="button" class="sl-pack-pill" id="csoMyStudyPackBtn">🎒 My Study Pack (0)</button>
       </div>
-    </div>
+    </div>${catCardsHtml}
     <section class="sl-pack-panel" aria-label="My Study Pack" hidden></section>
     <div class="sl-kits-host" hidden></div>
     <div class="sl-context-host"></div>

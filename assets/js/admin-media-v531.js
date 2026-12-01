@@ -13,7 +13,7 @@
 
   var API = '/api/admin/media-studio';
   var AI_API = '/api/admin/studio-ai';
-  var ACCEPT_ATTR = '.pdf,.webp,.png,.jpg,.jpeg,.docx,.xlsx,.csv,application/pdf,image/webp,image/png,image/jpeg,text/csv';
+  var ACCEPT_ATTR = '.pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.csv,.webp,.png,.jpg,.jpeg,application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,image/webp,image/png,image/jpeg,text/csv';
 
   var FOLDER_DEFS = [
     { slug: 'all', label: 'All' },

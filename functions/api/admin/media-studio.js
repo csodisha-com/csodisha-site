@@ -383,7 +383,22 @@ function inferMimeGroup(mime, fileKey) {
   const k = String(fileKey || '').toLowerCase();
   if (m === 'application/pdf' || k.endsWith('.pdf')) return 'pdf';
   if (m.startsWith('image/') || /\.(?:webp|png|jpe?g)$/.test(k)) return 'image';
+  if (/\.(?:pptx?|odp)$/.test(k) || m.includes('powerpoint') || m.includes('presentation')) return 'ppt';
+  if (/\.(?:docx?|rtf)$/.test(k) || m.includes('msword') || m.includes('wordprocessingml')) return 'doc';
+  if (/\.(?:xlsx?|csv)$/.test(k) || m.includes('excel') || m.includes('spreadsheet') || m.startsWith('text/csv')) return 'sheet';
   return 'doc';
+}
+
+export function inferFormatLabel(mime, fileKey) {
+  const k = String(fileKey || '').toLowerCase();
+  const m = String(mime || '').toLowerCase();
+  if (k.endsWith('.pdf') || m === 'application/pdf') return 'PDF';
+  if (k.endsWith('.pptx') || k.endsWith('.ppt') || m.includes('powerpoint') || m.includes('presentation')) return 'PPT';
+  if (k.endsWith('.docx') || k.endsWith('.doc') || m.includes('msword') || m.includes('wordprocessingml')) return 'DOC';
+  if (k.endsWith('.xlsx') || k.endsWith('.xls') || m.includes('excel') || m.includes('spreadsheet')) return 'Excel';
+  if (k.endsWith('.csv') || m.startsWith('text/csv')) return 'CSV';
+  if (m.startsWith('image/') || /\.(?:webp|png|jpe?g)$/.test(k)) return 'Photo';
+  return 'File';
 }
 
 async function loadVaultState(db) {
@@ -440,6 +455,7 @@ async function loadVaultState(db) {
       folder_label: folderLabelFromSlug(folderSlugVal),
       mime_type: mimeType,
       mime_group: inferMimeGroup(mimeType, fileKey),
+      format_label: inferFormatLabel(mimeType, fileKey),
       size_bytes: sizeBytes,
       size_label: fmtBytes(sizeBytes),
       sha256_hex: sha256,
@@ -950,7 +966,7 @@ export async function handleAdminMediaStudioApi(request, env) {
       return json({ ok: true, file_key: fileKey, disposition_mode: nextMode });
     }
 
-    // 3. EXTRACT LITE READER MARKDOWN (env.AI.toMarkdown + PII & .gov.in Authenticity Scan)
+    // 3. EXTRACT LITE READER MARKDOWN (env.AI.toMarkdown across PDF, PPT/PPTX, DOC/DOCX, XLS/XLSX/CSV + PII & .gov.in Authenticity Scan)
     if (action === 'extract_lite_text') {
       const fileKey = String(body.file_key || '').trim();
       if (!fileKey) return json({ ok: false, error: 'Missing file_key' }, 400);
@@ -959,23 +975,42 @@ export async function handleAdminMediaStudioApi(request, env) {
       if (!obj) return json({ ok: false, error: `R2 object not found: ${fileKey}` }, 404);
 
       const ab = await obj.arrayBuffer();
+      const fileName = fileKey.split('/').pop() || 'document.pdf';
       const mime = (obj.httpMetadata && obj.httpMetadata.contentType) || inferMimeFromKey(fileKey);
+      const fmtLabel = inferFormatLabel(mime, fileKey);
       let mdText = '';
 
       if (env.AI && typeof env.AI.toMarkdown === 'function') {
         try {
-          const out = await env.AI.toMarkdown([{ name: fileKey.split('/').pop() || 'document.pdf', blob: new Blob([ab], { type: mime }) }]);
+          const out = await env.AI.toMarkdown([{ name: fileName, blob: new Blob([ab], { type: mime }) }]);
           const first = Array.isArray(out) ? out[0] : out;
           mdText = String(first?.data || first?.markdown || '').trim();
         } catch {
           mdText = '';
         }
       }
-      if (!mdText && mime.startsWith('text/')) {
-        mdText = new TextDecoder('utf-8', { fatal: false }).decode(new Uint8Array(ab)).slice(0, 25000);
+      if (!mdText && (mime.startsWith('text/') || fileKey.toLowerCase().endsWith('.csv'))) {
+        const rawText = new TextDecoder('utf-8', { fatal: false }).decode(new Uint8Array(ab)).slice(0, 24000);
+        if (fileKey.toLowerCase().endsWith('.csv') || mime.includes('csv')) {
+          const lines = rawText.split(/\r?\n/).filter((l) => l.trim()).slice(0, 120);
+          if (lines.length >= 1) {
+            const cells = (line) => line.split(',').map((c) => c.replace(/^"|"$/g, '').replace(/\|/g, '/').trim());
+            const hdr = cells(lines[0]);
+            const rowsMd = [
+              `# ${fileName} (Lite CSV View)`,
+              '',
+              `| ${hdr.join(' | ')} |`,
+              `| ${hdr.map(() => '---').join(' | ')} |`,
+              ...lines.slice(1).map((l) => `| ${cells(l).join(' | ')} |`)
+            ];
+            mdText = rowsMd.join('\n');
+          }
+        } else {
+          mdText = rawText;
+        }
       }
       if (!mdText) {
-        mdText = `# ${fileKey.split('/').pop()}\n\n*Extracted summary placeholder — Workers AI toMarkdown returned empty text for this scanned/image-only PDF (${fmtBytes(ab.byteLength)}).*`;
+        mdText = `# ${fileName}\n\n*Low-data Lite Reader preview unavailable — Workers AI toMarkdown returned empty text for this ${fmtLabel} asset (${fmtBytes(ab.byteLength)}). Use Direct Download for full offline reading.*`;
       }
       const cleanMd = mdText.slice(0, 25000);
       const piiFlags = [];
@@ -1448,4 +1483,157 @@ export async function handleAdminMediaStudioApi(request, env) {
   }
 
   return json({ ok: false, error: 'Method not allowed' }, 405);
+}
+
+// ============================================================================
+// PUBLIC BROKEN-LINK FEEDBACK: POST /api/public/media-report (IP Rate-Limited)
+// ============================================================================
+const REPORT_IP_WINDOW = new Map();
+
+export async function handlePublicMediaReportApi(request, env) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: NO_STORE_HEADERS });
+  if (request.method !== 'POST') return json({ ok: false, error: 'Method not allowed' }, 405);
+  if (!env || !env.DB) return json({ ok: false, error: 'Database unavailable' }, 500);
+
+  const ip = String(request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'unknown').split(',')[0].trim().slice(0, 64);
+  const nowMs = Date.now();
+  const prev = REPORT_IP_WINDOW.get(ip) || { count: 0, resetAt: nowMs + 600000 };
+  if (nowMs > prev.resetAt) {
+    prev.count = 0;
+    prev.resetAt = nowMs + 600000;
+  }
+  if (prev.count >= 5) {
+    return json({ ok: false, error: 'Too many broken-link reports from this IP. Please try again in a few minutes.' }, 429);
+  }
+  prev.count += 1;
+  REPORT_IP_WINDOW.set(ip, prev);
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ ok: false, error: 'Invalid JSON payload' }, 400);
+  }
+
+  const rawUrl = String(body.url || body.asset_url || '').trim().slice(0, 500);
+  const rawSlug = String(body.slug || body.cloud_slug || '').trim().slice(0, 120);
+  const reason = String(body.reason || 'Broken or inaccessible study link').trim().slice(0, 240);
+  const pagePath = String(body.page_path || '').trim().slice(0, 240);
+  if (!rawUrl && !rawSlug) return json({ ok: false, error: 'Provide url or slug to report.' }, 400);
+
+  await ensureMediaVaultSchema(env.DB);
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS media_broken_reports (
+    id TEXT PRIMARY KEY,
+    cloud_slug TEXT DEFAULT '',
+    asset_url TEXT DEFAULT '',
+    page_path TEXT DEFAULT '',
+    reason TEXT DEFAULT '',
+    reporter_ip TEXT DEFAULT '',
+    created_at TEXT NOT NULL
+  )`).run().catch(() => {});
+
+  const nowIso = new Date().toISOString();
+  const tenMinAgo = new Date(nowMs - 600000).toISOString();
+  const dbCountRow = await safeFirst(
+    env.DB,
+    'SELECT COUNT(*) AS c FROM media_broken_reports WHERE reporter_ip = ? AND created_at >= ?',
+    [ip, tenMinAgo]
+  );
+  if (Number(dbCountRow?.c || 0) >= 5) {
+    return json({ ok: false, error: 'Rate limit reached for broken-link reports.' }, 429);
+  }
+
+  let matchedSlug = rawSlug;
+  if (!matchedSlug && rawUrl.startsWith('/go/cloud/')) {
+    matchedSlug = rawUrl.slice('/go/cloud/'.length).replace(/\/+$/, '');
+  }
+
+  const repId = `mbr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  await env.DB.prepare(
+    'INSERT INTO media_broken_reports (id, cloud_slug, asset_url, page_path, reason, reporter_ip, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).bind(repId, matchedSlug, rawUrl, pagePath, reason, ip, nowIso).run().catch(() => {});
+
+  let flaggedCloud = false;
+  if (matchedSlug) {
+    const res = await env.DB.prepare(
+      "UPDATE media_cloud_links SET health_note = ?, updated_at = ? WHERE slug = ? AND COALESCE(deleted_at, '') = ''"
+    ).bind(`User reported broken (${nowIso.slice(0, 10)}): ${reason.slice(0, 140)}`, nowIso, matchedSlug).run().catch(() => null);
+    flaggedCloud = Boolean(res && res.meta && Number(res.meta.changes || 0) > 0);
+  } else if (rawUrl) {
+    const res = await env.DB.prepare(
+      "UPDATE media_cloud_links SET health_note = ?, updated_at = ? WHERE (target_url = ? OR direct_url = ?) AND COALESCE(deleted_at, '') = ''"
+    ).bind(`User reported broken (${nowIso.slice(0, 10)}): ${reason.slice(0, 140)}`, nowIso, rawUrl, rawUrl).run().catch(() => null);
+    flaggedCloud = Boolean(res && res.meta && Number(res.meta.changes || 0) > 0);
+  }
+
+  return json({
+    ok: true,
+    reportId: repId,
+    flaggedCloud,
+    message: 'Thank you! Link flagged for CSOdisha Editorial verification.'
+  });
+}
+
+// ============================================================================
+// DAILY CRON AUTO-OPS (0 2 * * * UTC): Probe up to 25 enabled media_cloud_links
+// ============================================================================
+export async function runDailyCloudLinkCron(env) {
+  if (!env || !env.DB) return { ok: false, checked: 0, broken: 0, failovers: 0 };
+  const t0 = Date.now();
+  await ensureMediaVaultSchema(env.DB);
+  const nowIso = new Date().toISOString();
+
+  const targets = await safeAll(
+    env.DB,
+    `SELECT * FROM media_cloud_links
+     WHERE is_enabled = 1 AND COALESCE(deleted_at, '') = ''
+     ORDER BY COALESCE(last_checked_at, '') ASC, updated_at DESC
+     LIMIT 25`
+  );
+
+  let checked = 0;
+  let broken = 0;
+  let failovers = 0;
+
+  for (const lnk of targets) {
+    const res = await probeSingleCloudLink(lnk);
+    checked += 1;
+    const isErr = Number(res.status || 0) >= 400;
+    const hasMirror = Boolean(safeExternalUrl(lnk.mirror_url));
+    if (isErr) broken += 1;
+    if (isErr && hasMirror) failovers += 1;
+
+    const nextAutoFailover = (isErr && hasMirror) ? 1 : Number(lnk.auto_failover ?? 1);
+    const note = (isErr && hasMirror)
+      ? `${res.note} — auto-failover to mirror active`
+      : res.note;
+
+    await env.DB.prepare(
+      'UPDATE media_cloud_links SET last_http_status = ?, health_note = ?, last_checked_at = ?, auto_failover = ? WHERE id = ?'
+    ).bind(res.status, note, nowIso, nextAutoFailover, lnk.id).run().catch(() => {});
+  }
+
+  const latencyMs = Date.now() - t0;
+  const summary = `Daily Cloud Link Cron: probed ${checked} link(s), ${broken} broken/quota-limited, ${failovers} auto-failover(s) active.`;
+
+  await env.DB.prepare(`CREATE TABLE IF NOT EXISTS studio_ai_logs (
+    id TEXT PRIMARY KEY,
+    hub_slug TEXT NOT NULL,
+    action_mode TEXT NOT NULL,
+    provider_used TEXT DEFAULT '',
+    model_used TEXT DEFAULT '',
+    summary TEXT NOT NULL,
+    issues_found INTEGER DEFAULT 0,
+    applied_count INTEGER DEFAULT 0,
+    latency_ms INTEGER DEFAULT 0,
+    created_at TEXT NOT NULL
+  )`).run().catch(() => {});
+
+  const logId = `cron_cld_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  await env.DB.prepare(
+    `INSERT INTO studio_ai_logs (id, hub_slug, action_mode, provider_used, model_used, summary, issues_found, applied_count, latency_ms, created_at)
+     VALUES (?, 'media-vault', 'daily_link_cron', 'worker_cron', '0 2 * * *', ?, ?, ?, ?, ?)`
+  ).bind(logId, summary, broken, failovers, latencyMs, nowIso).run().catch(() => {});
+
+  return { ok: true, checked, broken, failovers, latencyMs, summary };
 }

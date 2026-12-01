@@ -14,20 +14,55 @@ export const ALLOWED_FILE_RULES = {
   pdf: {
     ext: 'pdf',
     kind: 'document',
+    formatLabel: 'PDF',
     maxBytes: MAX_DOC_BYTES,
     canonicalMime: 'application/pdf',
     mimes: ['application/pdf']
   },
+  ppt: {
+    ext: 'ppt',
+    kind: 'document',
+    formatLabel: 'PPT',
+    maxBytes: MAX_DOC_BYTES,
+    canonicalMime: 'application/vnd.ms-powerpoint',
+    mimes: ['application/vnd.ms-powerpoint', 'application/octet-stream']
+  },
+  pptx: {
+    ext: 'pptx',
+    kind: 'document',
+    formatLabel: 'PPTX',
+    maxBytes: MAX_DOC_BYTES,
+    canonicalMime: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    mimes: ['application/vnd.openxmlformats-officedocument.presentationml.presentation', 'application/zip', 'application/octet-stream']
+  },
+  doc: {
+    ext: 'doc',
+    kind: 'document',
+    formatLabel: 'DOC',
+    maxBytes: MAX_DOC_BYTES,
+    canonicalMime: 'application/msword',
+    mimes: ['application/msword', 'application/rtf', 'text/rtf', 'application/octet-stream']
+  },
   docx: {
     ext: 'docx',
     kind: 'document',
+    formatLabel: 'DOCX',
     maxBytes: MAX_DOC_BYTES,
     canonicalMime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     mimes: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip', 'application/octet-stream']
   },
+  xls: {
+    ext: 'xls',
+    kind: 'document',
+    formatLabel: 'XLS',
+    maxBytes: MAX_DOC_BYTES,
+    canonicalMime: 'application/vnd.ms-excel',
+    mimes: ['application/vnd.ms-excel', 'application/octet-stream']
+  },
   xlsx: {
     ext: 'xlsx',
     kind: 'document',
+    formatLabel: 'XLSX',
     maxBytes: MAX_DOC_BYTES,
     canonicalMime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     mimes: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip', 'application/octet-stream']
@@ -35,6 +70,7 @@ export const ALLOWED_FILE_RULES = {
   csv: {
     ext: 'csv',
     kind: 'document',
+    formatLabel: 'CSV',
     maxBytes: MAX_DOC_BYTES,
     canonicalMime: 'text/csv; charset=utf-8',
     mimes: ['text/csv', 'application/csv', 'text/plain', 'application/vnd.ms-excel']
@@ -42,6 +78,7 @@ export const ALLOWED_FILE_RULES = {
   webp: {
     ext: 'webp',
     kind: 'image',
+    formatLabel: 'WEBP',
     maxBytes: MAX_IMAGE_BYTES,
     canonicalMime: 'image/webp',
     mimes: ['image/webp']
@@ -49,6 +86,7 @@ export const ALLOWED_FILE_RULES = {
   png: {
     ext: 'png',
     kind: 'image',
+    formatLabel: 'PNG',
     maxBytes: MAX_IMAGE_BYTES,
     canonicalMime: 'image/png',
     mimes: ['image/png']
@@ -56,6 +94,7 @@ export const ALLOWED_FILE_RULES = {
   jpg: {
     ext: 'jpg',
     kind: 'image',
+    formatLabel: 'JPG',
     maxBytes: MAX_IMAGE_BYTES,
     canonicalMime: 'image/jpeg',
     mimes: ['image/jpeg', 'image/jpg']
@@ -63,6 +102,7 @@ export const ALLOWED_FILE_RULES = {
   jpeg: {
     ext: 'jpg',
     kind: 'image',
+    formatLabel: 'JPG',
     maxBytes: MAX_IMAGE_BYTES,
     canonicalMime: 'image/jpeg',
     mimes: ['image/jpeg', 'image/jpg']
@@ -124,8 +164,13 @@ function checkMagicBytes(ext, bytes) {
       && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 // RIFF
       && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50; // WEBP
   }
-  if (ext === 'docx' || ext === 'xlsx') {
-    return bytes[0] === 0x50 && bytes[1] === 0x4B && (bytes[2] === 0x03 || bytes[2] === 0x05 || bytes[2] === 0x07); // PK zip
+  if (ext === 'docx' || ext === 'xlsx' || ext === 'pptx') {
+    return bytes[0] === 0x50 && bytes[1] === 0x4B && (bytes[2] === 0x03 || bytes[2] === 0x05 || bytes[2] === 0x07); // PK zip (OOXML)
+  }
+  if (ext === 'doc' || ext === 'xls' || ext === 'ppt') {
+    const isOle2 = bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0; // Legacy Office OLE2
+    const isRtf = ext === 'doc' && bytes[0] === 0x7B && bytes[1] === 0x5C && bytes[2] === 0x72 && bytes[3] === 0x74; // {\rt
+    return isOle2 || isRtf;
   }
   if (ext === 'csv') {
     const head = new TextDecoder('utf-8', { fatal: false }).decode(bytes.slice(0, 4096));
@@ -147,7 +192,7 @@ export function validateUploadFile({ name, type, size, bytes }) {
 
   const rule = ALLOWED_FILE_RULES[ext];
   if (!rule) {
-    throw new HttpError(400, 'FILE_TYPE_NOT_ALLOWED', 'Only PDF, WEBP, PNG, JPG/JPEG, DOCX, XLSX, and CSV files are allowed.');
+    throw new HttpError(400, 'FILE_TYPE_NOT_ALLOWED', 'Only PDF, PPT/PPTX, DOC/DOCX, XLS/XLSX, CSV, WEBP, PNG, and JPG/JPEG files are allowed.');
   }
 
   if (mime && !rule.mimes.includes(mime)) {
