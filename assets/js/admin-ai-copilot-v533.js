@@ -1113,6 +1113,43 @@
           drCard.appendChild(commQuick);
         }
 
+        if (hub && hub.slug === 'student-lms') {
+          var lmsQuick = el('div', 'ai533-group');
+          lmsQuick.appendChild(btn(state.busy ? 'Generating Syllabus & Mock…' : '✦ Generate Syllabus & Mock Test', 'ai533-btn--ok ai533-btn--sm', function () {
+            var topic = String(state.draftPrompt || '').trim() || 'OPSC / OSSC Odisha Competitive Exam Track';
+            state.busy = true;
+            draw();
+            fetch('/api/admin/lms-studio', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'X-CSO-CSRF': '1' },
+              body: JSON.stringify({ action: 'generate_course_pack', title: topic, exam_track: 'OPSC · OSSC · OSSSC', saveToLms: true })
+            }).then(function (r) { return r.json(); }).then(function (d) {
+              state.busy = false;
+              if (d && d.ok && d.pack) {
+                state.draftResult = {
+                  draft: {
+                    title_en: d.pack.title,
+                    title_or: d.pack.title_or,
+                    summary_en: d.pack.summary_en,
+                    summary_or: d.pack.summary_or,
+                    body_en: 'Modules (' + (d.pack.syllabus_modules || []).length + '): ' + (d.pack.syllabus_modules || []).map(function (m) { return m.title_en; }).join(' | ') + '\nSaved Mock Test ID: ' + (d.savedMockId || 'ready') + ' (10 MCQs) · Assignments: ' + Number(d.savedAssignments || 0)
+                  }
+                };
+                toast('✦ Generated Syllabus + 10-MCQ Mock Test via ' + (d.provider || '$0 AI') + '!', 'ok');
+              } else {
+                toast((d && d.error) || 'Could not generate syllabus & mock test.', 'err');
+              }
+              draw();
+            }).catch(function (err) {
+              state.busy = false;
+              toast(err.message || 'AI course pack failed.', 'err');
+              draw();
+            });
+          }, { disabled: state.busy }));
+          drCard.appendChild(lmsQuick);
+        }
+
         if (state.draftResult && state.draftResult.draft) {
           var dr = state.draftResult.draft;
           var out = el('div', 'ai533-item');

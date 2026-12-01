@@ -47,13 +47,36 @@
     return b;
   }
 
-  function fmtUtcTime(iso) {
-    if (!iso) return 'Just now';
+  function fmtIstSync(iso) {
+    if (!iso) return { text: 'Just now (IST)', utc: '' };
     var d = new Date(iso);
-    if (isNaN(d.getTime())) return String(iso).slice(0, 16);
-    var hh = String(d.getUTCHours()).padStart(2, '0');
-    var mm = String(d.getUTCMinutes()).padStart(2, '0');
-    return hh + ':' + mm + ' UTC';
+    if (isNaN(d.getTime())) return { text: String(iso).slice(0, 16) + ' IST', utc: String(iso) };
+    var ist = '';
+    try {
+      ist = new Intl.DateTimeFormat('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      }).format(d) + ' IST';
+    } catch (_) {
+      var hh = String(d.getUTCHours()).padStart(2, '0');
+      var mm = String(d.getUTCMinutes()).padStart(2, '0');
+      ist = hh + ':' + mm + ' UTC';
+    }
+    return { text: ist, utc: d.toISOString() };
+  }
+
+  function fmtUtcTime(iso) {
+    return fmtIstSync(iso).text;
+  }
+
+  function makeLinkHealthPill(chk) {
+    if (!chk) return null;
+    if (chk.ok) return el('span', 'lm528-pill lm528-pill--ok', '✓ ' + chk.status + ' · ' + chk.latencyMs + 'ms');
+    return el('span', 'lm528-pill lm528-pill--err', '✕ Broken (' + (chk.status || 'ERR') + ')');
   }
 
   function toast(msg, kind) {
@@ -217,7 +240,13 @@
       activeAssignment: emptyAssignment(),
       activeResource: emptyResource('ebook'),
       activeStudent: null,
-      uploadingPdf: false
+      uploadingPdf: false,
+      aiBusy: false,
+      linkChecks: {},
+      importModalOpen: false,
+      importSearch: '',
+      importTarget: 'resource',
+      importSelected: new Set()
     };
 
     var keyHandler = function (e) {
@@ -347,6 +376,99 @@
       }).catch(function (err) { toast(err.message, 'err'); });
     }
 
+    function runSeedStarterCourses() {
+      state.aiBusy = true;
+      draw();
+      apiPost({ action: 'seed_starter_courses' }).then(function (res) {
+        state.aiBusy = false;
+        toast('✦ ' + (res.message || ('Seeded ' + res.seeded + ' Odisha cohort courses.')), 'ok');
+        state.statusFilter = 'all';
+        loadData(false);
+      }).catch(function (err) {
+        state.aiBusy = false;
+        toast(err.message, 'err');
+        draw();
+      });
+    }
+
+    function runGenerateCoursePack(saveToLms) {
+      var c = state.activeCourse;
+      var title = String(c.title || '').trim() || c.exam_track || 'OPSC / OSSC Odisha Exam Track';
+      state.aiBusy = true;
+      draw();
+      apiPost({
+        action: 'generate_course_pack',
+        title: title,
+        exam_track: c.exam_track || 'OPSC · OSSC · OSSSC',
+        negative_marking: 0.25,
+        saveToLms: Boolean(saveToLms)
+      }).then(function (res) {
+        state.aiBusy = false;
+        var pk = res && res.pack ? res.pack : null;
+        if (pk) {
+          c.title = c.title || pk.title;
+          c.title_or = pk.title_or || c.title_or;
+          c.summary_en = pk.summary_en || c.summary_en;
+          c.summary_or = pk.summary_or || c.summary_or;
+          if (Array.isArray(pk.syllabus_modules) && pk.syllabus_modules.length) {
+            c.syllabus_modules = pk.syllabus_modules;
+            c.module_label = pk.syllabus_modules[0].title_en || c.module_label;
+            c.total_lessons = Math.max(12, pk.syllabus_modules.length * 4);
+          }
+          state.courseDirty = true;
+        }
+        toast('✦ Generated bilingual syllabus + 10-MCQ mock pack via ' + (res.provider || '$0 AI') + (saveToLms ? ' (Mock Test & Assignments saved live!)' : ''), 'ok');
+        if (saveToLms) loadData(true);
+        else draw();
+      }).catch(function (err) {
+        state.aiBusy = false;
+        toast(err.message, 'err');
+        draw();
+      });
+    }
+
+    function runVerifyLinks(kind) {
+      state.aiBusy = true;
+      draw();
+      apiPost({ action: 'verify_links', item_kind: kind || 'all' }).then(function (res) {
+        state.aiBusy = false;
+        (res.results || []).forEach(function (r) {
+          state.linkChecks[r.item_kind + ':' + r.id] = r;
+        });
+        toast('🔗 Verified ' + Number(res.checked || 0) + ' link(s): ' + Number(res.okCount || 0) + ' OK, ' + Number(res.brokenCount || 0) + ' broken.', res.brokenCount ? 'err' : 'ok');
+        draw();
+      }).catch(function (err) {
+        state.aiBusy = false;
+        toast(err.message, 'err');
+        draw();
+      });
+    }
+
+    function runRestoreSelectedTrash(targetStatus) {
+      var selected = [];
+      state.trashedItems.forEach(function (it) {
+        if (state.selectedIds.has(it.item_kind + ':' + it.id) || state.selectedIds.has(it.id)) {
+          selected.push({ item_kind: it.item_kind, id: it.id });
+        }
+      });
+      if (!selected.length) return toast('Select at least one trashed item to restore.', 'err');
+      apiPost({ action: 'restore_item', items: selected, targetStatus: targetStatus || 'draft' }).then(function (res) {
+        state.selectedIds.clear();
+        toast('↺ Restored ' + Number(res.restored || 0) + ' item(s) to ' + (res.status || 'draft') + '.', 'ok');
+        loadData(false);
+      }).catch(function (err) { toast(err.message, 'err'); });
+    }
+
+    function runEmptyTrash() {
+      if (!state.trashedItems.length) return toast('Trash Bin is already empty.', 'ok');
+      if (!window.confirm('Permanently delete all ' + state.trashedItems.length + ' trashed LMS item(s)? Active courses, notices, assignments, resources and students remain untouched.')) return;
+      apiPost({ action: 'empty_trash', confirm: true }).then(function (res) {
+        state.selectedIds.clear();
+        toast('🔥 Permanently emptied ' + Number(res.purged || 0) + ' trashed item(s).', 'ok');
+        loadData(false);
+      }).catch(function (err) { toast(err.message, 'err'); });
+    }
+
     function buildTopBar() {
       var bar = el('div', 'lm528-bar');
       var left = el('div', 'lm528-group');
@@ -369,12 +491,13 @@
         draw();
       }));
       left.appendChild(btn('Import from Study Library', 'lm528-btn--info', function () {
-        apiPost({ action: 'import_from_study_library' }).then(function (res) {
-          toast('Imported ' + res.imported + ' published Study Library guide(s) into LMS Ebooks.', 'ok');
-          state.tab = 'resources';
-          loadData(true);
-        }).catch(function (err) { toast(err.message, 'err'); });
+        state.importModalOpen = true;
+        state.importSelected.clear();
+        draw();
       }));
+      if (state.kpis.publishedCourses === 0) {
+        left.appendChild(btn(state.aiBusy ? 'Seeding…' : '✦ Seed 4 Odisha Cohort Courses', 'lm528-btn--ok', runSeedStarterCourses, { disabled: state.aiBusy }));
+      }
 
       var right = el('div', 'lm528-group');
       var prevA = el('a', 'lm528-btn', 'Preview Student Hub ↗');
@@ -383,7 +506,10 @@
       prevA.rel = 'noopener noreferrer';
       right.appendChild(prevA);
 
-      right.appendChild(el('span', 'lm528-pill', 'Synced ' + fmtUtcTime(state.syncedAt)));
+      var syncInfo = fmtIstSync(state.syncedAt);
+      var syncPill = el('span', 'lm528-pill', 'Synced ' + syncInfo.text);
+      if (syncInfo.utc) syncPill.title = 'Raw UTC: ' + syncInfo.utc;
+      right.appendChild(syncPill);
       right.appendChild(btn('↻ Refresh', '', function () { loadData(true); }));
 
       bar.appendChild(left);
@@ -437,14 +563,14 @@
     function buildCoursesTab() {
       var frag = document.createDocumentFragment();
       var fCard = el('div', 'lm528-card lm528-filters');
-      var trashedCourses = state.trashedItems.filter(function (x) { return x.item_kind === 'course'; });
+      var trashedAll = state.trashedItems || [];
 
       var sPills = el('div', 'lm528-pill-row');
       [
         ['all', 'All (' + state.courses.length + ')'],
         ['published', 'Live (' + state.courses.filter(function (c) { return c.status === 'published'; }).length + ')'],
         ['draft', 'Draft (' + state.courses.filter(function (c) { return c.status === 'draft'; }).length + ')'],
-        ['trashed', 'Trash Bin (' + trashedCourses.length + ')']
+        ['trashed', 'Trash Bin (' + trashedAll.length + ')']
       ].forEach(function (p) {
         sPills.appendChild(btn(p[1], 'lm528-btn--sm' + (state.statusFilter === p[0] ? ' is-active' : ''), function () {
           state.statusFilter = p[0];
@@ -477,7 +603,7 @@
       fCard.appendChild(fGrid);
       frag.appendChild(fCard);
 
-      var raw = state.statusFilter === 'trashed' ? trashedCourses : state.courses;
+      var raw = state.statusFilter === 'trashed' ? trashedAll : state.courses;
       var q = state.searchQ.trim().toLowerCase();
       var items = raw.filter(function (c) {
         if (state.statusFilter === 'published' && c.status !== 'published') return false;
@@ -495,18 +621,22 @@
       cbAll.type = 'checkbox';
       cbAll.checked = items.length > 0 && selCount === items.length;
       cbAll.addEventListener('change', function () {
-        if (cbAll.checked) items.forEach(function (it) { state.selectedIds.add(it.id); });
+        if (cbAll.checked) items.forEach(function (it) { state.selectedIds.add(state.statusFilter === 'trashed' ? (it.item_kind + ':' + it.id) : it.id); });
         else state.selectedIds.clear();
         draw();
       });
       lblAll.appendChild(cbAll);
       lblAll.appendChild(document.createTextNode('Select All (' + items.length + ')'));
       bLeft.appendChild(lblAll);
-      bLeft.appendChild(el('span', 'lm528-muted', selCount > 0 ? (selCount + ' selected') : (items.length + ' course(s)')));
+      bLeft.appendChild(el('span', 'lm528-muted', selCount > 0 ? (selCount + ' selected') : (items.length + (state.statusFilter === 'trashed' ? ' trashed item(s)' : ' course(s)'))));
       bulk.appendChild(bLeft);
 
       var bRight = el('div', 'lm528-group');
-      if (selCount > 0) {
+      if (state.statusFilter === 'trashed') {
+        bRight.appendChild(btn('↺ Restore Selected (Draft)', 'lm528-btn--info lm528-btn--sm', function () { runRestoreSelectedTrash('draft'); }, { disabled: selCount === 0 }));
+        bRight.appendChild(btn('↺ Restore Selected (Live)', 'lm528-btn--ok lm528-btn--sm', function () { runRestoreSelectedTrash('published'); }, { disabled: selCount === 0 }));
+        bRight.appendChild(btn('🔥 Empty Trash Permanently', 'lm528-btn--danger lm528-btn--sm', runEmptyTrash, { disabled: trashedAll.length === 0 }));
+      } else if (selCount > 0) {
         bRight.appendChild(btn('Publish', 'lm528-btn--ok lm528-btn--sm', function () { runBulk('course', 'publish'); }));
         bRight.appendChild(btn('Draft', 'lm528-btn--warn lm528-btn--sm', function () { runBulk('course', 'draft'); }));
         bRight.appendChild(btn('Trash', 'lm528-btn--danger lm528-btn--sm', function () { runBulk('course', 'trash'); }));
@@ -521,20 +651,44 @@
       bulk.appendChild(bRight);
       frag.appendChild(bulk);
 
+      if (state.statusFilter === 'trashed') {
+        var tBar = el('div', 'lm528-trash-bar');
+        tBar.appendChild(el('span', '', '🗑️ Trash Bin (' + trashedAll.length + ') — Restore selected LMS items cleanly to Draft/Live or permanently empty Trash.'));
+        var tActs = el('div', 'lm528-group');
+        tActs.appendChild(btn('↺ Restore Selected', 'lm528-btn--ok lm528-btn--sm', function () { runRestoreSelectedTrash('draft'); }, { disabled: selCount === 0 }));
+        tActs.appendChild(btn('🔥 Empty Trash Permanently', 'lm528-btn--danger lm528-btn--sm', runEmptyTrash, { disabled: trashedAll.length === 0 }));
+        tBar.appendChild(tActs);
+        frag.appendChild(tBar);
+      }
+
       var split = el('div', 'lm528-split');
       var listCol = el('div', 'lm528-list');
       if (!items.length) {
-        listCol.appendChild(el('div', 'lm528-empty', 'No courses match the active filter.'));
+        if (state.statusFilter !== 'trashed' && state.courses.length === 0) {
+          var cta = el('div', 'lm528-empty-cta');
+          cta.appendChild(el('h4', '', 'No Active Odisha Cohort Courses Yet'));
+          cta.appendChild(el('p', '', 'Seed the 4 flagship bilingual Odisha cohort tracks (OPSC OAS, OSSC CGL, OSSSC RI/ARI/Amin/Forest Guard, OTET/OSSTET/ITEP) in 1 click so Studio D1 and /candidate-hub/ stay 100% synced.'));
+          var ctaBtns = el('div', 'lm528-group');
+          ctaBtns.appendChild(btn(state.aiBusy ? 'Seeding 4 Courses…' : '✦ Seed 4 Odisha Cohort Courses', 'lm528-btn--primary', runSeedStarterCourses, { disabled: state.aiBusy }));
+          if (trashedAll.length > 0) {
+            ctaBtns.appendChild(btn('Inspect Trash Bin (' + trashedAll.length + ')', 'lm528-btn--warn', function () { state.statusFilter = 'trashed'; draw(); }));
+          }
+          cta.appendChild(ctaBtns);
+          listCol.appendChild(cta);
+        } else {
+          listCol.appendChild(el('div', 'lm528-empty', 'No courses match the active filter.'));
+        }
       } else {
         items.forEach(function (c) {
+          var selKey = state.statusFilter === 'trashed' ? (c.item_kind + ':' + c.id) : c.id;
           var row = el('article', 'lm528-row' + (state.activeCourse.id === c.id ? ' is-selected' : ''));
           var top = el('div', 'lm528-row__top');
           var cb = document.createElement('input');
           cb.type = 'checkbox';
-          cb.checked = state.selectedIds.has(c.id);
+          cb.checked = state.selectedIds.has(selKey);
           cb.addEventListener('change', function () {
-            if (cb.checked) state.selectedIds.add(c.id);
-            else state.selectedIds.delete(c.id);
+            if (cb.checked) state.selectedIds.add(selKey);
+            else state.selectedIds.delete(selKey);
             draw();
           });
           top.appendChild(cb);
@@ -543,9 +697,10 @@
           body.appendChild(el('h4', 'lm528-row__title', c.title));
           if (c.title_or) body.appendChild(el('p', 'lm528-row__sub', c.title_or));
           var pills = el('div', 'lm528-meta-pills');
+          if (state.statusFilter === 'trashed') pills.appendChild(el('span', 'lm528-pill lm528-pill--info', String(c.item_kind || 'course').toUpperCase()));
           pills.appendChild(el('span', 'lm528-pill ' + (c.status === 'published' ? 'lm528-pill--ok' : 'lm528-pill--warn'), c.status.toUpperCase()));
           pills.appendChild(el('span', 'lm528-pill lm528-pill--info', c.exam_track));
-          pills.appendChild(el('span', 'lm528-pill', (c.syllabus_modules || []).length + ' modules · ' + c.total_lessons + ' lessons'));
+          if (c.item_kind === 'course') pills.appendChild(el('span', 'lm528-pill', (c.syllabus_modules || []).length + ' modules · ' + c.total_lessons + ' lessons'));
           pills.appendChild(el('span', 'lm528-pill ' + (c.enOrParity === 'bilingual' ? 'lm528-pill--ok' : 'lm528-pill--warn'), c.enOrParity === 'bilingual' ? 'EN+ଓଡ଼ିଆ' : 'Missing ଓଡ଼ିଆ'));
           if (c.is_pinned) pills.appendChild(el('span', 'lm528-pill lm528-pill--ok', 'Pinned'));
           body.appendChild(pills);
@@ -554,8 +709,17 @@
 
           var acts = el('div', 'lm528-row__acts');
           if (state.statusFilter === 'trashed') {
-            acts.appendChild(btn('Restore', 'lm528-btn--ok lm528-btn--act', function () { runItemAction('course', c.id, 'restore_item'); }));
-            acts.appendChild(btn('Delete Forever', 'lm528-btn--danger lm528-btn--act', function () { runItemAction('course', c.id, 'delete_permanent'); }));
+            acts.appendChild(btn('↺ Restore (Draft)', 'lm528-btn--info lm528-btn--act', function () {
+              apiPost({ action: 'restore_item', item_kind: c.item_kind, id: c.id, targetStatus: 'draft' }).then(function () {
+                toast('Restored to Draft.', 'ok'); loadData(false);
+              }).catch(function (err) { toast(err.message, 'err'); });
+            }));
+            acts.appendChild(btn('↺ Restore (Live)', 'lm528-btn--ok lm528-btn--act', function () {
+              apiPost({ action: 'restore_item', item_kind: c.item_kind, id: c.id, targetStatus: 'published' }).then(function () {
+                toast('Restored Live.', 'ok'); loadData(false);
+              }).catch(function (err) { toast(err.message, 'err'); });
+            }));
+            acts.appendChild(btn('Delete Forever', 'lm528-btn--danger lm528-btn--act', function () { runItemAction(c.item_kind || 'course', c.id, 'delete_permanent'); }));
           } else {
             acts.appendChild(btn(c.status === 'published' ? 'Live ON' : 'Draft', (c.status === 'published' ? 'lm528-btn--ok' : 'lm528-btn--warn') + ' lm528-btn--act', function () { runItemAction('course', c.id, 'toggle_live'); }));
             acts.appendChild(btn(c.is_pinned ? 'Unpin' : 'Pin', 'lm528-btn--act', function () { runItemAction('course', c.id, 'toggle_pin'); }));
@@ -579,6 +743,7 @@
       var head = el('div', 'lm528-head');
       head.appendChild(el('h3', '', d.id ? 'Edit Cohort Course & Syllabus' : 'Create Cohort Course'));
       var hRight = el('div', 'lm528-group');
+      hRight.appendChild(btn(state.aiBusy ? 'Generating…' : '✦ Generate Syllabus & Mock Test ($0 AI)', 'lm528-btn--info lm528-btn--sm', function () { runGenerateCoursePack(true); }, { disabled: state.aiBusy }));
       if (state.courseDirty) hRight.appendChild(el('span', 'lm528-pill lm528-pill--warn', 'Unsaved'));
       if (d.id) hRight.appendChild(btn('+ New Course', 'lm528-btn--sm', function () { selectCourse(null); }));
       head.appendChild(hRight);
@@ -766,6 +931,7 @@
           draw();
         }));
       });
+      pRow.appendChild(btn(state.aiBusy ? 'Verifying…' : '🔗 Verify Notice Links', 'lm528-btn--info lm528-btn--sm', function () { runVerifyLinks('notice'); }, { disabled: state.aiBusy }));
       bar.appendChild(pRow);
       frag.appendChild(bar);
 
@@ -787,6 +953,8 @@
           pills.appendChild(el('span', 'lm528-pill', n.publish_date));
           pills.appendChild(el('span', 'lm528-pill', n.exam_track));
           if (n.is_pinned) pills.appendChild(el('span', 'lm528-pill lm528-pill--ok', 'Pinned'));
+          var nLinkPill = makeLinkHealthPill(state.linkChecks['notice:' + n.id]);
+          if (nLinkPill) pills.appendChild(nLinkPill);
           row.appendChild(pills);
 
           var acts = el('div', 'lm528-row__acts');
@@ -1020,6 +1188,7 @@
       });
       topRow.appendChild(pRow);
       var rActs = el('div', 'lm528-group');
+      rActs.appendChild(btn(state.aiBusy ? 'Verifying…' : '🔗 Verify Resource Links', 'lm528-btn--info lm528-btn--sm', function () { runVerifyLinks('resource'); }, { disabled: state.aiBusy }));
       rActs.appendChild(btn('+ New Ebook PDF', 'lm528-btn--sm', function () { state.activeResource = emptyResource('ebook'); draw(); }));
       rActs.appendChild(btn('+ New MCQ Mock Test', 'lm528-btn--primary lm528-btn--sm', function () { state.activeResource = emptyResource('test'); draw(); }));
       topRow.appendChild(rActs);
@@ -1049,6 +1218,8 @@
           } else {
             pills.appendChild(el('span', 'lm528-pill', r.pdf_size_label || r.subject || 'PDF'));
           }
+          var rLinkPill = makeLinkHealthPill(state.linkChecks['resource:' + r.id]);
+          if (rLinkPill) pills.appendChild(rLinkPill);
           row.appendChild(pills);
 
           var acts = el('div', 'lm528-row__acts');
@@ -1429,6 +1600,81 @@
       return frag;
     }
 
+    function buildStudyImportModal() {
+      var bd = el('div', 'lm528-modal-backdrop');
+      bd.addEventListener('click', function (e) {
+        if (e.target === bd) { state.importModalOpen = false; draw(); }
+      });
+      var modal = el('div', 'lm528-modal');
+      var mHead = el('div', 'lm528-head');
+      mHead.appendChild(el('h3', '', 'Multi-Select Import from Study Library & R2 Vault (' + state.studyGuides.length + ')'));
+      mHead.appendChild(btn('✕ Close', 'lm528-btn--sm', function () { state.importModalOpen = false; draw(); }));
+      modal.appendChild(mHead);
+
+      var ctrlRow = el('div', 'lm528-filter-grid');
+      var tSel = el('select', 'lm528-select');
+      [['resource', 'Import into Materials, Ebooks & Tests'], ['course', 'Import as Cohort Courses']].forEach(function (o) {
+        var op = el('option', '', o[1]); op.value = o[0];
+        if (state.importTarget === o[0]) op.selected = true;
+        tSel.appendChild(op);
+      });
+      tSel.addEventListener('change', function () { state.importTarget = tSel.value; });
+      var qIn = el('input', 'lm528-input');
+      qIn.type = 'search';
+      qIn.placeholder = 'Filter Study Library notes, guides, or R2 PDFs...';
+      qIn.value = state.importSearch;
+      qIn.addEventListener('input', function () { state.importSearch = qIn.value; draw(); });
+      ctrlRow.append(tSel, qIn);
+      modal.appendChild(ctrlRow);
+
+      var list = el('div', 'lm528-modal-list');
+      var q = state.importSearch.trim().toLowerCase();
+      var catalog = state.studyGuides.filter(function (g) {
+        return !q || [g.title_en, g.title_or, g.category, g.source].join(' ').toLowerCase().indexOf(q) >= 0;
+      });
+      if (!catalog.length) {
+        list.appendChild(el('div', 'lm528-empty', 'No published Study Library notes or R2 PDFs matched.'));
+      } else {
+        catalog.forEach(function (g) {
+          var checked = state.importSelected.has(g.id);
+          var lbl = el('label', 'lm528-modal-row' + (checked ? ' is-checked' : ''));
+          var cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = checked;
+          cb.addEventListener('change', function () {
+            if (cb.checked) state.importSelected.add(g.id);
+            else state.importSelected.delete(g.id);
+            draw();
+          });
+          var info = el('div', 'lm528-row__body');
+          info.appendChild(el('div', 'lm528-row__title', g.title_en));
+          info.appendChild(el('div', 'lm528-row__sub', (g.source || 'Study Library') + ' · ' + (g.category || 'Notes') + (g.title_or ? ' · ' + g.title_or : '')));
+          lbl.append(cb, info);
+          list.appendChild(lbl);
+        });
+      }
+      modal.appendChild(list);
+
+      var foot = el('div', 'lm528-head');
+      foot.appendChild(el('span', 'lm528-muted', state.importSelected.size + ' item(s) selected'));
+      var fBtns = el('div', 'lm528-group');
+      fBtns.appendChild(btn('Cancel', 'lm528-btn--sm', function () { state.importModalOpen = false; draw(); }));
+      fBtns.appendChild(btn('Import ' + (state.importSelected.size || 'Top 3') + ' Selected', 'lm528-btn--primary lm528-btn--sm', function () {
+        var ids = Array.from(state.importSelected);
+        apiPost({ action: 'import_from_study_library', guideIds: ids, targetKind: state.importTarget }).then(function (res) {
+          state.importModalOpen = false;
+          state.importSelected.clear();
+          toast('Imported ' + Number(res.imported || 0) + ' item(s) into ' + (res.targetKind === 'course' ? 'Courses' : 'Materials & Ebooks') + '.', 'ok');
+          state.tab = res.targetKind === 'course' ? 'courses' : 'resources';
+          loadData(true);
+        }).catch(function (err) { toast(err.message, 'err'); });
+      }));
+      foot.appendChild(fBtns);
+      modal.appendChild(foot);
+      bd.appendChild(modal);
+      return bd;
+    }
+
     function draw() {
       root.replaceChildren();
       var wrap = el('div', 'lm528-wrap');
@@ -1457,6 +1703,10 @@
         wrap.appendChild(buildResourcesTab());
       } else {
         wrap.appendChild(buildStudentsTab());
+      }
+
+      if (state.importModalOpen) {
+        wrap.appendChild(buildStudyImportModal());
       }
 
       root.appendChild(wrap);

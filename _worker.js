@@ -768,8 +768,15 @@ export default {
         adminRes = await handleAdminOverviewLiveApi(request, env);
       } else if (pathname === '/api/admin/overview-probe' || pathname === '/api/admin/overview-probe/') {
         adminRes = await handleAdminOverviewProbeApi(request, env);
-      } else if (pathname === '/api/admin/lms' || pathname === '/api/admin/lms/') {
-        adminRes = await handleAdminLmsApi(request, env);
+      } else if (
+        pathname === '/api/admin/lms' ||
+        pathname === '/api/admin/lms/' ||
+        pathname === '/api/admin/student-lms' ||
+        pathname === '/api/admin/student-lms/' ||
+        pathname === '/api/admin/lms-studio' ||
+        pathname === '/api/admin/lms-studio/'
+      ) {
+        adminRes = await handleAdminLmsStudioApi(request, env, ctx);
       } else if (
         pathname === '/api/admin/analytics-insights' ||
         pathname === '/api/admin/analytics-insights/' ||
@@ -837,8 +844,6 @@ export default {
         adminRes = await handleAdminCommunityStudioApi(request, env, ctx);
       } else if (pathname === '/api/admin/about-studio' || pathname === '/api/admin/about-studio/') {
         adminRes = await handleAdminAboutStudioApi(request, env);
-      } else if (pathname === '/api/admin/lms-studio' || pathname === '/api/admin/lms-studio/') {
-        adminRes = await handleAdminLmsStudioApi(request, env);
       } else if (pathname === '/api/admin/seo-studio' || pathname === '/api/admin/seo-studio/') {
         adminRes = await handleAdminSeoStudioApi(request, env);
       } else if (pathname === '/api/admin/security-studio' || pathname === '/api/admin/security-studio/') {

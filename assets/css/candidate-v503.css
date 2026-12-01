@@ -618,15 +618,183 @@ body.cso-lms-page {
   width: 0;
 }
 
+.lms-w-0 { width: 0%; }
+.lms-w-5 { width: 5%; }
+.lms-w-10 { width: 10%; }
+.lms-w-15 { width: 15%; }
+.lms-w-20 { width: 20%; }
 .lms-w-25 { width: 25%; }
+.lms-w-30 { width: 30%; }
+.lms-w-35 { width: 35%; }
 .lms-w-40 { width: 40%; }
+.lms-w-45 { width: 45%; }
 .lms-w-50 { width: 50%; }
+.lms-w-55 { width: 55%; }
 .lms-w-60 { width: 60%; }
+.lms-w-65 { width: 65%; }
 .lms-w-68 { width: 68%; }
+.lms-w-70 { width: 70%; }
 .lms-w-75 { width: 75%; }
+.lms-w-80 { width: 80%; }
 .lms-w-82 { width: 82%; }
+.lms-w-85 { width: 85%; }
 .lms-w-90 { width: 90%; }
+.lms-w-95 { width: 95%; }
 .lms-w-100 { width: 100%; }
+
+/* v553 Module Progress Slider & Interactive CBT Mock Test Runner */
+.lms-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+.lms-slider {
+  flex: 1 1 auto;
+  accent-color: var(--cso-accent);
+  cursor: pointer;
+}
+.lms-slider-val {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--cso-accent);
+  min-width: 2.8rem;
+  text-align: right;
+}
+.lms-runner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.lms-runner-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-bottom: 0.65rem;
+  border-bottom: 1px solid var(--cso-border);
+}
+.lms-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  font-family: var(--cso-font-mono, monospace);
+  background: var(--cso-warn-bg);
+  color: var(--cso-warn-fg);
+  border: 1px solid var(--cso-warn-border);
+}
+.lms-q-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.lms-q-dot {
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0 0.4rem;
+  border-radius: 8px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-alt);
+  color: var(--cso-ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.lms-q-dot.is-current {
+  border-color: var(--cso-accent);
+  background: var(--cso-accent);
+  color: var(--cso-accent-ink);
+}
+.lms-q-dot.is-answered {
+  border-color: var(--cso-ok-border);
+  background: var(--cso-ok-bg);
+  color: var(--cso-ok-fg);
+}
+.lms-q-stem {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--cso-ink);
+  line-height: 1.5;
+}
+.lms-q-stem-or {
+  font-size: 0.9rem;
+  color: var(--cso-ink-soft);
+  margin-top: 0.25rem;
+}
+.lms-opt-list {
+  display: grid;
+  gap: 0.5rem;
+}
+.lms-opt-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  text-align: left;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-alt);
+  color: var(--cso-ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lms-opt-btn:hover {
+  border-color: var(--cso-accent);
+}
+.lms-opt-btn.is-selected {
+  border-color: var(--cso-accent);
+  background: var(--cso-info-bg);
+  color: var(--cso-info-fg);
+}
+.lms-opt-btn.is-correct {
+  border-color: var(--cso-ok-border);
+  background: var(--cso-ok-bg);
+  color: var(--cso-ok-fg);
+}
+.lms-opt-btn.is-wrong {
+  border-color: var(--cso-err-fg);
+  background: var(--cso-err-bg);
+  color: var(--cso-err-fg);
+}
+.lms-runner-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--cso-border);
+}
+.lms-result-banner {
+  padding: 0.95rem 1.05rem;
+  border-radius: 12px;
+  border: 1px solid var(--cso-ok-border);
+  background: var(--cso-ok-bg);
+  color: var(--cso-ok-fg);
+  display: grid;
+  gap: 0.35rem;
+}
+.lms-result-banner--fail {
+  border-color: var(--cso-err-fg);
+  background: var(--cso-err-bg);
+  color: var(--cso-err-fg);
+}
+.lms-exp-box {
+  margin-top: 0.4rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  background: var(--cso-surface);
+  border-left: 3px solid var(--cso-accent);
+  font-size: 0.82rem;
+  color: var(--cso-ink-soft);
+}
 
 /* Lists & Grids */
 .lms-grid-2 {

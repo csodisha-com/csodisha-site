@@ -1139,6 +1139,64 @@ export function buildCommunityThreadJsonLdBlocks(post, replies = [], origin = SI
   return [forumPostLd, breadcrumbLd];
 }
 
+/**
+ * v553: Build valid Course + BreadcrumbList JSON-LD blocks for /candidate-hub/ Student LMS courses.
+ */
+export function buildLmsCourseJsonLdBlocks(courses = [], origin = SITE_ORIGIN) {
+  const cleanOrigin = String(origin || SITE_ORIGIN).replace(/\/+$/, '');
+  const list = Array.isArray(courses) && courses.length
+    ? courses
+    : [
+        {
+          title: 'OPSC OAS Prelims & Mains Foundation',
+          summary_en: 'Complete Odisha Civil Services Prelims GS-I/CSAT and Mains Odisha Geography, History, Polity & Ethics roadmap.',
+          exam_track: 'OPSC OAS'
+        },
+        {
+          title: 'OSSC CGL & Departmental Cadres Complete Track',
+          summary_en: 'Speed Arithmetic, Data Interpretation, Logical Reasoning & Computer Awareness tailored for OSSC CGLRE multi-shift CBT.',
+          exam_track: 'OSSC CGLRE'
+        },
+        {
+          title: 'OSSSC RI / ARI / Amin / Forest Guard Batch',
+          summary_en: 'District-cadre OSSSC CRE syllabus coverage across Odia Grammar, English, Mathematics, Computer & Odisha GK.',
+          exam_track: 'OSSSC Combined'
+        },
+        {
+          title: 'OTET / OSSTET / CTET & ITEP Pedagogy Foundation',
+          summary_en: 'Child Development, School Pedagogy, NEP 2020 and Odia/English language drills for Odisha teaching & ITEP aspirants.',
+          exam_track: 'OAVS / Teaching'
+        }
+      ];
+
+  const courseBlocks = list.slice(0, 8).map((c) => ({
+    '@context': 'https://schema.org',
+    '@type': 'Course',
+    name: cleanHeadline(c.title || c.title_en || 'Odisha Competitive Exam Cohort Course', 110),
+    description: String(c.summary_en || c.module_label || 'Free bilingual Odisha exam preparation cohort on Common Sense Odisha.').trim(),
+    provider: {
+      '@type': 'Organization',
+      name: 'Common Sense Odisha',
+      sameAs: `${cleanOrigin}/`
+    },
+    inLanguage: ['en', 'or'],
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', category: 'Free', price: '0', priceCurrency: 'INR' },
+    url: `${cleanOrigin}/candidate-hub/`
+  }));
+
+  const breadcrumbLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${cleanOrigin}/` },
+      { '@type': 'ListItem', position: 2, name: 'Student Dashboard & Courses', item: `${cleanOrigin}/candidate-hub/` }
+    ]
+  };
+
+  return [...courseBlocks, breadcrumbLd];
+}
+
 export function buildSchemeSsrFallbackArticleHtml(row, origin = SITE_ORIGIN) {
   if (!row || typeof row !== 'object') return '';
   const cleanOrigin = String(origin || SITE_ORIGIN).replace(/\/+$/, '');

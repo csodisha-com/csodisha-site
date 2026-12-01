@@ -29,12 +29,17 @@ export async function handleCandidateLmsFeed(request, env) {
       env.DB.prepare("SELECT * FROM lms_resources WHERE status = 'published' ORDER BY updated_at DESC LIMIT 80").all()
     ]);
 
+    const validRow = (r) => {
+      const t = String((r && r.title) || '').trim();
+      return t.length >= 3 && !/^(\d{4}-\d{2}-\d{2}|-+|n\/a|null|undefined)$/i.test(t);
+    };
+
     return new Response(JSON.stringify({
       ok: true,
-      courses: courses.results || [],
-      notices: notices.results || [],
-      assignments: assignments.results || [],
-      resources: resources.results || []
+      courses: (courses.results || []).filter(validRow),
+      notices: (notices.results || []).filter(validRow),
+      assignments: (assignments.results || []).filter(validRow),
+      resources: (resources.results || []).filter(validRow)
     }), { status: 200, headers: JSON_HEADERS });
   } catch (err) {
     console.error('Candidate LMS Feed error:', err);
