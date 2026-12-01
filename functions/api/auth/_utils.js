@@ -385,7 +385,10 @@ export async function ensureCandidateAuthSchema(env) {
     'ALTER TABLE candidates ADD COLUMN google_sub TEXT',
     'ALTER TABLE candidates ADD COLUMN avatar_url TEXT',
     "ALTER TABLE candidates ADD COLUMN auth_provider TEXT DEFAULT 'password'",
-    'ALTER TABLE candidates ADD COLUMN last_login_at DATETIME'
+    'ALTER TABLE candidates ADD COLUMN last_login_at DATETIME',
+    'ALTER TABLE candidates ADD COLUMN email_verified INTEGER DEFAULT 0',
+    'ALTER TABLE candidates ADD COLUMN account_locked INTEGER DEFAULT 0',
+    'ALTER TABLE users ADD COLUMN email_verified INTEGER DEFAULT 0'
   ];
   for (const sql of alterStatements) {
     try {

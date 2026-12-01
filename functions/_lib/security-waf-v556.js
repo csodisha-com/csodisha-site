@@ -544,7 +544,13 @@ export async function runEdgeWafGuard(request, env, ctx) {
   }
 
   // 2. SQLi / XSS query-string shield on public & API routes
-  if (url.search && !pathname.startsWith('/api/admin/')) {
+  // v558: Exempt Google OAuth start/callback query parameters (code, state, scope, hd, authuser, prompt)
+  const isGoogleOAuthRoute =
+    pathname === '/api/auth/google' ||
+    pathname === '/api/auth/google/' ||
+    pathname === '/api/auth/google/callback' ||
+    pathname === '/api/auth/google/callback/';
+  if (url.search && !pathname.startsWith('/api/admin/') && !isGoogleOAuthRoute) {
     let decodedSearch = url.search;
     try { decodedSearch = decodeURIComponent(url.search); } catch {}
     if (SQLI_XSS_QUERY_PATTERNS.some((re) => re.test(decodedSearch))) {

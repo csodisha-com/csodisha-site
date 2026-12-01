@@ -576,6 +576,19 @@
   }
 
   function renderOverview(frag) {
+    try {
+      const errCode = new URLSearchParams(window.location.search).get('error');
+      const errMsgs = {
+        google_not_configured: 'Google sign-in is not configured on this environment yet. Please use your email and password.',
+        google_auth_failed: 'Google sign-in could not be completed. Please try again or use your email and password.',
+        google_admin_blocked: 'Staff and admin accounts must sign in through the dedicated Admin portal.',
+        account_restricted: 'Your candidate account is currently suspended or restricted. Please contact support.'
+      };
+      if (errCode && errMsgs[errCode]) {
+        const eb = el('div', 'lms-toast lms-toast--err', errMsgs[errCode]);
+        frag.appendChild(eb);
+      }
+    } catch {}
     const welcome = el('section', 'lms-card lms-welcome');
     const wCopy = el('div');
     const name = resolveGreetingName();
@@ -1453,10 +1466,12 @@
       pwCard.append(chForm, pwToast);
     } else {
       const guestBtns = el('div', 'lms-inline-actions');
+      const gLink = el('a', 'lms-btn lms-btn--primary lms-btn--sm', 'Continue with Google');
+      gLink.href = '/api/auth/google?mode=login&next=%2Fcandidate-hub%2F';
       const fgBtn = el('button', 'lms-btn lms-btn--sm', 'Forgot Password → Email OTP Reset');
       fgBtn.type = 'button';
       fgBtn.addEventListener('click', openForgotPasswordModal);
-      guestBtns.appendChild(fgBtn);
+      guestBtns.append(gLink, fgBtn);
       pwCard.appendChild(guestBtns);
 
       const regForm = el('form', 'lms-form');

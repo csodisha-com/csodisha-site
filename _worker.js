@@ -765,6 +765,15 @@ export default {
     if (pathname === '/api/security/csp-report' || pathname === '/api/security/csp-report/') {
       return handleCspReportPost(request, env, ctx);
     }
+    // 0a-oauth. v558: Candidate Google OAuth 2.0 early routing (never stripped by trailing-slash redirects)
+    if (pathname === '/api/auth/google' || pathname === '/api/auth/google/') {
+      if (request.method === 'GET' || request.method === 'HEAD') return handleGoogleAuthStart({ request, env, ctx });
+      return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET' } });
+    }
+    if (pathname === '/api/auth/google/callback' || pathname === '/api/auth/google/callback/') {
+      if (request.method === 'GET' || request.method === 'HEAD') return handleGoogleAuthCallback({ request, env, ctx });
+      return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET' } });
+    }
     // 0a-v557. Public DPDP Digest Unsubscribe & CSO Vidya Daan Notes Donation Intake
     if (pathname === '/api/public/digest/unsubscribe' && (request.method === 'GET' || request.method === 'HEAD')) {
       return handlePublicDigestUnsubscribe(request, env);
@@ -1941,13 +1950,13 @@ export default {
       if (request.method === 'POST') return handleStrictD1Login(request, env, ctx);
     }
 
-    // 6a. /api/auth/google & /api/auth/google/callback — Candidate-only Google OAuth 2.0
-    if (pathname === '/api/auth/google') {
-      if (request.method === 'GET') return handleGoogleAuthStart({ request, env });
+    // 6a. /api/auth/google & /api/auth/google/callback — Candidate-only Google OAuth 2.0 (also matched early at 0a-oauth)
+    if (pathname === '/api/auth/google' || pathname === '/api/auth/google/') {
+      if (request.method === 'GET' || request.method === 'HEAD') return handleGoogleAuthStart({ request, env, ctx });
       return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET' } });
     }
-    if (pathname === '/api/auth/google/callback') {
-      if (request.method === 'GET') return handleGoogleAuthCallback({ request, env });
+    if (pathname === '/api/auth/google/callback' || pathname === '/api/auth/google/callback/') {
+      if (request.method === 'GET' || request.method === 'HEAD') return handleGoogleAuthCallback({ request, env, ctx });
       return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET' } });
     }
 

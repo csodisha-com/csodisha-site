@@ -63,7 +63,8 @@
         const oauthErrors = {
           google_not_configured: 'Google sign-up is not configured on this environment yet. Please register with your email below.',
           google_auth_failed: 'Google sign-up could not be completed. Please try again or register with your email.',
-          google_admin_blocked: 'Staff and admin accounts must sign in through the dedicated Admin portal.'
+          google_admin_blocked: 'Staff and admin accounts must sign in through the dedicated Admin portal.',
+          account_restricted: 'Your candidate account is currently restricted. Please contact support.'
         };
         if (errCode && oauthErrors[errCode]) {
           showError(oauthErrors[errCode]);

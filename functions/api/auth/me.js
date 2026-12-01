@@ -37,11 +37,22 @@ export async function onRequestGet({ request, env }) {
 
     // Load the verified profile for the session owner
     const profile = await env.DB.prepare(`
-      SELECT c.id, c.full_name, c.email, c.phone, c.district, c.target_streams
+      SELECT c.id, c.full_name, c.email, c.phone, c.district, c.target_streams, COALESCE(c.account_locked, 0) AS account_locked
       FROM candidates c
-      WHERE c.id = ? OR c.email = ?
+      WHERE c.id = ? OR LOWER(c.email) = LOWER(?)
       LIMIT 1
     `).bind(session.userId, session.email).first();
+
+    if (profile && Number(profile.account_locked || 0) === 1) {
+      return jsonResponse({
+        success: false,
+        authenticated: false,
+        restricted: true,
+        code: 'ACCOUNT_RESTRICTED',
+        error: 'Your candidate account is currently restricted. Please contact support.',
+        account_status: 'blocked'
+      }, 403);
+    }
 
     let targetStreams = ['opsc', 'ossc'];
     if (profile && profile.target_streams) {
