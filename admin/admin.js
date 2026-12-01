@@ -39,6 +39,7 @@
     careersCount: null,
     schemesCount: null,
     studyCount: null,
+    studyCountAuthoritative: false,
     utilitiesCount: 24,
     communityCount: null,
     aboutCount: null,
@@ -337,7 +338,9 @@
       var schemesPillar = ov && Array.isArray(ov.pillars) ? ov.pillars.find(function (p) { return p.key === 'schemes'; }) : null;
       if (schemesPillar) { CSOState.schemesCount = schemesPillar.total; }
       var studyPillar = ov && Array.isArray(ov.pillars) ? ov.pillars.find(function (p) { return p.key === 'study'; }) : null;
-      if (studyPillar && CSOState.studyCount === null) { CSOState.studyCount = studyPillar.total; }
+      if (studyPillar && !CSOState.studyCountAuthoritative) {
+        CSOState.studyCount = Number(studyPillar.total || 0);
+      }
       var guidesPillar = ov && Array.isArray(ov.pillars) ? ov.pillars.find(function (p) { return p.key === 'guides'; }) : null;
       if (guidesPillar && CSOState.guidesCount === null) { CSOState.guidesCount = guidesPillar.total; }
       var commPillar = ov && Array.isArray(ov.pillars) ? ov.pillars.find(function (p) { return p.key === 'community'; }) : null;
@@ -877,6 +880,14 @@
       if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v529 · Edge Redirects & 2026 Schema';
       if (window.CSOSeoStudioV529 && typeof window.CSOSeoStudioV529.render === 'function') {
         window.CSOSeoStudioV529.render(dom.workspaceRoot, dom.moduleHeaderActions, extraId);
+        return;
+      }
+    }
+    if (sectionKey === 'security' || sectionKey === 'security-backups') {
+      if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Security, Cache & Backups Studio';
+      if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v530 · Edge Cache, D1 Vault & Probe';
+      if (window.CSOSecurityStudioV530 && typeof window.CSOSecurityStudioV530.render === 'function') {
+        window.CSOSecurityStudioV530.render(dom.workspaceRoot, dom.moduleHeaderActions, extraId);
         return;
       }
     }
@@ -1832,7 +1843,7 @@
           } else if (action === 'users') {
             selectModule(CH_FOLDER_ID, CH_MODULE_ID);
           } else if (action === 'ops') {
-            selectModule(SO_FOLDER_ID, SO_MODULE_ID);
+            openNeuralSection('security', 'Assets, SEO & System', 'Security, Cache & Backups');
           } else if (action === 'translator') {
             if (window.CSOStudioTranslator && typeof window.CSOStudioTranslator.open === 'function') {
               window.CSOStudioTranslator.open();
@@ -2159,9 +2170,9 @@
       if (CSOState.candidateCount !== n) { CSOState.candidateCount = n; renderNavigationTree(); }
     },
     setStudyCount: function (n, isLegacy) {
-      if (isLegacy && CSOState.studyCountAuthoritative) return;
+      if (isLegacy) return;
       var next = Number(n || 0);
-      if (!isLegacy) CSOState.studyCountAuthoritative = true;
+      CSOState.studyCountAuthoritative = true;
       if (CSOState.studyCount !== next) { CSOState.studyCount = next; renderNavigationTree(); }
     },
     setUtilitiesCount: function (n) {

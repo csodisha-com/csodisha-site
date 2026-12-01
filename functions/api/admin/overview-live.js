@@ -119,9 +119,10 @@ const HUB_SPECS = [
   {
     key: 'study-library',
     name: 'Study Library',
-    pubSql: "SELECT COUNT(*) AS n FROM study_articles WHERE is_published = 1",
-    draftSql: "SELECT COUNT(*) AS n FROM study_articles WHERE is_published = 0",
-    lastSql: "SELECT MAX(updated_at) AS ts FROM study_articles"
+    // Hydrated live from loadHydratedStudyLibrary(env.DB) (non-trashed informative_guides + cso_current_affairs)
+    pubSql: "SELECT (SELECT COUNT(*) FROM informative_guides WHERE status = 'published' AND deleted_at IS NULL) + (SELECT COUNT(*) FROM cso_current_affairs WHERE status = 'published') AS n",
+    draftSql: "SELECT (SELECT COUNT(*) FROM informative_guides WHERE status != 'published' AND deleted_at IS NULL) + (SELECT COUNT(*) FROM cso_current_affairs WHERE status != 'published') AS n",
+    lastSql: "SELECT MAX(updated_at) AS ts FROM informative_guides"
   },
   {
     key: 'utilities',

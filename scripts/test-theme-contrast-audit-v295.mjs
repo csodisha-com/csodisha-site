@@ -304,7 +304,7 @@ check('5. Strict CSP compliance & cache busting across all active HTML pages, sw
     let m;
     while ((m = coreAssetRe.exec(html)) !== null) {
       checked++;
-      assert.match(m[1], /^202611(?:2[5-9]|30)v(?:29[5-9]|3\d\d|[45]\d\d)$/, `${rel} has stale query version ?v=${m[1]} (expected 20261125v295+)`);
+      assert.match(m[1], /^(?:202611(?:2[5-9]|30)|202612\d\d|2027\d{4})v(?:29[5-9]|3\d\d|[456]\d\d)$/, `${rel} has stale query version ?v=${m[1]} (expected 20261125v295+)`);
     }
   }
   assert.ok(checked >= 60, `Expected >=60 versioned core/portal/admin assets across HTML pages, got ${checked}`);
@@ -431,8 +431,8 @@ check('8. v303 Candidate Hub sidebar nav container, items & mobile drawer bind t
   // Verify candidate-hub/index.html & student-dashboard/index.html load v503 LMS assets
   for (const rel of ['candidate-hub/index.html', 'student-dashboard/index.html']) {
     const hubHtml = read(rel);
-    assert.match(hubHtml, /candidate-v503\.css\?v=20261130v529/);
-    assert.match(hubHtml, /candidate-v503\.js\?v=20261130v529/);
+    assert.match(hubHtml, /candidate-v503\.css\?v=20261201v530/);
+    assert.match(hubHtml, /candidate-v503\.js\?v=20261201v530/);
   }
 });
 

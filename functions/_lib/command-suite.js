@@ -77,6 +77,20 @@ export async function handleOverviewStats(request, env) {
   const db = env.DB;
   const pillars = [];
   for (const [key, def] of Object.entries(PILLAR_TABLES)) {
+    if (key === 'study') {
+      const hydratedSt = await loadHydratedStudyLibrary(db).catch(() => ({ active: [] }));
+      const stActive = Array.isArray(hydratedSt?.active) ? hydratedSt.active : [];
+      const pub = stActive.filter((x) => x.status === 'published').length;
+      pillars.push({
+        key,
+        label: def.label,
+        available: true,
+        total: stActive.length,
+        published: pub,
+        draft: Math.max(0, stActive.length - pub)
+      });
+      continue;
+    }
     const counts = await pillarCounts(db, def);
     if (key === 'jobs') {
       const ja = await safeFirst(db, 'SELECT COUNT(*) AS total, COALESCE(SUM(is_published), 0) AS published FROM job_articles');
@@ -95,14 +109,6 @@ export async function handleOverviewStats(request, env) {
         counts.published += Number(sa.published || 0);
         counts.draft = Math.max(0, counts.total - counts.published);
       }
-    }
-    if (key === 'study') {
-      const hydratedSt = await loadHydratedStudyLibrary(db).catch(() => ({ active: [] }));
-      const stActive = Array.isArray(hydratedSt?.active) ? hydratedSt.active : [];
-      counts.available = true;
-      counts.total = stActive.length;
-      counts.published = stActive.filter((x) => x.status === 'published').length;
-      counts.draft = Math.max(0, counts.total - counts.published);
     }
     if (key === 'community') {
       const cp = await safeFirst(db, "SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN moderation_status = 'published' THEN 1 ELSE 0 END), 0) AS published FROM community_posts");
