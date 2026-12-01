@@ -167,6 +167,9 @@ export async function handleOverviewStats(request, env) {
   const filesFallback = !filesRow
     ? await safeFirst(db, 'SELECT COUNT(*) AS total, COALESCE(SUM(size_bytes), 0) AS bytes FROM media_files')
     : filesRow;
+  const cloudCountRow = await safeFirst(db, "SELECT COUNT(*) AS total FROM media_cloud_links WHERE COALESCE(deleted_at, '') = ''");
+  const totalVaultAssets = Number(filesFallback?.total || 0) + Number(cloudCountRow?.total || 0);
+  if (filesFallback) filesFallback.total = totalVaultAssets;
 
   const cand = await safeFirst(db, "SELECT COUNT(*) AS n FROM users WHERE role = 'candidate'");
   const staff = await safeFirst(db, "SELECT COUNT(*) AS n FROM users WHERE role IN ('editor','admin')");
@@ -433,7 +436,7 @@ export async function handlePurgeCaches(request, env, actor) {
 
 // ---------- GET /api/admin/command-index (palette search corpus) ----------
 export async function handleCommandIndex(request, env) {
-  const [blocks, cats, menus, jobArts, schemeArts, studyArts, commPosts, aboutArts, guides] = await Promise.all([
+  const [blocks, cats, menus, jobArts, schemeArts, studyArts, commPosts, aboutArts, guides, vaultFiles, cloudLinks] = await Promise.all([
     safeAll(env.DB, 'SELECT id, section_key, title_en, is_published FROM homepage_blocks ORDER BY section_key, sort_order LIMIT 200'),
     safeAll(env.DB, 'SELECT id, name_en, name_or, landing_url, status FROM nav_categories ORDER BY sort_order LIMIT 200'),
     safeAll(env.DB, "SELECT id, label_en, label_or, url, status FROM nav_menu_items WHERE menu_location = 'header' ORDER BY sort_order LIMIT 200"),
@@ -442,7 +445,9 @@ export async function handleCommandIndex(request, env) {
     safeAll(env.DB, 'SELECT id, slug, title_en, resource_type_badge, exam_board_tag, is_published FROM study_articles ORDER BY updated_at DESC LIMIT 100'),
     safeAll(env.DB, 'SELECT id, slug, title_en, post_type, moderation_status FROM community_posts ORDER BY updated_at DESC LIMIT 100'),
     safeAll(env.DB, 'SELECT id, slug, title_en, doc_type_badge, is_published FROM about_articles ORDER BY updated_at DESC LIMIT 100'),
-    safeAll(env.DB, 'SELECT id, slug, title_en, category, status FROM informative_guides ORDER BY updated_at DESC LIMIT 100')
+    safeAll(env.DB, 'SELECT id, slug, title_en, category, status FROM informative_guides ORDER BY updated_at DESC LIMIT 100'),
+    safeAll(env.DB, "SELECT id, COALESCE(NULLIF(file_key,''), r2_key) AS file_key, COALESCE(original_name, original_filename) AS original_name, folder FROM media_files ORDER BY created_at DESC LIMIT 100"),
+    safeAll(env.DB, "SELECT id, slug, title_en, provider, item_kind, folder_slug FROM media_cloud_links WHERE COALESCE(deleted_at, '') = '' ORDER BY updated_at DESC LIMIT 100")
   ]);
   return json({
     ok: true,
@@ -454,7 +459,9 @@ export async function handleCommandIndex(request, env) {
     study_articles: studyArts || [],
     community_posts: commPosts || [],
     about_articles: aboutArts || [],
-    informative_guides: guides || []
+    informative_guides: guides || [],
+    vault_files: vaultFiles || [],
+    cloud_links: cloudLinks || []
   });
 }
 

@@ -1186,6 +1186,18 @@
         else goFolder('folder-informative-guides');
       } });
     });
+    (r.vault_files || []).forEach(function (vf) {
+      out.push({ group: 'Media Vault (R2)', label: (vf.original_name || vf.file_key) + ' · /files/' + vf.file_key, keywords: (vf.folder || '') + ' ' + (vf.file_key || ''), run: function () {
+        if (studio().openFileManager) studio().openFileManager('r2');
+        else goFolder('folder-file-manager');
+      } });
+    });
+    (r.cloud_links || []).forEach(function (cl) {
+      out.push({ group: 'Cloud Links (/go/cloud/)', label: cl.title_en + ' · /go/cloud/' + cl.slug, keywords: (cl.provider || '') + ' ' + (cl.folder_slug || '') + ' ' + (cl.slug || ''), run: function () {
+        if (studio().openFileManager) studio().openFileManager('cloud');
+        else goFolder('folder-file-manager');
+      } });
+    });
     return out;
   }
 

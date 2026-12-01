@@ -580,6 +580,15 @@ export async function handlePublicFileDelivery(request, env, rawKey) {
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('Cache-Control', 'public, max-age=31536000, immutable');
   headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
+  if (env && env.DB) {
+    try {
+      const dispRow = await env.DB.prepare('SELECT disposition_mode FROM media_studio_meta WHERE file_key = ?').bind(key).first();
+      if (dispRow && dispRow.disposition_mode === 'attachment') {
+        const fname = key.split('/').pop().replace(/[^a-zA-Z0-9._-]/g, '_');
+        headers.set('Content-Disposition', `attachment; filename="${fname}"`);
+      }
+    } catch { /* companion table optional */ }
+  }
   if (obj.httpEtag) headers.set('ETag', obj.httpEtag);
   if (obj.size !== undefined) headers.set('Content-Length', String(obj.size));
 

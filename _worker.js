@@ -220,7 +220,12 @@ import { handleAdminAboutStudioApi, handlePublicAboutLiveApi } from './functions
 import { handleAdminLmsStudioApi, handlePublicLmsLiveApi } from './functions/api/admin/lms-studio.js';
 import { handleAdminSeoStudioApi, handlePublicSeoOverridesApi, matchEdgeSeoRedirect } from './functions/api/admin/seo-studio.js';
 import { handleAdminSecurityStudioApi } from './functions/api/admin/security-studio.js';
-import { handleAdminMediaStudioApi } from './functions/api/admin/media-studio.js';
+import {
+  handleAdminMediaStudioApi,
+  handlePublicCloudRedirect,
+  handlePublicMediaCloudApi,
+  handlePublicMediaLiteApi
+} from './functions/api/admin/media-studio.js';
 import { handleAdminStudioAiApi } from './functions/api/admin/studio-ai.js';
 import { handleCandidateAiAssistant } from './functions/api/candidate/ai-assistant.js';
 import { handlePublicSemanticSearch } from './functions/api/search/semantic.js';
@@ -858,6 +863,11 @@ export default {
     // 0c-files. v310: Live public Cloudflare R2 file delivery (/files/:key)
     if (pathname.startsWith('/files/')) {
       return handlePublicFileDelivery(request, env, pathname.slice('/files/'.length));
+    }
+
+    // 0c-cloud. v534: Live Edge Cloud Storage Router (/go/cloud/:slug)
+    if (pathname.startsWith('/go/cloud/')) {
+      return handlePublicCloudRedirect(request, env, ctx, pathname.slice('/go/cloud/'.length));
     }
 
     // 0c-flags. v310: Edge-cached Feature Flags & Active 301/302 Redirects enforcement
@@ -1562,6 +1572,12 @@ export default {
     }
     if (pathname === '/api/public/seo-overrides' && (request.method === 'GET' || request.method === 'HEAD')) {
       return handlePublicSeoOverridesApi(request, env);
+    }
+    if (pathname === '/api/public/media-cloud' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return handlePublicMediaCloudApi(request, env);
+    }
+    if (pathname === '/api/public/media-lite' && (request.method === 'GET' || request.method === 'HEAD')) {
+      return handlePublicMediaLiteApi(request, env);
     }
     if (/^\/api\/public\/about\/(stats|contact|tickets)\/?$/i.test(pathname)) {
       const abSub = pathname.replace(/^\/api\/public\/about\/?/, '');

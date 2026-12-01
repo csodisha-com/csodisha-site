@@ -939,7 +939,7 @@
     dom.moduleHeaderActions.append(tab1, tab2);
   }
 
-  function openFileManager() {
+  function openFileManager(initialTab) {
     CSOState.activeFolderId = FM_FOLDER_ID;
     CSOState.activeModuleId = FM_MODULE_ID;
     CSOState.activeNeuralSection = '';
@@ -950,14 +950,14 @@
     if (dom.breadcrumbFolder) dom.breadcrumbFolder.textContent = 'Assets, SEO & System';
     if (dom.breadcrumbModule) dom.breadcrumbModule.textContent = 'Media & PDF Vault';
     if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Media & PDF Vault Studio';
-    if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v531 · R2 CSO_FILES · /files/:key';
+    if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v534 · R2 CSO_FILES & /go/cloud/';
     renderNavigationTree();
     showWorkspacePanel();
     clearNode(dom.workspaceRoot);
     clearNode(dom.moduleHeaderActions);
     appendMediaVaultTabs('media');
     if (window.CSOMediaStudioV531 && typeof window.CSOMediaStudioV531.render === 'function') {
-      window.CSOMediaStudioV531.render(dom.workspaceRoot, dom.moduleHeaderActions);
+      window.CSOMediaStudioV531.render(dom.workspaceRoot, dom.moduleHeaderActions, initialTab || 'r2');
     } else if (window.CSOFileManager) {
       window.CSOFileManager.render(dom.workspaceRoot, dom.moduleHeaderActions);
     } else {
@@ -2283,7 +2283,7 @@
     openCommunityPublishingTab: function (tab) { openCommunityPublishingStudio(tab); },
     openAboutPublishingTab: function (tab) { openAboutPublishingStudio(tab); },
     openWebStudioTab: function (tab, legalView) { openWebStudio(tab, legalView); },
-    openFileManager: function () { openFileManager(); },
+    openFileManager: function (tab) { openFileManager(tab); },
     openBroadcastStudio: function () { openBroadcastStudio(); },
     openUtilitiesStudio: function () { openUtilitiesStudio(); },
     openNeuralSection: function (k, g, t, id) { openNeuralSection(k, g, t, id); },

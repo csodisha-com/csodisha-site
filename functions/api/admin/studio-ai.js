@@ -702,6 +702,54 @@ export async function handleAdminStudioAiApi(request, env) {
       });
     }
 
+    // 7. PARSE & STRUCTURE (Messy WhatsApp/Telegram Cloud Link-Dump Parser -> structured items)
+    if (mode === 'parse_and_structure') {
+      const rawText = String(body.text || body.rawDump || '').trim().slice(0, 8000);
+      if (!rawText) return json({ ok: false, error: 'Paste text or cloud links to parse.' }, 400);
+      const t0 = Date.now();
+      const urlMatches = rawText.match(/https?:\/\/[^\s"'<>]+/gi) || [];
+
+      const aiRes = await invokeStudioAi(env, {
+        task: 'parse_and_structure',
+        structuredJson: true,
+        maxTokens: 1600,
+        systemPrompt: 'You extract cloud folder & file links (Google Drive, MEGA preserving #key fragments, Dropbox, OneDrive, Oracle Object Storage, Archive.org, GitHub) from messy WhatsApp/Telegram messages. Return STRICT JSON only: {"items":[{"target_url":"","title_en":"","title_or":"","folder_slug":"Study PDFs","exam_track":"","archive_password":"","mirror_url":""}]}. NEVER alter URLs or strip MEGA # fragments.',
+        userPrompt: rawText
+      });
+
+      let items = (aiRes.ok && Array.isArray(aiRes.parsed?.items)) ? aiRes.parsed.items : [];
+      if (!items.length && urlMatches.length) {
+        items = [...new Set(urlMatches)].slice(0, 40).map((u, idx) => ({
+          target_url: u,
+          title_en: `Imported Cloud Resource ${idx + 1}`,
+          title_or: '',
+          folder_slug: 'Study PDFs',
+          exam_track: '',
+          archive_password: '',
+          mirror_url: ''
+        }));
+      }
+
+      const latencyMs = Math.max(1, Date.now() - t0);
+      await logAiEvent(env.DB, {
+        hubSlug,
+        actionMode: mode,
+        providerUsed: aiRes.providerLabel,
+        modelUsed: aiRes.model,
+        summary: `Parsed ${items.length} structured cloud link(s) from pasted text.`,
+        appliedCount: items.length,
+        latencyMs
+      });
+
+      return json({
+        ok: true,
+        mode,
+        hubSlug,
+        items,
+        aiMeta: { provider: aiRes.providerLabel, model: aiRes.model, latencyMs, failovers: aiRes.failovers }
+      });
+    }
+
     return json({ ok: false, error: `Unknown studio-ai mode: ${mode}` }, 400);
   }
 
