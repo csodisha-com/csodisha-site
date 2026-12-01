@@ -150,7 +150,7 @@ export async function handleOverviewStats(request, env) {
     safeFirst(db, "SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END), 0) AS published FROM careers_articles"),
     safeFirst(db, 'SELECT COUNT(*) AS total FROM institutional_pages'),
     safeFirst(db, 'SELECT COUNT(*) AS total FROM site_snippets'),
-    safeFirst(db, "SELECT COUNT(*) AS total, COALESCE(SUM(COALESCE(NULLIF(size_bytes, 0), file_size_bytes, 0)), 0) AS bytes FROM media_files"),
+    safeFirst(db, "SELECT COUNT(*) AS total, COALESCE(SUM(COALESCE(NULLIF(m.size_bytes, 0), m.file_size_bytes, 0)), 0) AS bytes FROM media_files m LEFT JOIN media_studio_meta mm ON mm.file_key = COALESCE(NULLIF(m.file_key, ''), m.r2_key) WHERE COALESCE(NULLIF(m.file_key, ''), m.r2_key, '') != '' AND COALESCE(mm.deleted_at, '') = ''"),
     safeFirst(db, 'SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END), 0) AS active FROM redirects'),
     safeFirst(db, "SELECT COUNT(*) AS total FROM admin_sessions WHERE revoked_at IS NULL AND (expires_at = 0 OR expires_at > strftime('%s','now'))"),
     safeFirst(db, 'SELECT COUNT(*) AS total FROM admin_audit_logs'),

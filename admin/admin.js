@@ -949,19 +949,21 @@
     }
     if (dom.breadcrumbFolder) dom.breadcrumbFolder.textContent = 'Assets, SEO & System';
     if (dom.breadcrumbModule) dom.breadcrumbModule.textContent = 'Media & PDF Vault';
-    if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Media & PDF Vault';
-    if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'R2 CSO_FILES · /files/:key';
+    if (dom.activeModuleTitleText) dom.activeModuleTitleText.textContent = 'Media & PDF Vault Studio';
+    if (dom.activeModuleIdPill) dom.activeModuleIdPill.textContent = 'v531 · R2 CSO_FILES · /files/:key';
     renderNavigationTree();
     showWorkspacePanel();
     clearNode(dom.workspaceRoot);
     clearNode(dom.moduleHeaderActions);
     appendMediaVaultTabs('media');
-    if (window.CSOFileManager) {
+    if (window.CSOMediaStudioV531 && typeof window.CSOMediaStudioV531.render === 'function') {
+      window.CSOMediaStudioV531.render(dom.workspaceRoot, dom.moduleHeaderActions);
+    } else if (window.CSOFileManager) {
       window.CSOFileManager.render(dom.workspaceRoot, dom.moduleHeaderActions);
     } else {
       var card = el('div', 'cso-empty-state');
-      card.appendChild(el('h2', '', 'File & Media Manager unavailable'));
-      card.appendChild(el('p', '', 'The File Manager script failed to load. Reload the page.'));
+      card.appendChild(el('h2', '', 'Media & PDF Vault Studio unavailable'));
+      card.appendChild(el('p', '', 'The Media Vault Studio script failed to load. Reload the page.'));
       dom.workspaceRoot.appendChild(card);
     }
   }

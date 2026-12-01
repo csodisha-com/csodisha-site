@@ -5,7 +5,7 @@ import { HttpError, json } from '../../_lib/http.js';
 import { likeEscape } from '../../_lib/validate.js';
 import { recordAdminAuditLog } from './system-ops.js';
 
-export const ALLOWED_FOLDERS = ['Jobs', 'Schemes', 'Study PDFs', 'Images', 'Legal'];
+export const ALLOWED_FOLDERS = ['Jobs', 'Exam Updates', 'Schemes', 'Study PDFs', 'Images', 'Legal', 'LMS Ebooks'];
 
 export const MAX_DOC_BYTES = 15 * 1024 * 1024; // 15 MB
 export const MAX_IMAGE_BYTES = 3 * 1024 * 1024; // 3 MB
