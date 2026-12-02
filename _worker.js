@@ -216,6 +216,7 @@ import {
 } from './functions/api/candidate/onboarding-design.js';
 import { handleCandidateAiCoach } from './functions/api/candidate/ai-coach.js';
 import { handleCandidateTrackResolve } from './functions/api/candidate/track-resolve.js';
+import { handleCandidateGenerateSyllabus } from './functions/api/candidate/generate-syllabus.js';
 import {
   handleCandidateRequests,
   handleCandidateSyllabusToggle,
@@ -2063,6 +2064,9 @@ export default {
     }
     if (pathname === '/api/candidate/track-resolve' || pathname === '/api/candidate/track-resolve/') {
       return handleCandidateTrackResolve(request, env);
+    }
+    if (pathname === '/api/candidate/generate-syllabus' || pathname === '/api/candidate/generate-syllabus/') {
+      return handleCandidateGenerateSyllabus(request, env);
     }
     if (pathname === '/api/candidate/requests' || pathname === '/api/candidate/requests/') {
       return handleCandidateRequests(request, env);

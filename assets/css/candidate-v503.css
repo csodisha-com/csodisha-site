@@ -3914,3 +3914,153 @@ body.cso-lms-page .lms-v571-domain-link:focus-visible {
 :root[data-cso-resolved-mode="dark"] body.cso-lms-page .lms-v571-domain-link {
   color: var(--cso-link, var(--cso-bento-teal));
 }
+
+/* ==========================================================================
+   v572: Preference & Auto-Syllabus Bar, Collapsible Revision Notes &
+   Single-Line Calendar Header (.ics nowrap)
+   (100% var(--cso-*) semantic tokens — zero hardcoded hex)
+   ========================================================================== */
+
+/* 1. Single-Line Calendar Header (prevents '.ics' wrapping beside 'December 2026') */
+.lms-cal-head {
+  gap: 0.3rem;
+  flex-wrap: nowrap;
+}
+
+.lms-cal-month {
+  font-size: 0.85rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.lms-cal-nav {
+  gap: 0.24rem;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.lms-cal-today-btn,
+.lms-v572-cal-ics-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 0 0.42rem;
+  font-size: 0.72rem;
+  height: 1.8rem;
+}
+
+.lms-cal-nav .lms-cal-nav-btn {
+  width: 1.7rem;
+  height: 1.8rem;
+  flex-shrink: 0;
+}
+
+/* 2. Preference & Auto-Syllabus Bar */
+.lms-v572-syl-pref-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.75rem 0.85rem;
+  margin-bottom: 0.75rem;
+  border-radius: 12px;
+  border: 1px solid var(--cso-bento-hairline, var(--cso-border));
+  background: var(--cso-bento-pill-bg, var(--cso-surface-alt));
+}
+
+.lms-v572-pref-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.1fr) minmax(0, 0.9fr) auto;
+  gap: 0.55rem;
+  align-items: end;
+}
+
+.lms-v572-pref-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  min-width: 0;
+}
+
+.lms-v572-pref-lbl {
+  font-size: 0.69rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--cso-ink-muted);
+}
+
+.lms-v572-pref-sel {
+  height: 34px;
+  padding: 0 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.lms-v572-pref-act {
+  display: flex;
+  align-items: flex-end;
+}
+
+.lms-v572-regen-btn {
+  height: 34px;
+  white-space: nowrap;
+}
+
+.lms-v572-custom-exam-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.lms-v572-custom-exam-row .lms-input {
+  flex: 1 1 220px;
+  height: 34px;
+}
+
+.lms-v572-syl-sgi-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.65rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--cso-bento-hairline, var(--cso-border));
+}
+
+@media (max-width: 820px) {
+  .lms-v572-pref-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lms-v572-pref-act {
+    grid-column: 1 / -1;
+  }
+  .lms-v572-regen-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 520px) {
+  .lms-v572-pref-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 3. Collapsible Revision Notes on Syllabus Units */
+.lms-v572-note-toggle {
+  white-space: nowrap;
+}
+
+.lms-v572-saved-note {
+  margin-top: 0.4rem;
+  padding: 0.38rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid var(--cso-bento-hairline, var(--cso-border));
+  background: var(--cso-bento-pill-bg, var(--cso-surface-alt));
+  color: var(--cso-ink-soft);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}

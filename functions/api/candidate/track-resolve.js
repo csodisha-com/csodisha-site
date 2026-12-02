@@ -21,6 +21,7 @@ import {
   safeParseJson,
   SGI_BADGE
 } from './onboarding-design.js';
+import { buildDeterministicSyllabus } from './generate-syllabus.js';
 
 const NO_STORE_JSON = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -136,22 +137,14 @@ export function buildDeterministicTrackDossier({ courseName, domain, subDomain, 
     relatedTracks = ['OJEE', 'CUET UG/PG', 'JEE / NEET / GATE'];
   }
 
-  const syllabusPapers = [
-    {
-      paper: 'Paper I · Core Foundation & Concepts',
-      units: [
-        { key: `${slug}_u1`, title: coreSubjects[0] || 'Core Subject 1', weightage: 'High (30%)', topics: ['Syllabus mapping & high-yield fundamentals', 'Official PYQ pattern analysis', 'Revision flashcards & short notes'] },
-        { key: `${slug}_u2`, title: coreSubjects[1] || 'Core Subject 2', weightage: 'High (25%)', topics: ['Formula & rule mastery', 'Timed speed drills', 'Error-log correction set'] }
-      ]
-    },
-    {
-      paper: 'Paper II · Applied Practice, Language & Current Affairs',
-      units: [
-        { key: `${slug}_u3`, title: coreSubjects[2] || 'Core Subject 3', weightage: 'Medium (25%)', topics: ['Topic-wise practice MCQs', 'Bilingual terminology & grammar', 'Sectional mock test drill'] },
-        { key: `${slug}_u4`, title: coreSubjects[3] || 'Current Affairs & Revision', weightage: 'Medium (20%)', topics: ['Last 12-month Odisha & National digest', 'Full-length CBT simulation', 'Final 14-day spaced repetition'] }
-      ]
-    }
-  ];
+  const synthesized = buildDeterministicSyllabus({
+    trackId: cleanName,
+    stream: 'general',
+    stage: 'Prelims + Mains',
+    targetDate: '2026–27 Cycle',
+    lang: 'en'
+  });
+  const syllabusPapers = synthesized.papers;
 
   const categoryCutoffs = [
     { category: 'UR', range: '68% – 76%', note: 'Historical indicative range (verify official commission cutoff PDF)' },

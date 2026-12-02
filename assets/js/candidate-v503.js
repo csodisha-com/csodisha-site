@@ -1053,6 +1053,13 @@
     prefillRequestType: '',
     focusMinutesByDate: {},
     rightRailChecklist: [],
+    syllabusStream: 'general',
+    syllabusTargetWindow: '2026–27 Cycle',
+    syllabusCustomExam: '',
+    aiSyllabus: null,
+    aiSyllabusHash: '',
+    aiSyllabusLoading: false,
+    openNoteUnits: {},
     pomoMinutes: 25,
     pomoRemainingSec: 25 * 60,
     pomoRunning: false,
@@ -1582,6 +1589,14 @@
     return { eventsByDate, assignDates, testDates, deadlineDates };
   }
 
+  function getCalendarMonthSpec(year, month) {
+    const y = Number(year);
+    const m = Number(month);
+    const firstDow = new Date(Date.UTC(y, m, 1)).getUTCDay();
+    const daysInMonth = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+    return { firstDow, daysInMonth };
+  }
+
   function renderCalendar() {
     const card = document.getElementById('lms-calendar-card');
     if (!card) return;
@@ -1599,7 +1614,7 @@
     head.appendChild(el('div', 'lms-cal-month', monthLabel));
 
     const nav = el('div', 'lms-cal-nav');
-    const icsBtn = el('button', 'lms-btn lms-btn--sm lms-cal-today-btn', '⬇ .ics');
+    const icsBtn = el('button', 'lms-btn lms-btn--sm lms-cal-today-btn lms-v572-cal-ics-btn', '⬇ .ics');
     icsBtn.type = 'button';
     icsBtn.title = 'Export matched exams, deadlines & stages as .ics calendar file';
     icsBtn.setAttribute('aria-label', 'Export .ics Calendar');
@@ -1629,13 +1644,15 @@
     const grid = el('div', 'lms-cal-grid');
     ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach((d) => grid.appendChild(el('div', 'lms-cal-dow', d)));
 
-    const firstDow = new Date(year, month, 1).getDay();
-    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const { firstDow, daysInMonth } = getCalendarMonthSpec(year, month);
     for (let i = 0; i < firstDow; i++) {
       grid.appendChild(el('div', 'lms-cal-day is-empty', ''));
     }
 
+    const renderedDays = new Set();
     for (let day = 1; day <= daysInMonth; day++) {
+      if (renderedDays.has(day)) continue;
+      renderedDays.add(day);
       const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
       const btn = el('button', 'lms-cal-day', String(day));
       btn.type = 'button';
@@ -2515,6 +2532,11 @@
       trackDossier: state.trackDossier,
       focusMinutesByDate: state.focusMinutesByDate,
       rightRailChecklist: state.rightRailChecklist,
+      syllabusStream: state.syllabusStream,
+      syllabusTargetWindow: state.syllabusTargetWindow,
+      syllabusCustomExam: state.syllabusCustomExam,
+      aiSyllabus: state.aiSyllabus,
+      aiSyllabusHash: state.aiSyllabusHash,
       customRoadmapGoals: state.customRoadmapGoals,
       deferredRoadmapByDate: state.deferredRoadmapByDate,
       roadmapRegeneratedDate: state.roadmapRegeneratedDate,
@@ -2559,6 +2581,11 @@
     if (pocket.trackDossier) state.trackDossier = pocket.trackDossier;
     if (pocket.focusMinutesByDate && typeof pocket.focusMinutesByDate === 'object') state.focusMinutesByDate = pocket.focusMinutesByDate;
     if (Array.isArray(pocket.rightRailChecklist)) state.rightRailChecklist = pocket.rightRailChecklist;
+    if (typeof pocket.syllabusStream === 'string' && pocket.syllabusStream) state.syllabusStream = pocket.syllabusStream;
+    if (typeof pocket.syllabusTargetWindow === 'string' && pocket.syllabusTargetWindow) state.syllabusTargetWindow = pocket.syllabusTargetWindow;
+    if (typeof pocket.syllabusCustomExam === 'string') state.syllabusCustomExam = pocket.syllabusCustomExam;
+    if (pocket.aiSyllabus && typeof pocket.aiSyllabus === 'object') state.aiSyllabus = pocket.aiSyllabus;
+    if (typeof pocket.aiSyllabusHash === 'string') state.aiSyllabusHash = pocket.aiSyllabusHash;
     if (Array.isArray(pocket.customRoadmapGoals)) state.customRoadmapGoals = pocket.customRoadmapGoals;
     if (pocket.deferredRoadmapByDate && typeof pocket.deferredRoadmapByDate === 'object') state.deferredRoadmapByDate = pocket.deferredRoadmapByDate;
     if (typeof pocket.roadmapRegeneratedDate === 'string') state.roadmapRegeneratedDate = pocket.roadmapRegeneratedDate;
@@ -2659,6 +2686,8 @@
     if (pFeed.readinessScore !== undefined) state.readinessScore = Number(pFeed.readinessScore || 0);
     if (Array.isArray(pFeed.directMaterials)) state.directMaterials = pFeed.directMaterials;
     savePocketDashboard();
+    // v572: Auto-hydrate / regenerate syllabus whenever track or preferences update
+    try { ensureAutoSyllabusForPreferences({ forceAi: false, silent: true, syncRoadmap: false }); } catch {}
   }
 
   // v564: 3-Level Cascading Domain Taxonomy + Guidance Hub Actions
@@ -2749,11 +2778,187 @@
     };
   }
 
+  const STORAGE_AI_SYLLABUS = 'cso_ai_syllabus_cache_v572';
+  const V572_SGI_SYLLABUS_BADGE = 'AI-Structured Syllabus · Verify with Official .gov.in Notification';
+  const V572_STREAM_OPTIONS = [
+    ['general', 'General / All-Round'],
+    ['science_pcm_cbz', 'Science (PCM / CBZ)'],
+    ['arts_social', 'Arts & Social Studies'],
+    ['odia_english', 'Odia & English'],
+    ['computer_reasoning', 'Computer & Reasoning']
+  ];
+  const V572_TRACK_PRESETS = [
+    'OTET / OSSTET / OAVS',
+    'Odisha LTR Teacher',
+    'OSSC CGLRE',
+    'OPSC OAS / OCS',
+    'OSSSC RI / ARI / AMIN',
+    'CTET / KVS / NVS',
+    'SSB Odisha Lecturer / UGC NET',
+    'SSC CGL / RRB NTPC',
+    '__custom__'
+  ];
+  const V572_TARGET_WINDOWS = ['2026–27 Cycle', 'Next 3 Months', 'Next 6 Months', 'Next 12 Months'];
+
+  function sanitizeUnitTopics(unit) {
+    if (!unit || typeof unit !== 'object') return unit;
+    const title = String(unit.title || 'Core Unit').trim();
+    const low = title.toLowerCase();
+    let topics = Array.isArray(unit.topics) ? unit.topics.map((x) => String(x || '').trim()).filter(Boolean) : [];
+    const hasGenericBadCa = topics.some((t) => /last\s+12[\s-]?month.*digest|full-length\s+cbt\s+simulation/i.test(t));
+    const isActuallyCa = /current\s+affair|gk|general\s+awareness|general\s+studies/i.test(low);
+
+    if (!topics.length || (hasGenericBadCa && !isActuallyCa)) {
+      if (/english/.test(low)) {
+        topics = ['Unseen Prose & Poetry Reading Comprehension', 'Tenses, Active/Passive Voice, Narration & Error Spotting', 'Vocabulary in Context, Prepositions & Sentence Correction'];
+      } else if (/odia|ଓଡ଼ିଆ/.test(low)) {
+        topics = ['Sandhi, Samasa, Bibhakti, Karaka & Shuddha Banana', 'Odia Prose & Poetry Unseen Comprehension', 'Rudhi, Lokabani, Antonyms & Synonyms'];
+      } else if (/cdp|child\s+dev|pedagog|nep/.test(low)) {
+        topics = ['Child Growth Stages (Piaget, Vygotsky, Kohlberg)', 'Inclusive Classrooms, RTE 2009 & Formative Assessment', 'NEP 2020 5+3+3+4 Framework & Classroom Methodology'];
+      } else if (/quant|math|arith|di\b|data\s+interp/.test(low)) {
+        topics = ['Percentage, Ratio-Proportion, Profit-Loss & SI/CI', 'Time-Work, Speed-Distance & Mensuration', 'Tabular & Chart Data Interpretation Speed Drills'];
+      } else if (/reason|mental\s+ab|intellig/.test(low)) {
+        topics = ['Number/Letter Series, Analogy & Coding-Decoding', 'Syllogisms, Blood Relations & Seating Arrangement', 'Venn Diagrams, Direction Sense & Non-Verbal Patterns'];
+      } else if (/comp|ict|digital/.test(low)) {
+        topics = ['OS Fundamentals, Memory Units & File Management', 'MS Word, Excel Formulas, PowerPoint & Shortcuts', 'Internet Protocols, Cyber Safety & Odisha e-Governance'];
+      } else if (/odisha\s+gk|odisha\s+hist|general\s+stud|polity|geog/.test(low)) {
+        topics = ['Odisha 30 Districts, Rivers, Protected Areas & Minerals', 'Kalinga Heritage, Paika Rebellion 1817 & Freedom Struggle', 'Indian Constitution, Governance & Odisha Welfare Schemes'];
+      } else if (/science|pcm|cbz|phys|chem|bio/.test(low)) {
+        topics = ['NCERT Class 9–12 Core Principles & Formula Derivations', 'Applied Numericals, Diagrams & Concept Classification', 'High-Yield Previous Year Science MCQs'];
+      } else if (/art|social|hist|econ/.test(low)) {
+        topics = ['Modern Indian & Odisha History Milestones', 'Physical Geography, Monsoon, Soils & Resources', 'Indian Polity, Civic Institutions & Economic Basics'];
+      } else {
+        topics = ['Core Official Syllabus Sub-Topics & Conceptual Notes', 'Topic-Wise Solved Previous Year Questions (PYQs)', 'Timed Revision Set & Error-Log Verification'];
+      }
+    }
+
+    let weightage = String(unit.weightage || 'Medium (20%)').trim();
+    if (!/%/.test(weightage)) {
+      weightage = /high/i.test(weightage) ? `${weightage} (25%)` : `${weightage} (20%)`;
+    }
+    return Object.assign({}, unit, { title, weightage, topics });
+  }
+
+  function getActiveSyllabusPrefParams() {
+    const p = state.studentPreferences || {};
+    const trackId = state.syllabusCustomExam
+      ? state.syllabusCustomExam
+      : (p.exact_track || p.exam_track || (state.trackDossier && state.trackDossier.course_name) || 'OSSC CGLRE');
+    return {
+      trackId: String(trackId || 'OSSC CGLRE').trim(),
+      customExam: String(state.syllabusCustomExam || '').trim(),
+      stream: String(state.syllabusStream || 'general').trim(),
+      stage: String(p.current_stage || 'Prelims + Mains').trim(),
+      targetDate: String(state.syllabusTargetWindow || '2026–27 Cycle').trim(),
+      lang: String(state.languageMode || state.lang || 'en').trim()
+    };
+  }
+
+  function computeSyllabusPrefHash(params) {
+    const p = params || getActiveSyllabusPrefParams();
+    return [p.trackId, p.customExam, p.stream, p.stage, p.targetDate, p.lang]
+      .map((x) => String(x || '').toLowerCase().trim())
+      .join('|');
+  }
+
+  function syncRoadmapWithSyllabus(syl) {
+    if (!syl || !Array.isArray(syl.roadmap_tasks) || !syl.roadmap_tasks.length) return;
+    if (!state.blueprint) {
+      state.blueprint = {
+        exam_track: syl.exam_name,
+        generated_at: syl.generated_at || new Date().toISOString(),
+        daily_roadmap: syl.roadmap_tasks.map((t) => Object.assign({}, t))
+      };
+      return;
+    }
+    const existing = Array.isArray(state.blueprint.daily_roadmap) ? state.blueprint.daily_roadmap : [];
+    const doneExisting = existing.filter((t) => Boolean(t.done));
+    const freshTasks = syl.roadmap_tasks.filter((t) => !doneExisting.some((d) => d.id === t.id));
+    state.blueprint.daily_roadmap = doneExisting.concat(freshTasks).slice(0, 5);
+    state.blueprint.generated_at = syl.generated_at || state.blueprint.generated_at || new Date().toISOString();
+  }
+
+  async function ensureAutoSyllabusForPreferences(opts = {}) {
+    const forceAi = Boolean(opts.forceAi);
+    const silent = opts.silent !== false;
+    const shouldSyncRoadmap = Boolean(opts.syncRoadmap);
+    const params = getActiveSyllabusPrefParams();
+    const prefHash = computeSyllabusPrefHash(params);
+
+    if (!forceAi && state.aiSyllabus && state.aiSyllabusHash === prefHash && Array.isArray(state.aiSyllabus.papers) && state.aiSyllabus.papers.length) {
+      return state.aiSyllabus;
+    }
+
+    const cacheMap = safeGetJson(STORAGE_AI_SYLLABUS, {}) || {};
+    if (!forceAi && cacheMap[prefHash] && Array.isArray(cacheMap[prefHash].papers) && cacheMap[prefHash].papers.length) {
+      state.aiSyllabus = cacheMap[prefHash];
+      state.aiSyllabusHash = prefHash;
+      if (shouldSyncRoadmap) syncRoadmapWithSyllabus(state.aiSyllabus);
+      savePocketDashboard();
+      if (state.view === 'syllabus' || state.view === 'overview') renderCenter();
+      return state.aiSyllabus;
+    }
+
+    if (state.aiSyllabusLoading) return state.aiSyllabus;
+    state.aiSyllabusLoading = true;
+    if (state.view === 'syllabus') renderCenter();
+    try {
+      const r = await fetch('/api/candidate/generate-syllabus', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({}, params, { forceAi }))
+      });
+      const d = await r.json().catch(() => null);
+      if (r.ok && d && d.ok && d.syllabus && Array.isArray(d.syllabus.papers)) {
+        const cleanSyl = Object.assign({}, d.syllabus, {
+          prefHash,
+          papers: d.syllabus.papers.map((pp) => ({
+            paper: pp.paper,
+            units: (pp.units || []).map(sanitizeUnitTopics)
+          }))
+        });
+        state.aiSyllabus = cleanSyl;
+        state.aiSyllabusHash = prefHash;
+        cacheMap[prefHash] = cleanSyl;
+        // Cap cache at 12 preference hashes to keep localStorage lean
+        const keys = Object.keys(cacheMap);
+        if (keys.length > 12) delete cacheMap[keys[0]];
+        safeSetJson(STORAGE_AI_SYLLABUS, cacheMap);
+        if (shouldSyncRoadmap || !state.blueprint || !Array.isArray(state.blueprint.daily_roadmap) || !state.blueprint.daily_roadmap.length) {
+          syncRoadmapWithSyllabus(cleanSyl);
+        }
+        savePocketDashboard();
+        if (!silent) showUndoToast(`AI Syllabus updated for ${cleanSyl.exam_name} (${cleanSyl.unit_count} units)!`);
+      } else if (!silent) {
+        showUndoToast((d && d.error) || 'Could not regenerate syllabus right now.');
+      }
+    } catch {
+      if (!silent) showUndoToast('Offline — showing cached syllabus snapshot.');
+    } finally {
+      state.aiSyllabusLoading = false;
+      renderAllSurfaces();
+    }
+    return state.aiSyllabus;
+  }
+
+  function getEffectiveSyllabusPapers() {
+    const dossier = getActiveTrackDossier();
+    const rawPapers = (state.aiSyllabus && Array.isArray(state.aiSyllabus.papers) && state.aiSyllabus.papers.length)
+      ? state.aiSyllabus.papers
+      : (dossier.syllabus_papers || []);
+    return rawPapers.map((pp) => ({
+      paper: pp.paper,
+      units: (pp.units || []).map(sanitizeUnitTopics)
+    }));
+  }
+
   function getActiveSyllabusUnits() {
     const dossier = getActiveTrackDossier();
+    const activeSlug = (state.aiSyllabus && state.aiSyllabus.slug) || dossier.slug;
     const out = [];
-    (dossier.syllabus_papers || []).forEach((pp) => {
-      (pp.units || []).forEach((u) => out.push(Object.assign({}, u, { paper: pp.paper, track_slug: dossier.slug })));
+    getEffectiveSyllabusPapers().forEach((pp) => {
+      (pp.units || []).forEach((u) => out.push(Object.assign({}, u, { paper: pp.paper, track_slug: activeSlug })));
     });
     return out;
   }
@@ -4474,7 +4679,10 @@
     const docsList = state.docChecklist.length ? state.docChecklist : V562_DEFAULT_DOCS;
     const docsDone = docsList.filter((d) => Boolean(d.checked)).length;
     const sylUnits = getActiveSyllabusUnits();
-    const sylReady = (state.syllabusProgress || []).filter((u) => u.status === 'exam_ready' || u.status === 'practised').length;
+    const sylReady = sylUnits.filter((u) => {
+      const st = getUnitProgress(u.track_slug, u.key).status;
+      return st === 'exam_ready' || st === 'practised';
+    }).length;
     const readinessVal = Math.max(0, Math.min(100, Number(state.readinessScore || computeProfileAccuracyPct())));
     const activeMatchedPair = getActiveMatchedJobs();
     const activeMatchedCount = activeMatchedPair.strict.length;
@@ -6409,15 +6617,26 @@
     }
   }
 
-  // View 3: Syllabus & Progress (Unit cycling + Personal Notes + High Yield Filter + Spaced Repetition +2d/+7d + Sunday Plan Rebalancer)
+  // View 3: Syllabus & Progress (v572 Preference & Auto-Syllabus Bar + Collapsible Revision Notes + High Yield Filter + Sunday Plan Rebalancer)
   function renderSyllabus(frag) {
     const d = getActiveTrackDossier();
+    const sylParams = getActiveSyllabusPrefParams();
+    const activeSlug = (state.aiSyllabus && state.aiSyllabus.slug) || d.slug;
+    const activeName = (state.aiSyllabus && state.aiSyllabus.exam_name) || d.course_name;
+    const effectivePapers = getEffectiveSyllabusPapers();
+    const allUnits = getActiveSyllabusUnits();
+    const readyUnits = allUnits.filter((u) => {
+      const st = getUnitProgress(activeSlug, u.key).status;
+      return st === 'exam_ready' || st === 'practised';
+    }).length;
+
     const card = el('section', 'lms-card');
     const head = el('div', 'lms-sec-head');
     const sH1 = el('h1', 'lms-sec-title');
-    sH1.appendChild(icoLabel('syllabus', `${tModeLabel('navSyllabus')} — ${d.course_name}`, 'lms-svg-ico--emerald'));
+    sH1.appendChild(icoLabel('syllabus', `${tModeLabel('navSyllabus')} — ${activeName}`, 'lms-svg-ico--emerald'));
     head.appendChild(sH1);
     const hActs = el('div', 'lms-inline-actions');
+    hActs.appendChild(el('span', 'lms-tag lms-tag--ok lms-v564-tabular', `${readyUnits}/${Math.max(1, allUnits.length)} Ready`));
     const hyBtn = el('button', 'lms-strip-pill' + (state.syllabusHighYieldOnly ? ' is-active' : ''));
     setBtnIcoText(hyBtn, 'flame', 'High Yield Only', 'lms-svg-ico--sm lms-svg-ico--amber');
     hyBtn.type = 'button';
@@ -6433,7 +6652,125 @@
     hActs.append(hyBtn, rebBtn);
     head.appendChild(hActs);
     card.appendChild(head);
-    card.appendChild(el('p', 'lms-row__meta', 'Click any unit row to open its Slide-Over Inspector (notes, status & linked references), or tap the status button to cycle: New → In Progress → Practised → Exam-Ready.'));
+
+    // v572: Compact Preference & Auto-Syllabus Bar
+    const prefBar = el('div', 'lms-v572-syl-pref-bar');
+    prefBar.setAttribute('role', 'region');
+    prefBar.setAttribute('aria-label', 'Syllabus Exam Track and Stream Preferences');
+
+    const trackField = el('div', 'lms-v572-pref-field');
+    trackField.appendChild(el('label', 'lms-v572-pref-lbl', 'Exam Track'));
+    const trackSel = el('select', 'lms-input lms-v572-pref-sel');
+    trackSel.setAttribute('aria-label', 'Select Exam Track for Auto-Syllabus');
+    const currentTrackStr = sylParams.trackId;
+    const trackChoices = V572_TRACK_PRESETS.slice();
+    if (currentTrackStr && !trackChoices.includes(currentTrackStr) && !state.syllabusCustomExam) {
+      trackChoices.unshift(currentTrackStr);
+    }
+    trackChoices.forEach((tk) => {
+      const o = el('option', '', tk === '__custom__' ? 'Custom Exam…' : tk);
+      o.value = tk;
+      if ((tk === '__custom__' && state.syllabusCustomExam) || (tk === currentTrackStr && !state.syllabusCustomExam)) {
+        o.selected = true;
+      }
+      trackSel.appendChild(o);
+    });
+    trackSel.addEventListener('change', () => {
+      const val = trackSel.value;
+      if (val === '__custom__') {
+        state.syllabusCustomExam = state.syllabusCustomExam || currentTrackStr || 'Custom Odisha Exam';
+        renderCenter();
+        return;
+      }
+      state.syllabusCustomExam = '';
+      if (!state.studentPreferences) state.studentPreferences = {};
+      state.studentPreferences.exact_track = val;
+      state.studentPreferences.exam_track = val;
+      savePocketDashboard();
+      ensureAutoSyllabusForPreferences({ forceAi: false, silent: false, syncRoadmap: true });
+    });
+    trackField.appendChild(trackSel);
+
+    const streamField = el('div', 'lms-v572-pref-field');
+    streamField.appendChild(el('label', 'lms-v572-pref-lbl', 'Subject / Stream'));
+    const streamSel = el('select', 'lms-input lms-v572-pref-sel');
+    streamSel.setAttribute('aria-label', 'Select Subject Stream for Auto-Syllabus');
+    V572_STREAM_OPTIONS.forEach(([sk, sl]) => {
+      const o = el('option', '', sl);
+      o.value = sk;
+      if (state.syllabusStream === sk) o.selected = true;
+      streamSel.appendChild(o);
+    });
+    streamSel.addEventListener('change', () => {
+      state.syllabusStream = streamSel.value || 'general';
+      savePocketDashboard();
+      ensureAutoSyllabusForPreferences({ forceAi: false, silent: false, syncRoadmap: true });
+    });
+    streamField.appendChild(streamSel);
+
+    const winField = el('div', 'lms-v572-pref-field');
+    winField.appendChild(el('label', 'lms-v572-pref-lbl', 'Target Window'));
+    const winSel = el('select', 'lms-input lms-v572-pref-sel');
+    winSel.setAttribute('aria-label', 'Select Target Exam Window');
+    V572_TARGET_WINDOWS.forEach((tw) => {
+      const o = el('option', '', tw);
+      o.value = tw;
+      if (state.syllabusTargetWindow === tw) o.selected = true;
+      winSel.appendChild(o);
+    });
+    winSel.addEventListener('change', () => {
+      state.syllabusTargetWindow = winSel.value || '2026–27 Cycle';
+      savePocketDashboard();
+      ensureAutoSyllabusForPreferences({ forceAi: false, silent: false, syncRoadmap: true });
+    });
+    winField.appendChild(winSel);
+
+    const regenField = el('div', 'lms-v572-pref-act');
+    const regenSylBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm lms-v572-regen-btn');
+    regenSylBtn.type = 'button';
+    regenSylBtn.disabled = Boolean(state.aiSyllabusLoading);
+    setBtnIcoText(
+      regenSylBtn,
+      state.aiSyllabusLoading ? 'refresh' : 'sparkles',
+      state.aiSyllabusLoading ? 'Generating…' : 'Regenerate AI Syllabus',
+      'lms-svg-ico--sm'
+    );
+    regenSylBtn.addEventListener('click', () => {
+      ensureAutoSyllabusForPreferences({ forceAi: true, silent: false, syncRoadmap: true });
+    });
+    regenField.appendChild(regenSylBtn);
+
+    const barRow = el('div', 'lms-v572-pref-grid');
+    barRow.append(trackField, streamField, winField, regenField);
+    prefBar.appendChild(barRow);
+
+    if (state.syllabusCustomExam) {
+      const custForm = el('form', 'lms-v572-custom-exam-row');
+      const custIn = el('input', 'lms-input');
+      custIn.type = 'text';
+      custIn.maxLength = 100;
+      custIn.value = state.syllabusCustomExam;
+      custIn.placeholder = 'Enter custom exam name (e.g., Odisha Junior Teacher, OPSC AEE Civil)…';
+      custIn.setAttribute('aria-label', 'Custom Exam Name');
+      const custGo = el('button', 'lms-btn lms-btn--primary lms-btn--sm', 'Generate Custom Syllabus');
+      custGo.type = 'submit';
+      custForm.append(custIn, custGo);
+      custForm.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const v = custIn.value.trim();
+        if (!v) return;
+        state.syllabusCustomExam = v;
+        savePocketDashboard();
+        ensureAutoSyllabusForPreferences({ forceAi: true, silent: false, syncRoadmap: true });
+      });
+      prefBar.appendChild(custForm);
+    }
+
+    const sgiFoot = el('div', 'lms-v572-syl-sgi-row');
+    sgiFoot.appendChild(el('span', 'lms-v561-sgi-badge', (state.aiSyllabus && state.aiSyllabus.sgi_badge) || V572_SGI_SYLLABUS_BADGE));
+    sgiFoot.appendChild(el('span', 'lms-row__meta', 'Click any unit row to inspect notes & resources, or tap its status pill to cycle: New → In Progress → Practised → Exam-Ready.'));
+    prefBar.appendChild(sgiFoot);
+    card.appendChild(prefBar);
 
     const statusMeta = {
       new: { lbl: 'New', cls: 'lms-tag' },
@@ -6442,7 +6779,7 @@
       exam_ready: { lbl: 'Exam-Ready', cls: 'lms-tag lms-tag--ok' }
     };
 
-    (d.syllabus_papers || []).forEach((pp) => {
+    effectivePapers.forEach((pp) => {
       const units = (pp.units || []).filter((u) => {
         if (!matchesSearch(`${u.title} ${(u.topics || []).join(' ')}`)) return false;
         if (state.syllabusHighYieldOnly && !/high/i.test(String(u.weightage || ''))) return false;
@@ -6452,45 +6789,65 @@
       const pBox = el('div', 'lms-list');
       pBox.appendChild(el('h2', 'lms-sec-title', pp.paper));
       units.forEach((u) => {
-        const prog = getUnitProgress(d.slug, u.key);
+        const prog = getUnitProgress(activeSlug, u.key);
         const stInfo = statusMeta[prog.status] || statusMeta.new;
+        const hasSavedNote = Boolean(prog.personal_note && String(prog.personal_note).trim());
+        const isNoteOpen = Boolean(state.openNoteUnits && state.openNoteUnits[u.key]);
+
         const row = el('div', 'lms-row lms-v566-syl-row lms-v568-row-clickable');
         row.addEventListener('click', (ev) => {
           if (ev.target && ev.target.closest('button, input, form, a')) return;
-          openInspectorDrawer({ kind: 'syllabus', trackSlug: d.slug, paper: pp.paper, unit: u });
+          openInspectorDrawer({ kind: 'syllabus', trackSlug: activeSlug, paper: pp.paper, unit: u });
         });
         const topLine = el('div', 'lms-v566-syl-top');
         const main = el('div', 'lms-row__main');
         main.appendChild(el('div', 'lms-row__title', u.title));
         const topicTxt = Array.isArray(u.topics) && u.topics.length ? u.topics.join(' · ') : '';
-        main.appendChild(el('div', 'lms-row__meta', `${u.weightage || 'Core'}${topicTxt ? ' — ' + topicTxt : ''}${prog.next_review_at ? ' · Next Review: ' + prog.next_review_at : ''}`));
+        main.appendChild(el('div', 'lms-row__meta', `${u.weightage || 'Core (20%)'}${topicTxt ? ' — ' + topicTxt : ''}${prog.next_review_at ? ' · Next Review: ' + prog.next_review_at : ''}`));
+
         const uActs = el('div', 'lms-inline-actions');
+        const noteToggleBtn = el('button', 'lms-btn lms-btn--sm lms-v572-note-toggle', isNoteOpen ? 'Close Note' : (hasSavedNote ? 'Edit Note' : '+ Note'));
+        noteToggleBtn.type = 'button';
+        noteToggleBtn.setAttribute('aria-expanded', isNoteOpen ? 'true' : 'false');
+        noteToggleBtn.addEventListener('click', () => {
+          state.openNoteUnits = Object.assign({}, state.openNoteUnits, { [u.key]: !isNoteOpen });
+          renderCenter();
+        });
         const cycBtn = el('button', 'lms-btn lms-btn--sm', stInfo.lbl);
         cycBtn.type = 'button';
-        cycBtn.addEventListener('click', () => cycleSyllabusUnit(d.slug, u.key));
+        cycBtn.addEventListener('click', () => cycleSyllabusUnit(activeSlug, u.key));
         const inspBtn = el('button', 'lms-btn lms-btn--sm', 'Inspect');
         inspBtn.type = 'button';
-        inspBtn.addEventListener('click', () => openInspectorDrawer({ kind: 'syllabus', trackSlug: d.slug, paper: pp.paper, unit: u }));
-        uActs.append(cycBtn, inspBtn);
+        inspBtn.addEventListener('click', () => openInspectorDrawer({ kind: 'syllabus', trackSlug: activeSlug, paper: pp.paper, unit: u }));
+        uActs.append(noteToggleBtn, cycBtn, inspBtn);
         topLine.append(main, uActs);
         row.appendChild(topLine);
 
-        // Personal Revision / Formula Note per unit (persisted in D1 & Pocket Dashboard)
-        const noteForm = el('form', 'lms-v566-unit-note-form');
-        const noteIn = el('input', 'lms-input');
-        noteIn.type = 'text';
-        noteIn.maxLength = 500;
-        noteIn.value = prog.personal_note || '';
-        noteIn.placeholder = 'Add personal revision / formula note for this unit…';
-        noteIn.setAttribute('aria-label', `Personal revision note for ${u.title}`);
-        const saveNoteBtn = el('button', 'lms-btn lms-btn--sm', 'Save Note');
-        saveNoteBtn.type = 'submit';
-        noteForm.append(noteIn, saveNoteBtn);
-        noteForm.addEventListener('submit', (ev) => {
-          ev.preventDefault();
-          saveSyllabusPersonalNote(d.slug, u.key, noteIn.value);
-        });
-        row.appendChild(noteForm);
+        // Always show saved revision notes inline cleanly; collapse empty inputs behind '+ Note'
+        if (hasSavedNote && !isNoteOpen) {
+          const savedBox = el('div', 'lms-v572-saved-note');
+          savedBox.appendChild(icoLabel('edit', prog.personal_note, 'lms-svg-ico--sm'));
+          row.appendChild(savedBox);
+        }
+        if (isNoteOpen) {
+          const noteForm = el('form', 'lms-v566-unit-note-form');
+          const noteIn = el('input', 'lms-input');
+          noteIn.type = 'text';
+          noteIn.maxLength = 500;
+          noteIn.value = prog.personal_note || '';
+          noteIn.placeholder = 'Add personal revision / formula note for this unit…';
+          noteIn.setAttribute('aria-label', `Personal revision note for ${u.title}`);
+          const saveNoteBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', 'Save Note');
+          saveNoteBtn.type = 'submit';
+          noteForm.append(noteIn, saveNoteBtn);
+          noteForm.addEventListener('submit', (ev) => {
+            ev.preventDefault();
+            saveSyllabusPersonalNote(activeSlug, u.key, noteIn.value);
+            state.openNoteUnits = Object.assign({}, state.openNoteUnits, { [u.key]: false });
+            renderCenter();
+          });
+          row.appendChild(noteForm);
+        }
         pBox.appendChild(row);
       });
       card.appendChild(pBox);
@@ -8256,6 +8613,7 @@
       state.d1Hydrated = true;
       renderAllSurfaces();
     }
+    try { ensureAutoSyllabusForPreferences({ forceAi: false, silent: true, syncRoadmap: false }); } catch {}
   }
 
   function bindEvents() {
