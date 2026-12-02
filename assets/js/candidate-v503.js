@@ -59,7 +59,8 @@
     external: [['path', { d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3' }]],
     globe: [['circle', { cx: '12', cy: '12', r: '9' }], ['path', { d: 'M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18' }]],
     sun: [['circle', { cx: '12', cy: '12', r: '4' }], ['path', { d: 'M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41' }]],
-    trash: [['path', { d: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6' }]]
+    trash: [['path', { d: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6' }]],
+    barChart: [['path', { d: 'M18 20V10M12 20V4M6 20v-6' }]]
   };
 
   function svgIcon(name, extraCls) {
@@ -650,6 +651,43 @@
     showUndoToast(`Exported ${events.length} events to .ics calendar file!`);
   }
 
+  function exportSingleExamIcs(ex) {
+    if (!ex) return;
+    const rawDate = String(ex.exam_event_date || '').slice(0, 10);
+    const cleanIso = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : getTodayIstIso();
+    const dt = cleanIso.replace(/-/g, '');
+    const escIcs = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+    const title = String(ex.title_en || ex.title || 'Verified Exam Schedule').trim();
+    const body = normalizeExamBodyName(ex.conducting_body, title, ex.slug);
+    const stageLbl = formatExamStageSlug(ex.stage);
+    const uid = `cso-exam-${dt}-${Math.random().toString(36).slice(2, 8)}@csodisha.com`;
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Common Sense Odisha//Student Guidance Hub v573//EN',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'BEGIN:VEVENT',
+      `UID:${uid}`,
+      `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
+      `DTSTART;VALUE=DATE:${dt}`,
+      `SUMMARY:${escIcs(`[${stageLbl}] ${title}`)}`,
+      `DESCRIPTION:${escIcs(`${body} · ${stageLbl} · Verify on official .gov.in portal via csodisha.com`)}`,
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ].join('\r\n');
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `csodisha-exam-${dt}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showUndoToast(`Added "${title.slice(0, 36)}" to calendar (.ics)!`);
+  }
+
   async function saveSyllabusPersonalNote(trackSlug, unitKey, noteText) {
     const clean = String(noteText || '').replace(/[<>]/g, '').trim().slice(0, 500);
     const cur = getUnitProgress(trackSlug, unitKey);
@@ -1060,6 +1098,7 @@
     aiSyllabusHash: '',
     aiSyllabusLoading: false,
     openNoteUnits: {},
+    dossierExamsFilter: 'track',
     pomoMinutes: 25,
     pomoRemainingSec: 25 * 60,
     pomoRunning: false,
@@ -1319,11 +1358,24 @@
     }
   }
 
+  function getCanonicalActiveTrackName() {
+    const prefs = state.studentPreferences || {};
+    const exams = safeJsonArray(prefs.target_exams_json, []);
+    const customName = String(state.syllabusCustomExam || '').trim();
+    if (customName) return customName;
+    if (state.aiSyllabus && state.aiSyllabus.exam_name) return String(state.aiSyllabus.exam_name).trim();
+    const directPref = String(prefs.exact_track || '').trim();
+    if (directPref) return directPref;
+    if (state.trackDossier && state.trackDossier.course_name) return String(state.trackDossier.course_name).trim();
+    const deduped = dedupeTrackLabel([prefs.exact_track, ...exams, prefs.exam_track].filter(Boolean));
+    return deduped || 'OSSC CGLRE';
+  }
+
   function renderLeftSidebar() {
     const sidebar = document.getElementById('lms-sidebar');
     if (!sidebar) return;
 
-    // 1. v565 Zero-Overlap Profile Accuracy Card: SVG accuracy ring around avatar + truncated single-line track + wrapped chips row
+    // 1. v565/v573 Zero-Overlap Profile Accuracy Card synced with #lms-active-track-pill & Track Dossier
     const head = sidebar.querySelector('.lms-sidebar__head');
     let pill = document.getElementById('lms-sidebar-profile-pill');
     if (!pill) {
@@ -1331,18 +1383,18 @@
       pill.id = 'lms-sidebar-profile-pill';
       pill.type = 'button';
       pill.setAttribute('aria-label', 'Edit active student preferences');
+      if (head && head.nextSibling) sidebar.insertBefore(pill, head.nextSibling);
+      else sidebar.insertBefore(pill, sidebar.firstChild);
+    }
+    if (pill.dataset.v573Bound !== '1') {
+      pill.dataset.v573Bound = '1';
       pill.addEventListener('click', () => {
         const pct = computeProfileAccuracyPct();
         openPreferenceWizardModal(pct < 100 ? getFirstMissingWizardStep() : 1);
       });
-      if (head && head.nextSibling) sidebar.insertBefore(pill, head.nextSibling);
-      else sidebar.insertBefore(pill, sidebar.firstChild);
     }
     const prefs = state.studentPreferences || {};
-    const activePreset = (state.presets || []).find((p) => p.id === prefs.active_preset_id);
-    const exams = safeJsonArray(prefs.target_exams_json, []);
-    const rawHeadline = (activePreset && `★ ${activePreset.preset_name}`)
-      || dedupeTrackLabel([prefs.exact_track, ...exams, prefs.exam_track].filter(Boolean))
+    const rawHeadline = getCanonicalActiveTrackName()
       || (state.lang === 'or' ? 'ପ୍ରୋଫାଇଲ୍ ସେଟ୍ କରନ୍ତୁ' : 'Calibrate Profile');
     const ageNum = prefs.age_years || (state.ageProfile && state.ageProfile.ageYears);
     const catPart = prefs.category || (state.ageProfile && state.ageProfile.category) || 'UR';
@@ -1372,6 +1424,7 @@
     avatarWrap.append(svgAv, el('span', 'lms-v565-avatar-init', initials));
 
     const trackLine = el('span', 'lms-v565-profile-track', rawHeadline);
+    trackLine.id = 'lms-active-track-pill';
     trackLine.title = rawHeadline;
     topRow.append(avatarWrap, trackLine);
 
@@ -4439,9 +4492,7 @@
     const name = resolveGreetingName();
     const examsArr = safeJsonArray(prefs.target_exams_json, []);
     const activePresetObj = (state.presets || []).find((p) => p.id === prefs.active_preset_id);
-    const activeTrackName = (activePresetObj && activePresetObj.preset_name)
-      || dedupeTrackLabel([prefs.exact_track, ...examsArr, prefs.exam_track].filter(Boolean))
-      || 'Select Track';
+    const activeTrackName = getCanonicalActiveTrackName() || 'Select Track';
 
     // v568 Light, Airy 'Quiet Chrome' Workspace Header (borderless on warm stone canvas)
     const header = el('header', 'lms-v568-header');
@@ -6534,19 +6585,296 @@
   // v564 Dedicated Views for the 9-Button Living Civic Bento Left Dock
   // =========================================================================
 
-  // View 2: Track Dossier & Dates
+  function formatExamStageSlug(rawStage) {
+    const s = String(rawStage || '').trim().toLowerCase().replace(/[_\s]+/g, '-');
+    if (s === 'exam-dates' || s === 'exam-date' || s === 'schedule') return 'Exam Schedule';
+    if (s === 'admit-cards' || s === 'admit-card' || s === 'city-slip') return 'Admit Card';
+    if (s === 'answer-keys' || s === 'answer-key') return 'Answer Key';
+    if (s === 'results' || s === 'result' || s === 'scorecard') return 'Result';
+    if (!s) return 'Exam Update';
+    return s.split('-').map((w) => w ? (w[0].toUpperCase() + w.slice(1)) : '').join(' ');
+  }
+
+  function normalizeExamBodyName(rawBody, title, slug) {
+    const raw = String(rawBody || '').trim();
+    const hay = `${title || ''} ${slug || ''} ${raw}`.toLowerCase();
+    if (/\bugc[\s-]?net\b|\bug-net\b/.test(hay)) return 'NTA / UGC NET';
+    if (!raw || /^odisha\s*\/\s*national\s*board$/i.test(raw) || /^national\s*board$/i.test(raw)) {
+      if (/\bctet\b|\bcbse\b/.test(hay)) return 'CBSE';
+      if (/\bosstet\b|\botet\b|\bbse\s*odisha\b/.test(hay)) return 'BSE Odisha';
+      if (/\bopsc\b|\boas\b|\bocs\b/.test(hay)) return 'OPSC';
+      if (/\bossc\b|\bcglre\b|\bltr\b/.test(hay)) return 'OSSC';
+      if (/\bosssc\b|\bamin\b|\bforest\b/.test(hay)) return 'OSSSC';
+      if (/\bnta\b|\bcuet\b|\bneet\b|\bjee\b/.test(hay)) return 'NTA';
+      if (/\boavs\b/.test(hay)) return 'OAVS';
+    }
+    return raw || 'Official Exam Authority';
+  }
+
+  function isExamRelevantToActiveTrack(ex, trackName) {
+    if (!ex) return false;
+    const tLow = String(trackName || '').toLowerCase();
+    const exHay = `${ex.title_en || ''} ${ex.conducting_body || ''} ${ex.slug || ''}`.toLowerCase();
+    if (/otet|osstet|oavs|ltr|b\.?ed|itep|ctet|kvs|nvs|teach/.test(tLow)) {
+      return /otet|osstet|ctet|oavs|ltr|b\.?ed|itep|teach|kvs|nvs|ugc[\s-]?net|ug-net|ssb/.test(exHay);
+    }
+    if (/opsc|oas|ocs|civil/.test(tLow)) return /opsc|oas|ocs|aso|upsc|civil/.test(exHay);
+    if (/ossc|cgl/.test(tLow)) return /ossc|cgl|chsl|ltr|odisha/.test(exHay);
+    if (/osssc|ri\b|ari\b|amin|forest|peo/.test(tLow)) return /osssc|ri|ari|amin|forest|peo|odisha/.test(exHay);
+    if (/ssb|lecturer|ugc[\s-]?net|net\b/.test(tLow)) return /ugc[\s-]?net|ug-net|ssb|lecturer|nta|csir/.test(exHay);
+    if (/ssc|rrb|bank|ibps|sbi/.test(tLow)) return /ssc|rrb|ibps|sbi|bank|rail/.test(exHay);
+    return true;
+  }
+
+  function getTrackSpecificCutoffsAndRules(trackName, fallbackCutoffs) {
+    const low = String(trackName || '').toLowerCase();
+    if (/\botet\b|\bosstet\b|\bctet\b/.test(low) && !/\boavs\b|\bltr\b/.test(low)) {
+      return {
+        ruleSummary: 'Statutory Qualifying Pass Threshold (BSE Odisha / CBSE): No negative marking; qualifying certificate grants eligibility for teacher recruitment.',
+        rows: [
+          { category: 'UR', range: '60% (90 / 150)', note: 'Statutory minimum qualifying mark (BSE Odisha / CBSE); no negative marking' },
+          { category: 'SEBC', range: '50% (75 / 150)', note: '10% Odisha statutory relaxation (requires valid Odisha SEBC certificate)' },
+          { category: 'OBC', range: '50% (75 / 150)', note: 'Central / State reserved qualifying minimum (55% for CTET OBC-NCL: 82/150)' },
+          { category: 'EWS', range: '60% (90 / 150)', note: 'Same statutory pass mark as UR unless notified otherwise' },
+          { category: 'Women', range: '60% / 50%', note: 'Follows respective vertical category qualifying threshold (UR 60%, Reserved 50%)' },
+          { category: 'SC', range: '50% (75 / 150)', note: 'Statutory SC qualifying mark with lifetime TET validity' },
+          { category: 'ST', range: '50% (75 / 150)', note: 'Statutory ST qualifying mark with lifetime TET validity' },
+          { category: 'PwBD', range: '50% (75 / 150)', note: 'Statutory PwBD relaxation + compensatory exam time (20 min/hr)' }
+        ]
+      };
+    }
+    if (/\bltr\b|\boavs\b|leave\s+training\s+reserve|teach/.test(low)) {
+      return {
+        ruleSummary: 'Competitive Teaching CBT Cut-Offs (OSSC LTR / OAVS): 0.25 negative marking; Prelims 1:5 shortlisting followed by Mains stream merit.',
+        rows: [
+          { category: 'UR', range: '66% – 74%', note: 'Competitive CBT merit range; 0.25 negative marking per wrong answer' },
+          { category: 'SEBC', range: '62% – 70%', note: '11.25% Odisha SEBC reservation; valid SEBC certificate mandatory at DV' },
+          { category: 'OBC', range: '60% – 68%', note: 'Applies to Central OAVS/KVS/NVS cadres (OBC-NCL non-creamy layer)' },
+          { category: 'EWS', range: '60% – 68%', note: '10% EWS merit band (Central/State as per advertisement)' },
+          { category: 'Women', range: '58% – 66%', note: '33% horizontal Odisha Women reservation across every category' },
+          { category: 'SC', range: '52% – 60%', note: '16.25% Odisha SC quota; zero OSSC exam fee' },
+          { category: 'ST', range: '46% – 54%', note: '22.50% Odisha ST quota; zero OSSC exam fee' },
+          { category: 'PwBD', range: '40% – 48%', note: '4% horizontal PwBD reservation + scribe/extra-time norms' }
+        ]
+      };
+    }
+    if (/\bopsc\b|\boas\b|\bocs\b|civil/.test(low)) {
+      return {
+        ruleSummary: 'OPSC OCS Competitive Prelims GS-I Cut-Off + Mandatory CSAT Paper II 33% Qualifying Minimum (1/3rd negative marking in both papers).',
+        rows: [
+          { category: 'UR', range: '52% – 60% (GS-I)', note: 'GS-I merit cut-off + mandatory 33% (66/200) qualifying in CSAT Paper II' },
+          { category: 'SEBC', range: '48% – 56% (GS-I)', note: 'Odisha SEBC merit band + 33% CSAT qualifying + 5-yr age relaxation' },
+          { category: 'OBC', range: '48% – 56% (GS-I)', note: 'Central UPSC OBC-NCL band (OPSC uses SEBC for Odisha residents)' },
+          { category: 'EWS', range: '48% – 55% (GS-I)', note: '10% EWS band where notified; verify annual OPSC cutoff PDF' },
+          { category: 'Women', range: '46% – 54% (GS-I)', note: '33% horizontal Women quota in Prelims 12x Mains shortlist' },
+          { category: 'SC', range: '42% – 50% (GS-I)', note: '16.25% SC quota; 33% CSAT qualifying still mandatory' },
+          { category: 'ST', range: '36% – 44% (GS-I)', note: '22.50% ST quota; 33% CSAT qualifying still mandatory' },
+          { category: 'PwBD', range: '34% – 42% (GS-I)', note: '4% PwBD horizontal quota + 10-yr age relaxation' }
+        ]
+      };
+    }
+    if (/\bossc\b|\bcgl/.test(low)) {
+      return {
+        ruleSummary: 'OSSC CGLRE Multi-Shift Normalized CBT Cut-Offs: 0.25 negative marking; top 5x candidates shortlisted for Mains Written & Computer Skill Test.',
+        rows: [
+          { category: 'UR', range: '70% – 78%', note: 'Normalized multi-shift CBT Prelims range (top 5x shortlisted for Mains)' },
+          { category: 'SEBC', range: '66% – 74%', note: '11.25% Odisha SEBC quota + 5-yr upper-age relaxation' },
+          { category: 'OBC', range: '65% – 73%', note: 'Central SSC CGL OBC-NCL benchmark (OSSC applies Odisha SEBC)' },
+          { category: 'EWS', range: '64% – 72%', note: 'Central EWS benchmark; check latest OSSC notification for applicability' },
+          { category: 'Women', range: '61% – 69%', note: '33% Odisha Women horizontal reservation across all categories' },
+          { category: 'SC', range: '55% – 63%', note: '16.25% SC quota; zero OSSC application fee' },
+          { category: 'ST', range: '48% – 56%', note: '22.50% ST quota; zero OSSC application fee' },
+          { category: 'PwBD', range: '42% – 50%', note: '4% horizontal PwBD quota; Computer Skill Test qualifying norms apply' }
+        ]
+      };
+    }
+    if (/\bosssc\b|\bri\b|\bari\b|\bamin\b|\bforest\b|\bpeo\b/.test(low)) {
+      return {
+        ruleSummary: 'OSSSC Combined Recruitment (CRE) District-Cadre Cut-Offs: Prelims CBT + Mains Written (Odia ME-standard proficiency mandatory; 0.33/0.25 negative marking).',
+        rows: [
+          { category: 'UR', range: '68% – 76%', note: 'District-wise vacancy cut-off; minimum 35% qualifying in Prelims/Mains' },
+          { category: 'SEBC', range: '64% – 72%', note: '11.25% Odisha SEBC quota; 30% minimum statutory qualifying floor' },
+          { category: 'OBC', range: '63% – 71%', note: 'Verify Odisha SEBC certificate (Central OBC not interchangeable for state posts)' },
+          { category: 'EWS', range: '62% – 70%', note: 'Indicative range where EWS quota applies' },
+          { category: 'Women', range: '60% – 68%', note: '33% horizontal Odisha Women reservation per district cadre' },
+          { category: 'SC', range: '54% – 62%', note: '16.25% SC quota; 30% statutory qualifying floor; zero exam fee' },
+          { category: 'ST', range: '48% – 56%', note: '22.50% ST quota; 30% statutory qualifying floor; zero exam fee' },
+          { category: 'PwBD', range: '42% – 50%', note: '4% horizontal PwBD quota; PET/PST exemption rules per post' }
+        ]
+      };
+    }
+    if (/\bssb\b|lecturer|\bugc[\s-]?net\b|\bcsir[\s-]?net\b/.test(low)) {
+      return {
+        ruleSummary: 'UGC NET / SSB Odisha Lecturer Rules: Paper I + II aggregate minimum 40% (UR) / 35% (Reserved); top 6% qualify for Assistant Professor (UGC NET).',
+        rows: [
+          { category: 'UR', range: '62% – 72% (Min 40%)', note: '40% aggregate qualifying floor; top 6% merit cutoff for Asst. Professor / JRF' },
+          { category: 'SEBC', range: '56% – 66% (Min 35%)', note: 'Odisha SSB 11.25% SEBC quota; 35% statutory aggregate floor' },
+          { category: 'OBC', range: '56% – 65% (Min 35%)', note: 'NTA UGC NET 27% OBC-NCL quota; 35% aggregate qualifying floor' },
+          { category: 'EWS', range: '56% – 65% (Min 40%)', note: '10% EWS merit band (Central UGC NET)' },
+          { category: 'Women', range: '55% – 65%', note: '33% Women horizontal reservation in SSB Odisha Lecturer recruitment' },
+          { category: 'SC', range: '50% – 60% (Min 35%)', note: '35% aggregate qualifying floor + subject-wise JRF merit relaxation' },
+          { category: 'ST', range: '46% – 56% (Min 35%)', note: '35% aggregate qualifying floor + subject-wise JRF merit relaxation' },
+          { category: 'PwBD', range: '42% – 52% (Min 35%)', note: '5% PwBD quota + extra time (20 min/hr)' }
+        ]
+      };
+    }
+    return {
+      ruleSummary: 'Competitive Exam Indicative Cut-Offs: Verify stage-wise qualifying minimums, negative marking, and category reservation in the official .gov.in PDF.',
+      rows: (Array.isArray(fallbackCutoffs) && fallbackCutoffs.length) ? fallbackCutoffs : [
+        { category: 'UR', range: '68% – 76%', note: 'Competitive CBT indicative range — verify official commission cutoff PDF' },
+        { category: 'SEBC', range: '64% – 72%', note: 'Odisha SEBC statutory reservation benchmark' },
+        { category: 'OBC', range: '63% – 71%', note: 'Central OBC-NCL non-creamy layer benchmark' },
+        { category: 'EWS', range: '62% – 70%', note: '10% EWS reservation benchmark' },
+        { category: 'Women', range: '60% – 69%', note: '33% Odisha Women horizontal reservation' },
+        { category: 'SC', range: '54% – 63%', note: 'Statutory SC reservation benchmark' },
+        { category: 'ST', range: '48% – 58%', note: 'Statutory ST reservation benchmark' },
+        { category: 'PwBD', range: '42% – 52%', note: 'Horizontal PwBD benchmark with extra-time norms' }
+      ]
+    };
+  }
+
+  function openExamTrackResolverModal() {
+    const prev = document.getElementById('lms-v573-resolver-backdrop');
+    if (prev) prev.remove();
+    const bd = el('div', 'lms-modal-backdrop');
+    bd.id = 'lms-v573-resolver-backdrop';
+    const modal = el('div', 'lms-modal lms-v573-resolver-modal');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Switch or Resolve Exam Track');
+
+    const closeModal = () => bd.remove();
+    bd.addEventListener('click', (ev) => { if (ev.target === bd) closeModal(); });
+
+    const head = el('div', 'lms-sec-head');
+    const hTitle = el('h2', 'lms-sec-title');
+    hTitle.appendChild(icoLabel('compass', 'Switch / Resolve Exam Track', 'lms-svg-ico--emerald'));
+    const xBtn = el('button', 'lms-v568-icon-mini');
+    xBtn.type = 'button';
+    xBtn.setAttribute('aria-label', 'Close Exam Track Resolver');
+    xBtn.appendChild(svgIcon('x', 'lms-svg-ico--sm'));
+    xBtn.addEventListener('click', closeModal);
+    head.append(hTitle, xBtn);
+
+    const form = el('form', 'lms-form');
+    const currentTrack = getCanonicalActiveTrackName();
+
+    const presetLbl = el('label', 'lms-v572-pref-lbl', 'Choose Verified Odisha or National Exam Track');
+    const trackSel = el('select', 'lms-input');
+    trackSel.setAttribute('aria-label', 'Exam Track Preset');
+    const choices = V572_TRACK_PRESETS.filter((x) => x !== '__custom__');
+    if (currentTrack && !choices.includes(currentTrack)) choices.unshift(currentTrack);
+    choices.forEach((tk) => {
+      const o = el('option', '', tk);
+      o.value = tk;
+      if (tk === currentTrack) o.selected = true;
+      trackSel.appendChild(o);
+    });
+
+    const streamLbl = el('label', 'lms-v572-pref-lbl', 'Subject / Stream Specialization');
+    const streamSel = el('select', 'lms-input');
+    streamSel.setAttribute('aria-label', 'Subject or Stream Specialization');
+    V572_STREAM_OPTIONS.forEach(([sk, sl]) => {
+      const o = el('option', '', sl);
+      o.value = sk;
+      if (state.syllabusStream === sk) o.selected = true;
+      streamSel.appendChild(o);
+    });
+
+    const customLbl = el('label', 'lms-v572-pref-lbl', 'Or Resolve Any Custom / Unlisted Exam Track (Optional)');
+    const customIn = el('input', 'lms-input');
+    customIn.type = 'text';
+    customIn.maxLength = 100;
+    customIn.placeholder = 'e.g., Odisha Junior Teacher, OPSC AEE Civil, SSB Odia Lecturer…';
+    customIn.value = state.syllabusCustomExam || '';
+    customIn.setAttribute('aria-label', 'Custom Exam Track Name');
+
+    const statusLine = el('div', 'lms-row__meta', 'Switching track automatically updates Track Dossier, Left Sidebar, AI Syllabus (v572), Exam Readiness Ring & Daily Roadmap.');
+
+    const acts = el('div', 'lms-inline-actions');
+    const applyBtn = el('button', 'lms-btn lms-btn--primary', 'Apply & Sync Track');
+    applyBtn.type = 'submit';
+    const fullWizBtn = el('button', 'lms-btn', 'Full Profile & Eligibility Wizard');
+    fullWizBtn.type = 'button';
+    fullWizBtn.addEventListener('click', () => {
+      closeModal();
+      openPreferenceWizardModal(1);
+    });
+    const cancelBtn = el('button', 'lms-btn', 'Cancel');
+    cancelBtn.type = 'button';
+    cancelBtn.addEventListener('click', closeModal);
+    acts.append(applyBtn, fullWizBtn, cancelBtn);
+
+    form.append(presetLbl, trackSel, streamLbl, streamSel, customLbl, customIn, statusLine, acts);
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const customVal = customIn.value.trim();
+      const chosenTrack = customVal || trackSel.value || 'OSSC CGLRE';
+      const chosenStream = streamSel.value || 'general';
+      applyBtn.disabled = true;
+      applyBtn.textContent = 'Syncing Track…';
+
+      if (!state.studentPreferences) state.studentPreferences = {};
+      state.studentPreferences.exact_track = chosenTrack;
+      state.studentPreferences.exam_track = chosenTrack;
+      state.syllabusStream = chosenStream;
+      state.syllabusCustomExam = customVal;
+
+      if (state.user) {
+        try {
+          const r = await fetch('/api/candidate/track-resolve', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'resolve',
+              course_name: chosenTrack,
+              stream: chosenStream,
+              state_ut: state.stateUt || 'Odisha'
+            })
+          });
+          const d = await r.json().catch(() => null);
+          if (r.ok && d && d.ok && d.dossier) {
+            state.trackDossier = d.dossier;
+          }
+        } catch {}
+      }
+      if (!state.trackDossier || state.trackDossier.course_name !== chosenTrack) {
+        state.trackDossier = Object.assign({}, getActiveTrackDossier(), {
+          slug: chosenTrack.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60) || 'exam-track',
+          course_name: chosenTrack
+        });
+      }
+      savePocketDashboard();
+      closeModal();
+      renderAllSurfaces();
+      await ensureAutoSyllabusForPreferences({ forceAi: Boolean(customVal), silent: false, syncRoadmap: true });
+    });
+
+    modal.append(head, form);
+    bd.appendChild(modal);
+    document.body.appendChild(bd);
+    setTimeout(() => { try { trackSel.focus(); } catch {} }, 0);
+  }
+
+  // View 2: Track Dossier & Dates (v573 Overhaul: Synced Track Title, + Switch/Resolve Exam Track CTA, Track-Accurate Cut-Offs, Clean Exam Tags & 1.5px SVGs)
   function renderDossier(frag) {
     const d = getActiveTrackDossier();
+    const syncedTrackName = getCanonicalActiveTrackName();
     const myCat = (state.studentPreferences && state.studentPreferences.category) || d.highlighted_category || 'UR';
     const card = el('section', 'lms-card');
     const head = el('div', 'lms-sec-head');
-    head.appendChild(el('h1', 'lms-sec-title', `🧭 ${tModeLabel('navDossier')}: ${d.course_name}`));
+    const dH1 = el('h1', 'lms-sec-title');
+    dH1.appendChild(icoLabel('compass', `${tModeLabel('navDossier')}: ${syncedTrackName}`, 'lms-svg-ico--emerald'));
+    head.appendChild(dH1);
     const hActs = el('div', 'lms-inline-actions');
-    const wizBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', '✦ Resolve Other Course');
+    const wizBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm');
+    setBtnIcoText(wizBtn, 'plus', 'Switch / Resolve Exam Track', 'lms-svg-ico--sm');
     wizBtn.type = 'button';
-    wizBtn.addEventListener('click', openPreferenceWizardModal);
+    wizBtn.setAttribute('aria-label', '+ Switch / Resolve Exam Track');
+    wizBtn.addEventListener('click', openExamTrackResolverModal);
     const portalA = el('a', 'lms-btn lms-btn--sm', 'Official .gov.in Portal ↗');
-    portalA.href = d.official_portal || 'https://www.odisha.gov.in';
+    portalA.href = (state.aiSyllabus && state.aiSyllabus.official_portal) || d.official_portal || 'https://www.odisha.gov.in';
     portalA.target = '_blank';
     portalA.rel = 'noopener noreferrer';
     hActs.append(wizBtn, portalA);
@@ -6557,7 +6885,7 @@
 
     const metaGrid = el('div', 'lms-grid-2');
     [
-      ['Conducting Authority', d.conducting_body || 'Official State Commission'],
+      ['Conducting Authority', (state.aiSyllabus && state.aiSyllabus.conducting_body) || d.conducting_body || 'Official State Commission'],
       ['Negative Marking Rule', d.negative_marking || 'Verify official notice PDF'],
       ['Exam Pattern & Stages', d.exam_pattern || 'CBT Screening + Mains + DV'],
       ['High-Yield Strategy', d.strategy_summary || 'Focus on core syllabus + last 5 years PYQs']
@@ -6572,19 +6900,25 @@
     card.appendChild(metaGrid);
     frag.appendChild(card);
 
-    // Highlighted Category-Wise Cut-Offs Table
+    // Track-Specific Cut-Offs & Qualifying Rules Table
+    const cutSpec = getTrackSpecificCutoffsAndRules(syncedTrackName, d.category_cutoffs);
     const cutCard = el('section', 'lms-card');
     const cHead = el('div', 'lms-sec-head');
-    cHead.appendChild(el('h2', 'lms-sec-title', `📊 Category-Wise Indicative Cut-Offs (Your Category: ${myCat})`));
+    const cH2 = el('h2', 'lms-sec-title');
+    cH2.appendChild(icoLabel('barChart', `Category-Wise Indicative Cut-Offs (Your Category: ${myCat})`, 'lms-svg-ico--indigo'));
+    cHead.appendChild(cH2);
     cutCard.appendChild(cHead);
+    if (cutSpec.ruleSummary) {
+      cutCard.appendChild(el('div', 'lms-dpdp-notice', cutSpec.ruleSummary));
+    }
     const tbl = el('table', 'lms-v564-cutoff-table');
     const thead = document.createElement('thead');
     const hr = document.createElement('tr');
-    ['Category', 'Indicative Safe Range', 'Guidance Note'].forEach((h) => hr.appendChild(el('th', '', h)));
+    ['Category', 'Indicative Safe / Pass Range', 'Qualifying & Reservation Guidance'].forEach((h) => hr.appendChild(el('th', '', h)));
     thead.appendChild(hr);
     tbl.appendChild(thead);
     const tbody = document.createElement('tbody');
-    (d.category_cutoffs || []).forEach((row) => {
+    (cutSpec.rows || []).forEach((row) => {
       const tr = document.createElement('tr');
       if (String(row.category || '').toLowerCase() === String(myCat).toLowerCase()) tr.className = 'is-my-cat';
       tr.append(
@@ -6598,18 +6932,66 @@
     cutCard.appendChild(tbl);
     frag.appendChild(cutCard);
 
-    // Official Upcoming Dates
+    // Verified Upcoming Exam Dates & Schedules (Clean Tags + Track-Relevant / All Exams Filter + Clickable Inspector)
     if (Array.isArray(state.eligibleExams) && state.eligibleExams.length) {
       const exCard = el('section', 'lms-card');
-      exCard.appendChild(el('h2', 'lms-sec-title', '📅 Verified Upcoming Exam Dates & Schedules'));
+      const exHead = el('div', 'lms-sec-head');
+      const exH2 = el('h2', 'lms-sec-title');
+      exH2.appendChild(icoLabel('calendar', 'Verified Upcoming Exam Dates & Schedules', 'lms-svg-ico--amber'));
+      exHead.appendChild(exH2);
+
+      const relExams = state.eligibleExams.filter((ex) => isExamRelevantToActiveTrack(ex, syncedTrackName));
+      const fWrap = el('div', 'lms-v573-filter-pills');
+      fWrap.setAttribute('role', 'group');
+      fWrap.setAttribute('aria-label', 'Filter upcoming exam schedules');
+      [
+        ['track', `Track-Relevant (${relExams.length})`],
+        ['all', `All Exams (${state.eligibleExams.length})`]
+      ].forEach(([fk, fl]) => {
+        const fb = el('button', 'lms-strip-pill' + (state.dossierExamsFilter === fk ? ' is-active' : ''), fl);
+        fb.type = 'button';
+        fb.setAttribute('aria-pressed', state.dossierExamsFilter === fk ? 'true' : 'false');
+        fb.addEventListener('click', () => {
+          state.dossierExamsFilter = fk;
+          renderCenter();
+        });
+        fWrap.appendChild(fb);
+      });
+      exHead.appendChild(fWrap);
+      exCard.appendChild(exHead);
+
+      const shownExams = state.dossierExamsFilter === 'track'
+        ? (relExams.length ? relExams : state.eligibleExams)
+        : state.eligibleExams;
+      if (state.dossierExamsFilter === 'track' && !relExams.length) {
+        exCard.appendChild(el('div', 'lms-row__meta', `No schedules specific to ${syncedTrackName} yet — showing all verified upcoming Odisha & National exams:`));
+      }
+
       const list = el('div', 'lms-list');
-      state.eligibleExams.forEach((ex) => {
-        const r = el('div', 'lms-row');
+      shownExams.forEach((ex) => {
+        const cleanBody = normalizeExamBodyName(ex.conducting_body, ex.title_en, ex.slug);
+        const cleanStage = formatExamStageSlug(ex.stage);
+        const r = el('div', 'lms-row lms-v568-row-clickable');
+        r.addEventListener('click', (ev) => {
+          if (ev.target && ev.target.closest('a, button')) return;
+          openInspectorDrawer({ kind: 'exam', exam: ex });
+        });
         const m = el('div', 'lms-row__main');
         const a = el('a', 'lms-row__title', ex.title_en);
         a.href = ex.href || '/exam-updates/';
-        m.append(a, el('div', 'lms-row__meta', `${ex.conducting_body} · ${ex.exam_event_date || 'Check Schedule'} · ${ex.stage}`));
-        r.append(m, el('span', 'lms-tag lms-tag--ok', ex.eligibilityTag || 'Verified'));
+        m.append(a, el('div', 'lms-row__meta', `${cleanBody} · ${ex.exam_event_date || 'Check Schedule'} · ${cleanStage}`));
+
+        const rActs = el('div', 'lms-inline-actions');
+        rActs.appendChild(el('span', 'lms-tag lms-tag--info', cleanStage));
+        rActs.appendChild(el('span', 'lms-tag lms-tag--ok', ex.eligibilityTag || 'Verified'));
+        const inspBtn = el('button', 'lms-btn lms-btn--sm', 'Inspect');
+        inspBtn.type = 'button';
+        inspBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          openInspectorDrawer({ kind: 'exam', exam: ex });
+        });
+        rActs.appendChild(inspBtn);
+        r.append(m, rActs);
         list.appendChild(r);
       });
       exCard.appendChild(list);
@@ -8151,11 +8533,17 @@
     const frag = document.createDocumentFragment();
     const head = el('div', 'lms-v568-inspector__head');
     const hLeft = el('div', 'lms-row__main');
-    const kindLbl = st.kind === 'drive' ? 'Matched Drive Inspector' : (st.kind === 'syllabus' ? 'Syllabus Unit Inspector' : 'Reference Point Inspector');
+    const kindLbl = st.kind === 'drive'
+      ? 'Matched Drive Inspector'
+      : (st.kind === 'syllabus'
+        ? 'Syllabus Unit Inspector'
+        : (st.kind === 'exam' ? 'Verified Exam Schedule Inspector' : 'Reference Point Inspector'));
     hLeft.appendChild(el('div', 'lms-row__meta', kindLbl));
     const titleStr = st.kind === 'drive'
       ? (st.drive && st.drive.title_en)
-      : (st.kind === 'syllabus' ? (st.unit && st.unit.title) : (st.ref && st.ref.title));
+      : (st.kind === 'syllabus'
+        ? (st.unit && st.unit.title)
+        : (st.kind === 'exam' ? (st.exam && (st.exam.title_en || st.exam.title)) : (st.ref && st.ref.title)));
     hLeft.appendChild(el('h2', 'lms-sec-title', titleStr || 'Details'));
 
     const closeBtn = el('button', 'lms-v568-icon-mini');
@@ -8320,6 +8708,35 @@
         if (st.decoded.summary_or) decSec.appendChild(el('div', 'lms-v567-decode-alt', st.decoded.summary_or));
       }
       body.appendChild(decSec);
+    } else if (st.kind === 'exam' && st.exam) {
+      const ex = st.exam;
+      const cleanBody = normalizeExamBodyName(ex.conducting_body, ex.title_en, ex.slug);
+      const cleanStage = formatExamStageSlug(ex.stage);
+      const exSec = el('div', 'lms-v568-inspector__section');
+      exSec.appendChild(el('div', 'lms-row__meta', `${cleanBody} · ${cleanStage}`));
+      exSec.appendChild(el('div', 'lms-row__title lms-v564-tabular', `Scheduled Date: ${ex.exam_event_date || 'Verify Official Schedule'}`));
+      const bRow = el('div', 'lms-inline-actions');
+      bRow.appendChild(el('span', 'lms-tag lms-tag--info', cleanStage));
+      bRow.appendChild(el('span', 'lms-tag lms-tag--ok', ex.eligibilityTag || 'Verified'));
+      exSec.appendChild(bRow);
+      if (ex.summary_en) {
+        exSec.appendChild(el('div', 'lms-row__meta', ex.summary_en));
+      }
+      const exActs = el('div', 'lms-inline-actions');
+      const addCalBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm');
+      setBtnIcoText(addCalBtn, 'calendar', 'Add to Calendar (.ics)', 'lms-svg-ico--sm');
+      addCalBtn.type = 'button';
+      addCalBtn.addEventListener('click', () => exportSingleExamIcs(ex));
+      const openNoticeA = el('a', 'lms-btn lms-btn--sm', 'Open Official Notice ↗');
+      openNoticeA.href = ex.href || '/exam-updates/';
+      exActs.append(addCalBtn, openNoticeA);
+      exSec.appendChild(exActs);
+      body.appendChild(exSec);
+
+      const sgiSec = el('div', 'lms-v568-inspector__section');
+      sgiSec.appendChild(el('span', 'lms-v561-sgi-badge', SGI_BADGE_TEXT));
+      sgiSec.appendChild(el('div', 'lms-row__meta', 'Always verify exact shift timings, reporting gates, and admit-card download links on the official commission portal before exam day.'));
+      body.appendChild(sgiSec);
     }
 
     frag.appendChild(body);

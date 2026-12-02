@@ -4064,3 +4064,21 @@ body.cso-lms-page .lms-v571-domain-link:focus-visible {
   font-size: 0.76rem;
   line-height: 1.4;
 }
+
+/* ==========================================================================
+   v573: Track Dossier Overhaul (Filter Pills & Exam Track Resolver Modal)
+   (100% var(--cso-*) semantic tokens — zero hardcoded hex)
+   ========================================================================== */
+.lms-v573-filter-pills {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.lms-v573-resolver-modal {
+  width: min(520px, 94vw);
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
