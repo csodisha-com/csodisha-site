@@ -8,9 +8,29 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const V = '20261202v564';
+const V = '20261202v565';
 const header = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-header.part'), 'utf8');
-const footer = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8').replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v564');
+
+function dedupeFooterHtml(rawHtml) {
+  const seenGlobalHrefs = new Set();
+  return String(rawHtml || '').replace(/<div class="cso-footer-col">([\s\S]*?)<\/div>/g, (block, inner) => {
+    const seenColLabels = new Set();
+    const cleaned = inner.replace(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>\s*/gi, (tag, href, label) => {
+      const hKey = String(href || '').trim().toLowerCase().replace(/\/+$/, '') || '/';
+      const lKey = String(label || '').replace(/<[^>]+>/g, '').trim().toLowerCase();
+      if (seenGlobalHrefs.has(hKey) || seenColLabels.has(lKey)) return '';
+      seenGlobalHrefs.add(hKey);
+      seenColLabels.add(lKey);
+      return tag;
+    });
+    return `<div class="cso-footer-col">${cleaned}</div>`;
+  });
+}
+
+const footer = dedupeFooterHtml(
+  fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8')
+    .replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v565')
+);
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 

@@ -15,6 +15,8 @@ import {
   computeReadinessScore,
   buildDeterministicTrackAssignments,
   getWidgetOrderForMode,
+  getTodayIstIso,
+  sanitizeBlueprintForDisplay,
   SGI_BADGE
 } from './onboarding-design.js';
 import { ensureGuidanceHubV564Schema } from './requests.js';
@@ -115,7 +117,7 @@ export async function handleCandidateLmsFeed(request, env) {
         const mode = (prefRow && prefRow.workspace_mode) || 'balanced';
         const savedTrackAssigns = safeParseArray(bpRow.track_assignments_json, []);
         trackAssignments = savedTrackAssigns.length ? savedTrackAssigns : fallbackTrackAssigns;
-        blueprint = {
+        blueprint = sanitizeBlueprintForDisplay({
           candidate_id: bpRow.candidate_id,
           hero_title_en: bpRow.hero_title_en || '',
           hero_title_or: bpRow.hero_title_or || '',
@@ -124,13 +126,16 @@ export async function handleCandidateLmsFeed(request, env) {
           widget_order: safeParseArray(bpRow.widget_order_json, getWidgetOrderForMode(mode)),
           priority_tags: safeParseArray(bpRow.priority_tags_json, []),
           daily_roadmap: safeParseArray(bpRow.daily_roadmap_json, []),
-          career_bridge: safeParseArray(bpRow.career_bridge_json, []),
+          // v565: Always prefer live domain-filtered careerBridge so mismatched tracks never leak from old blueprints
+          career_bridge: (liveFeeds && Array.isArray(liveFeeds.careerBridge) && liveFeeds.careerBridge.length)
+            ? liveFeeds.careerBridge
+            : safeParseArray(bpRow.career_bridge_json, []),
           track_assignments: trackAssignments,
           eligibility_summary_en: bpRow.eligibility_summary_en || '',
           eligibility_summary_or: bpRow.eligibility_summary_or || '',
           ai_provider: bpRow.ai_provider || 'deterministic',
           generated_at: bpRow.generated_at || ''
-        };
+        }, prefRow);
       } else {
         trackAssignments = fallbackTrackAssigns;
       }
@@ -186,8 +191,11 @@ export async function handleCandidateLmsFeed(request, env) {
       return t.length >= 3 && !/^(\d{4}-\d{2}-\d{2}|-+|n\/a|null|undefined)$/i.test(t);
     };
 
+    const todayIst = (liveFeeds && liveFeeds.todayIst) || getTodayIstIso();
+    const activeMatchedJobs = liveFeeds ? liveFeeds.eligibleJobs : [];
     return new Response(JSON.stringify({
       ok: true,
+      todayIst,
       sgi_badge: SGI_BADGE,
       courses: (courses.results || []).filter(validRow),
       notices: (notices.results || []).filter(validRow),
@@ -202,8 +210,10 @@ export async function handleCandidateLmsFeed(request, env) {
       stateUt: liveFeeds ? liveFeeds.stateUt : 'Odisha',
       homeDistrict: liveFeeds ? liveFeeds.homeDistrict : null,
       neighboringDistricts: liveFeeds ? liveFeeds.neighboringDistricts : [],
-      eligibleJobs: liveFeeds ? liveFeeds.eligibleJobs : [],
+      eligibleJobs: activeMatchedJobs,
+      matchedJobs: activeMatchedJobs,
       nearMatchJobs: liveFeeds ? liveFeeds.nearMatchJobs : [],
+      recentlyClosedJobs: liveFeeds ? liveFeeds.recentlyClosedJobs : [],
       eligibleExams: liveFeeds ? liveFeeds.eligibleExams : [],
       districtRadar: liveFeeds ? liveFeeds.districtRadar : [],
       careerBridge: liveFeeds ? liveFeeds.careerBridge : [],

@@ -510,12 +510,129 @@ export function evaluateDriveEligibility(drive, ageProfile) {
   return { tag: 'Eligible', tone: 'ok', minAge, baseMax, effectiveMax, ageAtCutoff: exactAge, cutoffUsed };
 }
 
-function isClosingWithin72Hours(dateStr) {
-  const d = parseIsoDateSafe(dateStr);
-  if (!d) return false;
-  const now = Date.now();
-  const diffMs = d.getTime() + 86400000 - now;
-  return diffMs >= 0 && diffMs <= 72 * 3600 * 1000;
+export function getTodayIstIso() {
+  return new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+export function daysUntilIst(dateStr, todayIst = getTodayIstIso()) {
+  const iso = String(dateStr || '').trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const target = parseIsoDateSafe(iso);
+  const today = parseIsoDateSafe(todayIst);
+  if (!target || !today) return null;
+  return Math.round((target.getTime() - today.getTime()) / 86400000);
+}
+
+export function extractVerifiedGovDomain(urlStr) {
+  const s = String(urlStr || '').trim();
+  if (!s) return '';
+  try {
+    const u = new URL(s.startsWith('http') ? s : `https://${s}`);
+    const host = String(u.hostname || '').replace(/^www\./i, '').toLowerCase();
+    if (/\.(gov\.in|nic\.in|ac\.in|edu\.in|org\.in)$/.test(host)) return host;
+  } catch {}
+  return '';
+}
+
+export function titleCaseWord(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+}
+
+export function dedupeTrackLabel(input) {
+  const items = Array.isArray(input) ? input : [input];
+  const rawSegments = [];
+  for (const item of items) {
+    const str = String(item || '').trim();
+    if (!str) continue;
+    str.split(/\s*[·|]\s*/).forEach((seg) => {
+      const clean = seg.trim();
+      if (clean) rawSegments.push(clean);
+    });
+  }
+  if (!rawSegments.length) return '';
+  // Split slash tokens across all segments and deduplicate case-insensitively while preserving order
+  const seenTokens = new Set();
+  const uniqueTokens = [];
+  for (const seg of rawSegments) {
+    const parts = seg.split(/\s*\/\s*/).map((p) => p.trim()).filter(Boolean);
+    for (const p of parts) {
+      const key = p.toLowerCase().replace(/[^a-z0-9]+/g, '');
+      if (!key || seenTokens.has(key)) continue;
+      seenTokens.add(key);
+      uniqueTokens.push(p);
+    }
+  }
+  return uniqueTokens.slice(0, 4).join(' / ');
+}
+
+export function cleanEligibilityBannerText(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  // Fix double parentheses like "Age: 27 yrs (SEBC (+5 yrs relaxation active))."
+  s = s.replace(/Age:\s*(\d+)\s*yrs\s*\(([^()]+?)\s*\(([^()]+?)\)\)/gi, 'Age: $1 yrs · $2 ($3)');
+  s = s.replace(/\(\s*\(/g, '(').replace(/\)\s*\)/g, ')');
+  return s;
+}
+
+export function sanitizeBlueprintForDisplay(bp, prefs) {
+  if (!bp || typeof bp !== 'object') return bp;
+  const langMode = String((prefs && prefs.language_mode) || 'bilingual').trim();
+  const exams = safeParseJson(prefs?.target_exams_json, []);
+  const cleanTrack = dedupeTrackLabel([prefs?.exact_track, ...(Array.isArray(exams) ? exams : []), prefs?.exam_track].filter(Boolean)) || 'Selected Track';
+  const fixRepeatedTracks = (str) => {
+    const s = String(str || '');
+    if (!s) return s;
+    let out = s.replace(/Level:\s*([a-z]+)/g, (_, w) => `Level: ${titleCaseWord(w)}`);
+    out = out.replace(/\((morning|afternoon|night)\)/gi, (_, w) => `(${titleCaseWord(w)})`);
+    // Collapse duplicated "X · X / Y" patterns in titles/tasks
+    const dashParts = out.split(' — ');
+    if (dashParts.length === 2 && /Command Workspace|ପ୍ରସ୍ତୁତି ଡ୍ୟାସବୋର୍ଡ/.test(dashParts[0])) {
+      const suffix = dashParts[0].includes('Command Workspace') ? 'Command Workspace' : 'ପ୍ରସ୍ତୁତି ଡ୍ୟାସବୋର୍ଡ';
+      const prefixRaw = dashParts[0].replace(/\s*(Command Workspace|ପ୍ରସ୍ତୁତି ଡ୍ୟାସବୋର୍ଡ)\s*$/, '').trim();
+      const deduped = dedupeTrackLabel(prefixRaw) || cleanTrack;
+      out = `${deduped} ${suffix} — ${dashParts[1]}`;
+    }
+    return out;
+  };
+  const roadmap = Array.isArray(bp.daily_roadmap) ? bp.daily_roadmap.map((task) => {
+    let tEn = String(task.title_en || '');
+    let tOr = String(task.title_or || '');
+    // Deduplicate parenthesized track list inside roadmap task e.g. "(OTET / OSSTET / OAVS · OTET / OSSTET / OAVS / LTR)"
+    tEn = tEn.replace(/\(([^()]*[·/][^()]*)\)/g, (m, inner) => {
+      if (/\d+\s*min/i.test(inner)) return m;
+      const d = dedupeTrackLabel(inner);
+      return d ? `(${d})` : m;
+    });
+    tOr = tOr.replace(/\(([^()]*[·/][^()]*)\)/g, (m, inner) => {
+      const d = dedupeTrackLabel(inner);
+      return d ? `(${d})` : m;
+    });
+    tEn = tEn.replace(/\((morning|afternoon|night)\)/gi, (_, w) => `(${titleCaseWord(w)})`);
+    // Respect language_mode: never show "Read Bilingual Current Affairs" when English Only is active
+    if (langMode === 'en') {
+      tEn = tEn.replace(/\bBilingual\s+/gi, 'Daily ');
+    } else if (langMode === 'hi') {
+      tEn = tEn.replace(/\bRead Bilingual Current Affairs\b/i, 'Read Hindi Current Affairs');
+    } else if (langMode === 'or') {
+      tEn = tEn.replace(/\bRead Bilingual Current Affairs\b/i, 'Read Odia Current Affairs');
+    }
+    return Object.assign({}, task, { title_en: tEn, title_or: tOr });
+  }) : [];
+
+  return Object.assign({}, bp, {
+    hero_title_en: fixRepeatedTracks(bp.hero_title_en),
+    hero_title_or: fixRepeatedTracks(bp.hero_title_or),
+    subtitle_en: fixRepeatedTracks(bp.subtitle_en),
+    eligibility_summary_en: cleanEligibilityBannerText(bp.eligibility_summary_en),
+    daily_roadmap: roadmap
+  });
+}
+
+function isClosingWithin72Hours(dateStr, todayIst = getTodayIstIso()) {
+  const days = daysUntilIst(dateStr, todayIst);
+  return days !== null && days >= 0 && days <= 3;
 }
 
 // ---------------------------------------------------------------------------
@@ -655,14 +772,23 @@ export async function computeLivePersonalizedFeeds(db, prefs, candidateId = '') 
       : Promise.resolve([])
   ]);
 
+  const todayIst = getTodayIstIso();
   let closingSoon72hCount = 0;
 
-  const scoredJobs = jobsRaw.map((j) => {
-    const elig = evaluateDriveEligibility(j, ageProfile);
-    const loc = String(j.location_district || '').toLowerCase();
-    const closing72h = isClosingWithin72Hours(j.last_date);
+  const allEvaluatedJobs = jobsRaw.map((j) => {
+    const rawLast = String(j.last_date || j.exam_date || '').trim();
+    const isoLast = /^\d{4}-\d{2}-\d{2}/.test(rawLast) ? rawLast.slice(0, 10) : '';
+    const daysLeft = daysUntilIst(isoLast, todayIst);
+    const isClosed = daysLeft !== null && daysLeft < 0;
+    const closing72h = !isClosed && daysLeft !== null && daysLeft >= 0 && daysLeft <= 3;
     if (closing72h) closingSoon72hCount += 1;
 
+    const baseElig = evaluateDriveEligibility(j, ageProfile);
+    const elig = isClosed
+      ? Object.assign({}, baseElig, { tag: 'Closed', tone: 'muted' })
+      : baseElig;
+
+    const loc = String(j.location_district || '').toLowerCase();
     let distTag = '';
     if (isOdisha) {
       if (loc.includes(homeLow)) distTag = 'Home District';
@@ -680,9 +806,9 @@ export async function computeLivePersonalizedFeeds(db, prefs, candidateId = '') 
 
     const hay = `${j.title_en || ''} ${j.organisation_en || ''} ${j.qualification_level || ''} ${j.qualification_summary || ''}`.toLowerCase();
     let score = 0;
-    const isAgeStrictOk = elig.tag === 'Eligible' || elig.tag === 'Eligible (+Relaxation)' || elig.tag === 'Approaching Cutoff' || elig.tag === 'Set Age to Verify';
-    if (elig.tag === 'Eligible' || elig.tag === 'Eligible (+Relaxation)') score += 4;
-    if (elig.tag === 'Approaching Cutoff') score += 3;
+    const isAgeStrictOk = !isClosed && (elig.tag === 'Eligible' || elig.tag === 'Eligible (+Relaxation)' || elig.tag === 'Approaching Cutoff' || elig.tag === 'Set Age to Verify');
+    if (!isClosed && (elig.tag === 'Eligible' || elig.tag === 'Eligible (+Relaxation)')) score += 4;
+    if (!isClosed && elig.tag === 'Approaching Cutoff') score += 3;
     if (distTag === 'Home District' || distTag === `${stateUt} Match`) score += 4;
     else if (distTag) score += 2;
     const trackHit = targetExamsLow.some((ex) => ex && hay.includes(ex.split(' ')[0]));
@@ -700,6 +826,8 @@ export async function computeLivePersonalizedFeeds(db, prefs, candidateId = '') 
     if (closing72h) score += 2;
 
     const matchTier = (isAgeStrictOk && (score >= 5 || trackHit || qualHit || distTag === 'Home District')) ? 'strict' : 'near';
+    const applyUrl = j.official_apply_url || j.apply_url || j.official_website_url || '';
+    const verifiedDomain = extractVerifiedGovDomain(applyUrl || j.official_website_url || '');
 
     return {
       id: j.id,
@@ -707,46 +835,65 @@ export async function computeLivePersonalizedFeeds(db, prefs, candidateId = '') 
       title_en: j.title_en,
       title_or: j.title_or || '',
       organisation: j.organisation_en || 'Odisha Govt',
-      last_date: j.last_date || j.exam_date || '',
+      last_date: isoLast || rawLast,
+      daysLeft,
+      isClosed,
       closingSoon72h: closing72h,
+      verifiedDomain,
       location_district: j.location_district || 'All Odisha',
       href: j.slug ? `/jobs/?slug=${encodeURIComponent(j.slug)}` : '/jobs/',
-      apply_url: j.official_apply_url || j.apply_url || j.official_website_url || '',
+      apply_url: applyUrl,
       eligibility: elig,
       districtTag: distTag,
       matchTier,
       _score: score
     };
-  }).sort((a, b) => b._score - a._score);
-
-  const strictJobs = scoredJobs.filter((j) => j.matchTier === 'strict').slice(0, 8);
-  const nearMatchJobs = scoredJobs.filter((j) => j.matchTier !== 'strict').slice(0, 8);
-  // Keep eligibleJobs always non-empty for backwards compatibility while tagging tier cleanly
-  const eligibleJobs = strictJobs.length ? strictJobs : scoredJobs.slice(0, 6);
-
-  const eligibleExams = examsRaw.slice(0, 6).map((ex) => {
-    const closing72h = isClosingWithin72Hours(ex.exam_event_date);
-    if (closing72h) closingSoon72hCount += 1;
-    return {
-      id: ex.id,
-      slug: ex.slug,
-      title_en: ex.title_en,
-      title_or: ex.title_or || '',
-      conducting_body: ex.conducting_body || 'Odisha Commission',
-      exam_event_date: ex.exam_event_date || '',
-      closingSoon72h: closing72h,
-      stage: ex.stage_status_en || ex.category || 'Active',
-      href: ex.slug ? `/exam-updates/?slug=${encodeURIComponent(ex.slug)}` : '/exam-updates/',
-      official_url: ex.official_url || '',
-      eligibilityTag: ageProfile.configured
-        ? (ageProfile.relaxationYears > 0 ? 'Eligible (+Relaxation)' : 'Eligible')
-        : 'Check Cutoff'
-    };
   });
 
-  // Feature B: Home District & Neighboring District Opportunity Radar
+  // v565 Strict Active-Date Filtering: Never include expired (last_date < todayIst) drives in active matched lists
+  const activeScoredJobs = allEvaluatedJobs.filter((j) => !j.isClosed).sort((a, b) => b._score - a._score);
+  const recentlyClosedJobs = allEvaluatedJobs
+    .filter((j) => j.isClosed)
+    .sort((a, b) => String(b.last_date || '').localeCompare(String(a.last_date || '')))
+    .slice(0, 8)
+    .map(({ _score, ...rest }) => rest);
+
+  const strictJobs = activeScoredJobs.filter((j) => j.matchTier === 'strict').slice(0, 8).map(({ _score, ...rest }) => rest);
+  const nearMatchJobs = activeScoredJobs.filter((j) => j.matchTier !== 'strict').slice(0, 8).map(({ _score, ...rest }) => rest);
+  const eligibleJobs = strictJobs.length ? strictJobs : activeScoredJobs.slice(0, 6).map(({ _score, ...rest }) => rest);
+
+  const eligibleExams = examsRaw
+    .filter((ex) => {
+      const dLeft = daysUntilIst(ex.exam_event_date, todayIst);
+      return dLeft === null || dLeft >= 0;
+    })
+    .slice(0, 6)
+    .map((ex) => {
+      const dLeft = daysUntilIst(ex.exam_event_date, todayIst);
+      const closing72h = dLeft !== null && dLeft >= 0 && dLeft <= 3;
+      if (closing72h) closingSoon72hCount += 1;
+      return {
+        id: ex.id,
+        slug: ex.slug,
+        title_en: ex.title_en,
+        title_or: ex.title_or || '',
+        conducting_body: ex.conducting_body || 'Odisha Commission',
+        exam_event_date: ex.exam_event_date || '',
+        daysLeft: dLeft,
+        closingSoon72h: closing72h,
+        verifiedDomain: extractVerifiedGovDomain(ex.official_url || ''),
+        stage: ex.stage_status_en || ex.category || 'Active',
+        href: ex.slug ? `/exam-updates/?slug=${encodeURIComponent(ex.slug)}` : '/exam-updates/',
+        official_url: ex.official_url || '',
+        eligibilityTag: ageProfile.configured
+          ? (ageProfile.relaxationYears > 0 ? 'Eligible (+Relaxation)' : 'Eligible')
+          : 'Check Cutoff'
+      };
+    });
+
+  // Feature B: Home District & Neighboring District Opportunity Radar (Active drives only)
   const districtRadar = [];
-  for (const j of scoredJobs) {
+  for (const j of activeScoredJobs) {
     if (j.districtTag) {
       districtRadar.push({
         id: j.id,
@@ -786,20 +933,42 @@ export async function computeLivePersonalizedFeeds(db, prefs, candidateId = '') 
     if (districtRadar.length >= 8) break;
   }
 
-  // Feature C: 'What Unlocks Next' AI Career Pathway Bridge
+  // Feature C: 'What Unlocks Next' AI Career Pathway Bridge (v565 Strict Domain & Stream Matching)
+  const domainHay = `${prefs?.main_domain || ''} ${prefs?.sub_domain || ''} ${prefs?.exact_track || ''} ${prefs?.exam_track || ''} ${targetExamsLow.join(' ')} ${streamLow} ${qualLow}`.toLowerCase();
+  const isTeachingDomain = /teach|otet|osstet|oavs|ltr|b\.?ed|itep|ctet|pedagog|education|lecturer/.test(domainHay);
+  const isEngineeringDomain = /engineer|b\.?tech|b\.?e\b|diploma|iti\b|polytechnic|gate|optcl|ohpc|je\b|junior engineer|technical|coding|software/.test(domainHay);
+  const isMedicalDomain = /medical|neet|mbbs|nursing|anm|gnm|pharma|health/.test(domainHay);
+  const isCivilDomain = /opsc|oas|upsc|civil service|ias|ofs|ops/.test(domainHay);
+  const isBankingCentralDomain = /\bssc\b|rrb|rail|bank|ibps|sbi|rbi/.test(domainHay) && !/ossc|osssc/.test(domainHay);
+
+  const isEngineeringCareerItem = (h) => /optcl|ohpc|\bgate\b|diploma-btech|b\.?tech|polytechnic|\biti\b|junior engineer|mechanical|electrical|civil engineer/.test(h);
+  const isMedicalCareerItem = (h) => /neet|mbbs|nursing|pharmacy|paramedical/.test(h);
+
   const matchedPaths = [];
   const scoreCareer = (hay) => {
     let sc = 0;
     const h = String(hay || '').toLowerCase();
+    // Hard domain-mismatch exclusion so Teaching/Arts/General students NEVER see Engineering/GATE paths
+    if (!isEngineeringDomain && isEngineeringCareerItem(h)) return -999;
+    if (!isMedicalDomain && isMedicalCareerItem(h)) return -999;
+
+    if (isTeachingDomain) {
+      if (/teach|oavs|otet|osstet|ltr|ssb|lecturer|b\.?ed|m\.?ed|ugc net|ctet|kvs|nvs|professor|education/.test(h)) sc += 12;
+      else sc -= 2;
+    }
+    if (isEngineeringDomain && isEngineeringCareerItem(h)) sc += 12;
+    if (isCivilDomain && /opsc|oas|upsc|civil|admin|secretariat|policy/.test(h)) sc += 10;
+    if (isBankingCentralDomain && /ssc|rrb|bank|ibps|sbi|rbi|finance|central/.test(h)) sc += 10;
+
     if (qualLow) {
       if (qualLow.includes('10') && /10th|matric|class 10/.test(h)) sc += 5;
       else if ((qualLow.includes('12') || qualLow.includes('+2')) && /12th|\+2|higher secondary|intermediate/.test(h)) sc += 5;
-      else if (qualLow.includes('grad') && /graduat|degree|\+3|b\.?a|b\.?sc|b\.?com|b\.?tech/.test(h)) sc += 5;
-      else if ((qualLow.includes('post') || qualLow.includes('pg') || qualLow.includes('phd')) && /post|pg|master|phd|m\.?a|m\.?sc|mba|m\.?tech/.test(h)) sc += 5;
+      else if (qualLow.includes('grad') && /graduat|degree|\+3|b\.?a|b\.?sc|b\.?com/.test(h)) sc += 4;
+      else if ((qualLow.includes('post') || qualLow.includes('pg') || qualLow.includes('phd')) && /post|pg|master|phd|m\.?a|m\.?sc|mba/.test(h)) sc += 5;
       else if (qualLow.includes('b.ed') || qualLow.includes('itep')) {
-        if (/b\.?ed|itep|teach|otet|osstet|oavs/.test(h)) sc += 5;
+        if (/b\.?ed|itep|teach|otet|osstet|oavs|ltr|ssb/.test(h)) sc += 8;
       } else if (qualLow.includes('iti') || qualLow.includes('diploma')) {
-        if (/iti|diploma|polytechnic|technical/.test(h)) sc += 5;
+        if (/iti|diploma|polytechnic|technical/.test(h)) sc += 8;
       }
     }
     if (stageLow) {
@@ -807,13 +976,15 @@ export async function computeLivePersonalizedFeeds(db, prefs, candidateId = '') 
       if (stageLow.includes('working') && /switch|skill|civil|pg|mba|part-time/.test(h)) sc += 3;
       if (stageLow.includes('switch') && /tech|coding|skill|digital|career/.test(h)) sc += 3;
     }
-    if (streamLow && h.includes(streamLow.split('/')[0].trim())) sc += 4;
-    if (targetExamsLow.some((ex) => ex && h.includes(ex.split(' ')[0]))) sc += 3;
+    if (streamLow && !/general|multi/.test(streamLow) && h.includes(streamLow.split('/')[0].trim())) sc += 4;
+    if (targetExamsLow.some((ex) => ex && h.includes(ex.split(' ')[0]))) sc += 5;
     return sc;
   };
 
   for (const p of qualPathsRaw) {
     const hay = `${p.qual_level} ${p.stream_key} ${p.stream_label_en} ${p.title_en} ${p.summary_en}`;
+    const sc = scoreCareer(hay);
+    if (sc < 0) continue;
     matchedPaths.push({
       id: p.id,
       title_en: p.title_en,
@@ -823,11 +994,13 @@ export async function computeLivePersonalizedFeeds(db, prefs, candidateId = '') 
       summary_or: p.summary_or || '',
       next_steps_en: p.next_steps_en || '',
       href: '/careers/by-qualification/',
-      _score: scoreCareer(hay)
+      _score: sc
     });
   }
   for (const c of careersRaw) {
     const hay = `${c.title_en} ${c.track_slug} ${c.career_stage} ${c.eligibility_summary} ${c.key_exams}`;
+    const sc = scoreCareer(hay);
+    if (sc < 0) continue;
     matchedPaths.push({
       id: c.id,
       title_en: c.title_en,
@@ -837,12 +1010,59 @@ export async function computeLivePersonalizedFeeds(db, prefs, candidateId = '') 
       summary_or: c.summary_or || '',
       next_steps_en: c.key_exams ? `Key Exams: ${c.key_exams}` : '',
       href: c.slug ? `/careers/?slug=${encodeURIComponent(c.slug)}` : '/careers/',
-      _score: scoreCareer(hay) + 1
+      _score: sc + 1
     });
   }
 
-  matchedPaths.sort((a, b) => b._score - a._score);
-  let careerBridge = matchedPaths.slice(0, 3).map(({ _score, ...rest }) => rest);
+  // Domain-curated authoritative unlocks to guarantee high-relevance matches (especially Teaching, Civil, State)
+  const curatedDomainUnlocks = isTeachingDomain ? [
+    {
+      id: 'cb_teach_oavs_pgt',
+      title_en: 'OAVS PGT / TGT & Odisha LTR High School Teacher Cadre',
+      title_or: 'OAVS PGT / TGT ଏବଂ ଓଡ଼ିଶା LTR ହାଇସ୍କୁଲ୍ ଶିକ୍ଷକ କ୍ୟାଡର୍',
+      bucket: 'Teaching · Public Schools',
+      summary_en: 'Progress from OTET/OSSTET eligibility to permanent Odisha Adarsha Vidyalaya (OAVS) & Government High School LTR posts.',
+      summary_or: 'OTET/OSSTET ଯୋଗ୍ୟତାରୁ OAVS ଏବଂ ସରକାରୀ ହାଇସ୍କୁଲ୍ LTR ସ୍ଥାୟୀ ଶିକ୍ଷକ ପଦବୀ ପଥ।',
+      next_steps_en: 'Keep OSSTET/OTET pass certificate, B.Ed marksheets & Odia language proof ready.',
+      href: '/careers/',
+      _score: 14
+    },
+    {
+      id: 'cb_teach_ssb_lecturer',
+      title_en: 'SSB Odisha Lecturer & OPSC Assistant Professor Track',
+      title_or: 'SSB ଓଡ଼ିଶା ଅଧ୍ୟାପକ ଏବଂ OPSC ଆସିଷ୍ଟାଣ୍ଟ ପ୍ରଫେସର ପଥ',
+      bucket: 'Higher Education',
+      summary_en: 'Upgrade with a Postgraduate degree (M.A./M.Sc./M.Com) to unlock State Selection Board (SSB) Aided College Lecturer recruitments.',
+      summary_or: 'ସ୍ନାତକୋତ୍ତର ଡିଗ୍ରୀ ସହିତ SSB ଓଡ଼ିଶା କଲେଜ୍ ଅଧ୍ୟାପକ ନିଯୁକ୍ତି ପଥ।',
+      next_steps_en: 'Target CPET Odisha PG admissions and prepare subject-specific honours syllabus.',
+      href: '/careers/by-qualification/',
+      _score: 13
+    },
+    {
+      id: 'cb_teach_med_ugcnet',
+      title_en: 'M.Ed / UGC NET & Central KVS / NVS / EMRS Progression',
+      title_or: 'M.Ed / UGC NET ଏବଂ କେନ୍ଦ୍ରୀୟ KVS / NVS / EMRS ପଥ',
+      bucket: 'National Academic Track',
+      summary_en: 'Pair CTET qualification with KVS/NVS/EMRS teaching drives or pursue M.Ed & UGC NET for DIET Lecturer & University roles.',
+      summary_or: 'CTET ସହିତ KVS/NVS/EMRS କିମ୍ବା M.Ed ଓ UGC NET ମାଧ୍ୟମରେ DIET ଅଧ୍ୟାପକ ପଥ।',
+      next_steps_en: 'Check NTA UGC NET and CBSE CTET exam calendars on official .nic.in portals.',
+      href: '/careers/',
+      _score: 12
+    }
+  ] : [];
+
+  const combinedPaths = curatedDomainUnlocks.concat(matchedPaths);
+  combinedPaths.sort((a, b) => b._score - a._score);
+  const seenBridgeTitles = new Set();
+  let careerBridge = [];
+  for (const item of combinedPaths) {
+    const tk = String(item.title_en || '').toLowerCase();
+    if (!tk || seenBridgeTitles.has(tk)) continue;
+    seenBridgeTitles.add(tk);
+    const { _score, ...rest } = item;
+    careerBridge.push(rest);
+    if (careerBridge.length >= 3) break;
+  }
 
   if (!careerBridge.length) {
     careerBridge = [
@@ -896,17 +1116,22 @@ export async function computeLivePersonalizedFeeds(db, prefs, candidateId = '') 
     closingSoon72hCount,
     strictMatchedCount: strictJobs.length,
     nearMatchCount: nearMatchJobs.length,
+    recentlyClosedCount: recentlyClosedJobs.length,
+    todayIst,
     stateUt,
     homeDistrict
   };
 
   return {
+    todayIst,
     ageProfile,
     stateUt,
     homeDistrict,
     neighboringDistricts: neighbors,
     eligibleJobs,
+    matchedJobs: eligibleJobs,
     nearMatchJobs,
+    recentlyClosedJobs,
     eligibleExams,
     districtRadar: districtRadar.slice(0, 8),
     careerBridge,
@@ -1223,21 +1448,35 @@ export function buildDeterministicTrackAssignments({ prefs, liveFeeds }) {
 export function buildDeterministicBlueprint({ prefs, liveFeeds }) {
   const mode = WORKSPACE_WIDGET_ORDERS[prefs?.workspace_mode] ? prefs.workspace_mode : 'balanced';
   const exams = safeParseJson(prefs?.target_exams_json, []);
-  const examLabel = (Array.isArray(exams) && exams.length) ? exams.slice(0, 2).join(' · ') : (prefs?.exam_track || 'OPSC · OSSC · OSSSC');
+  const rawExamInputs = [prefs?.exact_track, ...(Array.isArray(exams) ? exams : []), prefs?.exam_track].filter(Boolean);
+  const examLabel = dedupeTrackLabel(rawExamInputs) || 'OPSC / OSSC / OSSSC';
   const weakList = safeParseJson(prefs?.weak_subjects_json, []);
   const primaryWeak = (Array.isArray(weakList) && weakList[0]) || 'Odisha GK & Quantitative Aptitude';
   const dist = liveFeeds.homeDistrict || 'Khordha';
   const stateUt = liveFeeds.stateUt || 'Odisha';
   const cat = liveFeeds.ageProfile.category || 'UR';
-  const cal = prefs?.calibration_level || 'practice';
-  const slot = prefs?.study_slot || 'morning';
+  const calRaw = prefs?.calibration_level || 'practice';
+  const calLabel = titleCaseWord(calRaw);
+  const slotRaw = prefs?.study_slot || 'morning';
+  const slotLabel = titleCaseWord(slotRaw);
+  const langMode = String(prefs?.language_mode || 'bilingual').trim();
   const isMinor = Boolean(liveFeeds.ageProfile.isMinor);
   const relaxTxt = liveFeeds.ageProfile.relaxationYears > 0
     ? `${cat} (+${liveFeeds.ageProfile.relaxationYears} yrs relaxation active)`
     : `${cat} standard age limit`;
   const ageSnippet = liveFeeds.ageProfile.configured && liveFeeds.ageProfile.ageYears
-    ? `Age: ${liveFeeds.ageProfile.ageYears} yrs (${relaxTxt}).`
+    ? `Age: ${liveFeeds.ageProfile.ageYears} yrs · ${relaxTxt}.`
     : `Category: ${relaxTxt}. Set numeric age (14–65) in preferences for instant cutoff verification.`;
+
+  const caTitleEn = langMode === 'en'
+    ? 'Read Daily Current Affairs & State Scholarship Digest'
+    : (langMode === 'hi'
+      ? 'Read Hindi Current Affairs & Scholarship Digest'
+      : (langMode === 'or'
+        ? 'Read Odia Current Affairs & State Scholarship Digest'
+        : (langMode === 'bilingual_hi'
+          ? 'Read Bilingual (EN+हिन्दी) Current Affairs & Scholarship Digest'
+          : 'Read Bilingual (EN+ଓଡ଼ିଆ) Current Affairs & State Scholarship Digest')));
 
   const providerTag = isMinor
     ? 'deterministic_minor_guard'
@@ -1246,19 +1485,19 @@ export function buildDeterministicBlueprint({ prefs, liveFeeds }) {
   return {
     hero_title_en: `${examLabel} Command Workspace — ${dist}${stateUt !== 'Odisha' ? ', ' + stateUt : ''}`,
     hero_title_or: `${examLabel} ପ୍ରସ୍ତୁତି ଡ୍ୟାସବୋର୍ଡ — ${dist}`,
-    subtitle_en: `${prefs?.qualification || 'Aspirant'}${prefs?.current_stage ? ' · ' + prefs.current_stage : ''} · ${prefs?.daily_study_hours || '2-4 hrs'} (${slot}) · Level: ${cal} · ${liveFeeds.eligibleJobs.length} matched drives.`,
+    subtitle_en: `${prefs?.qualification || 'Aspirant'}${prefs?.current_stage ? ' · ' + prefs.current_stage : ''} · ${prefs?.daily_study_hours || '2-4 hrs'} (${slotLabel}) · Level: ${calLabel} · ${liveFeeds.eligibleJobs.length} matched drives.`,
     subtitle_or: `${prefs?.qualification || 'ପରୀକ୍ଷାର୍ଥୀ'} · ଦୈନିକ ${prefs?.daily_study_hours || '2-4 hrs'} · ${liveFeeds.eligibleJobs.length} ଉପଯୁକ୍ତ ନିଯୁକ୍ତି ଏବଂ ${dist} ସୁଯୋଗ।`,
     widget_order: getWidgetOrderForMode(mode),
-    priority_tags: [examLabel, stateUt === 'Odisha' ? `${dist} + ${liveFeeds.neighboringDistricts.length} Borders` : `${dist}, ${stateUt}`, liveFeeds.ageProfile.relaxationLabel, `Level: ${cal}`],
-    eligibility_summary_en: `${ageSnippet} ${liveFeeds.ageProfile.feeWaiverHint || ''} ${liveFeeds.eligibleJobs.filter((j) => j.eligibility.tag.startsWith('Eligible')).length} verified openings matched.`,
+    priority_tags: [examLabel, stateUt === 'Odisha' ? `${dist} + ${liveFeeds.neighboringDistricts.length} Borders` : `${dist}, ${stateUt}`, liveFeeds.ageProfile.relaxationLabel, `Level: ${calLabel}`],
+    eligibility_summary_en: `${ageSnippet} ${liveFeeds.ageProfile.feeWaiverHint || ''} ${liveFeeds.eligibleJobs.filter((j) => j.eligibility.tag.startsWith('Eligible')).length} active openings matched.`,
     eligibility_summary_or: `${cat} ବର୍ଗ ପାଇଁ ବୟସ ସୀମା ଯାଞ୍ଚ ସମ୍ପୂର୍ଣ୍ଣ ହୋଇଛି (${dist}, ${stateUt})।`,
     daily_roadmap: [
       {
         id: 'rm_1',
-        title_en: `${cal === 'foundation' ? 'Concept Foundation' : (cal === 'revision' ? 'Rapid Revision' : 'Deep Drill')} (${slot}): ${primaryWeak}`,
-        title_or: `ଦୁର୍ବଳ ବିଷୟ ଅଭ୍ୟାସ (${slot}): ${primaryWeak}`,
+        title_en: `${calRaw === 'foundation' ? 'Concept Foundation' : (calRaw === 'revision' ? 'Rapid Revision' : 'Deep Drill')} (${slotLabel}): ${primaryWeak}`,
+        title_or: `ଦୁର୍ବଳ ବିଷୟ ଅଭ୍ୟାସ (${slotLabel}): ${primaryWeak}`,
         duration: '45 min',
-        tag: cal === 'foundation' ? 'Foundation' : 'Focus Drill',
+        tag: calRaw === 'foundation' ? 'Foundation' : 'Focus Drill',
         href: '/study-library/notes/',
         done: false
       },
@@ -1282,7 +1521,7 @@ export function buildDeterministicBlueprint({ prefs, liveFeeds }) {
       },
       {
         id: 'rm_4',
-        title_en: 'Read Bilingual Current Affairs & State Scholarship Digest',
+        title_en: caTitleEn,
         title_or: 'ସାମ୍ପ୍ରତିକ ଘଟଣାବଳୀ ଏବଂ ଛାତ୍ରବୃତ୍ତି ସାରାଂଶ ପଢ଼ନ୍ତୁ',
         duration: '20 min',
         tag: 'Current Affairs',
@@ -1758,7 +1997,7 @@ export async function handleCandidateOnboardingDesign(request, env) {
           while (cleanTrackAssignments.length < 4 && fallbackBlueprint.track_assignments[cleanTrackAssignments.length]) {
             cleanTrackAssignments.push(fallbackBlueprint.track_assignments[cleanTrackAssignments.length]);
           }
-          blueprint = {
+          blueprint = sanitizeBlueprintForDisplay({
             hero_title_en: String(p.hero_title_en || fallbackBlueprint.hero_title_en).slice(0, 120),
             hero_title_or: String(p.hero_title_or || fallbackBlueprint.hero_title_or).slice(0, 140),
             subtitle_en: String(p.subtitle_en || fallbackBlueprint.subtitle_en).slice(0, 220),
@@ -1771,12 +2010,14 @@ export async function handleCandidateOnboardingDesign(request, env) {
             eligibility_summary_en: String(p.eligibility_summary_en || fallbackBlueprint.eligibility_summary_en).slice(0, 320),
             eligibility_summary_or: String(p.eligibility_summary_or || fallbackBlueprint.eligibility_summary_or).slice(0, 340),
             ai_provider: aiRes.provider
-          };
+          }, savedPrefs);
         }
       } else {
         blueprint.ai_provider = 'deterministic_rate_limited';
       }
     }
+
+    blueprint = sanitizeBlueprintForDisplay(blueprint, savedPrefs);
 
     await env.DB.prepare(`
       INSERT INTO candidate_dashboard_blueprints (
@@ -1816,6 +2057,8 @@ export async function handleCandidateOnboardingDesign(request, env) {
     ).run();
   }
 
+  blueprint = sanitizeBlueprintForDisplay(blueprint, savedPrefs);
+
   const readinessScore = computeReadinessScore({
     prefs: savedPrefs,
     docChecklist: liveFeeds.docChecklist,
@@ -1825,6 +2068,7 @@ export async function handleCandidateOnboardingDesign(request, env) {
 
   return json({
     ok: true,
+    todayIst: liveFeeds.todayIst,
     onboarding_completed: 1,
     ai_cache_hit: aiCacheHit,
     minor_safe_mode: isMinor,
@@ -1836,7 +2080,9 @@ export async function handleCandidateOnboardingDesign(request, env) {
     homeDistrict: liveFeeds.homeDistrict,
     neighboringDistricts: liveFeeds.neighboringDistricts,
     eligibleJobs: liveFeeds.eligibleJobs,
+    matchedJobs: liveFeeds.eligibleJobs,
     nearMatchJobs: liveFeeds.nearMatchJobs,
+    recentlyClosedJobs: liveFeeds.recentlyClosedJobs,
     eligibleExams: liveFeeds.eligibleExams,
     districtRadar: liveFeeds.districtRadar,
     careerBridge: liveFeeds.careerBridge,
