@@ -1358,7 +1358,7 @@ export async function renderCommunityThreadPage(request, env, rawSlug) {
   const canonical = `https://csodisha.com/community/q/${encodeURIComponent(post.slug)}/`;
   const jsonLdBlocks = buildCommunityThreadJsonLdBlocks(post, replyRows, 'https://csodisha.com');
   const ldHtml = jsonLdBlocks.map((b) => `<script type="application/ld+json">${serializeJsonLd(b)}</script>`).join('\n  ');
-  const V = '20261202v578';
+  const V = '20261202v579';
 
   const repliesHtml = replyRows.map((r) => `
       <div class="cm-reply-item" id="reply-${escHtml(r.id)}">

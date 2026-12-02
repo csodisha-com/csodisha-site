@@ -69,7 +69,9 @@
     maximize: [['path', { d: 'M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3' }]],
     fileText: [['path', { d: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z' }], ['polyline', { points: '14 2 14 8 20 8' }], ['line', { x1: '16', y1: '13', x2: '8', y2: '13' }], ['line', { x1: '16', y1: '17', x2: '8', y2: '17' }]],
     alertTriangle: [['path', { d: 'M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z' }], ['line', { x1: '12', y1: '9', x2: '12', y2: '13' }], ['line', { x1: '12', y1: '17', x2: '12.01', y2: '17' }]],
-    printer: [['polyline', { points: '6 9 6 2 18 2 18 9' }], ['path', { d: 'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2' }], ['rect', { x: '6', y: '14', width: '12', height: '8' }]]
+    printer: [['polyline', { points: '6 9 6 2 18 2 18 9' }], ['path', { d: 'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2' }], ['rect', { x: '6', y: '14', width: '12', height: '8' }]],
+    lock: [['rect', { x: '3', y: '11', width: '18', height: '11', rx: '2' }], ['path', { d: 'M7 11V7a5 5 0 0 1 10 0v4' }]],
+    messageSquare: [['path', { d: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' }]]
   };
 
   function svgIcon(name, extraCls) {
@@ -1197,6 +1199,7 @@
     customDrives: safeGetJson(STORAGE_CUSTOM_DRIVES, []) || [],
     customDriveFormOpen: false,
     drivePipelineStageFilter: 'all',
+    requestThreadFilter: 'all',
     pomoMinutes: 25,
     pomoRemainingSec: 25 * 60,
     pomoRunning: false,
@@ -1602,11 +1605,12 @@
       bCourses.textContent = sylSum.readyCount > 0 ? `${sylSum.readyCount}/${sylSum.totalCount}` : String(sylSum.totalCount);
       bCourses.hidden = sylSum.totalCount === 0;
     }
-    const bReqs = document.getElementById('lms-badge-requests');
-    if (bReqs) {
-      const uReq = Number(state.unreadRequestsCount || 0);
-      bReqs.textContent = String(uReq);
-      bReqs.hidden = uReq === 0;
+    const bMsgs = document.getElementById('lms-badge-messages') || document.getElementById('lms-badge-requests');
+    if (bMsgs) {
+      const openReqs = (Array.isArray(state.requestsList) ? state.requestsList : []).filter((r) => !['closed', 'resolved', 'fulfilled'].includes(String(r.status || '').toLowerCase())).length;
+      const uReq = Number(state.unreadRequestsCount || 0) || openReqs;
+      bMsgs.textContent = String(uReq);
+      bMsgs.hidden = uReq === 0;
     }
     const bDv = document.getElementById('lms-badge-dv');
     if (bDv) {
@@ -2348,111 +2352,12 @@
   function renderRightRailExtras() {
     const rail = document.getElementById('lms-right-rail');
     if (!rail) return;
-    const isOr = state.lang === 'or' || state.languageMode === 'or';
-    const isHi = state.lang === 'hi' || state.languageMode === 'hi';
-
-    // 1. Compact Active Eligibility Window Card in Right Rail
-    let eligCard = document.getElementById('lms-right-eligibility-card');
-    if (!eligCard) {
-      eligCard = el('section', 'lms-card lms-v563-rail-card');
-      eligCard.id = 'lms-right-eligibility-card';
-      eligCard.setAttribute('aria-label', 'Active Eligibility Window');
-      rail.appendChild(eligCard);
-    }
-    const ew = state.eligibilityWindow || (state.ageProfile ? {
-      ageYears: state.ageProfile.ageYears,
-      isMinor: state.ageProfile.isMinor,
-      category: state.ageProfile.category,
-      relaxationLabel: state.ageProfile.relaxationLabel,
-      feeWaiverHint: state.ageProfile.feeWaiverHint,
-      closingSoon72hCount: state.closingSoon72hCount,
-      strictMatchedCount: state.eligibleJobs.length,
-      stateUt: state.stateUt,
-      homeDistrict: state.homeDistrict
-    } : {
-      ageYears: state.studentPreferences && state.studentPreferences.age_years,
-      isMinor: state.minorSafeMode,
-      category: (state.studentPreferences && state.studentPreferences.category) || 'UR',
-      relaxationLabel: ((state.studentPreferences && state.studentPreferences.category) || 'UR') + ' Track',
-      feeWaiverHint: 'Set preferences to unlock age & relaxation eligibility checks.',
-      closingSoon72hCount: state.closingSoon72hCount || 0,
-      stateUt: state.stateUt || 'Odisha',
-      homeDistrict: state.homeDistrict || 'Khordha'
+    // v579: Keep #lms-right-rail balanced to the 3 core focus widgets only (Pomodoro, Smart Calendar, Today's Focus Checklist).
+    // Remove any legacy/redundant bottom right-rail cards so height stays aligned with shorter center views like Messages & Requests.
+    ['lms-assignments-card', 'lms-right-eligibility-card', 'lms-right-notices-card'].forEach((staleId) => {
+      const node = document.getElementById(staleId);
+      if (node && node.parentNode === rail) node.remove();
     });
-
-    const eligFrag = document.createDocumentFragment();
-    const eHead = el('div', 'lms-sec-head');
-    const eTitle = el('h2', 'lms-sec-title');
-    eTitle.appendChild(icoLabel('shield', isOr ? 'ସକ୍ରିୟ ଯୋଗ୍ୟତା' : (isHi ? 'सक्रिय पात्रता' : 'Active Eligibility Window'), 'lms-svg-ico--emerald'));
-    eHead.appendChild(eTitle);
-    const drillBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm');
-    setBtnIcoText(drillBtn, 'zap', '5-MCQ Drill', 'lms-svg-ico--sm');
-    drillBtn.type = 'button';
-    drillBtn.addEventListener('click', () => openDailyMicroQuizModal());
-    eHead.appendChild(drillBtn);
-    eligFrag.appendChild(eHead);
-
-    const strip = el('div', 'lms-v562-elig-strip');
-    if (ew.ageYears) strip.appendChild(el('span', 'lms-tag lms-tag--ok', `Age: ${ew.ageYears} yrs`));
-    if (ew.relaxationLabel) strip.appendChild(el('span', 'lms-tag lms-tag--info', ew.relaxationLabel));
-    strip.appendChild(el('span', 'lms-tag', `${ew.homeDistrict || state.homeDistrict}, ${ew.stateUt || state.stateUt}`));
-    strip.appendChild(el('span', 'lms-tag ' + (ew.closingSoon72hCount > 0 ? 'lms-tag--warn' : 'lms-tag--ok'), `72h Closing: ${ew.closingSoon72hCount || 0}`));
-    if (ew.isMinor) strip.appendChild(el('span', 'lms-tag lms-tag--warn', 'DPDP Minor Safe-Mode'));
-    eligFrag.appendChild(strip);
-    if (ew.feeWaiverHint) {
-      eligFrag.appendChild(el('div', 'lms-row__meta', ew.feeWaiverHint));
-    }
-    eligCard.replaceChildren(eligFrag);
-
-    // 2. Compact Latest Notices & Deadlines Card in Right Rail
-    let noticeCard = document.getElementById('lms-right-notices-card');
-    if (!noticeCard) {
-      noticeCard = el('section', 'lms-card lms-v563-rail-card');
-      noticeCard.id = 'lms-right-notices-card';
-      noticeCard.setAttribute('aria-label', 'Latest Notices and Deadlines');
-      rail.appendChild(noticeCard);
-    }
-    const nFrag = document.createDocumentFragment();
-    const nHead = el('div', 'lms-sec-head');
-    nHead.appendChild(el('h2', 'lms-sec-title', t('noticesTitle')));
-    const allBtn = el('button', 'lms-btn lms-btn--sm', t('viewAll'));
-    allBtn.type = 'button';
-    allBtn.addEventListener('click', () => setView('notices'));
-    nHead.appendChild(allBtn);
-    nFrag.appendChild(nHead);
-
-    const filteredNotices = getPreferenceFilteredNotices().filter((n) => matchesSearch(`${n.title} ${n.tag}`)).slice(0, 4);
-    if (!filteredNotices.length) {
-      nFrag.appendChild(el('div', 'lms-empty', t('noResults')));
-    } else {
-      const list = el('div', 'lms-list');
-      filteredNotices.forEach((n) => {
-        const row = el('div', 'lms-row');
-        const main = el('div', 'lms-row__main');
-        const dispTitle = (isOr && n.title_or) ? n.title_or : n.title;
-        const link = el('a', 'lms-row__title', dispTitle);
-        link.href = n.href || '/exam-updates/';
-        main.appendChild(link);
-        main.appendChild(el('div', 'lms-row__meta', n.date));
-        row.appendChild(main);
-        const acts = el('div', 'lms-inline-actions');
-        acts.appendChild(el('span', 'lms-tag', n.tag));
-        const decBtn = el('button', 'lms-btn lms-btn--sm', '✦ Decode');
-        decBtn.type = 'button';
-        decBtn.addEventListener('click', () => openDecodeNoticeModal({
-          item_type: String(n.tag || '').toLowerCase() === 'scheme' ? 'scheme' : 'exam',
-          item_id: n.id,
-          title: n.title,
-          meta: `${n.tag} · ${n.date}`,
-          href: n.href
-        }));
-        acts.appendChild(decBtn);
-        row.appendChild(acts);
-        list.appendChild(row);
-      });
-      nFrag.appendChild(list);
-    }
-    noticeCard.replaceChildren(nFrag);
   }
 
   function logFocusMinutes(mins) {
@@ -9620,15 +9525,45 @@
     }
   }
 
-  // View 8: Messages & Requests (Direct-to-Admin Request Desk + 2-Way Threads)
+  // v579 On-Device DPDP Rules 2025 PII Detector (blocks Aadhaar 12-digit & PAN 10-char patterns before any network request)
+  function detectSensitivePii(rawText) {
+    const text = String(rawText || '');
+    const hasAadhaar = /\b\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/.test(text) || /\b\d{12}\b/.test(text);
+    const hasPan = /\b[A-Z]{5}\d{4}[A-Z]\b/i.test(text);
+    const matched = [];
+    if (hasAadhaar) matched.push('12-digit Aadhaar number');
+    if (hasPan) matched.push('10-character PAN number');
+    return {
+      blocked: hasAadhaar || hasPan,
+      hasAadhaar,
+      hasPan,
+      message: matched.length
+        ? `DPDP Privacy Guard: Detected ${matched.join(' & ')}. Submission is blocked on-device — remove personal ID numbers before sending.`
+        : ''
+    };
+  }
+
+  function classifyRequestThreadBucket(rq) {
+    const st = String((rq && rq.status) || 'open').toLowerCase();
+    if (st === 'closed') return 'closed';
+    const hasAdminReply = Array.isArray(rq && rq.messages) && rq.messages.some((m) => m.sender_role === 'admin');
+    if (st === 'answered' || st === 'fulfilled' || st === 'resolved' || hasAdminReply) return 'answered';
+    return 'open';
+  }
+
+  // View 8: Messages & Requests (v579: Direct-to-Admin Desk + Blocking DPDP PII Guard + Guidance-Aligned Templates + Thread Filters + 1.5px SVGs)
   function renderRequests(frag) {
     const d = getActiveTrackDossier();
+    const activeTrackName = getCanonicalActiveTrackName();
     const card = el('section', 'lms-card');
     const head = el('div', 'lms-sec-head');
-    head.appendChild(el('h1', 'lms-sec-title', `✉️ ${tModeLabel('navRequests')} — Direct-to-Admin Desk`));
+    const reqH1 = el('h1', 'lms-sec-title');
+    reqH1.appendChild(icoLabel('mail', `${tModeLabel('navRequests')} — Direct-to-Admin Desk`, 'lms-svg-ico--indigo'));
+    head.appendChild(reqH1);
     if (state.unreadRequestsCount > 0 && state.user) {
-      const mkBtn = el('button', 'lms-btn lms-btn--sm', 'Mark All Read');
+      const mkBtn = el('button', 'lms-btn lms-btn--sm');
       mkBtn.type = 'button';
+      setBtnIcoText(mkBtn, 'check', 'Mark All Read', 'lms-svg-ico--sm');
       mkBtn.addEventListener('click', async () => {
         await fetch('/api/candidate/requests', {
           method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
@@ -9641,21 +9576,29 @@
     }
     card.appendChild(head);
     const prefs = state.studentPreferences || {};
-    const ctxSummary = `Attached Context: ${d.course_name} · ${prefs.qualification || 'Aspirant'} · ${prefs.category || 'UR'}${prefs.age_years ? ' · ' + prefs.age_years + ' yrs' : ''} · ${state.homeDistrict || 'Odisha'}, ${state.stateUt || 'Odisha'}`;
+    const ctxSummary = `Attached Context: ${activeTrackName} · ${prefs.qualification || 'Aspirant'} · ${prefs.category || 'UR'}${prefs.age_years ? ' · ' + prefs.age_years + ' yrs' : ''} · ${state.homeDistrict || 'Odisha'}, ${state.stateUt || 'Odisha'}`;
     const ctxRow = el('div', 'lms-v566-req-meta');
     ctxRow.appendChild(el('span', 'lms-tag lms-tag--info', ctxSummary));
-    ctxRow.appendChild(el('span', 'lms-tag lms-tag--ok', '⏱️ Admin typically replies within 24–48 hrs'));
+    const replyTag = el('span', 'lms-tag lms-tag--ok');
+    replyTag.appendChild(icoLabel('clock', 'Admin typically replies within 24–48 hrs', 'lms-svg-ico--sm'));
+    ctxRow.appendChild(replyTag);
     card.appendChild(ctxRow);
-    card.appendChild(el('div', 'lms-dpdp-notice', '🛡️ DPDP Rules 2025 Privacy Reminder: Never share Aadhaar number, PAN, bank account, OTPs, or passwords. Your profile context above is attached automatically.'));
+
+    const dpdpNotice = el('div', 'lms-dpdp-notice lms-v579-dpdp-notice');
+    dpdpNotice.appendChild(icoLabel('lock', 'DPDP Rules 2025 Privacy Guard: Never share Aadhaar numbers, PAN, bank accounts, OTPs, or passwords. On-device PII blocking is active before submission.', 'lms-svg-ico--sm lms-svg-ico--emerald'));
+    card.appendChild(dpdpNotice);
 
     const form = el('form', 'lms-form');
+    form.id = 'lms-direct-request-form';
     const fg = el('div', 'lms-grid-2');
     const typeSel = el('select', 'lms-input');
+    typeSel.id = 'lms-request-category-select';
+    typeSel.setAttribute('aria-label', 'Request Category');
     [
-      ['book_request', '📚 Book / Textbook Request'],
-      ['pyq_request', '📄 PYQ / Official Paper Request'],
-      ['guidance_query', '🧭 Career / Exam Guidance Query'],
-      ['notice_correction', '⚠️ Official Notice Correction']
+      ['book_request', 'Official Notification / Syllabus Link'],
+      ['pyq_request', 'PYQ / Official Paper Request'],
+      ['guidance_query', 'Career / Exam Guidance Query'],
+      ['notice_correction', 'Official Notice Correction']
     ].forEach(([v, l]) => {
       const o = el('option', '', l); o.value = v;
       if ((state.prefillRequestType || 'book_request') === v) o.selected = true;
@@ -9664,21 +9607,21 @@
     const titleIn = el('input', 'lms-input');
     titleIn.type = 'text';
     titleIn.required = true;
-    titleIn.placeholder = 'Book title, PYQ year/shift, or query subject *';
+    titleIn.placeholder = 'Notification title, syllabus link, PYQ year/shift, or query subject *';
     fg.append(typeSel, titleIn);
 
     const detIn = el('textarea', 'lms-input');
     detIn.rows = 3;
-    detIn.placeholder = 'Optional details (paper, language preference, or specific doubt)…';
+    detIn.placeholder = 'Optional details (paper, language preference, official notice code, or specific doubt)…';
 
-    // v566: 1-Tap Quick-Template Chips
+    // v579: Guidance-Aligned 1-Tap Quick-Template Chips
     const tmplRow = el('div', 'lms-v566-req-templates');
     tmplRow.appendChild(el('span', 'lms-row__meta', 'Quick Templates:'));
     [
-      ['Request Missing PYQ', 'pyq_request', `Request Missing PYQ PDF for ${d.course_name}`, 'Please add the official question paper & final answer key PDF for the recent shift/year.'],
-      ['Ask Eligibility / Age Rule', 'guidance_query', `Eligibility & Age Relaxation Doubt — ${d.course_name}`, 'Please clarify upper age relaxation / qualification equivalence for my attached profile.'],
-      ['Report Updated Exam Date', 'notice_correction', `Updated Official Exam Date / Corrigendum — ${d.course_name}`, 'A new corrigendum has been published on the official .gov.in portal. Date/details: '],
-      ['Request Book Recommendation', 'book_request', `Best Standard Free Book / Notes for ${d.course_name}`, 'Please recommend verified NCERT / SCERT / Odia medium reference books for my track.']
+      ['Request Missing PYQ', 'pyq_request', `Request Missing PYQ PDF for ${activeTrackName}`, 'Please add the official question paper & final answer key PDF for the recent shift/year.'],
+      ['Ask Eligibility / Age Rule', 'guidance_query', `Eligibility & Age Relaxation Doubt — ${activeTrackName}`, 'Please clarify upper age relaxation / qualification equivalence for my attached profile.'],
+      ['Report Updated Exam Date', 'notice_correction', `Updated Official Exam Date / Corrigendum — ${activeTrackName}`, 'A new corrigendum has been published on the official .gov.in portal. Date/details: '],
+      ['Request Official Syllabus / Notice Link', 'book_request', `Official Syllabus / Notification Link for ${activeTrackName}`, 'Please share the verified official .gov.in syllabus PDF or recruitment notification link for my track.']
     ].forEach(([lbl, rType, preTitle, preDet]) => {
       const tb = el('button', 'lms-strip-pill', lbl);
       tb.type = 'button';
@@ -9693,26 +9636,45 @@
     });
     form.appendChild(tmplRow);
 
-    // Real-time Client-Side PII Warning Banner (12-digit ID / Aadhaar or PAN pattern)
-    const piiWarn = el('div', 'lms-toast lms-toast--err', '⚠️ Privacy Alert: Looks like a 12-digit ID (Aadhaar) or PAN number! Please remove personal ID numbers before submitting.');
+    // Real-time On-Device DPDP PII Blocker Banner (blocks Aadhaar 12-digit & PAN 10-char patterns before network request)
+    const piiWarn = el('div', 'lms-toast lms-toast--err lms-v579-pii-alert');
+    piiWarn.id = 'lms-dpdp-pii-warning';
+    piiWarn.setAttribute('role', 'alert');
     piiWarn.hidden = true;
+    const msgBox = el('div', 'lms-toast', '');
+    msgBox.hidden = true;
+    const subBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm');
+    subBtn.type = 'submit';
+    setBtnIcoText(subBtn, 'mail', 'Send Request to CSOdisha Desk', 'lms-svg-ico--sm');
+
     function checkSensitivePii() {
-      const combined = `${titleIn.value} ${detIn.value}`;
-      const hasAadhaar = /\b\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/.test(combined);
-      const hasPan = /\b[A-Z]{5}\d{4}[A-Z]\b/i.test(combined);
-      piiWarn.hidden = !(hasAadhaar || hasPan);
+      const pii = detectSensitivePii(`${titleIn.value} ${detIn.value}`);
+      piiWarn.replaceChildren();
+      if (pii.blocked) {
+        piiWarn.appendChild(icoLabel('alertTriangle', pii.message, 'lms-svg-ico--sm lms-svg-ico--amber'));
+        piiWarn.hidden = false;
+        subBtn.disabled = true;
+      } else {
+        piiWarn.hidden = true;
+        subBtn.disabled = false;
+      }
+      return pii;
     }
     titleIn.addEventListener('input', checkSensitivePii);
     detIn.addEventListener('input', checkSensitivePii);
 
-    const msgBox = el('div', 'lms-toast', '');
-    msgBox.hidden = true;
-    const subBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', 'Send Request to CSOdisha Desk');
-    subBtn.type = 'submit';
     form.append(fg, detIn, piiWarn, subBtn, msgBox);
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
+      // Hard client-side DPDP PII gate before ANY network request leaves the browser
+      const piiCheck = checkSensitivePii();
+      if (piiCheck.blocked) {
+        msgBox.className = 'lms-toast lms-toast--err';
+        msgBox.textContent = piiCheck.message;
+        msgBox.hidden = false;
+        return;
+      }
       if (!state.user) {
         msgBox.className = 'lms-toast lms-toast--err';
         msgBox.textContent = 'Please sign in to send direct requests to the CSOdisha Admin Desk.';
@@ -9758,20 +9720,56 @@
     card.appendChild(form);
     frag.appendChild(card);
 
-    // 2-Way Threaded Conversations
+    // 2-Way Threaded Conversations with All | Open | Answered | Closed Filter Pills
+    const allReqs = Array.isArray(state.requestsList) ? state.requestsList : [];
+    const activeFilter = ['all', 'open', 'answered', 'closed'].includes(state.requestThreadFilter) ? state.requestThreadFilter : 'all';
+    const filteredReqs = activeFilter === 'all'
+      ? allReqs
+      : allReqs.filter((rq) => classifyRequestThreadBucket(rq) === activeFilter);
+    const countForBucket = (bk) => bk === 'all' ? allReqs.length : allReqs.filter((rq) => classifyRequestThreadBucket(rq) === bk).length;
+
     const thCard = el('section', 'lms-card');
-    thCard.appendChild(el('h2', 'lms-sec-title', `💬 My Request Threads (${(state.requestsList || []).length})`));
+    const thHead = el('div', 'lms-sec-head');
+    const thH2 = el('h2', 'lms-sec-title');
+    thH2.appendChild(icoLabel('messageSquare', `My Request Threads (${allReqs.length})`, 'lms-svg-ico--indigo'));
+    thHead.appendChild(thH2);
+    thCard.appendChild(thHead);
+
+    const thFilterBar = el('div', 'lms-v579-thread-filters');
+    thFilterBar.setAttribute('role', 'group');
+    thFilterBar.setAttribute('aria-label', 'Filter request threads by status');
+    [
+      ['all', 'All'],
+      ['open', 'Open'],
+      ['answered', 'Answered'],
+      ['closed', 'Closed']
+    ].forEach(([fk, fl]) => {
+      const isAct = activeFilter === fk;
+      const fp = el('button', `lms-v579-thread-pill${isAct ? ' is-active' : ''}`, `${fl} (${countForBucket(fk)})`);
+      fp.type = 'button';
+      fp.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+      fp.addEventListener('click', () => {
+        state.requestThreadFilter = fk;
+        renderCenter();
+      });
+      thFilterBar.appendChild(fp);
+    });
+    thCard.appendChild(thFilterBar);
+
     if (!state.user) {
       thCard.appendChild(el('div', 'lms-empty', 'Sign in to view your 2-way messages and admin-shared Curated Resource Cards.'));
-    } else if (!state.requestsList.length) {
-      thCard.appendChild(el('div', 'lms-empty', 'No requests yet. Use the form above to request a book, PYQ, or guidance note.'));
+    } else if (!allReqs.length) {
+      thCard.appendChild(el('div', 'lms-empty', 'No requests yet. Use the form above to request an official syllabus link, PYQ, or guidance note.'));
+    } else if (!filteredReqs.length) {
+      thCard.appendChild(el('div', 'lms-empty', `No request threads currently in "${activeFilter}" status.`));
     } else {
       const tList = el('div', 'lms-list');
-      state.requestsList.forEach((rq) => {
+      filteredReqs.forEach((rq) => {
         const box = el('div', 'lms-card');
         const bh = el('div', 'lms-sec-head');
         bh.appendChild(el('strong', '', rq.subject_or_book));
-        bh.appendChild(el('span', `lms-tag ${rq.status === 'fulfilled' || rq.status === 'resolved' ? 'lms-tag--ok' : 'lms-tag--info'}`, `${rq.request_type} · ${rq.status}`));
+        const bucket = classifyRequestThreadBucket(rq);
+        bh.appendChild(el('span', `lms-tag ${bucket === 'answered' ? 'lms-tag--ok' : (bucket === 'closed' ? 'lms-tag--muted' : 'lms-tag--info')}`, `${rq.request_type} · ${rq.status}`));
         box.appendChild(bh);
 
         const mWrap = el('div', 'lms-list');
@@ -9782,11 +9780,13 @@
           mb.appendChild(el('div', '', m.body));
           if (m.attachment_ref) {
             const attRow = el('div', 'lms-inline-actions');
-            const resA = el('a', 'lms-btn lms-btn--primary lms-btn--sm', `📎 Curated Resource (${m.attachment_type || 'Link'}) ↗`);
+            const resA = el('a', 'lms-btn lms-btn--primary lms-btn--sm');
             resA.href = m.attachment_ref;
             if (/^https?:\/\//.test(m.attachment_ref)) { resA.target = '_blank'; resA.rel = 'noopener noreferrer'; }
-            const saveRefBtn = el('button', 'lms-btn lms-btn--sm', '+ Save to Reference Point');
+            setBtnIcoText(resA, 'external', `Curated Resource (${m.attachment_type || 'Link'})`, 'lms-svg-ico--sm');
+            const saveRefBtn = el('button', 'lms-btn lms-btn--sm');
             saveRefBtn.type = 'button';
+            setBtnIcoText(saveRefBtn, 'pin', '+ Save to Reference Point', 'lms-svg-ico--sm');
             saveRefBtn.addEventListener('click', () => {
               togglePinReference({
                 title: `${rq.subject_or_book} (${m.attachment_type || 'Admin Shared'})`,
@@ -9806,13 +9806,18 @@
         const repForm = el('form', 'lms-inline-actions');
         const repIn = el('input', 'lms-input');
         repIn.type = 'text';
-        repIn.placeholder = 'Reply to this thread…';
+        repIn.placeholder = 'Reply to this thread (never enter Aadhaar or PAN)…';
         const repBtn = el('button', 'lms-btn lms-btn--sm', 'Reply');
         repBtn.type = 'submit';
         repForm.append(repIn, repBtn);
         repForm.addEventListener('submit', async (e) => {
           e.preventDefault();
           if (!repIn.value.trim()) return;
+          const repPii = detectSensitivePii(repIn.value);
+          if (repPii.blocked) {
+            showUndoToast(repPii.message);
+            return;
+          }
           const r = await fetch('/api/candidate/requests', {
             method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'reply', request_id: rq.id, body: repIn.value.trim() })

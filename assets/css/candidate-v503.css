@@ -4713,3 +4713,58 @@ body.cso-lms-page footer.cso-footer {
   white-space: nowrap;
   font-size: 0.74rem;
 }
+
+/* ============================================================================
+   v579: Messages & Requests DPDP PII Guard, Thread Filter Pills & Clean Icons
+   ============================================================================ */
+.lms-v579-dpdp-notice {
+  display: flex;
+  align-items: center;
+  margin-top: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+
+.lms-v579-pii-alert {
+  display: flex;
+  align-items: center;
+}
+
+.lms-v579-pii-alert[hidden] {
+  display: none;
+}
+
+.lms-v579-thread-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+  margin-bottom: 0.7rem;
+}
+
+.lms-v579-thread-pill {
+  appearance: none;
+  border: 1px solid var(--cso-bento-hairline, var(--cso-border));
+  border-radius: 999px;
+  padding: 0.28rem 0.68rem;
+  background: var(--cso-bento-pill-bg, var(--cso-surface-alt));
+  color: var(--cso-ink-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.lms-v579-thread-pill:hover,
+.lms-v579-thread-pill:focus-visible {
+  border-color: var(--cso-accent);
+  color: var(--cso-ink);
+  outline: none;
+}
+
+.lms-v579-thread-pill.is-active {
+  background: var(--cso-accent);
+  color: var(--cso-accent-ink);
+  border-color: var(--cso-accent);
+}

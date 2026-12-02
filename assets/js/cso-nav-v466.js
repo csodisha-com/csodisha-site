@@ -440,6 +440,19 @@
     document.querySelectorAll('a[data-cso-report-link="1"], footer a[href="/community/report-correction"]').forEach(function (a) {
       a.href = '/community/report-correction?url=' + encodeURIComponent(curPath);
     });
+    // v579: enforce unique sitewide footer links (deduplicate any repeated href/label across footer columns)
+    var footerSeenHref = {};
+    var footerSeenText = {};
+    document.querySelectorAll('footer .cso-footer-col a').forEach(function (a) {
+      var h = (a.getAttribute('href') || '').trim().toLowerCase().split('?')[0];
+      var lbl = (a.textContent || '').trim().toLowerCase();
+      if ((h && footerSeenHref[h]) || (lbl && footerSeenText[lbl])) {
+        a.remove();
+      } else {
+        if (h) footerSeenHref[h] = true;
+        if (lbl) footerSeenText[lbl] = true;
+      }
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
