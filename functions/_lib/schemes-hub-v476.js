@@ -867,9 +867,9 @@ export async function renderSchemeDetailPage(request, env, slug) {
   <link rel="icon" href="/assets/img/favicon-32x32.png?v=20261126v330" type="image/png" sizes="32x32">
   <link rel="icon" href="/favicon.ico?v=20261126v330" sizes="any">
   ${CSO_SHELL_HEAD_LINKS}
-  <link rel="stylesheet" href="/assets/css/schemes-v476.css?v=20261202v570">
-  <script src="/assets/js/ics-calendar-export.js?v=20261202v570" defer></script>
-  <script src="/assets/js/scheme-reader-v476.js?v=20261202v570" defer></script>
+  <link rel="stylesheet" href="/assets/css/schemes-v476.css?v=20261202v571">
+  <script src="/assets/js/ics-calendar-export.js?v=20261202v571" defer></script>
+  <script src="/assets/js/scheme-reader-v476.js?v=20261202v571" defer></script>
   ${jsonLdScripts}
 </head>
 <body class="cso-portal-page" data-cso-portal="schemes" data-cso-scheme-slug="${escHtml(item.slug)}">

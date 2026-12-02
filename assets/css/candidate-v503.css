@@ -3673,3 +3673,244 @@ body.cso-lms-page .lms-nav-item--compact {
     transition: none;
   }
 }
+
+/* ==========================================================================
+   v571: Inline Sync Now Pill, Smart KPI, Right-Rail Focus Checklist,
+   Calm Roadmap Row Actions & Dark-Mode Domain Contrast
+   (100% var(--cso-*) semantic tokens — zero hardcoded hex)
+   ========================================================================== */
+
+/* 1. Topbar Single Command Palette Trigger Button & Inline Hero Sync Now Pill */
+.lms-v571-kbd-btn {
+  cursor: pointer;
+  font-family: inherit;
+  transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+}
+
+.lms-v571-kbd-btn:hover,
+.lms-v571-kbd-btn:focus-visible {
+  border-color: var(--cso-accent);
+  color: var(--cso-ink);
+  background: var(--cso-surface-alt);
+}
+
+.lms-v571-meta-sync-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  white-space: nowrap;
+}
+
+.lms-v571-sync-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 24px;
+  padding: 0 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--cso-bento-hairline, var(--cso-border));
+  background: var(--cso-bento-card, var(--cso-surface));
+  color: var(--cso-ink-soft);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.lms-v571-sync-pill:hover,
+.lms-v571-sync-pill:focus-visible {
+  border-color: var(--cso-accent);
+  color: var(--cso-ink);
+  background: var(--cso-surface-alt);
+}
+
+/* 2. Smart Deadline KPI Upcoming State */
+.lms-v571-urgency--upcoming {
+  color: var(--cso-bento-amber, var(--cso-warn-fg));
+}
+
+/* 3. Upcoming Drive/Exam Calendar Highlights & Right-Rail Focus Checklist Card */
+.lms-cal-day.has-deadline:not(.is-selected) {
+  background: var(--cso-ok-bg);
+  border-color: var(--cso-ok-border, var(--cso-border));
+  color: var(--cso-ok-fg);
+  font-weight: 700;
+}
+
+.lms-cal-day.has-exam:not(.is-selected) {
+  background: var(--cso-warn-bg);
+  border-color: var(--cso-warn-border, var(--cso-border));
+  color: var(--cso-warn-fg);
+  font-weight: 700;
+}
+
+.lms-v571-focus-log-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.lms-v571-study-log {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-bento-hairline, var(--cso-border));
+  background: var(--cso-bento-pill-bg, var(--cso-surface-alt));
+}
+
+.lms-v571-study-log__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.lms-v571-log-pills {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.1rem;
+}
+
+.lms-v571-log-pill {
+  flex: 1 1 0;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.lms-v571-checklist {
+  list-style: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: flex;
+  flex-direction: column;
+  gap: 0.38rem;
+}
+
+.lms-v571-chk-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.38rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid var(--cso-bento-hairline, var(--cso-border));
+  background: var(--cso-bento-card, var(--cso-surface));
+}
+
+.lms-v571-chk-item.is-done {
+  opacity: 0.72;
+}
+
+.lms-v571-chk-item.is-done .lms-v571-chk-txt {
+  text-decoration: line-through;
+  color: var(--cso-ink-muted);
+}
+
+.lms-v571-chk-lbl {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.lms-v571-chk-txt {
+  font-size: 0.78rem;
+  line-height: 1.32;
+  color: var(--cso-ink);
+  word-break: break-word;
+}
+
+.lms-v571-chk-del {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--cso-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--cso-ink-muted);
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lms-v571-chk-del:hover,
+.lms-v571-chk-del:focus-visible {
+  border-color: var(--cso-err-border, var(--cso-border));
+  color: var(--cso-err-fg);
+}
+
+.lms-v571-chk-form {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.lms-v571-chk-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 0.55rem;
+  font-size: 0.76rem;
+}
+
+/* 4. Calm Roadmap Row Actions (Primary always visible; Secondary revealed on hover/focus-within on desktop, always visible on touch/mobile) */
+.lms-v571-row-act-primary {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lms-v565-roadmap-row .lms-v571-row-act-secondary {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.14s ease;
+  }
+
+  .lms-v565-roadmap-row:hover .lms-v571-row-act-secondary,
+  .lms-v565-roadmap-row:focus-within .lms-v571-row-act-secondary {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+@media (hover: none), (max-width: 899px) {
+  .lms-v565-roadmap-row .lms-v571-row-act-secondary {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* 5. High-Contrast Drive Metadata & Verified .gov.in / .ac.in Domain Links (WCAG AA+ in Light & Dark Mode) */
+body.cso-lms-page .lms-v571-drive-meta {
+  color: var(--cso-ink-soft);
+}
+
+body.cso-lms-page .lms-v571-domain-link {
+  color: var(--cso-link, var(--cso-bento-teal));
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+body.cso-lms-page .lms-v571-domain-link:hover,
+body.cso-lms-page .lms-v571-domain-link:focus-visible {
+  color: var(--cso-accent);
+}
+
+:root[data-theme="dark"] body.cso-lms-page .lms-v571-drive-meta,
+:root[data-cso-theme="dark"] body.cso-lms-page .lms-v571-drive-meta,
+:root[data-cso-resolved-mode="dark"] body.cso-lms-page .lms-v571-drive-meta {
+  color: var(--cso-ink-soft);
+}
+
+:root[data-theme="dark"] body.cso-lms-page .lms-v571-domain-link,
+:root[data-cso-theme="dark"] body.cso-lms-page .lms-v571-domain-link,
+:root[data-cso-resolved-mode="dark"] body.cso-lms-page .lms-v571-domain-link {
+  color: var(--cso-link, var(--cso-bento-teal));
+}

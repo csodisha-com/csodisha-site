@@ -13,7 +13,7 @@ import { CSO_SHELL_HEAD_LINKS, CSO_SHELL_HEADER, CSO_SHELL_FOOTER } from './ssr-
 import { RESERVED_STUDY_SLUGS } from './study-library-v477.js';
 import { buildStudyNoteJsonLdBlocks } from './rich-results-jsonld.js';
 
-const V535 = '20261202v570';
+const V535 = '20261202v571';
 const SITE_ORIGIN = 'https://csodisha.com';
 
 const PUBLIC_HTML_HEADERS = {
