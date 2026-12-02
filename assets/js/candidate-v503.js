@@ -17,6 +17,8 @@
   const STORAGE_POCKET_LEGACY = 'cso_pocket_dashboard_v567';
   const STORAGE_CUSTOM_REFS = 'cso_custom_references_v576';
   const STORAGE_CUSTOM_DRIVES = 'cso_custom_drives_v577';
+  const STORAGE_DV_CHECKS = 'cso_dv_checks_v578';
+  const STORAGE_DV_CERT_CALC = 'cso_dv_cert_calc_v578';
   const SGI_BADGE_TEXT = 'AI-Assisted Study Guidance · Verify with Official .gov.in Notice';
   const BASE_DOC_TITLE = 'Student Dashboard | Common Sense Odisha';
 
@@ -65,7 +67,9 @@
     barChart: [['path', { d: 'M18 20V10M12 20V4M6 20v-6' }]],
     upload: [['path', { d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' }], ['polyline', { points: '17 8 12 3 7 8' }], ['line', { x1: '12', y1: '3', x2: '12', y2: '15' }]],
     maximize: [['path', { d: 'M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3' }]],
-    fileText: [['path', { d: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z' }], ['polyline', { points: '14 2 14 8 20 8' }], ['line', { x1: '16', y1: '13', x2: '8', y2: '13' }], ['line', { x1: '16', y1: '17', x2: '8', y2: '17' }]]
+    fileText: [['path', { d: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z' }], ['polyline', { points: '14 2 14 8 20 8' }], ['line', { x1: '16', y1: '13', x2: '8', y2: '13' }], ['line', { x1: '16', y1: '17', x2: '8', y2: '17' }]],
+    alertTriangle: [['path', { d: 'M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z' }], ['line', { x1: '12', y1: '9', x2: '12', y2: '13' }], ['line', { x1: '12', y1: '17', x2: '12.01', y2: '17' }]],
+    printer: [['polyline', { points: '6 9 6 2 18 2 18 9' }], ['path', { d: 'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2' }], ['rect', { x: '6', y: '14', width: '12', height: '8' }]]
   };
 
   function svgIcon(name, extraCls) {
@@ -1604,6 +1608,13 @@
       bReqs.textContent = String(uReq);
       bReqs.hidden = uReq === 0;
     }
+    const bDv = document.getElementById('lms-badge-dv');
+    if (bDv) {
+      const dvDocs = getCheckableDvDocuments();
+      const dvDone = dvDocs.filter((x) => Boolean(x.checked)).length;
+      bDv.textContent = `${dvDone}/${dvDocs.length}`;
+      bDv.hidden = dvDocs.length === 0;
+    }
   }
 
   function getCanonicalActiveTrackName() {
@@ -2785,6 +2796,118 @@
     { doc_key: 'odia_pass_proof', label_en: 'Odia Language Pass Proof (Class 7 / 10 Standard)', label_or: 'ଓଡ଼ିଆ ଭାଷା ଉତ୍ତୀର୍ଣ୍ଣ ପ୍ରମାଣପତ୍ର (୭ମ / ୧୦ମ)', checked: false },
     { doc_key: 'bank_dbt_npci', label_en: 'NPCI / Aadhaar-Seeded Bank Account (Scholarships & DBT)', label_or: 'NPCI / ଆଧାର ଲିଙ୍କ୍ ବ୍ୟାଙ୍କ ଆକାଉଣ୍ଟ (ଛାତ୍ରବୃତ୍ତି)', checked: false }
   ];
+  const V578_TEACHING_EXTRA_DOCS = [
+    { doc_key: 'tet_pass_cert', label_en: 'OTET / OSSTET / CTET Pass Certificate & Marksheet', label_or: 'OTET / OSSTET / CTET ଉତ୍ତୀର୍ଣ୍ଣ ପ୍ରମାଣପତ୍ର ଓ ମାର୍କସିଟ୍', checked: false },
+    { doc_key: 'bed_ncte_proof', label_en: 'B.Ed / D.El.Ed / ITEP Degree & NCTE Recognition Proof', label_or: 'B.Ed / D.El.Ed / ITEP ଡିଗ୍ରୀ ଓ NCTE ସ୍ୱୀକୃତି ପ୍ରମାଣ', checked: false },
+    { doc_key: 'emp_exchange_card', label_en: 'Odisha Employment Exchange Registration Card (Active)', label_or: 'ଓଡ଼ିଶା ନିଯୁକ୍ତି ବିନିମୟ ପଞ୍ଜୀକରଣ କାର୍ଡ (ସକ୍ରିୟ)', checked: false }
+  ];
+
+  const V578_DOC_UTILITY_LINKS = {
+    photo_sig: { href: '/utilities/photo-resizer', label: 'Resize 20–50 KB →' },
+    resident_cert: { href: '/utilities/edistrict-certificate-helper', label: 'e-District Guide →' },
+    caste_category_cert: { href: '/utilities/edistrict-certificate-helper', label: 'e-District Guide →' },
+    otr_profile: { href: '/utilities/otr-document-checklist', label: 'OTR Checklist →' },
+    bank_dbt_npci: { href: '/utilities/dbt-ifsc-lookup', label: 'DBT / IFSC Check →' }
+  };
+
+  function getCheckableDvDocuments() {
+    const localChecks = safeGetJson(STORAGE_DV_CHECKS, {}) || {};
+    const baseSrc = (Array.isArray(state.docChecklist) && state.docChecklist.length)
+      ? state.docChecklist
+      : V562_DEFAULT_DOCS;
+    const out = [];
+    const seen = new Set();
+    const pushDoc = (raw) => {
+      if (!raw || !raw.doc_key) return;
+      const key = String(raw.doc_key);
+      if (seen.has(key)) return;
+      seen.add(key);
+      const localHas = Object.prototype.hasOwnProperty.call(localChecks, key);
+      const checked = localHas ? Boolean(localChecks[key]) : Boolean(raw.checked);
+      const util = V578_DOC_UTILITY_LINKS[key] || null;
+      out.push({
+        doc_key: key,
+        label_en: String(raw.label_en || key),
+        label_or: String(raw.label_or || raw.label_en || key),
+        checked,
+        utilHref: util ? util.href : '',
+        utilLabel: util ? util.label : ''
+      });
+    };
+    baseSrc.forEach(pushDoc);
+    if (isTeachingTrackActive()) {
+      V578_TEACHING_EXTRA_DOCS.forEach(pushDoc);
+    }
+    return out;
+  }
+
+  function computeCertificateValidity(certType, issueDateRaw, nowRef) {
+    const raw = String(issueDateRaw || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      return { ok: false, state: 'empty', expiryIso: '', daysRemaining: 0, message: 'Select your certificate issue date to check exact expiry and DV validity.' };
+    }
+    const iss = new Date(raw + 'T00:00:00Z');
+    if (Number.isNaN(iss.getTime())) {
+      return { ok: false, state: 'empty', expiryIso: '', daysRemaining: 0, message: 'Enter a valid certificate issue date.' };
+    }
+    const now = nowRef instanceof Date ? nowRef : new Date();
+    const todayUtc = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    let expDate;
+    let ruleLabel = '';
+
+    if (certType === 'sebc_ncl') {
+      expDate = new Date(Date.UTC(iss.getUTCFullYear() + 3, iss.getUTCMonth(), iss.getUTCDate()));
+      ruleLabel = 'Odisha SEBC / NCL (3-Year Rule)';
+    } else if (certType === 'emp_exchange') {
+      expDate = new Date(Date.UTC(iss.getUTCFullYear() + 3, iss.getUTCMonth(), iss.getUTCDate()));
+      ruleLabel = 'Odisha Employment Exchange (3-Year Renewal Rule)';
+    } else if (certType === 'ews') {
+      // Financial Year Apr 1 – Mar 31: issued Apr-Dec Y => valid through Mar 31 (Y+1); Jan-Mar Y => valid through Mar 31 Y
+      const fyEndYear = iss.getUTCMonth() >= 3 ? iss.getUTCFullYear() + 1 : iss.getUTCFullYear();
+      expDate = new Date(Date.UTC(fyEndYear, 2, 31));
+      ruleLabel = `Odisha / Central EWS (FY ${fyEndYear - 1}–${String(fyEndYear).slice(-2)} · Apr 1 – Mar 31)`;
+    } else {
+      // Central OBC-NCL (Financial Year Apr 1 – Mar 31)
+      const fyEndYear = iss.getUTCMonth() >= 3 ? iss.getUTCFullYear() + 1 : iss.getUTCFullYear();
+      expDate = new Date(Date.UTC(fyEndYear, 2, 31));
+      ruleLabel = `Central OBC-NCL (FY ${fyEndYear - 1}–${String(fyEndYear).slice(-2)} · Apr 1 – Mar 31)`;
+    }
+
+    const expiryIso = expDate.toISOString().slice(0, 10);
+    const daysRemaining = Math.ceil((expDate.getTime() - todayUtc.getTime()) / 86400000);
+    if (daysRemaining < 0) {
+      return {
+        ok: true,
+        valid: false,
+        state: 'expired',
+        expiryIso,
+        daysRemaining,
+        ruleLabel,
+        message: `Expired ${Math.abs(daysRemaining)} days ago on ${expiryIso} (${ruleLabel}). Renew before DV / application closing date.`
+      };
+    }
+    if (daysRemaining <= 60) {
+      return {
+        ok: true,
+        valid: true,
+        state: 'expiring_soon',
+        expiryIso,
+        daysRemaining,
+        ruleLabel,
+        message: `Valid until ${expiryIso} · ${daysRemaining} days remaining (${ruleLabel}) — renew early to avoid DV cutoff issues.`
+      };
+    }
+    return {
+      ok: true,
+      valid: true,
+      state: 'valid',
+      expiryIso,
+      daysRemaining,
+      ruleLabel,
+      message: `Valid until ${expiryIso} · ${daysRemaining} days remaining (${ruleLabel}). Verify commission-specific cutoff date in official PDF.`
+    };
+  }
+
   const V562_PULSE_BANK = {
     odisha: [
       { q: 'How many districts and CD blocks are in Odisha?', opts: ['28 / 300', '30 / 314', '32 / 314', '30 / 284'], ans: 1 },
@@ -4056,14 +4179,19 @@
   }
 
   async function toggleDocChecklistItem(docKey, nextChecked) {
-    const base = state.docChecklist.length ? state.docChecklist : V562_DEFAULT_DOCS.map((d) => Object.assign({}, d));
+    const localChecks = Object.assign({}, safeGetJson(STORAGE_DV_CHECKS, {}) || {});
+    localChecks[String(docKey)] = Boolean(nextChecked);
+    safeSetJson(STORAGE_DV_CHECKS, localChecks);
+
+    const base = getCheckableDvDocuments();
     state.docChecklist = base.map((item) => (
-      item.doc_key === docKey ? Object.assign({}, item, { checked: nextChecked }) : item
+      item.doc_key === docKey ? Object.assign({}, item, { checked: Boolean(nextChecked) }) : item
     ));
     savePocketDashboard();
+    updateBadges();
     renderCenter();
     if (!state.user) return;
-    const payload = { doc_key: docKey, checked: nextChecked };
+    const payload = { doc_key: docKey, checked: Boolean(nextChecked) };
     if (state.isOffline) {
       enqueueOfflineMutation('/api/candidate/doc-toggle', payload);
       return;
@@ -4080,6 +4208,7 @@
         if (Array.isArray(d.docChecklist)) state.docChecklist = d.docChecklist;
         if (d.readinessScore !== undefined) state.readinessScore = Number(d.readinessScore || 0);
         savePocketDashboard();
+        updateBadges();
         renderCenter();
       }
     } catch {
@@ -8831,7 +8960,7 @@
     }
   }
 
-  // View 6: DV Shield & Vault (Conditional Odisha DV Rejection Shield + Checkable Vault)
+  // View 6: DV Shield & Vault (v578: Track-Aware Vault, EWS/Employment Exchange Validity Calc, Deduplicated Alerts & 1.5px Monochrome SVGs)
   function renderDvShield(frag) {
     const prefs = state.studentPreferences || {};
     const stateUt = prefs.state_ut || state.stateUt || 'Odisha';
@@ -8840,8 +8969,10 @@
     const isOdisha = stateUt === 'Odisha';
 
     const shieldCard = el('section', 'lms-card');
-    shieldCard.appendChild(el('h1', 'lms-sec-title', `🛡️ ${tModeLabel('navDvShield')} — Odisha Document Verification (DV) Rejection Shield`));
-    shieldCard.appendChild(el('p', 'lms-row__meta', 'Automated pre-check against the top 4 reasons Odisha & Central candidates face rejection at Certificate Verification.'));
+    const shieldH1 = el('h1', 'lms-sec-title');
+    shieldH1.appendChild(icoLabel('shield', `${tModeLabel('navDvShield')} — Odisha Document Verification (DV) Rejection Shield`, 'lms-svg-ico--emerald'));
+    shieldCard.appendChild(shieldH1);
+    shieldCard.appendChild(el('p', 'lms-row__meta', 'Automated pre-check against the top 4 reasons Odisha & Central candidates face rejection at Certificate Verification. All checklist progress and certificate dates stay strictly on-device.'));
 
     const rules = [
       {
@@ -8852,11 +8983,11 @@
           : `Out-of-State Candidate (${stateUt}): In Odisha State Commission drives (OPSC/OSSC/OSSSC), non-Odisha residents are generally treated under UR category and must still meet Odia language & NCTE norms where applicable.`
       },
       {
-        title: "2. Women 'Daughter of' Caste Certificate & NCL Window",
+        title: '2. NCL / EWS Financial Year & Income Ceiling Audit',
         warn: ['Women', 'SEBC', 'OBC', 'EWS'].includes(cat),
         body: ['Women', 'SEBC', 'OBC', 'EWS'].includes(cat)
-          ? `Active Category (${cat}): Ensure SEBC/OBC/SC/ST certificate is issued in Father's name ("Daughter of / Son of", NEVER husband's name for married women) and SEBC/OBC-NCL / EWS validity covers the advertisement financial year.`
-          : `Active Category (${cat}): Verify standard category proof validity date prior to the advertisement closing date.`
+          ? `Active Category (${cat}): Verify Odisha SEBC 3-year validity window, Central OBC-NCL / EWS Financial Year (Apr 1 – Mar 31) coverage, and ₹8 Lakh annual family income ceiling before the application closing date.`
+          : `Active Category (${cat}): Verify standard category proof & Employment Exchange renewal validity dates prior to the advertisement closing date.`
       },
       {
         title: '3. Odia Language Proof Pre-Check (OPSC / OSSC / OSSSC)',
@@ -8875,95 +9006,138 @@
     const grid = el('div', 'lms-grid-2');
     rules.forEach((rl) => {
       const box = el('div', `lms-v564-shield-card ${rl.warn ? 'lms-v564-shield-card--warn' : 'lms-v564-shield-card--ok'}`);
-      box.appendChild(el('strong', '', `${rl.warn ? '⚠️ ' : '✓ '}${rl.title}`));
+      const rHead = el('strong', 'lms-v578-rule-head');
+      rHead.appendChild(icoLabel(rl.warn ? 'alertTriangle' : 'checkCircle', rl.title, rl.warn ? 'lms-svg-ico--sm lms-svg-ico--amber' : 'lms-svg-ico--sm lms-svg-ico--emerald'));
+      box.appendChild(rHead);
       box.appendChild(el('div', 'lms-row__meta', rl.body));
       grid.appendChild(box);
     });
     shieldCard.appendChild(grid);
 
-    // v566 High-Visibility Conditional "'Daughter of' vs 'Wife of' Caste Certificate Alert" for Odisha Women / SC / ST / SEBC candidates
+    // Single Consolidated High-Priority Odisha DV Callout: Caste Certificate Lineage ('Daughter of' / 'Son of' rule) & Official Portal
     if (isOdisha && ['Women', 'SC', 'ST', 'SEBC', 'OBC'].includes(cat)) {
       const dwAlert = el('div', 'lms-dpdp-banner lms-v566-dw-alert');
-      dwAlert.appendChild(el('strong', '', "⚠️ High-Priority Odisha DV Alert: 'Daughter of' vs 'Wife of' Caste Certificate Rule"));
-      dwAlert.appendChild(el('div', '', `For Odisha SC / ST / SEBC Women candidates (${cat}), OPSC / OSSC / OSSSC strictly require Caste / SEBC certificates issued by birth in the Father's name ("Daughter of / D/o"), NEVER in the Husband's name ("Wife of / W/o"). Apply via edistrict.odisha.gov.in if your certificate currently carries "W/o".`));
+      const dwHead = el('strong', 'lms-v578-rule-head');
+      dwHead.appendChild(icoLabel('alertTriangle', "Odisha Caste Certificate Lineage ('Daughter of' / 'Son of' Rule)", 'lms-svg-ico--sm lms-svg-ico--amber'));
+      dwAlert.appendChild(dwHead);
+      const dwBody = el('div', 'lms-v578-callout-body');
+      dwBody.appendChild(document.createTextNode(`For Odisha SC / ST / SEBC candidates (${cat}), OPSC / OSSC / OSSSC strictly require Caste / SEBC certificates issued by birth in the Father's name ("Daughter of / D/o" or "Son of / S/o"), NEVER in the Husband's name ("Wife of / W/o"). Apply or rectify on `));
+      const edLink = el('a', 'lms-v571-domain-link', 'edistrict.odisha.gov.in');
+      edLink.href = 'https://edistrict.odisha.gov.in/';
+      edLink.target = '_blank';
+      edLink.rel = 'noopener noreferrer';
+      dwBody.appendChild(edLink);
+      dwBody.appendChild(document.createTextNode(' before Document Verification.'));
+      dwAlert.appendChild(dwBody);
       shieldCard.appendChild(dwAlert);
     }
 
-    // v566 Interactive Odisha Caste / SEBC / EWS NCL Validity Date Calculator (100% deterministic)
+    // v578 Upgraded Certificate Validity Calculator (Odisha SEBC 3-Yr, Central OBC-NCL FY, EWS FY Rule & Employment Exchange 3-Yr Renewal; persisted locally)
+    const savedCalc = safeGetJson(STORAGE_DV_CERT_CALC, {}) || {};
     const calcBox = el('div', 'lms-v562-pulse-box lms-v566-ncl-calc');
-    calcBox.appendChild(el('strong', '', '📅 Odisha SEBC / OBC-NCL / EWS Certificate Validity Calculator'));
+    const calcTitle = el('strong', 'lms-v578-rule-head');
+    calcTitle.appendChild(icoLabel('calendar', 'Odisha SEBC / Central OBC-NCL / EWS / Employment Exchange Validity Calculator', 'lms-svg-ico--sm lms-svg-ico--indigo'));
+    calcBox.appendChild(calcTitle);
+
     const cg = el('div', 'lms-grid-2');
     const fCertType = el('div', 'lms-field');
-    fCertType.appendChild(el('label', '', 'Certificate Type'));
+    const lblCert = el('label', '', 'Certificate Type');
+    lblCert.htmlFor = 'lms-dv-cert-type';
+    fCertType.appendChild(lblCert);
     const certSel = el('select', 'lms-input');
+    certSel.id = 'lms-dv-cert-type';
     [
-      ['sebc_ncl', 'Odisha SEBC / Non-Creamy Layer (Valid 3 Years)'],
-      ['obc_ncl', 'Central OBC-NCL (Current Financial Year — 1 Apr to 31 Mar)'],
-      ['ews', 'EWS Income & Asset Certificate (Current Financial Year)'],
-      ['income', 'Odisha e-District Annual Income Certificate (1 Financial Year)']
-    ].forEach(([v, l]) => { const o = el('option', '', l); o.value = v; certSel.appendChild(o); });
+      ['sebc_ncl', 'Odisha SEBC / Non-Creamy Layer (Valid 3 Years from Issue Date)'],
+      ['obc_ncl', 'Central OBC-NCL (Valid for Financial Year Apr 1 – Mar 31)'],
+      ['ews', 'Odisha / Central EWS Certificate (Valid for Financial Year Apr 1 – Mar 31)'],
+      ['emp_exchange', 'Odisha Employment Exchange Registration (Valid 3 Years from Issue/Renewal)']
+    ].forEach(([v, l]) => {
+      const o = el('option', '', l);
+      o.value = v;
+      certSel.appendChild(o);
+    });
+    if (savedCalc.certType && ['sebc_ncl', 'obc_ncl', 'ews', 'emp_exchange'].includes(savedCalc.certType)) {
+      certSel.value = savedCalc.certType;
+    }
     fCertType.appendChild(certSel);
 
     const fIssueDate = el('div', 'lms-field');
-    fIssueDate.appendChild(el('label', '', 'Certificate Issue Date'));
+    const lblIssue = el('label', '', 'Certificate Issue / Last Renewal Date');
+    lblIssue.htmlFor = 'lms-dv-cert-issue-date';
+    fIssueDate.appendChild(lblIssue);
     const issueIn = el('input', 'lms-input');
+    issueIn.id = 'lms-dv-cert-issue-date';
     issueIn.type = 'date';
-    issueIn.value = `${new Date().getFullYear()}-04-15`;
+    issueIn.value = /^\d{4}-\d{2}-\d{2}$/.test(String(savedCalc.issueDate || ''))
+      ? savedCalc.issueDate
+      : `${new Date().getFullYear()}-04-15`;
     fIssueDate.appendChild(issueIn);
     cg.append(fCertType, fIssueDate);
     calcBox.appendChild(cg);
 
-    const calcOut = el('div', 'lms-dpdp-notice', '');
-    function evaluateNclValidity() {
+    const calcOut = el('div', 'lms-dpdp-notice');
+    calcOut.id = 'lms-dv-cert-result';
+    function evaluateNclValidity(shouldPersist) {
+      const cType = certSel.value;
       const raw = String(issueIn.value || '').trim();
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
-        calcOut.textContent = 'Select your certificate issue date to check FY & commission DV validity.';
+      if (shouldPersist) {
+        safeSetJson(STORAGE_DV_CERT_CALC, { certType: cType, issueDate: raw });
+      }
+      const res = computeCertificateValidity(cType, raw);
+      calcOut.replaceChildren();
+      if (!res.ok) {
+        calcOut.className = 'lms-dpdp-notice';
+        calcOut.textContent = res.message;
         return;
       }
-      const iss = new Date(raw + 'T00:00:00Z');
-      const now = new Date();
-      const curFyStartYear = now.getUTCMonth() >= 3 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
-      const curFyStart = new Date(Date.UTC(curFyStartYear, 3, 1));
-      const curFyEnd = new Date(Date.UTC(curFyStartYear + 1, 2, 31));
-      const fyLabel = `FY ${curFyStartYear}–${String(curFyStartYear + 1).slice(-2)}`;
-      const cType = certSel.value;
-
-      if (cType === 'sebc_ncl') {
-        const expDate = new Date(Date.UTC(iss.getUTCFullYear() + 3, iss.getUTCMonth(), iss.getUTCDate()));
-        const expIso = expDate.toISOString().slice(0, 10);
-        const valid = expDate >= now;
-        calcOut.className = valid ? 'lms-toast' : 'lms-toast lms-toast--err';
-        calcOut.textContent = valid
-          ? `✓ Valid Odisha SEBC-NCL: Issued ${raw}, valid up to ~${expIso} (3-year Odisha rule). Still verify specific advertisement cutoff dates.`
-          : `⚠️ Expired Odisha SEBC-NCL: Issued ${raw} (3-year window ended ${expIso}). Renew on edistrict.odisha.gov.in before applying.`;
-      } else {
-        const inCurFy = iss >= curFyStart && iss <= curFyEnd;
-        const fyEndIso = curFyEnd.toISOString().slice(0, 10);
-        calcOut.className = inCurFy ? 'lms-toast' : 'lms-toast lms-toast--err';
-        calcOut.textContent = inCurFy
-          ? `✓ Valid for Current ${fyLabel}: Issued ${raw} — valid through ${fyEndIso} (31 March).`
-          : `⚠️ Renewal Required for ${fyLabel}: Issued ${raw} falls outside 1 Apr ${curFyStartYear} – ${fyEndIso}. Renew on e-District Odisha.`;
-      }
+      calcOut.className = res.state === 'expired'
+        ? 'lms-toast lms-toast--err lms-v578-calc-out'
+        : (res.state === 'expiring_soon' ? 'lms-toast lms-v578-calc-out lms-v578-calc-out--warn' : 'lms-toast lms-v578-calc-out');
+      calcOut.appendChild(icoLabel(
+        res.state === 'valid' ? 'checkCircle' : 'alertTriangle',
+        res.message,
+        res.state === 'valid' ? 'lms-svg-ico--sm lms-svg-ico--emerald' : 'lms-svg-ico--sm lms-svg-ico--amber'
+      ));
     }
-    certSel.addEventListener('change', evaluateNclValidity);
-    issueIn.addEventListener('change', evaluateNclValidity);
-    evaluateNclValidity();
+    certSel.addEventListener('change', () => evaluateNclValidity(true));
+    issueIn.addEventListener('change', () => evaluateNclValidity(true));
+    evaluateNclValidity(false);
     calcBox.appendChild(calcOut);
     shieldCard.appendChild(calcBox);
     frag.appendChild(shieldCard);
 
-    // Checkable Document Vault
-    const docs = state.docChecklist.length ? state.docChecklist : V562_DEFAULT_DOCS;
+    // Track-Aware Checkable Document Vault + Sidebar Badge Sync + Utility Deep-Links + Print DV Checklist
+    const docs = getCheckableDvDocuments();
     const doneCount = docs.filter((d) => Boolean(d.checked)).length;
+    const bDvSync = document.getElementById('lms-badge-dv');
+    if (bDvSync) {
+      bDvSync.textContent = `${doneCount}/${docs.length}`;
+      bDvSync.hidden = docs.length === 0;
+    }
+
     const isOr = state.lang === 'or' || state.languageMode === 'or';
-    const vaultCard = el('section', 'lms-card');
+    const vaultCard = el('section', 'lms-card lms-v578-vault-card');
     const vHead = el('div', 'lms-sec-head');
-    vHead.appendChild(el('h2', 'lms-sec-title', isOr ? '📋 ଓଡ଼ିଶା ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରସ୍ତୁତି ଭଲ୍ଟ' : '📋 Checkable Odisha Document Vault'));
-    vHead.appendChild(el('span', `lms-tag ${doneCount === docs.length ? 'lms-tag--ok' : 'lms-tag--info'}`, `${doneCount}/${docs.length} Verified`));
+    const vH2 = el('h2', 'lms-sec-title');
+    vH2.appendChild(icoLabel('clipboard', isOr ? 'ଓଡ଼ିଶା ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରସ୍ତୁତି ଭଲ୍ଟ' : 'Checkable Odisha Document Vault', 'lms-svg-ico--indigo'));
+    vHead.appendChild(vH2);
+    const vActs = el('div', 'lms-inline-actions');
+    if (isTeachingTrackActive()) {
+      vActs.appendChild(el('span', 'lms-tag lms-tag--ok', 'Teaching Track Active'));
+    }
+    vActs.appendChild(el('span', `lms-tag ${doneCount === docs.length ? 'lms-tag--ok' : 'lms-tag--info'}`, `${doneCount}/${docs.length} Verified`));
+    const printDvBtn = el('button', 'lms-btn lms-btn--sm');
+    printDvBtn.type = 'button';
+    printDvBtn.id = 'lms-print-dv-checklist-btn';
+    setBtnIcoText(printDvBtn, 'printer', 'Print DV Checklist', 'lms-svg-ico--sm');
+    printDvBtn.addEventListener('click', () => window.print());
+    vActs.appendChild(printDvBtn);
+    vHead.appendChild(vActs);
     vaultCard.appendChild(vHead);
+
     const dGrid = el('div', 'lms-grid-2');
     docs.forEach((doc) => {
-      const row = el('div', 'lms-row');
+      const row = el('div', 'lms-row lms-v578-doc-row');
       const lbl = el('label', 'lms-check-row lms-row__main');
       const chk = document.createElement('input');
       chk.type = 'checkbox';
@@ -8971,6 +9145,11 @@
       chk.addEventListener('change', () => toggleDocChecklistItem(doc.doc_key, chk.checked));
       lbl.append(chk, el('span', doc.checked ? 'lms-v561-row-done' : '', (isOr && doc.label_or) ? doc.label_or : doc.label_en));
       row.appendChild(lbl);
+      if (doc.utilHref && doc.utilLabel) {
+        const uLink = el('a', 'lms-btn lms-btn--sm lms-v578-doc-util-link', doc.utilLabel);
+        uLink.href = doc.utilHref;
+        row.appendChild(uLink);
+      }
       dGrid.appendChild(row);
     });
     vaultCard.appendChild(dGrid);

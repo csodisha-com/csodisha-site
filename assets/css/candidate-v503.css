@@ -4671,3 +4671,45 @@ body.cso-lms-page footer.cso-footer {
   line-height: 1.45;
   color: var(--cso-ink);
 }
+
+/* ============================================================================
+   v578: DV Shield & Vault Rule Headings, Validity Banner & Doc Utility Deep-Links
+   ============================================================================ */
+.lms-v578-rule-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  color: var(--cso-ink);
+}
+
+.lms-v578-callout-body {
+  font-size: 0.85rem;
+  line-height: 1.5;
+  color: var(--cso-ink);
+}
+
+.lms-v578-calc-out {
+  margin-top: 0.65rem;
+  display: flex;
+  align-items: center;
+}
+
+.lms-v578-calc-out--warn {
+  border-color: var(--cso-warn-border);
+  background: var(--cso-warn-bg);
+  color: var(--cso-warn-fg);
+}
+
+.lms-v578-doc-row {
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.lms-v578-doc-util-link {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 0.74rem;
+}
