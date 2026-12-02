@@ -200,19 +200,39 @@
         inspCard.appendChild(el('h3', 'cm557-h3', '360° Inspector: ' + (st.full_name || 'Student') + ' (' + st.email + ')'));
         var panels = el('div', 'cm557-panels');
 
-        // PANEL 1: Customize Student Dashboard Preferences & 2-Way AI Blueprint Sync (v561)
+        // PANEL 1: Customize Student Dashboard Preferences & 2-Way AI Blueprint Sync (v561 + v562)
         var bp = state.detail.blueprint || null;
+        var docSum = state.detail.docChecklistSummary || { checked: 0, total: 8 };
+        var wideSubjects = Array.isArray(state.detail.wideSubjects) ? state.detail.wideSubjects : [];
+        var readinessScore = Number(state.detail.readinessScore || 0);
+        var activePresetName = state.detail.activePresetName || '';
         var p1 = el('div', 'cm557-panel');
         p1.appendChild(el('strong', '', '1. Student Preferences, Eligibility Profile & AI Blueprint (2-Way Sync to /candidate-hub/)'));
 
         var profPills = el('div', 'cm557-group');
         profPills.appendChild(el('span', 'cm557-pill ' + (Number(prefs.onboarding_completed) === 1 ? 'cm557-pill--ok' : 'cm557-pill--warn'), Number(prefs.onboarding_completed) === 1 ? '✓ Wizard Done' : 'Wizard Pending'));
+        profPills.appendChild(el('span', 'cm557-pill ' + (readinessScore >= 60 ? 'cm557-pill--ok' : 'cm557-pill--info'), 'Readiness: ' + readinessScore + '%'));
         profPills.appendChild(el('span', 'cm557-pill cm557-pill--info', 'Mode: ' + (prefs.workspace_mode || 'balanced')));
+        profPills.appendChild(el('span', 'cm557-pill', 'Calibration: ' + (prefs.calibration_level || 'practice')));
+        profPills.appendChild(el('span', 'cm557-pill', 'Docs: ' + docSum.checked + '/' + docSum.total));
+        if (prefs.age_years) {
+          profPills.appendChild(el('span', 'cm557-pill' + (Number(prefs.age_years) < 18 ? ' cm557-pill--warn' : ''), 'Age: ' + prefs.age_years + ' yrs' + (Number(prefs.age_years) < 18 ? ' (Minor Safe)' : '')));
+        }
+        profPills.appendChild(el('span', 'cm557-pill', (prefs.state_ut || 'Odisha') + ' · ' + (prefs.home_district || prefs.district || st.district || 'Khordha')));
         profPills.appendChild(el('span', 'cm557-pill', 'Category: ' + (prefs.category || 'UR')));
-        if (prefs.qualification) profPills.appendChild(el('span', 'cm557-pill', prefs.qualification + (prefs.stream ? ' · ' + prefs.stream : '')));
-        if (prefs.birth_date || prefs.birth_year) profPills.appendChild(el('span', 'cm557-pill', 'DOB: ' + (prefs.birth_date || prefs.birth_year)));
-        if (prefs.daily_study_hours) profPills.appendChild(el('span', 'cm557-pill', 'Study: ' + prefs.daily_study_hours));
+        if (prefs.qualification) profPills.appendChild(el('span', 'cm557-pill', prefs.qualification + (prefs.current_stage ? ' · ' + prefs.current_stage : '')));
+        if (activePresetName) profPills.appendChild(el('span', 'cm557-pill cm557-pill--info', 'Preset: ' + activePresetName));
+        if (prefs.daily_study_hours) profPills.appendChild(el('span', 'cm557-pill', 'Study: ' + prefs.daily_study_hours + (prefs.study_slot ? ' (' + prefs.study_slot + ')' : '')));
         p1.appendChild(profPills);
+
+        if (wideSubjects.length) {
+          var subjRow = el('div', 'cm557-group');
+          subjRow.appendChild(el('span', 'cm557-sub', 'Subjects:'));
+          wideSubjects.slice(0, 8).forEach(function (sj) {
+            subjRow.appendChild(el('span', 'cm557-pill', sj));
+          });
+          p1.appendChild(subjRow);
+        }
 
         if (bp) {
           var bpBox = el('div', 'cm557-row');
@@ -242,29 +262,29 @@
         fDist.appendChild(selDist);
 
         var fCat = el('div', 'cm557-field');
-        fCat.appendChild(el('label', '', 'Odisha Reservation Category'));
+        fCat.appendChild(el('label', '', 'Reservation Category'));
         var selCat = el('select', 'cm557-select');
-        ['UR', 'SEBC', 'SC', 'ST', 'Women', 'PwD', 'Ex-Serviceman'].forEach(function (c) { var o = el('option', '', c); o.value = c; if ((prefs.category || 'UR') === c) o.selected = true; selCat.appendChild(o); });
+        ['UR', 'SEBC', 'OBC', 'SC', 'ST', 'EWS', 'PwBD', 'Women', 'Ex-Serviceman'].forEach(function (c) { var o = el('option', '', c); o.value = c; if ((prefs.category || 'UR') === c) o.selected = true; selCat.appendChild(o); });
         fCat.appendChild(selCat);
 
         var fMode = el('div', 'cm557-field');
         fMode.appendChild(el('label', '', 'Active Workspace Mode'));
         var selMode = el('select', 'cm557-select');
-        [['study', 'Study Mode'], ['balanced', 'Balanced'], ['application', 'Application Mode']].forEach(function (m) { var o = el('option', '', m[1]); o.value = m[0]; if ((prefs.workspace_mode || 'balanced') === m[0]) o.selected = true; selMode.appendChild(o); });
+        [['study', 'Study Mode'], ['balanced', 'Balanced'], ['application', 'Application Mode'], ['career_discovery', 'Career Discovery']].forEach(function (m) { var o = el('option', '', m[1]); o.value = m[0]; if ((prefs.workspace_mode || 'balanced') === m[0]) o.selected = true; selMode.appendChild(o); });
         fMode.appendChild(selMode);
 
         var fLang = el('div', 'cm557-field');
-        fLang.appendChild(el('label', '', 'Preferred Language'));
+        fLang.appendChild(el('label', '', 'Language Mode'));
         var selLang = el('select', 'cm557-select');
-        [['en', 'English'], ['or', 'ଓଡ଼ିଆ (Odia)']].forEach(function (l) { var o = el('option', '', l[1]); o.value = l[0]; if ((prefs.preferred_lang || 'en') === l[0]) o.selected = true; selLang.appendChild(o); });
+        [['bilingual', 'EN + ଓଡ଼ିଆ'], ['en', 'English'], ['or', 'ଓଡ଼ିଆ First'], ['bilingual_hi', 'EN + हिन्दी'], ['hi', 'हिन्दी Only']].forEach(function (l) { var o = el('option', '', l[1]); o.value = l[0]; if ((prefs.language_mode || prefs.preferred_lang || 'bilingual') === l[0]) o.selected = true; selLang.appendChild(o); });
         fLang.appendChild(selLang);
 
-        var fFoc = el('div', 'cm557-field');
-        fFoc.appendChild(el('label', '', 'Dashboard Focus'));
-        var selFoc = el('select', 'cm557-select');
-        [['overview', 'Overview'], ['courses', 'My Courses'], ['materials', 'Material & Ebook'], ['tests', 'Test & Exams'], ['notices', 'Notices']].forEach(function (f) { var o = el('option', '', f[1]); o.value = f[0]; if ((prefs.dashboard_focus || 'overview') === f[0]) o.selected = true; selFoc.appendChild(o); });
-        fFoc.appendChild(selFoc);
-        pg.append(fTrk, fDist, fCat, fMode, fLang, fFoc);
+        var fCal = el('div', 'cm557-field');
+        fCal.appendChild(el('label', '', 'Calibration Level'));
+        var selCal = el('select', 'cm557-select');
+        [['foundation', 'Foundation'], ['practice', 'Practice'], ['revision', 'Revision']].forEach(function (c) { var o = el('option', '', c[1]); o.value = c[0]; if ((prefs.calibration_level || 'practice') === c[0]) o.selected = true; selCal.appendChild(o); });
+        fCal.appendChild(selCal);
+        pg.append(fTrk, fDist, fCat, fMode, fLang, fCal);
 
         var fBan = el('div', 'cm557-field');
         fBan.appendChild(el('label', '', 'Personal Mentor Welcome Banner (Shown Live on Student Dashboard)'));
@@ -289,12 +309,15 @@
             email: st.email,
             candidate_id: st.id,
             exam_track: selTrk.value,
+            state_ut: prefs.state_ut || 'Odisha',
             district: selDist.value,
             home_district: selDist.value,
             category: selCat.value,
             workspace_mode: selMode.value,
-            preferred_lang: selLang.value,
-            dashboard_focus: selFoc.value,
+            language_mode: selLang.value,
+            preferred_lang: selLang.value === 'or' ? 'or' : (selLang.value === 'hi' ? 'hi' : 'en'),
+            calibration_level: selCal.value,
+            dashboard_focus: prefs.dashboard_focus || 'overview',
             mentor_banner: inBan.value.trim()
           }).then(function () {
             state.notice = 'Updated live dashboard preferences for ' + st.email + '.';

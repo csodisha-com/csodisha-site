@@ -95,7 +95,7 @@ export async function ensureCandidateManagerSchema(db) {
         )`)
       ]);
 
-      // v561: Idempotent PRAGMA table_info + ALTER TABLE column extensions on candidate_preferences
+      // v561 + v562: Idempotent PRAGMA table_info + ALTER TABLE column extensions on candidate_preferences
       const info = await db.prepare('PRAGMA table_info(candidate_preferences)').all().catch(() => ({ results: [] }));
       const existing = new Set((info?.results || []).map((r) => String(r.name || '').trim()));
       const requiredCols = [
@@ -111,13 +111,61 @@ export async function ensureCandidateManagerSchema(db) {
         ['daily_study_hours', "TEXT DEFAULT '2-4 hrs'"],
         ['weak_subjects_json', "TEXT DEFAULT '[]'"],
         ['workspace_mode', "TEXT DEFAULT 'balanced'"],
-        ['ai_personalization_consent', 'INTEGER DEFAULT 1']
+        ['ai_personalization_consent', 'INTEGER DEFAULT 1'],
+        ['age_years', 'INTEGER'],
+        ['state_ut', "TEXT DEFAULT 'Odisha'"],
+        ['current_stage', "TEXT DEFAULT ''"],
+        ['learning_style', "TEXT DEFAULT 'balanced'"],
+        ['study_slot', "TEXT DEFAULT 'morning'"],
+        ['calibration_level', "TEXT DEFAULT 'practice'"],
+        ['strict_match_only', 'INTEGER DEFAULT 1'],
+        ['closing_alerts_enabled', 'INTEGER DEFAULT 1'],
+        ['weekly_digest_enabled', 'INTEGER DEFAULT 0'],
+        ['active_preset_id', "TEXT DEFAULT ''"],
+        ['preference_hash', "TEXT DEFAULT ''"]
       ];
       for (const [col, def] of requiredCols) {
         if (!existing.has(col)) {
           await db.prepare(`ALTER TABLE candidate_preferences ADD COLUMN ${col} ${def}`).run().catch(() => {});
         }
       }
+
+      await db.batch([
+        db.prepare(`CREATE TABLE IF NOT EXISTS candidate_preference_presets (
+          id TEXT PRIMARY KEY,
+          candidate_id TEXT NOT NULL,
+          preset_name TEXT NOT NULL,
+          preferences_json TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS candidate_doc_checklist (
+          candidate_id TEXT NOT NULL,
+          doc_key TEXT NOT NULL,
+          label_en TEXT DEFAULT '',
+          label_or TEXT DEFAULT '',
+          checked INTEGER DEFAULT 0,
+          updated_at TEXT NOT NULL,
+          PRIMARY KEY (candidate_id, doc_key)
+        )`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS candidate_quiz_attempts (
+          id TEXT PRIMARY KEY,
+          candidate_id TEXT NOT NULL,
+          subject TEXT NOT NULL,
+          score INTEGER NOT NULL,
+          total INTEGER NOT NULL,
+          created_at TEXT NOT NULL
+        )`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS candidate_ai_notice_cache (
+          cache_key TEXT PRIMARY KEY,
+          item_type TEXT NOT NULL,
+          item_id TEXT DEFAULT '',
+          qualification TEXT DEFAULT '',
+          language_mode TEXT DEFAULT 'bilingual',
+          decoded_json TEXT NOT NULL,
+          ai_provider TEXT DEFAULT 'deterministic',
+          created_at TEXT NOT NULL
+        )`)
+      ]);
     })().catch((e) => { schemaReady = null; throw e; });
   }
   return schemaReady;
@@ -217,8 +265,19 @@ export async function handleAdminCandidateManagerApi(request, env) {
       ]);
       const candId = (student && student.id) || (preferences && preferences.candidate_id) || '';
       let blueprint = null;
+      let presets = [];
+      let docChecklistRows = [];
+      let quizAttempts = [];
       if (candId) {
-        const bp = await safeFirst(env.DB, 'SELECT * FROM candidate_dashboard_blueprints WHERE candidate_id = ?', [candId]);
+        const [bp, pRows, dRows, qRows] = await Promise.all([
+          safeFirst(env.DB, 'SELECT * FROM candidate_dashboard_blueprints WHERE candidate_id = ?', [candId]),
+          safeAll(env.DB, 'SELECT id, preset_name, preferences_json, updated_at FROM candidate_preference_presets WHERE candidate_id = ? ORDER BY updated_at DESC LIMIT 3', [candId]),
+          safeAll(env.DB, 'SELECT doc_key, label_en, label_or, checked, updated_at FROM candidate_doc_checklist WHERE candidate_id = ?', [candId]),
+          safeAll(env.DB, 'SELECT id, subject, score, total, created_at FROM candidate_quiz_attempts WHERE candidate_id = ? ORDER BY created_at DESC LIMIT 10', [candId])
+        ]);
+        presets = pRows;
+        docChecklistRows = dRows;
+        quizAttempts = qRows;
         if (bp) {
           const parseArr = (s) => { try { const v = JSON.parse(s || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
           blueprint = {
@@ -230,45 +289,93 @@ export async function handleAdminCandidateManagerApi(request, env) {
           };
         }
       }
-      return json({ ok: true, student, preferences, blueprint, materials, posts, inquiries });
+      const totalDocs = 8;
+      const checkedDocs = docChecklistRows.filter((d) => Number(d.checked) === 1).length;
+      const rm = (blueprint && Array.isArray(blueprint.daily_roadmap)) ? blueprint.daily_roadmap : [];
+      const rmDone = rm.filter((t) => Boolean(t.done)).length;
+      let readinessScore = 0;
+      if (Number(preferences?.onboarding_completed || 0) === 1) readinessScore += 15;
+      if (Number(preferences?.age_years) >= 14 || preferences?.birth_date || preferences?.birth_year) readinessScore += 5;
+      readinessScore += Math.round((checkedDocs / totalDocs) * 35);
+      if (rm.length) readinessScore += Math.round((rmDone / rm.length) * 25);
+      if (quizAttempts.length) {
+        const latest = quizAttempts[0];
+        const ratio = Number(latest.total) > 0 ? Math.min(1, Number(latest.score || 0) / Number(latest.total)) : 0.5;
+        readinessScore += Math.round(10 + ratio * 10);
+      } else if (preferences?.calibration_level) {
+        readinessScore += preferences.calibration_level === 'revision' ? 14 : (preferences.calibration_level === 'practice' ? 10 : 6);
+      }
+      readinessScore = Math.max(0, Math.min(100, Math.round(readinessScore)));
+
+      const activePreset = presets.find((p) => p.id === (preferences && preferences.active_preset_id)) || null;
+      let wideSubjects = [];
+      try {
+        const ws = JSON.parse((preferences && preferences.weak_subjects_json) || '[]');
+        if (Array.isArray(ws)) wideSubjects = ws;
+      } catch {}
+
+      return json({
+        ok: true,
+        student,
+        preferences,
+        blueprint,
+        materials,
+        posts,
+        inquiries,
+        presets,
+        activePresetName: activePreset ? activePreset.preset_name : '',
+        wideSubjects,
+        docChecklistSummary: { checked: checkedDocs, total: totalDocs, items: docChecklistRows },
+        quizAttempts,
+        readinessScore
+      });
     }
 
-    // 2. CUSTOMIZE STUDENT DASHBOARD PREFERENCES (v561 2-Way Mentor Sync)
+    // 2. CUSTOMIZE STUDENT DASHBOARD PREFERENCES (v561 + v562 2-Way Mentor Sync)
     if (action === 'save_student_preferences') {
       const email = String(body.email || '').trim().toLowerCase();
       if (!email) return json({ ok: false, error: 'Student email is required.' }, 400);
       const examTrack = String(body.exam_track || 'OSSC / OSSSC').trim().slice(0, 80);
+      const stateUt = String(body.state_ut || 'Odisha').trim().slice(0, 60);
       const district = String(body.district || body.home_district || 'Khordha').trim().slice(0, 80);
-      const prefLang = body.preferred_lang === 'or' ? 'or' : 'en';
+      const prefLang = ['or', 'hi'].includes(String(body.preferred_lang || '')) ? String(body.preferred_lang) : 'en';
+      const langMode = ['en', 'or', 'bilingual', 'bilingual_hi', 'hi'].includes(String(body.language_mode || '')) ? String(body.language_mode) : (prefLang === 'or' ? 'or' : 'bilingual');
       const dashFocus = ['overview', 'courses', 'notices', 'materials', 'tests'].includes(String(body.dashboard_focus || '')) ? String(body.dashboard_focus) : 'overview';
       const mentorBanner = String(body.mentor_banner || '').replace(/[<>]/g, '').trim().slice(0, 320);
       const qualification = String(body.qualification || '').trim().slice(0, 80);
       const stream = String(body.stream || '').trim().slice(0, 80);
-      const category = ['UR', 'SEBC', 'SC', 'ST', 'Women', 'PwD', 'Ex-Serviceman'].includes(String(body.category || '')) ? String(body.category) : 'UR';
-      const workspaceMode = ['study', 'balanced', 'application'].includes(String(body.workspace_mode || '')) ? String(body.workspace_mode) : 'balanced';
+      const category = ['UR', 'SEBC', 'OBC', 'SC', 'ST', 'EWS', 'PwBD', 'PwD', 'Women', 'Ex-Serviceman'].includes(String(body.category || '')) ? String(body.category) : 'UR';
+      const workspaceMode = ['study', 'balanced', 'application', 'career_discovery'].includes(String(body.workspace_mode || '')) ? String(body.workspace_mode) : 'balanced';
+      const calibrationLevel = ['foundation', 'practice', 'revision'].includes(String(body.calibration_level || '')) ? String(body.calibration_level) : 'practice';
+      const ageNum = Number(body.age_years);
+      const ageYears = Number.isFinite(ageNum) && ageNum >= 14 && ageNum <= 65 ? Math.floor(ageNum) : null;
 
       await env.DB.batch([
         env.DB.prepare(`
           INSERT INTO candidate_preferences (
-            candidate_email, candidate_id, exam_track, district, home_district,
-            preferred_lang, dashboard_focus, mentor_banner, qualification, stream,
-            category, workspace_mode, updated_by, updated_at
+            candidate_email, candidate_id, exam_track, state_ut, district, home_district,
+            preferred_lang, language_mode, dashboard_focus, mentor_banner, qualification, stream,
+            category, workspace_mode, calibration_level, age_years, updated_by, updated_at
           )
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(candidate_email) DO UPDATE SET
             exam_track = excluded.exam_track,
+            state_ut = excluded.state_ut,
             district = excluded.district,
             home_district = excluded.home_district,
             preferred_lang = excluded.preferred_lang,
+            language_mode = excluded.language_mode,
             dashboard_focus = excluded.dashboard_focus,
             mentor_banner = excluded.mentor_banner,
             qualification = CASE WHEN excluded.qualification != '' THEN excluded.qualification ELSE candidate_preferences.qualification END,
             stream = CASE WHEN excluded.stream != '' THEN excluded.stream ELSE candidate_preferences.stream END,
             category = excluded.category,
             workspace_mode = excluded.workspace_mode,
+            calibration_level = excluded.calibration_level,
+            age_years = COALESCE(excluded.age_years, candidate_preferences.age_years),
             updated_by = excluded.updated_by,
             updated_at = excluded.updated_at
-        `).bind(email, String(body.candidate_id || ''), examTrack, district, district, prefLang, dashFocus, mentorBanner, qualification, stream, category, workspaceMode, actorLabel, nowIso),
+        `).bind(email, String(body.candidate_id || ''), examTrack, stateUt, district, district, prefLang, langMode, dashFocus, mentorBanner, qualification, stream, category, workspaceMode, calibrationLevel, ageYears, actorLabel, nowIso),
         env.DB.prepare('UPDATE candidates SET district = ? WHERE LOWER(email) = ?').bind(district, email)
       ]);
       await invalidateAllPublicCaches(request, ['/api/candidate/lms-feed']).catch(() => {});

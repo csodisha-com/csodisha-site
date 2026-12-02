@@ -209,8 +209,11 @@ import { handleCandidateLmsFeed } from './functions/api/candidate/lms-feed.js';
 import {
   handleCandidateOnboardingDesign,
   handleCandidateWorkspaceMode,
-  handleCandidateRoadmapToggle
+  handleCandidateRoadmapToggle,
+  handleCandidatePresets,
+  handleCandidateDocToggle
 } from './functions/api/candidate/onboarding-design.js';
+import { handleCandidateAiCoach } from './functions/api/candidate/ai-coach.js';
 import { handleAdminOverviewLiveApi, handleAdminOverviewProbeApi } from './functions/api/admin/overview-live.js';
 import { handleAdminAnalyticsInsightsApi } from './functions/api/admin/analytics-insights.js';
 import { handleAdminHomepageStudioApi, handlePublicHomepageLiveApi } from './functions/api/admin/homepage-studio.js';
@@ -2001,7 +2004,7 @@ export default {
       if (request.method === 'OPTIONS') return handleCandidateAccountOptions();
       if (request.method === 'POST') return handleCandidateAccountPost({ request, env });
     }
-    // 9b. /api/candidate/lms-feed & v561 Onboarding Architect / Mode / Roadmap APIs
+    // 9b. /api/candidate/lms-feed & v561/v562 Onboarding Architect / Mode / Roadmap / Presets / Doc-Toggle / AI Coach APIs
     if (pathname === '/api/candidate/lms-feed' || pathname === '/api/candidate/lms-feed/') {
       return handleCandidateLmsFeed(request, env);
     }
@@ -2013,6 +2016,15 @@ export default {
     }
     if (pathname === '/api/candidate/roadmap-toggle' || pathname === '/api/candidate/roadmap-toggle/') {
       return handleCandidateRoadmapToggle(request, env);
+    }
+    if (pathname === '/api/candidate/presets' || pathname === '/api/candidate/presets/') {
+      return handleCandidatePresets(request, env);
+    }
+    if (pathname === '/api/candidate/doc-toggle' || pathname === '/api/candidate/doc-toggle/') {
+      return handleCandidateDocToggle(request, env);
+    }
+    if (pathname === '/api/candidate/ai-coach' || pathname === '/api/candidate/ai-coach/') {
+      return handleCandidateAiCoach(request, env);
     }
     if (pathname === '/api/public/homepage-live') {
       return handlePublicHomepageLiveApi(request, env);

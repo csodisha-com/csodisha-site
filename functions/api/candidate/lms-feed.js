@@ -1,17 +1,20 @@
 /**
- * Student LMS Live Feed API (v561)
+ * Student LMS Live Feed API (v562)
  * Route: GET /api/candidate/lms-feed
  * Returns published courses, notices, assignments/calendar events, resources/tests,
  * AND for authenticated candidates: `onboarding_completed`, `preferences` (`studentPreferences`),
- * `blueprint` (`candidate_dashboard_blueprints`), live `ageProfile`, `eligibleJobs`,
- * `eligibleExams`, `districtRadar`, `careerBridge`, and `directMaterials` from D1.
+ * `blueprint`, live `ageProfile`, `stateUt`, `eligibleJobs`, `nearMatchJobs`, `eligibleExams`,
+ * `districtRadar`, `careerBridge`, `docChecklist`, `presets`, `recentQuizAttempts`,
+ * `closingSoon72hCount`, `eligibilityWindow`, `readinessScore`, `minor_safe_mode`, and `directMaterials` from D1.
  */
 import { ensureLmsSchema } from '../admin/lms.js';
 import { getSessionFromRequest } from '../auth/_utils.js';
 import {
   ensureOnboardingArchitectSchema,
   computeLivePersonalizedFeeds,
-  getWidgetOrderForMode
+  computeReadinessScore,
+  getWidgetOrderForMode,
+  SGI_BADGE
 } from './onboarding-design.js';
 
 const JSON_HEADERS = {
@@ -45,7 +48,12 @@ export async function handleCandidateLmsFeed(request, env) {
       preferences: null,
       studentPreferences: null,
       blueprint: null,
-      directMaterials: []
+      directMaterials: [],
+      presets: [],
+      docChecklist: [],
+      recentQuizAttempts: [],
+      nearMatchJobs: [],
+      readinessScore: 0
     }), { status: 200, headers: JSON_HEADERS });
   }
   try {
@@ -58,6 +66,7 @@ export async function handleCandidateLmsFeed(request, env) {
     let blueprint = null;
     let directMaterials = [];
     let liveFeeds = null;
+    let readinessScore = 0;
 
     if (session && session.email) {
       const email = String(session.email).trim().toLowerCase();
@@ -98,7 +107,18 @@ export async function handleCandidateLmsFeed(request, env) {
         };
       }
 
-      liveFeeds = await computeLivePersonalizedFeeds(env.DB, prefRow || { district: candRow?.district || 'Khordha', category: 'UR' }).catch(() => null);
+      liveFeeds = await computeLivePersonalizedFeeds(
+        env.DB,
+        prefRow || { state_ut: 'Odisha', district: candRow?.district || 'Khordha', category: 'UR' },
+        candId
+      ).catch(() => null);
+
+      readinessScore = computeReadinessScore({
+        prefs: prefRow,
+        docChecklist: liveFeeds ? liveFeeds.docChecklist : [],
+        roadmap: blueprint ? blueprint.daily_roadmap : [],
+        quizAttempts: liveFeeds ? liveFeeds.recentQuizAttempts : []
+      });
     }
 
     const [courses, notices, assignments, resources] = await Promise.all([
@@ -115,6 +135,7 @@ export async function handleCandidateLmsFeed(request, env) {
 
     return new Response(JSON.stringify({
       ok: true,
+      sgi_badge: SGI_BADGE,
       courses: (courses.results || []).filter(validRow),
       notices: (notices.results || []).filter(validRow),
       assignments: (assignments.results || []).filter(validRow),
@@ -124,12 +145,21 @@ export async function handleCandidateLmsFeed(request, env) {
       studentPreferences,
       blueprint,
       ageProfile: liveFeeds ? liveFeeds.ageProfile : null,
+      minor_safe_mode: Boolean(liveFeeds && liveFeeds.ageProfile && liveFeeds.ageProfile.isMinor),
+      stateUt: liveFeeds ? liveFeeds.stateUt : 'Odisha',
       homeDistrict: liveFeeds ? liveFeeds.homeDistrict : null,
       neighboringDistricts: liveFeeds ? liveFeeds.neighboringDistricts : [],
       eligibleJobs: liveFeeds ? liveFeeds.eligibleJobs : [],
+      nearMatchJobs: liveFeeds ? liveFeeds.nearMatchJobs : [],
       eligibleExams: liveFeeds ? liveFeeds.eligibleExams : [],
       districtRadar: liveFeeds ? liveFeeds.districtRadar : [],
       careerBridge: liveFeeds ? liveFeeds.careerBridge : [],
+      docChecklist: liveFeeds ? liveFeeds.docChecklist : [],
+      presets: liveFeeds ? liveFeeds.presets : [],
+      recentQuizAttempts: liveFeeds ? liveFeeds.recentQuizAttempts : [],
+      closingSoon72hCount: liveFeeds ? liveFeeds.closingSoon72hCount : 0,
+      eligibilityWindow: liveFeeds ? liveFeeds.eligibilityWindow : null,
+      readinessScore,
       directMaterials
     }), { status: 200, headers: JSON_HEADERS });
   } catch (err) {
@@ -144,7 +174,12 @@ export async function handleCandidateLmsFeed(request, env) {
       preferences: null,
       studentPreferences: null,
       blueprint: null,
-      directMaterials: []
+      directMaterials: [],
+      presets: [],
+      docChecklist: [],
+      recentQuizAttempts: [],
+      nearMatchJobs: [],
+      readinessScore: 0
     }), { status: 200, headers: JSON_HEADERS });
   }
 }
