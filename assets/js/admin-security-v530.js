@@ -154,14 +154,14 @@
       error: '',
       tab: (initialTab && ['cache', 'headers', 'backups', 'audit'].indexOf(initialTab) >= 0) ? initialTab : 'cache',
       syncedAt: '',
-      swCacheVersion: 'cso-candidate-cache-v575',
+      swCacheVersion: 'cso-candidate-cache-v576',
       r2: { bound: false, binding: '' },
       cacheHubs: [],
       compliance: { score: 100, maxScore: 100, items: [] },
       chainStatus: { verified: true, checked: 0, broken: 0 },
       kpis: {
         securityScore: 100,
-        swCacheVersion: 'cso-candidate-cache-v575',
+        swCacheVersion: 'cso-candidate-cache-v576',
         d1TablesCount: 0,
         totalD1Rows: 0,
         bucketARows: 0,
@@ -255,7 +255,7 @@
         state.loading = false;
         state.error = '';
         state.syncedAt = d.syncedAt || '';
-        state.swCacheVersion = d.swCacheVersion || 'cso-candidate-cache-v575';
+        state.swCacheVersion = d.swCacheVersion || 'cso-candidate-cache-v576';
         state.r2 = d.r2 || { bound: false, binding: 'Unbound' };
         state.cacheHubs = dedupeCacheHubs(d.cacheHubs);
         state.kpis = d.kpis || state.kpis;

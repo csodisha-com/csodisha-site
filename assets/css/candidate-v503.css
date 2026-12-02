@@ -8,7 +8,7 @@ body.cso-lms-page {
   background: var(--cso-bento-canvas, var(--cso-bg));
   color: var(--cso-ink);
   font-family: inherit;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* ---------- Top Bar ---------- */
@@ -2649,8 +2649,22 @@ body.cso-lms-page select:focus-visible {
 
 /* Print-Only Monochrome Brand Header & csodisha.com Reference Footer (2-Page Wall Study Blueprint) */
 .lms-v569-print-header,
-.lms-v566-print-footer {
-  display: none;
+.lms-v566-print-footer,
+.lms-print-only {
+  display: none !important;
+}
+
+@media screen {
+  .lms-v569-print-header,
+  .lms-v566-print-footer,
+  .lms-print-only {
+    display: none !important;
+    visibility: hidden !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
 }
 
 @media print {
@@ -4506,4 +4520,45 @@ body.lms-v574-fs-open {
 
 .lms-v575-redrill-btn {
   flex-shrink: 0;
+}
+
+/* ============================================================================
+   v576: Reference Point Custom Resource Form, Clickable Rows & Canonical Footer
+   ============================================================================ */
+body.cso-lms-page footer.lms-v576-footer,
+body.cso-lms-page footer.cso-footer {
+  position: relative;
+  z-index: 2;
+  clear: both;
+  width: 100%;
+  margin-top: 2rem;
+  overflow: visible;
+}
+
+.lms-v576-custom-ref-form {
+  margin-top: 0.75rem;
+  margin-bottom: 0.75rem;
+  padding: 0.85rem;
+  border-radius: 12px;
+  border: 1px solid var(--cso-bento-hairline, var(--cso-border));
+  background: var(--cso-bento-pill-bg, var(--cso-surface-alt));
+}
+
+.lms-v576-custom-ref-form__head {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--cso-ink);
+  margin-bottom: 0.35rem;
+}
+
+.lms-v576-ref-row {
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.lms-v576-ref-row:hover,
+.lms-v576-ref-row:focus-visible {
+  border-color: var(--cso-accent);
+  background: var(--cso-surface-alt);
+  outline: none;
 }

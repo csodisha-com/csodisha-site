@@ -15,6 +15,7 @@
   const STORAGE_TEST_ATTEMPTS = 'cso_lms_v553_attempts';
   const STORAGE_POCKET = 'cso_pocket_dashboard_v568';
   const STORAGE_POCKET_LEGACY = 'cso_pocket_dashboard_v567';
+  const STORAGE_CUSTOM_REFS = 'cso_custom_references_v576';
   const SGI_BADGE_TEXT = 'AI-Assisted Study Guidance · Verify with Official .gov.in Notice';
   const BASE_DOC_TITLE = 'Student Dashboard | Common Sense Odisha';
 
@@ -1115,6 +1116,8 @@
     fsViewerFocusUnitKey: '',
     pyqMockFilter: 'track',
     mistakeBucketFilter: 'All',
+    customReferences: safeGetJson(STORAGE_CUSTOM_REFS, []) || [],
+    customRefFormOpen: false,
     pomoMinutes: 25,
     pomoRemainingSec: 25 * 60,
     pomoRunning: false,
@@ -8228,38 +8231,372 @@
     renderTests(frag);
   }
 
-  // View 5: Reference Point (Language + Free Govt PDF Filters + Pinned Status Toggles + YouTube oEmbed Previews + Smart YouTube Search)
+  // v576 Reference Point helpers: personal bookmarks (localStorage), OSEPA/SCERT/BSE official portals & descriptive YouTube subtitles
+  function sanitizeCustomRefUrl(rawUrl) {
+    const u = String(rawUrl || '').trim();
+    if (!u) return '';
+    if (/^https?:\/\/[^\s]+$/i.test(u)) return u;
+    if (/^\/[^\s]*$/.test(u)) return u;
+    return '';
+  }
+
+  function addCustomReference(entry) {
+    const title = String((entry && entry.title) || '').trim();
+    const url = sanitizeCustomRefUrl(entry && entry.url);
+    if (!title || !url) return false;
+    const item = {
+      id: `cref_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title,
+      url,
+      category: String((entry && entry.category) || 'Personal Notes / Other').trim(),
+      author: String((entry && entry.note) || (entry && entry.category) || 'Saved Personal Resource').trim(),
+      lang: String((entry && entry.lang) || 'bilingual'),
+      isFreeGovt: /\.gov\.in|\.nic\.in|\.ac\.in|ncert|epathshala|scert|osepa|ndli/i.test(`${title} ${url}`),
+      isCsoHub: url.startsWith('/'),
+      isPersonal: true,
+      created_at: new Date().toISOString()
+    };
+    const next = [item].concat((Array.isArray(state.customReferences) ? state.customReferences : []).filter((r) => r.url !== url));
+    state.customReferences = next.slice(0, 60);
+    safeSetJson(STORAGE_CUSTOM_REFS, state.customReferences);
+    state.customRefFormOpen = false;
+    showUndoToast('Saved resource to your local Saved Personal Resources shelf!');
+    renderCenter();
+    return true;
+  }
+
+  function deleteCustomReference(id) {
+    const prev = Array.isArray(state.customReferences) ? state.customReferences.slice() : [];
+    state.customReferences = prev.filter((r) => String(r.id) !== String(id));
+    safeSetJson(STORAGE_CUSTOM_REFS, state.customReferences);
+    showUndoToast('Removed personal resource bookmark.', () => {
+      state.customReferences = prev;
+      safeSetJson(STORAGE_CUSTOM_REFS, state.customReferences);
+      renderCenter();
+    });
+    renderCenter();
+  }
+
+  function getTrackOfficialPortals(trackName, dossier) {
+    const hay = `${trackName || ''} ${(dossier && dossier.course_name) || ''} ${(dossier && dossier.slug) || ''}`.toLowerCase();
+    const out = [];
+    const seen = new Set();
+    const pushSite = (s) => {
+      const url = String((s && s.url) || '').trim();
+      const title = String((s && s.title) || '').trim();
+      if (!url || !title) return;
+      const key = url.replace(/\/+$/, '').toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      const isCsoHub = url.startsWith('/');
+      const isFreeGovt = !isCsoHub && (/\.gov\.in|\.nic\.in|\.ac\.in/i.test(url) || Boolean(s.isFreeGovt));
+      out.push({
+        title,
+        author: String(s.author || (isCsoHub ? 'CSOdisha Verified Hub · Open Access' : (isFreeGovt ? 'Official Government Portal (.gov.in / .nic.in)' : url))),
+        url,
+        lang: s.lang || 'bilingual',
+        isFreeGovt,
+        isCsoHub
+      });
+    };
+
+    if (/ltr|high school|oavs|otet|osstet|teach|tgt|pgt|b\.?ed|itep|ctet/.test(hay)) {
+      pushSite({
+        title: 'OSEPA — Odisha School Education Programme Authority',
+        author: 'Official Odisha School Education & LTR / Teacher Recruitment Portal (.gov.in)',
+        url: 'https://osepa.odisha.gov.in/',
+        lang: 'bilingual',
+        isFreeGovt: true
+      });
+      pushSite({
+        title: 'SCERT Odisha — State Council of Educational Research & Training',
+        author: 'Official Odisha Teacher Education, D.El.Ed / B.Ed & Curriculum Portal (.nic.in)',
+        url: 'https://scertodisha.nic.in/',
+        lang: 'bilingual',
+        isFreeGovt: true
+      });
+      pushSite({
+        title: 'BSE Odisha — Board of Secondary Education, Odisha',
+        author: 'Official OTET / OSSTET & Secondary School Syllabus Portal (.ac.in)',
+        url: 'https://bseodisha.ac.in/',
+        lang: 'bilingual',
+        isFreeGovt: true
+      });
+      if (/ltr|high school|tgt|ossc/.test(hay)) {
+        pushSite({
+          title: 'OSSC — Odisha Staff Selection Commission Official Portal',
+          author: 'Official LTR / Regular High School Teacher CBT Notices & Syllabus (.gov.in)',
+          url: 'https://www.ossc.gov.in/',
+          lang: 'bilingual',
+          isFreeGovt: true
+        });
+      }
+      if (/ctet/.test(hay)) {
+        pushSite({
+          title: 'CTET Official Portal (CBSE)',
+          author: 'Official Central Teacher Eligibility Test Bulletins & PYQs (.nic.in)',
+          url: 'https://ctet.nic.in/',
+          lang: 'hi',
+          isFreeGovt: true
+        });
+      }
+    }
+
+    (dossier && Array.isArray(dossier.reference_websites) ? dossier.reference_websites : []).forEach((s) => pushSite(s));
+    return out;
+  }
+
+  function describeYoutubeQueryMeta(y, trackName, idx) {
+    const raw = `${(y && y.title) || ''} ${(y && y.query) || ''}`.toLowerCase();
+    if (/pedagog|cdp|nep|inclusive|teach/.test(raw)) {
+      return 'Pedagogy & NEP 2020 · High-Yield PYQ Walkthrough';
+    }
+    if (/odia|sandhi|samasa|grammar|english|language|comprehension/.test(raw)) {
+      return 'Odia & English Grammar · Bilingual Language Pedagogy & Practice';
+    }
+    if (/previous year|pyq|solved|paper/.test(raw)) {
+      return 'Bilingual Odia & English · Official Shift PYQ Solution Walkthrough';
+    }
+    if (/syllabus|strategy|pattern|roadmap/.test(raw)) {
+      return 'Bilingual Odia & English · Paper I & II Strategy';
+    }
+    if (/gk|odisha|history|geography|polity|current affairs/.test(raw)) {
+      return 'Odisha GK & General Studies · Bilingual Revision Playlist';
+    }
+    if (/math|quant|di|reasoning|arithmetic/.test(raw)) {
+      return 'Quantitative Aptitude & Reasoning · Speed-Trick Walkthrough';
+    }
+    return idx % 2 === 0
+      ? `Bilingual Odia & English · ${trackName} Paper I & II Strategy`
+      : 'Pedagogy, Core Units & High-Yield PYQ Walkthrough';
+  }
+
+  // View 5: Reference Point (v576: OSEPA/SCERT Official Portals, + Add Custom Resource, Clickable Rows, Live Filter Counts & 1.5px SVGs)
   function renderReferences(frag) {
     const d = getActiveTrackDossier();
+    const activeTrackName = getCanonicalActiveTrackName();
+    const adminRefs = Array.isArray(state.curatedReferences) ? state.curatedReferences : [];
+
+    // Build all 4 core shelves + Saved Personal Resources up front so filter pills show live counts
+    const rawBooks = (d.reference_books || []).map((b) => {
+      const url = String(b.url || '/study-library/');
+      const isCsoHub = url.startsWith('/');
+      const hay = `${b.title || ''} ${b.author || ''} ${url}`;
+      const isFreeGovt = !isCsoHub && /ncert|epathshala|ndli|scert|osepa|gov\.in|nic\.in|ac\.in/i.test(hay);
+      const lang = /hindi|हिन्दी|ncert|epathshala/i.test(hay) ? 'all' : (/odia|ଓଡ଼ିଆ|scert|osepa|cso/i.test(hay) ? 'bilingual' : 'en');
+      return Object.assign({}, b, {
+        url,
+        author: isCsoHub ? `${b.author || 'CSOdisha Study Library'} · CSOdisha Verified Hub` : (b.author || 'Open-Access Reference'),
+        lang,
+        isFreeGovt,
+        isCsoHub
+      });
+    }).concat(adminRefs.filter((r) => r.ref_type === 'book').map((r) => {
+      const url = String(r.url || '/study-library/');
+      const isCsoHub = url.startsWith('/');
+      return {
+        title: r.title,
+        author: r.author_or_channel || (isCsoHub ? 'CSOdisha Verified Hub' : 'Verified Textbook'),
+        url,
+        lang: r.language_mode || 'bilingual',
+        isFreeGovt: !isCsoHub && /ncert|epathshala|ndli|scert|osepa|gov\.in|nic\.in|ac\.in/i.test(`${r.title} ${url}`),
+        isCsoHub
+      };
+    }));
+    // Ensure NCERT/SCERT Hindi + English + Odia coverage in open textbooks
+    const books = rawBooks.slice();
+    if (!books.some((b) => /epathshala\.nic\.in/i.test(b.url || ''))) {
+      books.unshift({
+        title: 'NCERT ePathshala Official Textbooks (Class 6–12 · EN / HI / UR)',
+        author: 'NCERT / Ministry of Education (Free Official PDF)',
+        url: 'https://epathshala.nic.in/',
+        lang: 'all',
+        isFreeGovt: true,
+        isCsoHub: false
+      });
+    }
+
+    const sites = getTrackOfficialPortals(activeTrackName, d).concat(
+      adminRefs.filter((r) => r.ref_type === 'website').map((r) => {
+        const url = String(r.url || '/study-library/');
+        const isCsoHub = url.startsWith('/');
+        return {
+          title: r.title,
+          author: r.author_or_channel || (isCsoHub ? 'CSOdisha Verified Hub' : 'Official Portal'),
+          url,
+          lang: r.language_mode || 'bilingual',
+          isFreeGovt: !isCsoHub && /\.gov\.in|\.nic\.in|\.ac\.in/i.test(url),
+          isCsoHub
+        };
+      })
+    );
+
+    const ytItems = adminRefs.filter((r) => r.ref_type === 'youtube').map((r) => ({
+      title: r.title,
+      author: r.author_or_channel || 'Verified Educator Channel · Bilingual Concept Series',
+      url: r.url,
+      thumbnail_url: r.thumbnail_url || '',
+      lang: r.language_mode || 'bilingual',
+      isVerifiedYt: true,
+      isFreeGovt: false,
+      isCsoHub: false
+    })).concat((d.youtube_queries || []).map((y, idx) => ({
+      title: y.title,
+      author: describeYoutubeQueryMeta(y, activeTrackName, idx),
+      url: `https://www.youtube.com/results?search_query=${encodeURIComponent(y.query || y.title)}`,
+      lang: /hindi|हिन्दी|ctet|ugc|ssc/i.test(`${y.title} ${y.query || ''}`) ? 'all' : 'bilingual',
+      isSmartSearch: true,
+      isFreeGovt: false,
+      isCsoHub: false
+    })));
+
+    const pyqPdfs = (state.directMaterials || []).map((m) => {
+      const url = String(m.url || '/study-library/');
+      const isCsoHub = url.startsWith('/');
+      return { title: m.title, author: m.note || (isCsoHub ? 'CSOdisha Verified Hub · Mentor PDF' : 'Mentor Assigned PDF'), url, lang: 'bilingual', isFreeGovt: !isCsoHub, isCsoHub };
+    })
+      .concat(adminRefs.filter((r) => r.ref_type === 'pyq').map((r) => {
+        const url = String(r.url || '/study-library/');
+        const isCsoHub = url.startsWith('/');
+        return { title: r.title, author: r.author_or_channel || 'Official PYQ Archive', url, lang: r.language_mode || 'bilingual', isFreeGovt: !isCsoHub, isCsoHub };
+      }))
+      .concat(state.materials.map((m) => {
+        const url = String(m.href || '/study-library/');
+        const isCsoHub = url.startsWith('/');
+        return { title: m.title, author: isCsoHub ? `${m.category || 'Study Archive'} · CSOdisha Verified Hub` : (m.category || 'Study PDF'), url, lang: /odia|ଓଡ଼ିଆ/i.test(m.title) ? 'or' : 'bilingual', isFreeGovt: !isCsoHub, isCsoHub };
+      }));
+
+    const customRefs = Array.isArray(state.customReferences) ? state.customReferences.slice() : [];
+    const allRefItems = books.concat(sites, ytItems, pyqPdfs, customRefs);
+
+    const matchesLangChoice = (it, langKey) => {
+      if (!matchesSearch(`${it.title} ${it.author || ''}`)) return false;
+      if (langKey === 'all') return true;
+      const itemLang = String(it.lang || 'bilingual').toLowerCase();
+      const hay = `${itemLang} ${it.title || ''} ${it.author || ''}`.toLowerCase();
+      if (itemLang === 'all') return true;
+      if (langKey === 'or') return itemLang === 'or' || itemLang === 'bilingual' || /odia|ଓଡ଼ିଆ|osepa|scert|bse odisha|ossc|opsc|osssc/.test(hay);
+      if (langKey === 'hi') return itemLang === 'hi' || itemLang === 'bilingual_hi' || /hindi|हिन्दी|ncert|epathshala|ndli|ctet|ugc|ssc/.test(hay);
+      if (langKey === 'en') return itemLang === 'en' || itemLang === 'bilingual' || itemLang === 'bilingual_hi' || !(/^(or|hi)$/.test(itemLang));
+      return true;
+    };
+
+    const passesRefFilters = (it) => {
+      if (!matchesLangChoice(it, state.refLangFilter || 'all')) return false;
+      if (state.refFreeGovtOnly && !it.isFreeGovt) return false;
+      return true;
+    };
+
+    const countForLang = (langKey) => allRefItems.filter((it) => matchesLangChoice(it, langKey) && (!state.refFreeGovtOnly || it.isFreeGovt)).length;
+    const countForFreeGovt = () => allRefItems.filter((it) => matchesLangChoice(it, state.refLangFilter || 'all') && it.isFreeGovt).length;
+
     const headCard = el('section', 'lms-card');
     const head = el('div', 'lms-sec-head');
-    head.appendChild(el('h1', 'lms-sec-title', `📚 ${tModeLabel('navReferences')} — ${d.course_name}`));
-    const reqBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', '+ Request Book / Content');
-    reqBtn.type = 'button';
-    reqBtn.addEventListener('click', () => {
-      state.prefillRequestType = 'book_request';
-      setView('requests');
+    const refH1 = el('h1', 'lms-sec-title');
+    refH1.appendChild(icoLabel('book', `${tModeLabel('navReferences')} — ${activeTrackName}`, 'lms-svg-ico--indigo'));
+    head.appendChild(refH1);
+    const addBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm');
+    addBtn.type = 'button';
+    addBtn.id = 'lms-add-custom-ref-btn';
+    setBtnIcoText(addBtn, state.customRefFormOpen ? 'x' : 'plus', state.customRefFormOpen ? 'Close Form' : '+ Add Custom Resource', 'lms-svg-ico--sm');
+    addBtn.addEventListener('click', () => {
+      state.customRefFormOpen = !state.customRefFormOpen;
+      renderCenter();
     });
-    head.appendChild(reqBtn);
+    head.appendChild(addBtn);
     headCard.appendChild(head);
-    headCard.appendChild(el('p', 'lms-row__meta', 'Verified open-access textbooks (NCERT ePathshala, NDLI), official .gov.in portals, YouTube lectures, and PYQ PDFs. Pin favourites & track reading progress offline.'));
+    headCard.appendChild(el('p', 'lms-row__meta', 'Verified open-access textbooks (NCERT ePathshala, NDLI), official .gov.in portals (OSEPA, SCERT, BSE), YouTube lectures, and PYQ PDFs. Click any row to inspect, or save personal bookmarks locally.'));
 
-    // v566 Filter Bar: Language (All / Odia / English / Hindi) + Free Govt PDF (NCERT / NDLI)
+    // v576 Inline '+ Add Custom Resource' Bookmarking Form (localStorage: cso_custom_references_v576)
+    if (state.customRefFormOpen) {
+      const cForm = el('form', 'lms-form lms-v576-custom-ref-form');
+      cForm.id = 'lms-custom-ref-form';
+      const fTitle = el('div', 'lms-v576-custom-ref-form__head');
+      fTitle.appendChild(icoLabel('plus', 'Save Personal Resource Locally (On-Device Only · DPDP Compliant)', 'lms-svg-ico--sm lms-svg-ico--emerald'));
+      cForm.appendChild(fTitle);
+
+      const row1 = el('div', 'lms-grid-2');
+      const tIn = el('input', 'lms-input');
+      tIn.type = 'text';
+      tIn.required = true;
+      tIn.maxLength = 140;
+      tIn.placeholder = 'Resource title (e.g., OSEPA LTR Official Syllabus PDF)';
+      const uIn = el('input', 'lms-input');
+      uIn.type = 'url';
+      uIn.required = true;
+      uIn.placeholder = 'https://osepa.odisha.gov.in/... or YouTube / NCERT link';
+      row1.append(tIn, uIn);
+
+      const row2 = el('div', 'lms-grid-2');
+      const catSel = el('select', 'lms-input');
+      catSel.setAttribute('aria-label', 'Resource Category');
+      ['Official .gov.in PDF', 'NCERT / SCERT Chapter', 'YouTube Revision Link', 'Personal Notes / Other'].forEach((cLbl) => {
+        const o = el('option', '', cLbl); o.value = cLbl; catSel.appendChild(o);
+      });
+      const langSel = el('select', 'lms-input');
+      langSel.setAttribute('aria-label', 'Resource Language');
+      [
+        ['bilingual', 'Bilingual (EN + ଓଡ଼ିଆ)'],
+        ['en', 'English'],
+        ['or', 'Odia'],
+        ['hi', 'Hindi']
+      ].forEach(([lv, ll]) => {
+        const o = el('option', '', ll); o.value = lv; langSel.appendChild(o);
+      });
+      row2.append(catSel, langSel);
+
+      const noteIn = el('input', 'lms-input');
+      noteIn.type = 'text';
+      noteIn.maxLength = 140;
+      noteIn.placeholder = 'Optional unit tag or reminder (e.g., Paper II Pedagogy Ch. 3)';
+
+      const fActs = el('div', 'lms-inline-actions');
+      const saveB = el('button', 'lms-btn lms-btn--primary lms-btn--sm');
+      saveB.type = 'submit';
+      setBtnIcoText(saveB, 'check', 'Save Personal Resource', 'lms-svg-ico--sm');
+      const cancelB = el('button', 'lms-btn lms-btn--sm', 'Cancel');
+      cancelB.type = 'button';
+      cancelB.addEventListener('click', () => { state.customRefFormOpen = false; renderCenter(); });
+      fActs.append(saveB, cancelB);
+
+      cForm.append(row1, row2, noteIn, fActs);
+      cForm.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const ok = addCustomReference({
+          title: tIn.value,
+          url: uIn.value,
+          category: catSel.value,
+          lang: langSel.value,
+          note: noteIn.value.trim() ? `${catSel.value} · ${noteIn.value.trim()}` : catSel.value
+        });
+        if (!ok) showUndoToast('Enter a valid resource title and https:// (or /...) URL.');
+      });
+      headCard.appendChild(cForm);
+    }
+
+    // v576 Filter Bar: Language (All / Odia / English / Hindi) + Free Govt PDF (NCERT / NDLI) with live counts
     const fBar = el('div', 'lms-v566-ref-filters');
+    fBar.setAttribute('role', 'group');
+    fBar.setAttribute('aria-label', 'Filter Reference Point by language and official government source');
     [
       ['all', 'All Languages'],
       ['or', 'Odia'],
       ['en', 'English'],
       ['hi', 'Hindi']
     ].forEach(([lk, ll]) => {
-      const fb = el('button', 'lms-strip-pill' + (state.refLangFilter === lk ? ' is-active' : ''), ll);
+      const cnt = countForLang(lk);
+      const isAct = (state.refLangFilter || 'all') === lk;
+      const fb = el('button', 'lms-strip-pill' + (isAct ? ' is-active' : ''), `${ll} (${cnt})`);
       fb.type = 'button';
+      fb.setAttribute('aria-pressed', isAct ? 'true' : 'false');
       fb.addEventListener('click', () => { state.refLangFilter = lk; renderCenter(); });
       fBar.appendChild(fb);
     });
-    const govtBtn = el('button', 'lms-strip-pill' + (state.refFreeGovtOnly ? ' is-active' : ''), '🏛️ Free Govt PDF (NCERT / NDLI)');
+    const govtCount = countForFreeGovt();
+    const govtBtn = el('button', 'lms-strip-pill' + (state.refFreeGovtOnly ? ' is-active' : ''));
     govtBtn.type = 'button';
     govtBtn.setAttribute('aria-pressed', state.refFreeGovtOnly ? 'true' : 'false');
+    setBtnIcoText(govtBtn, 'building', `Free Govt PDF (NCERT / NDLI) (${govtCount})`, 'lms-svg-ico--sm');
     govtBtn.addEventListener('click', () => { state.refFreeGovtOnly = !state.refFreeGovtOnly; renderCenter(); });
     fBar.appendChild(govtBtn);
     headCard.appendChild(fBar);
@@ -8268,27 +8605,43 @@
     // Active Pinned Shelf with Reading/Watching Status Toggle (Queued -> In Progress -> Completed)
     if (Array.isArray(state.pinnedRefs) && state.pinnedRefs.length) {
       const pinCard = el('section', 'lms-card');
-      pinCard.appendChild(el('h2', 'lms-sec-title', `★ Pinned Active Shelf (${state.pinnedRefs.length})`));
+      const pinH2 = el('h2', 'lms-sec-title');
+      pinH2.appendChild(icoLabel('pin', `Pinned Active Shelf (${state.pinnedRefs.length})`, 'lms-svg-ico--amber'));
+      pinCard.appendChild(pinH2);
       const pList = el('div', 'lms-list');
       state.pinnedRefs.forEach((pf) => {
         const refKey = pf.url || pf.title;
         const curSt = pf.status || 'Queued';
         const stCls = curSt === 'Completed' ? 'lms-tag lms-tag--ok' : (curSt === 'In Progress' ? 'lms-tag lms-tag--warn' : 'lms-tag lms-tag--info');
-        const r = el('div', 'lms-row');
+        const r = el('div', 'lms-row lms-v568-row-clickable lms-v576-ref-row');
+        r.tabIndex = 0;
+        r.addEventListener('click', (ev) => {
+          if (ev.target && ev.target.closest('a, button')) return;
+          openInspectorDrawer({ kind: 'reference', ref: pf, shelfTitle: 'Pinned Active Shelf' });
+        });
+        r.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            if (ev.target && ev.target.closest('a, button')) return;
+            ev.preventDefault();
+            openInspectorDrawer({ kind: 'reference', ref: pf, shelfTitle: 'Pinned Active Shelf' });
+          }
+        });
         const m = el('div', 'lms-row__main');
-        const a = el('a', 'lms-row__title', pf.title);
-        a.href = pf.url || '/study-library/';
-        if (/^https?:\/\//.test(a.href)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
-        m.append(a, el('div', 'lms-row__meta', pf.meta || pf.author || 'Pinned Reference'));
+        m.append(el('div', 'lms-row__title', pf.title), el('div', 'lms-row__meta', pf.meta || pf.author || 'Pinned Reference'));
         const pActs = el('div', 'lms-inline-actions');
         const stBtn = el('button', 'lms-btn lms-btn--sm ' + stCls, curSt);
         stBtn.type = 'button';
         stBtn.title = 'Click to cycle status: Queued -> In Progress -> Completed';
-        stBtn.addEventListener('click', () => cyclePinnedRefStatus(refKey));
+        stBtn.addEventListener('click', (ev) => { ev.stopPropagation(); cyclePinnedRefStatus(refKey); });
+        const extA = el('a', 'lms-btn lms-btn--sm');
+        extA.href = pf.url || '/study-library/';
+        if (/^https?:\/\//.test(extA.href)) { extA.target = '_blank'; extA.rel = 'noopener noreferrer'; }
+        setBtnIcoText(extA, 'external', 'Open', 'lms-svg-ico--sm');
+        extA.addEventListener('click', (ev) => ev.stopPropagation());
         const unpin = el('button', 'lms-btn lms-btn--sm', 'Unpin');
         unpin.type = 'button';
-        unpin.addEventListener('click', () => togglePinReference(pf));
-        pActs.append(stBtn, unpin);
+        unpin.addEventListener('click', (ev) => { ev.stopPropagation(); togglePinReference(pf); });
+        pActs.append(stBtn, extA, unpin);
         r.append(m, pActs);
         pList.appendChild(r);
       });
@@ -8296,66 +8649,31 @@
       frag.appendChild(pinCard);
     }
 
-    const adminRefs = Array.isArray(state.curatedReferences) ? state.curatedReferences : [];
-    const books = (d.reference_books || []).map((b) => Object.assign({}, b, { lang: 'en', isFreeGovt: /ncert|epathshala|ndli|scert|gov\.in|nic\.in|ac\.in/i.test(`${b.title} ${b.author || ''} ${b.url || ''}`) }))
-      .concat(adminRefs.filter((r) => r.ref_type === 'book').map((r) => ({
-        title: r.title,
-        author: r.author_or_channel || 'Verified',
-        url: r.url,
-        lang: r.language_mode || 'bilingual',
-        isFreeGovt: /ncert|epathshala|ndli|scert|gov\.in|nic\.in|ac\.in/i.test(`${r.title} ${r.url}`)
-      })));
-    const sites = (d.reference_websites || []).map((s) => Object.assign({}, s, { lang: 'en', isFreeGovt: /\.gov\.in|\.nic\.in|\.ac\.in/i.test(s.url || '') }))
-      .concat(adminRefs.filter((r) => r.ref_type === 'website').map((r) => ({
-        title: r.title,
-        url: r.url,
-        lang: r.language_mode || 'bilingual',
-        isFreeGovt: /\.gov\.in|\.nic\.in|\.ac\.in/i.test(r.url || '')
-      })));
-    const ytItems = adminRefs.filter((r) => r.ref_type === 'youtube').map((r) => ({
-      title: r.title,
-      author: r.author_or_channel || 'Verified Channel',
-      url: r.url,
-      thumbnail_url: r.thumbnail_url || '',
-      lang: r.language_mode || 'bilingual',
-      isVerifiedYt: true,
-      isFreeGovt: false
-    })).concat((d.youtube_queries || []).map((y) => ({
-      title: y.title,
-      author: 'Curated Topic Query',
-      url: `https://www.youtube.com/results?search_query=${encodeURIComponent(y.query || y.title)}`,
-      lang: 'bilingual',
-      isSmartSearch: true,
-      isFreeGovt: false
-    })));
-    const pyqPdfs = (state.directMaterials || []).map((m) => ({ title: m.title, author: m.note || 'Mentor Assigned', url: m.url || '/study-library/', lang: 'bilingual', isFreeGovt: true }))
-      .concat(adminRefs.filter((r) => r.ref_type === 'pyq').map((r) => ({ title: r.title, author: r.author_or_channel || 'Official PYQ', url: r.url, lang: r.language_mode || 'bilingual', isFreeGovt: true })))
-      .concat(state.materials.map((m) => ({ title: m.title, author: m.category, url: m.href, lang: /odia|ଓଡ଼ିଆ/i.test(m.title) ? 'or' : 'bilingual', isFreeGovt: true })));
-
-    const passesRefFilters = (it) => {
-      if (!matchesSearch(`${it.title} ${it.author || ''}`)) return false;
-      if (state.refFreeGovtOnly && !it.isFreeGovt) return false;
-      if (state.refLangFilter !== 'all') {
-        const hay = `${it.lang || ''} ${it.title || ''} ${it.author || ''}`.toLowerCase();
-        if (state.refLangFilter === 'or' && !/or|odia|ଓଡ଼ିଆ|bilingual/.test(hay)) return false;
-        if (state.refLangFilter === 'hi' && !/hi|hindi|हिन्दी|bilingual_hi/.test(hay)) return false;
-        if (state.refLangFilter === 'en' && !/en|english|bilingual/.test(hay) && /odia|ଓଡ଼ିଆ|hindi|हिन्दी/.test(hay)) return false;
-      }
-      return true;
-    };
-
-    const renderShelf = (title, items) => {
-      const filtered = items.filter(passesRefFilters).slice(0, 8);
+    let renderedShelves = 0;
+    const renderShelf = (iconName, title, items, opts = {}) => {
+      const filtered = items.filter(passesRefFilters).slice(0, opts.maxItems || 10);
       if (!filtered.length) return;
+      renderedShelves++;
       const sc = el('section', 'lms-card');
-      sc.appendChild(el('h2', 'lms-sec-title', title));
+      const sH2 = el('h2', 'lms-sec-title');
+      sH2.appendChild(icoLabel(iconName, `${title} (${filtered.length})`, opts.iconCls || 'lms-svg-ico--indigo'));
+      sc.appendChild(sH2);
       const list = el('div', 'lms-list');
       filtered.forEach((it) => {
         const isPinned = (state.pinnedRefs || []).some((p) => (p.url || p.title) === (it.url || it.title));
-        const r = el('div', 'lms-row lms-v568-row-clickable' + (it.thumbnail_url ? ' lms-v566-yt-row' : ''));
+        const r = el('div', 'lms-row lms-v568-row-clickable lms-v576-ref-row' + (it.thumbnail_url ? ' lms-v566-yt-row' : ''));
+        r.tabIndex = 0;
+        r.setAttribute('aria-label', `Inspect ${it.title}`);
         r.addEventListener('click', (ev) => {
           if (ev.target && ev.target.closest('a, button')) return;
           openInspectorDrawer({ kind: 'reference', ref: it, shelfTitle: title });
+        });
+        r.addEventListener('keydown', (ev) => {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            if (ev.target && ev.target.closest('a, button')) return;
+            ev.preventDefault();
+            openInspectorDrawer({ kind: 'reference', ref: it, shelfTitle: title });
+          }
         });
         if (it.thumbnail_url && /^https:\/\/(i\.ytimg\.com|img\.youtube\.com)\//i.test(it.thumbnail_url)) {
           const thumb = document.createElement('img');
@@ -8370,23 +8688,43 @@
           r.appendChild(thumb);
         }
         const m = el('div', 'lms-row__main');
-        const a = el('a', 'lms-row__title', it.title);
-        a.href = it.url || '/study-library/';
-        if (/^https?:\/\//.test(it.url || '')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
-        m.append(a, el('div', 'lms-row__meta', it.author || it.url));
+        m.append(el('div', 'lms-row__title', it.title), el('div', 'lms-row__meta', it.author || it.url));
         const acts = el('div', 'lms-inline-actions');
+        if (it.isPersonal) acts.appendChild(el('span', 'lms-tag lms-tag--warn', 'Personal Bookmark'));
         if (it.isSmartSearch) acts.appendChild(el('span', 'lms-tag lms-tag--info', 'Smart YouTube Search'));
         else if (it.isVerifiedYt) acts.appendChild(el('span', 'lms-tag lms-tag--ok', 'Verified Video'));
         if (it.isFreeGovt) acts.appendChild(el('span', 'lms-tag lms-tag--ok', 'Free Govt'));
+        else if (it.isCsoHub) acts.appendChild(el('span', 'lms-tag lms-tag--info', 'CSOdisha Verified Hub'));
+
+        const openA = el('a', 'lms-btn lms-btn--sm');
+        openA.href = it.url || '/study-library/';
+        if (/^https?:\/\//.test(it.url || '')) { openA.target = '_blank'; openA.rel = 'noopener noreferrer'; }
+        setBtnIcoText(openA, 'external', 'Open', 'lms-svg-ico--sm');
+        openA.addEventListener('click', (ev) => ev.stopPropagation());
+
         const pinB = el('button', 'lms-btn lms-btn--sm');
         setBtnIcoText(pinB, 'pin', isPinned ? 'Pinned' : 'Pin', 'lms-svg-ico--sm');
         pinB.type = 'button';
-        pinB.addEventListener('click', () => togglePinReference({ title: it.title, author: it.author || '', url: it.url || '/study-library/', status: 'Queued' }));
-        const decB = el('button', 'lms-btn lms-btn--sm');
-        setBtnIcoText(decB, 'sparkles', 'Inspect', 'lms-svg-ico--sm lms-svg-ico--indigo');
-        decB.type = 'button';
-        decB.addEventListener('click', () => openInspectorDrawer({ kind: 'reference', ref: it, shelfTitle: title }));
-        acts.append(pinB, decB);
+        pinB.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          togglePinReference({ title: it.title, author: it.author || '', url: it.url || '/study-library/', status: 'Queued' });
+        });
+        acts.append(openA, pinB);
+
+        if (it.isPersonal && it.id) {
+          const delB = el('button', 'lms-btn lms-btn--sm');
+          delB.type = 'button';
+          delB.setAttribute('aria-label', `Delete saved resource ${it.title}`);
+          delB.appendChild(svgIcon('trash', 'lms-svg-ico--sm'));
+          delB.addEventListener('click', (ev) => { ev.stopPropagation(); deleteCustomReference(it.id); });
+          acts.appendChild(delB);
+        } else {
+          const decB = el('button', 'lms-btn lms-btn--sm');
+          setBtnIcoText(decB, 'sparkles', 'Inspect', 'lms-svg-ico--sm lms-svg-ico--indigo');
+          decB.type = 'button';
+          decB.addEventListener('click', (ev) => { ev.stopPropagation(); openInspectorDrawer({ kind: 'reference', ref: it, shelfTitle: title }); });
+          acts.appendChild(decB);
+        }
         r.append(m, acts);
         list.appendChild(r);
       });
@@ -8394,10 +8732,27 @@
       frag.appendChild(sc);
     };
 
-    renderShelf('1. Books & Open Textbooks (NCERT ePathshala · NDLI)', books);
-    renderShelf('2. Official .gov.in Portals & Free Websites', sites);
-    renderShelf('3. YouTube Lectures & Smart Search Playlists', ytItems);
-    renderShelf('4. Associated PYQs, Notes & Mentor PDFs', pyqPdfs);
+    if (customRefs.length) {
+      renderShelf('pin', 'Saved Personal Resources', customRefs, { iconCls: 'lms-svg-ico--emerald', maxItems: 20 });
+    }
+    renderShelf('book', '1. Books & Open Textbooks (NCERT ePathshala · NDLI)', books, { iconCls: 'lms-svg-ico--indigo' });
+    renderShelf('globe', '2. Official .gov.in Portals & Free Websites', sites, { iconCls: 'lms-svg-ico--emerald' });
+    renderShelf('play', '3. YouTube Lectures & Smart Search Playlists', ytItems, { iconCls: 'lms-svg-ico--amber' });
+    renderShelf('fileText', '4. Associated PYQs, Notes & Mentor PDFs', pyqPdfs, { iconCls: 'lms-svg-ico--indigo' });
+
+    if (renderedShelves === 0) {
+      const emptyCard = el('section', 'lms-card');
+      emptyCard.appendChild(el('div', 'lms-empty', 'No references match the selected language / Free Govt filter combination.'));
+      const rstBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', 'Reset Reference Filters');
+      rstBtn.type = 'button';
+      rstBtn.addEventListener('click', () => {
+        state.refLangFilter = 'all';
+        state.refFreeGovtOnly = false;
+        renderCenter();
+      });
+      emptyCard.appendChild(rstBtn);
+      frag.appendChild(emptyCard);
+    }
   }
 
   // View 6: DV Shield & Vault (Conditional Odisha DV Rejection Shield + Checkable Vault)
