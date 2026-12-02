@@ -4420,3 +4420,90 @@ body.lms-v574-fs-open {
     border-bottom: 1px solid var(--cso-bento-hairline, var(--cso-border));
   }
 }
+
+/* ============================================================================
+   v575: PYQs & Drills Track-Matched Segmented Toggle, Mistake Log Bucket Bar
+   ============================================================================ */
+.lms-v575-seg-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-bento-hairline, var(--cso-border));
+  background: var(--cso-bento-pill-bg, var(--cso-surface-alt));
+}
+
+.lms-v575-seg-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 0.32rem 0.68rem;
+  background: transparent;
+  color: var(--cso-ink-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.lms-v575-seg-btn:hover,
+.lms-v575-seg-btn:focus-visible {
+  color: var(--cso-ink);
+  outline: none;
+}
+
+.lms-v575-seg-btn.is-active {
+  background: var(--cso-accent);
+  color: var(--cso-accent-ink);
+  border-color: var(--cso-accent);
+}
+
+.lms-v575-mock-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.lms-v575-bucket-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.lms-v575-bucket-chip {
+  appearance: none;
+  border: 1px solid var(--cso-bento-hairline, var(--cso-border));
+  border-radius: 999px;
+  padding: 0.28rem 0.68rem;
+  background: var(--cso-bento-pill-bg, var(--cso-surface-alt));
+  color: var(--cso-ink-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.lms-v575-bucket-chip:hover,
+.lms-v575-bucket-chip:focus-visible {
+  border-color: var(--cso-accent);
+  color: var(--cso-ink);
+  outline: none;
+}
+
+.lms-v575-bucket-chip.is-active {
+  background: var(--cso-accent);
+  color: var(--cso-accent-ink);
+  border-color: var(--cso-accent);
+}
+
+.lms-v575-redrill-btn {
+  flex-shrink: 0;
+}

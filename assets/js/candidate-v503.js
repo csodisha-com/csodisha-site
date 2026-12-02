@@ -1113,6 +1113,8 @@
     fsViewerTextContent: '',
     fsViewerLoading: false,
     fsViewerFocusUnitKey: '',
+    pyqMockFilter: 'track',
+    mistakeBucketFilter: 'All',
     pomoMinutes: 25,
     pomoRemainingSec: 25 * 60,
     pomoRunning: false,
@@ -1244,14 +1246,169 @@
     return matched.length ? matched : clean;
   }
 
-  function getPreferenceFilteredTests() {
-    const tokens = getActiveTrackTokens();
-    if (!tokens.length || !state.studentPreferences) return state.tests;
-    const matched = state.tests.filter((x) => {
-      const hay = `${x.title || ''} ${x.status || ''}`.toLowerCase();
-      return tokens.some((tk) => hay.includes(tk));
+  function normalizeMockDuration(rawDuration, durMinutes) {
+    const numMin = Number(durMinutes);
+    if (Number.isFinite(numMin) && numMin > 0) return `${Math.round(numMin)} min`;
+    const cleaned = String(rawDuration || '')
+      .replace(/\s*[·|•]\s*-?\d+(?:\.\d+)?\s*(?:neg(?:ative)?|marks?.*)?/gi, '')
+      .replace(/\s*[·|•]\s*no\s*neg(?:ative)?/gi, '')
+      .trim();
+    if (cleaned) return cleaned;
+    return '30 min';
+  }
+
+  function sanitizeMockTests(list) {
+    const seen = new Set();
+    const out = [];
+    (Array.isArray(list) ? list : []).forEach((raw) => {
+      if (!raw || typeof raw !== 'object') return;
+      const title = String(raw.title || '').trim();
+      if (!title || title.length < 3) return;
+      const key = title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      const parsedMin = Number(raw.duration_minutes) || (Number((String(raw.duration || '').match(/(\d+)\s*min/i) || [])[1]) || 30);
+      const cleanDur = normalizeMockDuration(raw.duration || raw.duration_marks, parsedMin);
+      const negVal = raw.negative_marking === 0 || raw.negative_marking === '0'
+        ? 0
+        : (Number.isFinite(Number(raw.negative_marking)) ? Number(raw.negative_marking) : 0.25);
+      out.push({
+        id: String(raw.id || `cbt_${out.length + 1}`),
+        title,
+        date: String(raw.date || addDaysIso(3)).slice(0, 10),
+        duration: cleanDur,
+        duration_minutes: parsedMin,
+        negative_marking: negVal,
+        pass_percent: Number(raw.pass_percent || 40),
+        questions: Array.isArray(raw.questions) && raw.questions.length ? raw.questions : [],
+        status: String(raw.status || 'Ready'),
+        trackTag: String(raw.trackTag || raw.exam_track || 'General'),
+        trackMatched: Boolean(raw.trackMatched),
+        href: String(raw.href || '/study-library/')
+      });
     });
-    return matched.length ? matched : state.tests;
+    return out;
+  }
+
+  function formatMockMeta(x) {
+    const qCount = (Array.isArray(x.questions) && x.questions.length) ? x.questions.length : FALLBACK_CBT_QUESTIONS.length;
+    const cleanDur = normalizeMockDuration(x.duration, x.duration_minutes);
+    const neg = Number(x.negative_marking ?? 0.25);
+    const negLabel = neg > 0 ? `-${neg} neg` : 'No neg';
+    return `${x.date || addDaysIso(3)} · ${cleanDur} · ${negLabel} · ${qCount} MCQs`;
+  }
+
+  function buildTrackMatchedCbtMocks() {
+    const trackName = getCanonicalActiveTrackName();
+    const dossier = getActiveTrackDossier();
+    const joined = `${trackName} ${(dossier && dossier.slug) || ''} ${(dossier && dossier.course_name) || ''}`.toLowerCase();
+    const streamRaw = String(state.syllabusStream || 'general').toLowerCase();
+    const streamLabel = streamRaw === 'arts' ? 'Arts (History/Polity/Geo)' : (streamRaw === 'science' || streamRaw === 'pcm' ? 'Science (PCM)' : (streamRaw === 'cbz' ? 'Science (CBZ)' : (streamRaw === 'commerce' ? 'Commerce' : 'Core Stream')));
+
+    const teachingCdpQs = [
+      { q_en: 'Under NEP 2020, the new curricular and pedagogical structure for school education is:', q_or: 'NEP 2020 ଅନୁଯାୟୀ ବିଦ୍ୟାଳୟ ଶିକ୍ଷାର ନୂତନ ପାଠ୍ୟକ୍ରମ ଗଠନ କ’ଣ?', opts: ['10+2', '5+3+3+4', '6+3+3+2', '4+4+4'], ans: 1, exp: 'NEP 2020 replaces 10+2 with Foundational (5), Preparatory (3), Middle (3), and Secondary (4).' },
+      { q_en: 'According to Vygotsky, the gap between independent problem solving and assisted performance is:', q_or: 'ଭାଇଗୋଟସ୍କିଙ୍କ ଅନୁଯାୟୀ ସ୍ୱାଧୀନ ଓ ସହାୟତାପ୍ରାପ୍ତ ଶିକ୍ଷଣ ମଧ୍ୟରେ ଥିବା ଅନ୍ତରକୁ କ’ଣ କୁହାଯାଏ?', opts: ['Schema', 'Zone of Proximal Development (ZPD)', 'Equilibration', 'Conditioning'], ans: 1, exp: 'ZPD represents tasks a learner can accomplish with scaffolding from a teacher or peer.' },
+      { q_en: 'Which assessment approach focuses on continuous feedback during the learning process?', q_or: 'ଶିକ୍ଷଣ ପ୍ରକ୍ରିୟା ସମୟରେ ନିରନ୍ତର ମତାମତ ପ୍ରଦାନ କରୁଥିବା ମୂଲ୍ୟାୟନ କେଉଁଟି?', opts: ['Summative Assessment', 'Formative Assessment', 'Norm-Referenced Test', 'Terminal Exam'], ans: 1, exp: 'Formative assessment monitors ongoing progress to adjust instruction immediately.' },
+      { q_en: 'RTE Act 2009 guarantees free and compulsory education for children aged:', q_or: 'RTE ଆଇନ ୨୦୦୯ କେଉଁ ବୟସର ପିଲାମାନଙ୍କ ପାଇଁ ମାଗଣା ଓ ବାଧ୍ୟତାମୂଳକ ଶିକ୍ଷା ସୁନିଶ୍ଚିତ କରେ?', opts: ['3 to 12 years', '6 to 14 years', '5 to 15 years', '6 to 18 years'], ans: 1, exp: 'Article 21A and RTE Act 2009 cover children from 6 to 14 years of age.' },
+      { q_en: 'In Odisha school pedagogy, multilingual mother-tongue bridging is prioritized in which stage?', q_or: 'ଓଡ଼ିଶା ବିଦ୍ୟାଳୟ ଶିକ୍ଷାରେ ମାତୃଭାଷା ଭିତ୍ତିକ ବହୁଭାଷୀ ଶିକ୍ଷଣ କେଉଁ ସ୍ତରରେ ପ୍ରାଥମିକତା ପାଏ?', opts: ['Foundational Stage (Ages 3–8)', 'Higher Secondary only', 'Undergraduate level', 'Doctoral level'], ans: 0, exp: 'NEP 2020 and Odisha MLE policy prioritize home language/mother tongue in the Foundational Stage.' },
+      { q_en: 'Identify the correct Odia Sandhi of "ବିଦ୍ୟା + ଆଳୟ":', q_or: '"ବିଦ୍ୟା + ଆଳୟ" ର ସଠିକ୍ ସନ୍ଧି କ’ଣ?', opts: ['ବିଦ୍ୟାଳୟ', 'ବିଦ୍ୟଳୟ', 'ବିଦ୍ୟାଆଳୟ', 'ବିଦ୍ୟୟ'], ans: 0, exp: 'ଆ + ଆ = ଆ (ସ୍ୱର ସନ୍ଧି) -> ବିଦ୍ୟାଳୟ।' },
+      { q_en: 'Inclusive classroom instruction primarily requires:', q_or: 'ଅନ୍ତର୍ଭୁକ୍ତିମୂଳକ ଶ୍ରେଣୀଗୃହ ଶିକ୍ଷଣ ପାଇଁ ମୁଖ୍ୟତଃ କ’ଣ ଆବଶ୍ୟକ?', opts: ['Uniform pace for all learners', 'Flexible UDL adaptations & peer support', 'Segregated classrooms', 'Only textbook dictation'], ans: 1, exp: 'Universal Design for Learning (UDL) enables diverse learners to participate equitably.' },
+      { q_en: 'Which Indian commission recommended the 3-language formula in 1964–66?', q_or: '୧୯୬୪–୬୬ ରେ କେଉଁ କମିଶନ ତ୍ରିଭାଷୀ ସୂତ୍ର ସୁପାରିଶ କରିଥିଲେ?', opts: ['Hunter Commission', 'Kothari Commission', 'Mudaliar Commission', 'Radhakrishnan Commission'], ans: 1, exp: 'The Education Commission (Kothari Commission, 1964–66) formalized the 3-language formula.' }
+    ];
+
+    const languagePedagogyQs = [
+      { q_en: 'Identify the correct Odia Sandhi of "ସୂର୍ଯ୍ୟ + ଉଦୟ":', q_or: '"ସୂର୍ଯ୍ୟ + ଉଦୟ" ର ସଠିକ୍ ସନ୍ଧି କ’ଣ?', opts: ['ସୂର୍ଯ୍ୟୋଦୟ', 'ସୂର୍ଯ୍ୟାଦୟ', 'ସୂର୍ଯ୍ୟଉଦୟ', 'ସୂର୍ଯୋଦୟ'], ans: 0, exp: 'ଅ + ଉ = ଓ (ଗୁଣ ସନ୍ଧି) -> ସୂର୍ଯ୍ୟୋଦୟ।' },
+      { q_en: 'In English Language Teaching (ELT), scanning a text means:', q_or: 'ଇଂରାଜୀ ଭାଷା ଶିକ୍ଷଣରେ "Scanning" ର ଅର୍ଥ କ’ଣ?', opts: ['Reading every word slowly', 'Looking quickly for specific facts or dates', 'Memorizing a poem', 'Translating word-for-word'], ans: 1, exp: 'Scanning targets specific details (names, numbers, dates), whereas skimming gets the gist.' },
+      { q_en: 'Choose the sentence in active voice:', q_or: 'ସକ୍ରିୟ ବାଚ୍ୟ (Active Voice) ବାକ୍ୟଟି ବାଛନ୍ତୁ:', opts: ['The lesson was explained by the teacher.', 'The teacher explained the lesson clearly.', 'The homework has been checked.', 'A syllabus was uploaded yesterday.'], ans: 1, exp: 'In active voice, the subject ("The teacher") performs the action directly.' },
+      { q_en: 'Which Odia literary figure authored "ଛ ମାଣ ଆଠ ଗୁଣ୍ଠ" (Chha Mana Atha Guntha)?', q_or: '"ଛ ମାଣ ଆଠ ଗୁଣ୍ଠ" ଉପନ୍ୟାସର ରଚୟିତା କିଏ?', opts: ['Radhanath Ray', 'Fakir Mohan Senapati', 'Gangadhar Meher', 'Gopabandhu Das'], ans: 1, exp: 'Vyasakabi Fakir Mohan Senapati wrote Chha Mana Atha Guntha, a landmark of Odia realism.' },
+      { q_en: 'Communicative Language Teaching (CLT) emphasizes:', q_or: 'Communicative Language Teaching (CLT) କାହା ଉପରେ ଗୁରୁତ୍ୱ ଦିଏ?', opts: ['Rote grammar drills only', 'Meaningful real-life interaction & fluency', 'Silent copying from board', 'Dictionary memorization'], ans: 1, exp: 'CLT develops communicative competence through authentic interaction.' },
+      { q_en: 'Select the correctly punctuated conditional sentence:', q_or: 'ସଠିକ୍ ବିରାମଚିହ୍ନ ଥିବା ବାକ୍ୟଟି ବାଛନ୍ତୁ:', opts: ['If you revise daily, your accuracy improves.', 'If you revise daily your accuracy, improves.', 'If, you revise daily your accuracy improves.', 'If you revise daily; your accuracy improves.'], ans: 0, exp: 'An introductory dependent clause is followed by a comma before the main clause.' }
+    ];
+
+    const odishaGsAptitudeQs = [
+      ...FALLBACK_CBT_QUESTIONS,
+      { q_en: 'Chilika Lake, Asia’s largest brackish water lagoon, spans which Odisha districts?', q_or: 'ଏସିଆର ବୃହତ୍ତମ ଲୁଣା ହ୍ରଦ ଚିଲିକା ଓଡ଼ିଶାର କେଉଁ ଜିଲ୍ଲାଗୁଡ଼ିକରେ ବିସ୍ତୃତ?', opts: ['Puri, Khordha & Ganjam', 'Cuttack, Jajpur & Bhadrak', 'Sambalpur, Bargarh & Jharsuguda', 'Mayurbhanj, Keonjhar & Balasore'], ans: 0, exp: 'Chilika Lake spreads across Puri, Khordha, and Ganjam districts.' },
+      { q_en: 'Which Article of the Constitution of India empowers the State Public Service Commission?', q_or: 'ଭାରତୀୟ ସମ୍ବିଧାନର କେଉଁ ଅନୁଚ୍ଛେଦ ରାଜ୍ୟ ଲୋକସେବା ଆୟୋଗ (OPSC) ଗଠନ ବ୍ୟବସ୍ଥା କରେ?', opts: ['Article 280', 'Article 315', 'Article 324', 'Article 356'], ans: 1, exp: 'Article 315 provides for Public Service Commissions for the Union and each State.' },
+      { q_en: 'A candidate scores 64 correct and 16 wrong with -0.25 negative marking. What is the net score?', q_or: 'ଜଣେ ପ୍ରାର୍ଥୀ ୬୪ଟି ଠିକ୍ ଓ ୧୬ଟି ଭୁଲ୍ ଉତ୍ତର (-0.25 ନେଗେଟିଭ୍) ଦେଲେ ମୋଟ ନମ୍ବର କେତେ?', opts: ['60.00', '62.00', '58.00', '64.00'], ans: 0, exp: '64 − (16 × 0.25) = 64 − 4 = 60.00 marks.' }
+    ];
+
+    const ugcNetQs = [
+      { q_en: 'Which level of teaching focuses on critical thinking and independent problem solving?', q_or: 'କେଉଁ ଶିକ୍ଷଣ ସ୍ତର ସମାଲୋଚନାତ୍ମକ ଚିନ୍ତନ ଓ ସ୍ୱାଧୀନ ସମସ୍ୟା ସମାଧାନ ଉପରେ ଗୁରୁତ୍ୱ ଦିଏ?', opts: ['Memory Level', 'Understanding Level', 'Reflective Level', 'Rote Level'], ans: 2, exp: 'Hunt’s Reflective Level is the highest level of teaching, promoting inquiry and critical analysis.' },
+      { q_en: 'In research methodology, a null hypothesis (H0) states that:', q_or: 'ଗବେଷଣାରେ Null Hypothesis (H0) କ’ଣ ସୂଚାଏ?', opts: ['There is a significant difference between variables', 'There is no significant relationship or difference between variables', 'The sample size is insufficient', 'Only qualitative data is valid'], ans: 1, exp: 'H0 assumes no statistically significant effect or difference until disproven.' },
+      { q_en: 'SWAYAM is an Indian digital education initiative launched under:', q_or: 'SWAYAM ଡିଜିଟାଲ୍ ଶିକ୍ଷା ପ୍ଲାଟଫର୍ମ କାହା ଅଧୀନରେ ଆରମ୍ଭ ହୋଇଛି?', opts: ['Ministry of Education (GoI)', 'RBI', 'ISRO', 'NITI Aayog only'], ans: 0, exp: 'SWAYAM provides free MOOCs coordinated by AICTE, UGC, NPTEL, NCERT, and IGNOU.' },
+      { q_en: 'Which sampling technique gives every population member a known non-zero probability of selection?', q_or: 'କେଉଁ ସାମ୍ପଲିଂ ପଦ୍ଧତିରେ ପ୍ରତ୍ୟେକ ସଦସ୍ୟଙ୍କ ଚୟନ ସମ୍ଭାବନା ସମାନ ରହେ?', opts: ['Convenience Sampling', 'Probability (Random) Sampling', 'Snowball Sampling', 'Quota Sampling'], ans: 1, exp: 'Probability sampling enables unbiased statistical inference.' },
+      { q_en: 'In Indian Logic (Nyaya), "Anumana" refers to:', q_or: 'ଭାରତୀୟ ନ୍ୟାୟ ଦର୍ଶନରେ "ଅନୁମାନ" ର ଅର୍ଥ କ’ଣ?', opts: ['Direct Perception', 'Inference', 'Verbal Testimony', 'Comparison'], ans: 1, exp: 'Nyaya recognizes Pratyaksha (perception), Anumana (inference), Upamana (comparison), and Shabda (testimony).' },
+      { q_en: 'Which Kyoto Protocol / Paris Agreement goal addresses limiting global warming?', q_or: 'ପ୍ୟାରିସ୍ ଚୁକ୍ତିନାମାର ମୁଖ୍ୟ ଲକ୍ଷ୍ୟ କ’ଣ?', opts: ['Limit warming well below 2°C, pursuing 1.5°C', 'Eliminate all freshwater lakes', 'Ban solar photovoltaics', 'Double coal emissions'], ans: 0, exp: 'The 2015 Paris Agreement targets keeping global warming well below 2°C above pre-industrial levels.' }
+    ];
+
+    if (/ltr|high school|oavs|tgt|pgt|jr\.?\s*teacher|junior teacher|ssb\s*tgt/.test(joined)) {
+      return sanitizeMockTests([
+        { id: 'cbt_ltr_full_1', title: `${trackName} Prelims Full CBT Mock #01 — Pedagogy, GK & Reasoning`, date: addDaysIso(2), duration: '60 min', duration_minutes: 60, negative_marking: 0.25, pass_percent: 45, questions: teachingCdpQs, status: 'Ready', trackTag: trackName, trackMatched: true, href: '/study-library/' },
+        { id: 'cbt_ltr_lang_2', title: `${trackName} Odia & English Language Pedagogy Sectional Drill`, date: addDaysIso(4), duration: '30 min', duration_minutes: 30, negative_marking: 0.25, pass_percent: 45, questions: languagePedagogyQs, status: 'Ready', trackTag: trackName, trackMatched: true, href: '/study-library/' },
+        { id: 'cbt_ltr_stream_3', title: `${trackName} ${streamLabel} & Odisha GK CBT Practice Drill`, date: addDaysIso(6), duration: '45 min', duration_minutes: 45, negative_marking: 0.25, pass_percent: 45, questions: odishaGsAptitudeQs, status: 'Ready', trackTag: trackName, trackMatched: true, href: '/study-library/' }
+      ]);
+    }
+    if (/otet|osstet|ctet|\btet\b|b\.?ed|itep/.test(joined)) {
+      return sanitizeMockTests([
+        { id: 'cbt_tet_full_1', title: `${trackName} Paper-I/II Qualifying Full CBT Mock`, date: addDaysIso(2), duration: '90 min', duration_minutes: 90, negative_marking: 0, pass_percent: 60, questions: teachingCdpQs, status: 'Ready', trackTag: trackName, trackMatched: true, href: '/study-library/' },
+        { id: 'cbt_tet_lang_2', title: `${trackName} Language I (Odia) & Language II (English) Pedagogy Drill`, date: addDaysIso(4), duration: '30 min', duration_minutes: 30, negative_marking: 0, pass_percent: 60, questions: languagePedagogyQs, status: 'Ready', trackTag: trackName, trackMatched: true, href: '/study-library/' },
+        { id: 'cbt_tet_env_3', title: `${trackName} ${streamLabel} & NEP 2020 Concept Check`, date: addDaysIso(7), duration: '30 min', duration_minutes: 30, negative_marking: 0, pass_percent: 60, questions: odishaGsAptitudeQs, status: 'Ready', trackTag: trackName, trackMatched: true, href: '/study-library/' }
+      ]);
+    }
+    if (/opsc|oas|ocs|civil|upsc/.test(joined)) {
+      return sanitizeMockTests([
+        { id: 'cbt_opsc_gs1', title: `${trackName} Prelims GS Paper-I Full-Length CBT Mock`, date: addDaysIso(2), duration: '120 min', duration_minutes: 120, negative_marking: 0.33, pass_percent: 45, questions: odishaGsAptitudeQs, status: 'Ready', trackTag: trackName, trackMatched: true, href: '/study-library/' },
+        { id: 'cbt_opsc_csat', title: `${trackName} CSAT Paper-II (33% Qualifying) Comprehension & Reasoning Drill`, date: addDaysIso(5), duration: '60 min', duration_minutes: 60, negative_marking: 0.33, pass_percent: 33, questions: languagePedagogyQs, status: 'Ready', trackTag: trackName, trackMatched: true, href: '/study-library/' },
+        { id: 'cbt_opsc_odisha', title: `${trackName} Odisha History, Geography & Polity PYQ Drill`, date: addDaysIso(8), duration: '45 min', duration_minutes: 45, negative_marking: 0.33, pass_percent: 45, questions: FALLBACK_CBT_QUESTIONS, status: 'Ready', trackTag: trackName, trackMatched: true, href: '/study-library/' }
+      ]);
+    }
+    if (/ossc|cgl/.test(joined)) {
+      return sanitizeMockTests([
+        { id: 'cbt_ossc_cgl_1', title: `${trackName} Prelims Normalized CBT Mock #01`, date: addDaysIso(2), duration: '60 min', duration_minutes: 60, negative_marking: 0.25, pass_percent: 45, questions: odishaGsAptitudeQs, status: 'Ready', trackTag: trackName, trackMatched: true, href: '/study-library/' },
+        { id: 'cbt_ossc_di_2', title: `${trackName} Data Interpretation, Arithmetic & Reasoning Speed Drill`, date: addDaysIso(5), duration: '45 min', duration_minutes: 45, negative_marking: 0.25, pass_percent: 45, questions: FALLBACK_CBT_QUESTIONS, status: 'Ready', trackTag: trackName, trackMatched: true, href: '/study-library/' },
+        { id: 'cbt_ossc_odia_3', title: `${trackName} Computer Awareness & Odia/English Sectional Drill`, date: addDaysIso(8), duration: '30 min', duration_minutes: 30, negative_marking: 0.25, pass_percent: 45, questions: languagePedagogyQs, status: 'Ready', trackTag: trackName, trackMatched: true, href: '/study-library/' }
+      ]);
+    }
+    if (/osssc|cre|\bri\b|\bari\b|amin|forest|icds|sfs|police/.test(joined)) {
+      return sanitizeMockTests([
+        { id: 'cbt_osssc_cre_1', title: `${trackName} Combined Recruitment Prelims CBT Mock #01`, date: addDaysIso(2), duration: '60 min', duration_minutes: 60, negative_marking: 0.33, pass_percent: 40, questions: odishaGsAptitudeQs, status: 'Ready', trackTag: trackName, trackMatched: true, href: '/study-library/' },
+        { id: 'cbt_osssc_odia_2', title: `${trackName} Odia ME-Standard Grammar & Comprehension Drill`, date: addDaysIso(4), duration: '30 min', duration_minutes: 30, negative_marking: 0.33, pass_percent: 40, questions: languagePedagogyQs, status: 'Ready', trackTag: trackName, trackMatched: true, href: '/study-library/' },
+        { id: 'cbt_osssc_gk_3', title: `${trackName} Arithmetic, Odisha GK & Computer Fundamentals Drill`, date: addDaysIso(7), duration: '45 min', duration_minutes: 45, negative_marking: 0.33, pass_percent: 40, questions: FALLBACK_CBT_QUESTIONS, status: 'Ready', trackTag: trackName, trackMatched: true, href: '/study-library/' }
+      ]);
+    }
+    if (/ugc|net|jrf|set|assistant professor/.test(joined)) {
+      return sanitizeMockTests([
+        { id: 'cbt_net_p1', title: `${trackName} Paper-I Teaching & Research Aptitude CBT Mock`, date: addDaysIso(2), duration: '60 min', duration_minutes: 60, negative_marking: 0, pass_percent: 40, questions: ugcNetQs, status: 'Ready', trackTag: trackName, trackMatched: true, href: '/study-library/' },
+        { id: 'cbt_net_ict', title: `${trackName} Higher Education, ICT & Logical Reasoning Drill`, date: addDaysIso(5), duration: '30 min', duration_minutes: 30, negative_marking: 0, pass_percent: 40, questions: teachingCdpQs, status: 'Ready', trackTag: trackName, trackMatched: true, href: '/study-library/' }
+      ]);
+    }
+    return sanitizeMockTests([
+      { id: 'cbt_gen_1', title: `${trackName} Full-Pattern CBT Mock #01`, date: addDaysIso(2), duration: '60 min', duration_minutes: 60, negative_marking: 0.25, pass_percent: 40, questions: odishaGsAptitudeQs, status: 'Ready', trackTag: trackName, trackMatched: true, href: '/study-library/' },
+      { id: 'cbt_gen_2', title: `${trackName} Core Syllabus & PYQ Sectional Drill`, date: addDaysIso(5), duration: '30 min', duration_minutes: 30, negative_marking: 0.25, pass_percent: 40, questions: languagePedagogyQs, status: 'Ready', trackTag: trackName, trackMatched: true, href: '/study-library/' }
+    ]);
+  }
+
+  function getVisibleCbtMocks(filterMode) {
+    const mode = filterMode || state.pyqMockFilter || 'track';
+    const trackMocks = buildTrackMatchedCbtMocks();
+    const d1Clean = sanitizeMockTests(state.tests);
+    const tokens = getActiveTrackTokens();
+    const d1Matched = tokens.length
+      ? d1Clean.filter((x) => {
+          const hay = `${x.title || ''} ${x.trackTag || ''} ${x.status || ''}`.toLowerCase();
+          return tokens.some((tk) => hay.includes(tk));
+        }).map((x) => Object.assign({}, x, { trackMatched: true }))
+      : [];
+
+    if (mode === 'all') {
+      return sanitizeMockTests(trackMocks.concat(d1Clean));
+    }
+    const combinedTrack = sanitizeMockTests(trackMocks.concat(d1Matched));
+    return combinedTrack.length ? combinedTrack : d1Clean;
+  }
+
+  function getPreferenceFilteredTests() {
+    return getVisibleCbtMocks('track');
   }
 
   function buildClientTrackAssignmentsFallback() {
@@ -1350,12 +1507,12 @@
       bNotices.textContent = String(drvCnt);
       bNotices.hidden = drvCnt === 0;
     }
-    const filteredTests = getPreferenceFilteredTests();
-    const pendingTests = filteredTests.length;
-    const bTests = document.getElementById('lms-badge-tests');
-    if (bTests) {
-      bTests.textContent = String(pendingTests);
-      bTests.hidden = pendingTests === 0;
+    const visibleMocks = getVisibleCbtMocks(state.pyqMockFilter || 'track').filter((x) => matchesSearch(`${x.title} ${x.status} ${x.trackTag || ''}`));
+    const pendingTests = visibleMocks.length;
+    const bPyq = document.getElementById('lms-badge-pyq') || document.getElementById('lms-badge-tests');
+    if (bPyq) {
+      bPyq.textContent = String(pendingTests);
+      bPyq.hidden = pendingTests === 0;
     }
     const bCourses = document.getElementById('lms-badge-courses');
     if (bCourses) {
@@ -1668,10 +1825,13 @@
     const cells = [];
     for (let i = 0; i < firstDow; i++) cells.push({ empty: true });
     const renderedDays = new Set();
+    const seenIso = new Set();
     for (let day = 1; day <= daysInMonth; day++) {
       if (renderedDays.has(day)) continue;
       renderedDays.add(day);
       const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      if (seenIso.has(iso)) continue;
+      seenIso.add(iso);
       cells.push({ empty: false, day, iso });
     }
     const rem = cells.length % 7;
@@ -1684,6 +1844,8 @@
   function renderCalendar() {
     const card = document.getElementById('lms-calendar-card');
     if (!card) return;
+    // v575: Explicitly clear calendar container before single-pass rebuild (strict CSP, zero stale/duplicate day rows)
+    card.replaceChildren();
     const year = state.calDate.getFullYear();
     const month = state.calDate.getMonth();
     const todayIso = formatIsoDate(new Date());
@@ -1726,15 +1888,20 @@
     frag.appendChild(head);
 
     const grid = el('div', 'lms-cal-grid');
+    grid.id = 'lms-cal-grid';
+    grid.replaceChildren();
     ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach((d) => grid.appendChild(el('div', 'lms-cal-dow', d)));
 
     const calCells = buildMonthCalendarCells(year, month);
+    const appendedDayIsos = new Set();
     calCells.forEach((cell) => {
       if (cell.empty) {
         grid.appendChild(el('div', 'lms-cal-day is-empty', ''));
         return;
       }
       const iso = cell.iso;
+      if (appendedDayIsos.has(iso)) return;
+      appendedDayIsos.add(iso);
       const btn = el('button', 'lms-cal-day', String(cell.day));
       btn.type = 'button';
       if (iso === todayIso) btn.classList.add('is-today');
@@ -4034,7 +4201,9 @@
     modal.setAttribute('aria-label', '5-MCQ Adaptive Weak-Subject Daily Drill');
     backdrop.appendChild(modal);
 
-    modal.appendChild(el('h2', 'lms-sec-title', '⚡ Preparing Your 5-MCQ Adaptive Daily Drill…'));
+    const prepH2 = el('h2', 'lms-sec-title');
+    prepH2.appendChild(icoLabel('zap', 'Preparing Your 5-MCQ Adaptive Daily Drill…', 'lms-svg-ico--indigo'));
+    modal.appendChild(prepH2);
     modal.appendChild(el('p', 'lms-row__meta', 'Tuning 5 targeted questions to your weakest subject & calibration level.'));
     backdrop.addEventListener('click', (e) => { if (e.target === backdrop) backdrop.remove(); });
     document.body.appendChild(backdrop);
@@ -4073,7 +4242,9 @@
     function paintQuiz() {
       modal.replaceChildren();
       const head = el('div', 'lms-sec-head');
-      head.appendChild(el('h2', 'lms-sec-title', `⚡ 5-MCQ Drill: ${quizData.subject} (${quizData.calibration_level})`));
+      const qH2 = el('h2', 'lms-sec-title');
+      qH2.appendChild(icoLabel('zap', `5-MCQ Drill: ${quizData.subject} (${quizData.calibration_level})`, 'lms-svg-ico--indigo'));
+      head.appendChild(qH2);
       const closeBtn = el('button', 'lms-btn lms-btn--sm', 'Close');
       closeBtn.type = 'button';
       closeBtn.addEventListener('click', () => backdrop.remove());
@@ -6468,25 +6639,59 @@
       return;
     }
 
-    const card = el('section', 'lms-card');
+    const card = el('section', 'lms-card lms-v575-cbt-card');
     const tHead = el('div', 'lms-sec-head');
-    tHead.appendChild(el('h1', 'lms-sec-title', t('navTests') + ' — Interactive CBT Mock Runner'));
-    const microBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', '⚡ 5-MCQ Daily Drill');
-    microBtn.type = 'button';
-    microBtn.addEventListener('click', () => openDailyMicroQuizModal());
-    tHead.appendChild(microBtn);
+    const cbtH2 = el('h2', 'lms-sec-title');
+    cbtH2.appendChild(icoLabel('layers', t('navTests') + ' — Interactive CBT Mock Runner', 'lms-svg-ico--indigo'));
+    tHead.appendChild(cbtH2);
+
+    // v575: Track-Matched | All Tracks toggle pill (replaces duplicate 5-MCQ button)
+    const filterWrap = el('div', 'lms-v575-seg-toggle');
+    filterWrap.setAttribute('role', 'group');
+    filterWrap.setAttribute('aria-label', 'Filter CBT mock tests by track');
+    const activeMode = state.pyqMockFilter || 'track';
+    const trackCount = getVisibleCbtMocks('track').filter((x) => matchesSearch(`${x.title} ${x.status} ${x.trackTag || ''}`)).length;
+    const allCount = getVisibleCbtMocks('all').filter((x) => matchesSearch(`${x.title} ${x.status} ${x.trackTag || ''}`)).length;
+    [
+      ['track', `Track-Matched (${trackCount})`],
+      ['all', `All Tracks (${allCount})`]
+    ].forEach(([modeKey, lbl]) => {
+      const btn = el('button', `lms-v575-seg-btn${activeMode === modeKey ? ' is-active' : ''}`, lbl);
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', activeMode === modeKey ? 'true' : 'false');
+      btn.addEventListener('click', () => {
+        if (state.pyqMockFilter === modeKey) return;
+        state.pyqMockFilter = modeKey;
+        updateBadges();
+        renderCenter();
+      });
+      filterWrap.appendChild(btn);
+    });
+    tHead.appendChild(filterWrap);
     card.appendChild(tHead);
-    const items = state.tests.filter((x) => matchesSearch(`${x.title} ${x.status}`));
+
+    const items = getVisibleCbtMocks(activeMode).filter((x) => x && String(x.title || '').trim() && matchesSearch(`${x.title} ${x.status} ${x.trackTag || ''}`));
+    const bPyqSync = document.getElementById('lms-badge-pyq') || document.getElementById('lms-badge-tests');
+    if (bPyqSync) {
+      bPyqSync.textContent = String(items.length);
+      bPyqSync.hidden = items.length === 0;
+    }
+
     const list = el('div', 'lms-list');
     items.forEach((x) => {
-      const row = el('div', 'lms-row');
+      const row = el('div', 'lms-row lms-v575-mock-row');
       const main = el('div', 'lms-row__main');
-      main.appendChild(el('div', 'lms-row__title', x.title));
-      const qCount = (Array.isArray(x.questions) && x.questions.length) ? x.questions.length : FALLBACK_CBT_QUESTIONS.length;
-      main.appendChild(el('div', 'lms-row__meta', `${x.date} · ${x.duration} · ${qCount} MCQs · -${Number(x.negative_marking ?? 0.25)} negative`));
+      const titleRow = el('div', 'lms-v575-mock-title-row');
+      titleRow.appendChild(el('div', 'lms-row__title', x.title));
+      if (x.trackTag) {
+        titleRow.appendChild(el('span', `lms-tag ${x.trackMatched ? 'lms-tag--ok' : 'lms-tag--info'}`, x.trackTag));
+      }
+      main.appendChild(titleRow);
+      main.appendChild(el('div', 'lms-row__meta', formatMockMeta(x)));
       row.appendChild(main);
-      const startBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', '▶ Start CBT Mock');
+      const startBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm');
       startBtn.type = 'button';
+      setBtnIcoText(startBtn, 'play', 'Start CBT Mock', 'lms-svg-ico--sm');
       startBtn.addEventListener('click', () => startMockTest(x));
       row.appendChild(startBtn);
       list.appendChild(row);
@@ -7861,18 +8066,23 @@
     frag.appendChild(card);
   }
 
-  // View 4: PYQs & Practice Drill (PYQ Vault + 5-MCQ Drill + CBT Mock + Interactive Mistake Log)
+  // View 4: PYQs & Practice Drill (PYQ Vault + 5-MCQ Adaptive Drill + Interactive Mistake Log + Track-Matched CBT Mock Runner)
   function renderPyqs(frag) {
     const d = getActiveTrackDossier();
+    const activeTrackName = getCanonicalActiveTrackName();
     const pyqCard = el('section', 'lms-card');
     const head = el('div', 'lms-sec-head');
-    head.appendChild(el('h1', 'lms-sec-title', `⚡ ${tModeLabel('navPyqs')} — ${d.course_name}`));
+    const pyqH1 = el('h1', 'lms-sec-title');
+    pyqH1.appendChild(icoLabel('zap', `${tModeLabel('navPyqs')} — ${activeTrackName}`, 'lms-svg-ico--indigo'));
+    head.appendChild(pyqH1);
     const acts = el('div', 'lms-inline-actions');
-    const drillBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', '⚡ 5-MCQ Weak-Subject Drill');
+    const drillBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm');
     drillBtn.type = 'button';
+    setBtnIcoText(drillBtn, 'zap', '5-MCQ Adaptive Weak-Subject Drill', 'lms-svg-ico--sm');
     drillBtn.addEventListener('click', () => openDailyMicroQuizModal());
-    const pyqVaultA = el('a', 'lms-btn lms-btn--sm', 'Open Full PYQ Vault ↗');
+    const pyqVaultA = el('a', 'lms-btn lms-btn--sm');
     pyqVaultA.href = '/study-library/pyqs/';
+    setBtnIcoText(pyqVaultA, 'external', 'Open Full PYQ Vault', 'lms-svg-ico--sm');
     acts.append(drillBtn, pyqVaultA);
     head.appendChild(acts);
     pyqCard.appendChild(head);
@@ -7884,53 +8094,133 @@
     pyqCard.appendChild(pList);
     frag.appendChild(pyqCard);
 
-    // Interactive Mistake Log
-    const misCard = el('section', 'lms-card');
-    misCard.appendChild(el('h2', 'lms-sec-title', `📝 Interactive Mistake Log (${(state.mistakeLog || []).length})`));
+    // Interactive Mistake Log (v575: syllabus-synced subject dropdown + bucket filter chips + Re-Drill Missed Topics CTA)
+    const allMistakes = Array.isArray(state.mistakeLog) ? state.mistakeLog : [];
+    const bucketKeys = ['All', 'Concept Gap', 'Calculation', 'Misread', 'Time Pressure'];
+    const activeBucket = bucketKeys.includes(state.mistakeBucketFilter) ? state.mistakeBucketFilter : 'All';
+    const filteredMistakes = activeBucket === 'All'
+      ? allMistakes
+      : allMistakes.filter((m) => String(m.error_type || '') === activeBucket);
+
+    const misCard = el('section', 'lms-card lms-v575-mistake-card');
+    const misHead = el('div', 'lms-sec-head');
+    const misH2 = el('h2', 'lms-sec-title');
+    misH2.appendChild(icoLabel('fileText', `Interactive Mistake Log (${allMistakes.length})`, 'lms-svg-ico--amber'));
+    misHead.appendChild(misH2);
+
+    if (allMistakes.length >= 1) {
+      const subjCounts = {};
+      (filteredMistakes.length ? filteredMistakes : allMistakes).forEach((m) => {
+        const s = String(m.subject || '').trim();
+        if (s) subjCounts[s] = (subjCounts[s] || 0) + 1;
+      });
+      const topMissedSubject = Object.keys(subjCounts).sort((a, b) => subjCounts[b] - subjCounts[a])[0] || '';
+      const reDrillBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm lms-v575-redrill-btn');
+      reDrillBtn.type = 'button';
+      setBtnIcoText(reDrillBtn, 'zap', 'Re-Drill Missed Topics', 'lms-svg-ico--sm');
+      reDrillBtn.title = topMissedSubject ? `Launch 5-MCQ adaptive drill focused on: ${topMissedSubject}` : 'Launch 5-MCQ adaptive drill on your logged mistakes';
+      reDrillBtn.addEventListener('click', () => openDailyMicroQuizModal(topMissedSubject));
+      misHead.appendChild(reDrillBtn);
+    }
+    misCard.appendChild(misHead);
+
+    // Populate subject dropdown dynamically from active track's deduplicated syllabus units
+    const activeUnits = getActiveSyllabusUnits();
+    const subjectOpts = [];
+    const seenSubj = new Set();
+    activeUnits.forEach((u) => {
+      const lbl = String(u.title || '').trim();
+      const norm = lbl.toLowerCase();
+      if (lbl && !seenSubj.has(norm)) {
+        seenSubj.add(norm);
+        subjectOpts.push(lbl);
+      }
+    });
+    if (!subjectOpts.length) {
+      (d.core_subjects || ['Odisha GK', 'Odia Grammar', 'General Studies']).forEach((s) => {
+        const lbl = String(s || '').trim();
+        const norm = lbl.toLowerCase();
+        if (lbl && !seenSubj.has(norm)) {
+          seenSubj.add(norm);
+          subjectOpts.push(lbl);
+        }
+      });
+    }
+    if (!seenSubj.has('general / other topic')) {
+      subjectOpts.push('General / Other Topic');
+    }
+
     const mForm = el('form', 'lms-form');
     const mg = el('div', 'lms-grid-2');
-    const subjIn = el('input', 'lms-input');
-    subjIn.type = 'text';
-    subjIn.placeholder = 'Subject / Topic (e.g., Odia Sandhi, DI, Polity)';
-    subjIn.value = (d.core_subjects && d.core_subjects[0]) || 'Odisha GK';
+    const subjSel = el('select', 'lms-input');
+    subjSel.id = 'lms-mistake-subject-select';
+    subjSel.setAttribute('aria-label', 'Syllabus Unit or Subject');
+    subjectOpts.forEach((optLbl) => {
+      const o = el('option', '', optLbl);
+      o.value = optLbl;
+      subjSel.appendChild(o);
+    });
     const errSel = el('select', 'lms-input');
+    errSel.id = 'lms-mistake-bucket-select';
+    errSel.setAttribute('aria-label', 'Mistake Bucket');
     ['Concept Gap', 'Calculation', 'Misread', 'Time Pressure'].forEach((et) => {
       const o = el('option', '', et); o.value = et; errSel.appendChild(o);
     });
-    mg.append(subjIn, errSel);
+    mg.append(subjSel, errSel);
     const noteIn = el('input', 'lms-input');
     noteIn.type = 'text';
     noteIn.required = true;
     noteIn.placeholder = 'What went wrong & the 1-line fix to remember…';
-    const logBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', '+ Log Mistake');
+    const logBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm');
     logBtn.type = 'submit';
+    setBtnIcoText(logBtn, 'plus', 'Log Mistake', 'lms-svg-ico--sm');
     mForm.append(mg, noteIn, logBtn);
     mForm.addEventListener('submit', (e) => {
       e.preventDefault();
       if (!noteIn.value.trim()) return;
-      addMistakeLogEntry(subjIn.value.trim() || 'General', errSel.value, noteIn.value.trim());
+      addMistakeLogEntry(subjSel.value || 'General', errSel.value, noteIn.value.trim());
       noteIn.value = '';
     });
     misCard.appendChild(mForm);
 
-    if (Array.isArray(state.mistakeLog) && state.mistakeLog.length) {
+    // Bucket filter chips bar
+    const bucketBar = el('div', 'lms-v575-bucket-bar');
+    bucketBar.setAttribute('role', 'group');
+    bucketBar.setAttribute('aria-label', 'Filter mistake log by error bucket');
+    bucketKeys.forEach((bk) => {
+      const cnt = bk === 'All' ? allMistakes.length : allMistakes.filter((m) => String(m.error_type || '') === bk).length;
+      const chip = el('button', `lms-v575-bucket-chip${activeBucket === bk ? ' is-active' : ''}`, `${bk} (${cnt})`);
+      chip.type = 'button';
+      chip.setAttribute('aria-pressed', activeBucket === bk ? 'true' : 'false');
+      chip.addEventListener('click', () => {
+        state.mistakeBucketFilter = bk;
+        renderCenter();
+      });
+      bucketBar.appendChild(chip);
+    });
+    misCard.appendChild(bucketBar);
+
+    if (filteredMistakes.length) {
       const mList = el('div', 'lms-list');
-      state.mistakeLog.slice(0, 12).forEach((m) => {
+      filteredMistakes.slice(0, 15).forEach((m) => {
         const r = el('div', 'lms-row');
         const main = el('div', 'lms-row__main');
         main.appendChild(el('div', 'lms-row__title', m.note));
         main.appendChild(el('div', 'lms-row__meta', `${m.subject} · ${(m.created_at || '').slice(0, 10)}`));
         const rActs = el('div', 'lms-inline-actions');
         rActs.appendChild(el('span', 'lms-tag lms-tag--warn', m.error_type));
-        const delB = el('button', 'lms-btn lms-btn--sm', '×');
+        const delB = el('button', 'lms-btn lms-btn--sm');
         delB.type = 'button';
         delB.setAttribute('aria-label', 'Delete mistake entry');
+        delB.appendChild(svgIcon('x', 'lms-svg-ico--sm'));
         delB.addEventListener('click', () => deleteMistakeLogEntry(m.id));
         rActs.appendChild(delB);
         r.append(main, rActs);
         mList.appendChild(r);
       });
       misCard.appendChild(mList);
+    } else if (allMistakes.length && activeBucket !== 'All') {
+      misCard.appendChild(el('div', 'lms-empty', `No mistakes logged under "${activeBucket}" yet.`));
     }
     frag.appendChild(misCard);
 
@@ -9440,6 +9730,8 @@
     if (viewName === 'requests' && state.user && !state.requestsLoaded) {
       loadCandidateRequests();
     }
+    updateBadges();
+    renderCalendar();
     renderCenter();
   }
 
@@ -9631,18 +9923,19 @@
               }));
             }
             if (tsts.length) {
-              state.tests = tsts.map((x) => ({
+              state.tests = sanitizeMockTests(tsts.map((x) => ({
                 id: x.id,
-                title: (state.lang === 'or' && x.title_or) ? x.title_or : x.title,
+                title: String((state.lang === 'or' && x.title_or) ? x.title_or : (x.title || '')).trim(),
                 date: addDaysIso(3),
-                duration: x.duration_marks || `${x.duration_minutes || 30} min`,
+                duration: normalizeMockDuration(x.duration_marks, x.duration_minutes),
                 duration_minutes: Number(x.duration_minutes || 30),
                 negative_marking: Number(x.negative_marking ?? 0.25),
                 pass_percent: Number(x.pass_percent || 40),
                 questions: Array.isArray(x.questions) ? x.questions : [],
+                exam_track: String(x.exam_track || 'General'),
                 status: 'Ready',
                 href: x.url || '/study-library/'
-              }));
+              })));
             }
           }
           state.d1Hydrated = true;
