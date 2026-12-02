@@ -244,6 +244,7 @@ export async function ensureOnboardingArchitectSchema(db) {
           career_bridge_json TEXT DEFAULT '[]',
           eligibility_summary_en TEXT DEFAULT '',
           eligibility_summary_or TEXT DEFAULT '',
+          track_assignments_json TEXT DEFAULT '[]',
           ai_provider TEXT DEFAULT 'deterministic',
           generated_at TEXT NOT NULL
         )`),
@@ -291,6 +292,13 @@ export async function ensureOnboardingArchitectSchema(db) {
           created_at TEXT NOT NULL
         )`)
       ]);
+
+      // v563: Idempotent PRAGMA table_info + ALTER TABLE on candidate_dashboard_blueprints for track_assignments_json
+      const bpInfo = await db.prepare('PRAGMA table_info(candidate_dashboard_blueprints)').all().catch(() => ({ results: [] }));
+      const bpCols = new Set((bpInfo?.results || []).map((r) => String(r.name || '').trim()));
+      if (!bpCols.has('track_assignments_json')) {
+        await db.prepare("ALTER TABLE candidate_dashboard_blueprints ADD COLUMN track_assignments_json TEXT DEFAULT '[]'").run().catch(() => {});
+      }
     })().catch((err) => {
       _v562SchemaReady = null;
       throw err;
@@ -918,6 +926,294 @@ export function getWidgetOrderForMode(mode) {
   return WORKSPACE_WIDGET_ORDERS[mode] || WORKSPACE_WIDGET_ORDERS.balanced;
 }
 
+function addDaysUtcIso(offsetDays) {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + offsetDays);
+  return d.toISOString().slice(0, 10);
+}
+
+export function buildDeterministicTrackAssignments({ prefs, liveFeeds }) {
+  const exams = safeParseJson(prefs?.target_exams_json, []);
+  const examsArr = Array.isArray(exams) && exams.length ? exams : [prefs?.exam_track || 'OPSC / State Exams'];
+  const weakList = safeParseJson(prefs?.weak_subjects_json, []);
+  const weakArr = Array.isArray(weakList) && weakList.length ? weakList : ['Odisha GK & Current Affairs', 'Quantitative Aptitude'];
+  const joined = `${examsArr.join(' ')} ${weakArr.join(' ')} ${prefs?.qualification || ''}`.toLowerCase();
+  const primaryTrack = String(examsArr[0] || 'Selected Track').trim();
+  const primaryWeak = String(weakArr[0] || 'Core Subject').trim();
+  const secondWeak = String(weakArr[1] || weakArr[0] || 'Revision Practice').trim();
+  const dist = (liveFeeds && liveFeeds.homeDistrict) || prefs?.home_district || 'Odisha';
+
+  // Strictly match student's selected track — NEVER emit hardcoded OSSC CGL items for non-OSSC tracks
+  if (/otet|osstet|oavs|ltr|b\.?ed|itep|teach|pedagog/.test(joined)) {
+    return [
+      {
+        id: 'ta_1',
+        title: `Revise Child Development & Pedagogy (CDP) + NEP 2020 Notes (${primaryTrack})`,
+        title_or: `ଶିଶୁ ବିକାଶ ଓ ଶିକ୍ଷାଶାସ୍ତ୍ର (CDP) ଏବଂ NEP 2020 ନୋଟ୍ସ ପୁନରାବୃତ୍ତି (${primaryTrack})`,
+        title_hi: `बाल विकास एवं शिक्षाशास्त्र (CDP) और NEP 2020 नोट्स दोहराएँ (${primaryTrack})`,
+        due: addDaysUtcIso(1),
+        dotType: 'assignment',
+        track: primaryTrack,
+        done: false
+      },
+      {
+        id: 'ta_2',
+        title: `Attempt 30 ${primaryTrack} Paper-I/II Previous Year Questions (${primaryWeak})`,
+        title_or: `${primaryTrack} ର ୩୦ଟି ପୂର୍ବ ବର୍ଷର ପ୍ରଶ୍ନ ଅଭ୍ୟାସ କରନ୍ତୁ (${primaryWeak})`,
+        title_hi: `${primaryTrack} के 30 पिछले वर्षों के प्रश्न हल करें (${primaryWeak})`,
+        due: addDaysUtcIso(2),
+        dotType: 'test',
+        track: primaryTrack,
+        done: false
+      },
+      {
+        id: 'ta_3',
+        title: `Practice Odia & English Comprehension Pedagogy Drill (${secondWeak})`,
+        title_or: `ଓଡ଼ିଆ ଓ ଇଂରାଜୀ ଭାଷା ଶିକ୍ଷାଶାସ୍ତ୍ର ଅଭ୍ୟାସ (${secondWeak})`,
+        title_hi: `भाषा शिक्षण एवं व्याकरण अभ्यास सेट पूरा करें (${secondWeak})`,
+        due: addDaysUtcIso(4),
+        dotType: 'assignment',
+        track: primaryTrack,
+        done: false
+      },
+      {
+        id: 'ta_4',
+        title: `Verify B.Ed / D.El.Ed & OTET/OSSTET Certificates for ${dist} Teaching Drives`,
+        title_or: `${dist} ଶିକ୍ଷକ ନିଯୁକ୍ତି ପାଇଁ B.Ed / OTET ପ୍ରମାଣପତ୍ର ଯାଞ୍ଚ କରନ୍ତୁ`,
+        title_hi: `${dist} शिक्षक भर्ती हेतु B.Ed / TET प्रमाणपत्र सत्यापित करें`,
+        due: addDaysUtcIso(6),
+        dotType: 'deadline',
+        track: primaryTrack,
+        done: false
+      }
+    ];
+  }
+
+  if (/opsc|oas|upsc|civil/.test(joined)) {
+    return [
+      {
+        id: 'ta_1',
+        title: `Complete Odisha Geography & Polity Prelims Revision Sheet (${primaryTrack})`,
+        title_or: `ଓଡ଼ିଶା ଭୂଗୋଳ ଓ ରାଜନୀତି ପ୍ରିଲିମ୍ସ ପୁନରାବୃତ୍ତି (${primaryTrack})`,
+        title_hi: `भूगोल एवं राजव्यवस्था प्रीलिम्स रिवीजन शीट पूरी करें (${primaryTrack})`,
+        due: addDaysUtcIso(1),
+        dotType: 'assignment',
+        track: primaryTrack,
+        done: false
+      },
+      {
+        id: 'ta_2',
+        title: `Solve 25 GS & CSAT PYQs focusing on ${primaryWeak}`,
+        title_or: `${primaryWeak} ଉପରେ ୨୫ଟି GS ଓ CSAT ପୂର୍ବ ବର୍ଷର ପ୍ରଶ୍ନ ସମାଧାନ କରନ୍ତୁ`,
+        title_hi: `${primaryWeak} पर आधारित 25 GS व CSAT PYQs हल करें`,
+        due: addDaysUtcIso(2),
+        dotType: 'test',
+        track: primaryTrack,
+        done: false
+      },
+      {
+        id: 'ta_3',
+        title: `Draft 2 Structured Mains Answers on ${secondWeak}`,
+        title_or: `${secondWeak} ଉପରେ ୨ଟି ମେନ୍ସ ଉତ୍ତର ଲେଖା ଅଭ୍ୟାସ କରନ୍ତୁ`,
+        title_hi: `${secondWeak} पर 2 मुख्य परीक्षा उत्तर लेखन अभ्यास करें`,
+        due: addDaysUtcIso(4),
+        dotType: 'assignment',
+        track: primaryTrack,
+        done: false
+      },
+      {
+        id: 'ta_4',
+        title: `Audit Monthly Current Affairs & Official OPSC/UPSC Calendar Deadlines`,
+        title_or: `ମାସିକ ସାମ୍ପ୍ରତିକ ଘଟଣାବଳୀ ଓ OPSC/UPSC କ୍ୟାଲେଣ୍ଡର ଯାଞ୍ଚ କରନ୍ତୁ`,
+        title_hi: `मासिक करंट अफेयर्स व आधिकारिक परीक्षा कैलेंडर जाँचें`,
+        due: addDaysUtcIso(6),
+        dotType: 'deadline',
+        track: primaryTrack,
+        done: false
+      }
+    ];
+  }
+
+  if (/ssc|rrb|railway|bank|ibps|sbi/.test(joined) && !/ossc|osssc/.test(joined)) {
+    return [
+      {
+        id: 'ta_1',
+        title: `Timed 25-Question Speed Drill on ${primaryWeak} (${primaryTrack})`,
+        title_or: `${primaryTrack} ପାଇଁ ${primaryWeak} ର ୨୫-ପ୍ରଶ୍ନ ସ୍ପିଡ୍ ଡ୍ରିଲ୍`,
+        title_hi: `${primaryTrack} के लिए ${primaryWeak} का 25-प्रश्न स्पीड ड्रिल`,
+        due: addDaysUtcIso(1),
+        dotType: 'test',
+        track: primaryTrack,
+        done: false
+      },
+      {
+        id: 'ta_2',
+        title: `Revise Formula Sheet & Error Log for ${secondWeak}`,
+        title_or: `${secondWeak} ର ସୂତ୍ର ଓ ଭୁଲ୍ ସଂଶୋଧନ ନୋଟ୍ସ ପୁନରାବୃତ୍ତି`,
+        title_hi: `${secondWeak} के सूत्र और त्रुटि लॉग का रिवीजन करें`,
+        due: addDaysUtcIso(3),
+        dotType: 'assignment',
+        track: primaryTrack,
+        done: false
+      },
+      {
+        id: 'ta_3',
+        title: `Attempt 1 Sectional CBT Mock (${primaryTrack}) with -0.25 Marking`,
+        title_or: `${primaryTrack} ର ଗୋଟିଏ ସେକ୍ସନାଲ୍ CBT ମକ୍ ଟେଷ୍ଟ ଦିଅନ୍ତୁ`,
+        title_hi: `${primaryTrack} का 1 सेक्शनल CBT मॉक टेस्ट दें`,
+        due: addDaysUtcIso(5),
+        dotType: 'test',
+        track: primaryTrack,
+        done: false
+      },
+      {
+        id: 'ta_4',
+        title: `Check SSC / RRB / Banking OTR & Central OBC/EWS Certificate Validity`,
+        title_or: `SSC / RRB / ବ୍ୟାଙ୍କିଂ OTR ଏବଂ ସାର୍ଟିଫିକେଟ୍ ବୈଧତା ଯାଞ୍ଚ କରନ୍ତୁ`,
+        title_hi: `SSC / RRB / बैंकिंग OTR व श्रेणी प्रमाणपत्र वैधता जाँचें`,
+        due: addDaysUtcIso(7),
+        dotType: 'deadline',
+        track: primaryTrack,
+        done: false
+      }
+    ];
+  }
+
+  if (/iti|diploma|tech|cod|prog|dbms|web|trade|apprentice/.test(joined)) {
+    return [
+      {
+        id: 'ta_1',
+        title: `Practice Core Technical Concepts & Lab Notes: ${primaryWeak}`,
+        title_or: `ଟେକ୍ନିକାଲ୍ ବିଷୟ ଓ ପ୍ରାକ୍ଟିକାଲ୍ ନୋଟ୍ସ ଅଭ୍ୟାସ: ${primaryWeak}`,
+        title_hi: `तकनीकी विषय और प्रैक्टिकल नोट्स अभ्यास: ${primaryWeak}`,
+        due: addDaysUtcIso(1),
+        dotType: 'assignment',
+        track: primaryTrack,
+        done: false
+      },
+      {
+        id: 'ta_2',
+        title: `Solve 25 Trade / Technical Aptitude MCQs (${primaryTrack})`,
+        title_or: `${primaryTrack} ର ୨୫ଟି ଟେକ୍ନିକାଲ୍ MCQ ସମାଧାନ କରନ୍ତୁ`,
+        title_hi: `${primaryTrack} के 25 तकनीकी MCQ हल करें`,
+        due: addDaysUtcIso(3),
+        dotType: 'test',
+        track: primaryTrack,
+        done: false
+      },
+      {
+        id: 'ta_3',
+        title: `Build / Revise Mini Practice Set on ${secondWeak}`,
+        title_or: `${secondWeak} ଉପରେ ମିନି ଅଭ୍ୟାସ ସେଟ୍ ସମ୍ପୂର୍ଣ୍ଣ କରନ୍ତୁ`,
+        title_hi: `${secondWeak} पर मिनी प्रैक्टिस सेट पूरा करें`,
+        due: addDaysUtcIso(5),
+        dotType: 'assignment',
+        track: primaryTrack,
+        done: false
+      },
+      {
+        id: 'ta_4',
+        title: `Verify NAPS / Apprenticeship & ${dist} Technical Walk-In Deadlines`,
+        title_or: `NAPS ଆପ୍ରେଣ୍ଟିସ୍‌ଶିପ୍ ଏବଂ ${dist} ଟେକ୍ନିକାଲ୍ ନିଯୁକ୍ତି ଶେଷ ତାରିଖ ଯାଞ୍ଚ`,
+        title_hi: `NAPS अप्रेंटिसशिप व ${dist} तकनीकी भर्ती तिथियाँ जाँचें`,
+        due: addDaysUtcIso(7),
+        dotType: 'deadline',
+        track: primaryTrack,
+        done: false
+      }
+    ];
+  }
+
+  if (/college|scholar|school|10th|\+2/.test(joined) && !/ossc|osssc/.test(joined)) {
+    return [
+      {
+        id: 'ta_1',
+        title: `Complete Chapter Concept Notes on ${primaryWeak} (${prefs?.qualification || 'Academic Track'})`,
+        title_or: `${primaryWeak} ଅଧ୍ୟାୟ ନୋଟ୍ସ ସମ୍ପୂର୍ଣ୍ଣ କରନ୍ତୁ`,
+        title_hi: `${primaryWeak} अध्याय के मुख्य नोट्स पूरे करें`,
+        due: addDaysUtcIso(1),
+        dotType: 'assignment',
+        track: primaryTrack,
+        done: false
+      },
+      {
+        id: 'ta_2',
+        title: `Attempt 15 Self-Check Foundation MCQs on ${secondWeak}`,
+        title_or: `${secondWeak} ଉପରେ ୧୫ଟି ମୌଳିକ MCQ ଅଭ୍ୟାସ କରନ୍ତୁ`,
+        title_hi: `${secondWeak} पर 15 फाउंडेशन MCQ हल करें`,
+        due: addDaysUtcIso(3),
+        dotType: 'test',
+        track: primaryTrack,
+        done: false
+      },
+      {
+        id: 'ta_3',
+        title: `Check Odisha State Scholarship & NPCI Bank Seeding Status`,
+        title_or: `ଓଡ଼ିଶା ରାଜ୍ୟ ଛାତ୍ରବୃତ୍ତି ଏବଂ NPCI ବ୍ୟାଙ୍କ ସିଡିଂ ସ୍ଥିତି ଯାଞ୍ଚ କରନ୍ତୁ`,
+        title_hi: `राज्य छात्रवृत्ति व NPCI बैंक सीडिंग स्थिति जाँचें`,
+        due: addDaysUtcIso(5),
+        dotType: 'deadline',
+        track: primaryTrack,
+        done: false
+      },
+      {
+        id: 'ta_4',
+        title: `Explore 'What Unlocks Next' Career Pathways for ${prefs?.qualification || 'Your Stage'}`,
+        title_or: `ପରବର୍ତ୍ତୀ କ୍ୟାରିୟର ପଥ ଏବଂ ସୁଯୋଗ ଅନୁସନ୍ଧାନ କରନ୍ତୁ`,
+        title_hi: `अगले करियर पथ और अवसरों की समीक्षा करें`,
+        due: addDaysUtcIso(7),
+        dotType: 'assignment',
+        track: primaryTrack,
+        done: false
+      }
+    ];
+  }
+
+  // OSSC / OSSSC / Odisha Police / General State track
+  return [
+    {
+      id: 'ta_1',
+      title: `Complete ${primaryWeak} Revision Sheet (${primaryTrack})`,
+      title_or: `${primaryTrack} ପାଇଁ ${primaryWeak} ପୁନରାବୃତ୍ତି ସିଟ୍ ସମ୍ପୂର୍ଣ୍ଣ କରନ୍ତୁ`,
+      title_hi: `${primaryTrack} हेतु ${primaryWeak} रिवीजन शीट पूरी करें`,
+      due: addDaysUtcIso(1),
+      dotType: 'assignment',
+      track: primaryTrack,
+      done: false
+    },
+    {
+      id: 'ta_2',
+      title: `Solve 25 ${primaryTrack} Previous Year Questions (${secondWeak})`,
+      title_or: `${primaryTrack} ର ୨୫ଟି ପୂର୍ବ ବର୍ଷର ପ୍ରଶ୍ନ ସମାଧାନ କରନ୍ତୁ (${secondWeak})`,
+      title_hi: `${primaryTrack} के 25 पिछले वर्षों के प्रश्न हल करें (${secondWeak})`,
+      due: addDaysUtcIso(2),
+      dotType: 'test',
+      track: primaryTrack,
+      done: false
+    },
+    {
+      id: 'ta_3',
+      title: `Review Odia Grammar, Computer Awareness & ${dist} Local Openings`,
+      title_or: `ଓଡ଼ିଆ ବ୍ୟାକରଣ, କମ୍ପ୍ୟୁଟର ଏବଂ ${dist} ସ୍ଥାନୀୟ ନିଯୁକ୍ତି ଯାଞ୍ଚ କରନ୍ତୁ`,
+      title_hi: `व्याकरण, कंप्यूटर जागरूकता व ${dist} स्थानीय रिक्तियाँ जाँचें`,
+      due: addDaysUtcIso(4),
+      dotType: 'assignment',
+      track: primaryTrack,
+      done: false
+    },
+    {
+      id: 'ta_4',
+      title: `Verify OTR Documents & Upcoming ${primaryTrack} Application Deadlines`,
+      title_or: `OTR ଡକ୍ୟୁମେଣ୍ଟ୍ ଏବଂ ଆଗାମୀ ${primaryTrack} ଶେଷ ତାରିଖ ଯାଞ୍ଚ କରନ୍ତୁ`,
+      title_hi: `OTR दस्तावेज़ व आगामी ${primaryTrack} अंतिम तिथियाँ जाँचें`,
+      due: addDaysUtcIso(6),
+      dotType: 'deadline',
+      track: primaryTrack,
+      done: false
+    }
+  ];
+}
+
 export function buildDeterministicBlueprint({ prefs, liveFeeds }) {
   const mode = WORKSPACE_WIDGET_ORDERS[prefs?.workspace_mode] ? prefs.workspace_mode : 'balanced';
   const exams = safeParseJson(prefs?.target_exams_json, []);
@@ -998,6 +1294,7 @@ export function buildDeterministicBlueprint({ prefs, liveFeeds }) {
       }
     ],
     career_bridge: liveFeeds.careerBridge,
+    track_assignments: buildDeterministicTrackAssignments({ prefs, liveFeeds }),
     ai_provider: providerTag
   };
 }
@@ -1171,6 +1468,7 @@ function hydrateBlueprintRow(bpRow, mode = 'balanced') {
     career_bridge: safeParseJson(bpRow.career_bridge_json, []),
     eligibility_summary_en: bpRow.eligibility_summary_en || '',
     eligibility_summary_or: bpRow.eligibility_summary_or || '',
+    track_assignments: safeParseJson(bpRow.track_assignments_json, []),
     ai_provider: bpRow.ai_provider || 'deterministic',
     generated_at: bpRow.generated_at || ''
   };
@@ -1358,13 +1656,17 @@ export async function handleCandidateOnboardingDesign(request, env) {
   if (hashUnchanged) {
     aiCacheHit = true;
     const cachedBp = hydrateBlueprintRow(prevBpRow, workspaceMode);
+    const resolvedAssignments = Array.isArray(cachedBp.track_assignments) && cachedBp.track_assignments.length
+      ? cachedBp.track_assignments
+      : fallbackBlueprint.track_assignments;
     blueprint = {
       ...cachedBp,
       widget_order: getWidgetOrderForMode(workspaceMode),
-      career_bridge: liveFeeds.careerBridge
+      career_bridge: liveFeeds.careerBridge,
+      track_assignments: resolvedAssignments
     };
-    await env.DB.prepare('UPDATE candidate_dashboard_blueprints SET widget_order_json = ?, career_bridge_json = ? WHERE candidate_id = ?')
-      .bind(JSON.stringify(blueprint.widget_order), JSON.stringify(liveFeeds.careerBridge), auth.candidateId).run().catch(() => {});
+    await env.DB.prepare('UPDATE candidate_dashboard_blueprints SET widget_order_json = ?, career_bridge_json = ?, track_assignments_json = ? WHERE candidate_id = ?')
+      .bind(JSON.stringify(blueprint.widget_order), JSON.stringify(liveFeeds.careerBridge), JSON.stringify(resolvedAssignments), auth.candidateId).run().catch(() => {});
   } else {
     if (aiConsent === 1 && !isMinor) {
       rateLimit = await checkAndIncrementDailyAiBuilds(env.DB, auth.candidateId);
@@ -1372,8 +1674,8 @@ export async function handleCandidateOnboardingDesign(request, env) {
         const systemPrompt = [
           'You are CSOdisha AI Dashboard Architect for Odisha & Indian competitive exam aspirants.',
           'Return STRICT JSON ONLY with keys:',
-          '{"hero_title_en":"<=70 chars","hero_title_or":"Odia <=70 chars","subtitle_en":"<=140 chars","subtitle_or":"Odia <=140 chars","eligibility_summary_en":"<=220 chars","eligibility_summary_or":"Odia <=220 chars","daily_roadmap":[{"id":"rm_1","title_en":"...","title_or":"...","duration":"30 min","tag":"...","href":"/study-library/notes/","done":false}]}',
-          'Include exactly 5 actionable bilingual tasks in daily_roadmap tuned to learning_style, study_slot & calibration_level using only internal paths (/study-library/, /jobs/, /exam-updates/, /schemes/, /careers/, /utilities/).',
+          '{"hero_title_en":"<=70 chars","hero_title_or":"Odia <=70 chars","subtitle_en":"<=140 chars","subtitle_or":"Odia <=140 chars","eligibility_summary_en":"<=220 chars","eligibility_summary_or":"Odia <=220 chars","daily_roadmap":[{"id":"rm_1","title_en":"...","title_or":"...","duration":"30 min","tag":"...","href":"/study-library/notes/","done":false}],"track_assignments":[{"id":"ta_1","title":"...","title_or":"Odia <=120 chars","title_hi":"Hindi <=120 chars","due_days":1,"dotType":"assignment"}]}',
+          'Include exactly 5 actionable bilingual tasks in daily_roadmap and 4 concrete track_assignments strictly matched to target_exams and weak_subjects (NEVER mention OSSC CGL if user did not choose OSSC). Use only internal paths (/study-library/, /jobs/, /exam-updates/, /schemes/, /careers/, /utilities/).',
           'Never invent fake dates or unverified government notices.'
         ].join(' ');
         const userPrompt = JSON.stringify({
@@ -1421,6 +1723,25 @@ export async function handleCandidateOnboardingDesign(request, env) {
           while (cleanRoadmap.length < 5 && fallbackBlueprint.daily_roadmap[cleanRoadmap.length]) {
             cleanRoadmap.push(fallbackBlueprint.daily_roadmap[cleanRoadmap.length]);
           }
+          const rawAiAssigns = Array.isArray(p.track_assignments) ? p.track_assignments : [];
+          const cleanTrackAssignments = rawAiAssigns.slice(0, 4).map((item, idx) => {
+            const fb = fallbackBlueprint.track_assignments[idx] || fallbackBlueprint.track_assignments[0];
+            const dueDays = Math.max(1, Math.min(14, Math.floor(Number(item?.due_days || (idx + 1) * 2))));
+            const dotType = ['assignment', 'test', 'deadline'].includes(String(item?.dotType || '')) ? String(item.dotType) : (fb?.dotType || 'assignment');
+            return {
+              id: `ta_${idx + 1}`,
+              title: String(item?.title || fb?.title || 'Track Study Assignment').slice(0, 140),
+              title_or: String(item?.title_or || fb?.title_or || '').slice(0, 160),
+              title_hi: String(item?.title_hi || fb?.title_hi || '').slice(0, 160),
+              due: addDaysUtcIso(dueDays),
+              dotType,
+              track: primaryTrack,
+              done: false
+            };
+          });
+          while (cleanTrackAssignments.length < 4 && fallbackBlueprint.track_assignments[cleanTrackAssignments.length]) {
+            cleanTrackAssignments.push(fallbackBlueprint.track_assignments[cleanTrackAssignments.length]);
+          }
           blueprint = {
             hero_title_en: String(p.hero_title_en || fallbackBlueprint.hero_title_en).slice(0, 120),
             hero_title_or: String(p.hero_title_or || fallbackBlueprint.hero_title_or).slice(0, 140),
@@ -1430,6 +1751,7 @@ export async function handleCandidateOnboardingDesign(request, env) {
             priority_tags: fallbackBlueprint.priority_tags,
             daily_roadmap: cleanRoadmap,
             career_bridge: liveFeeds.careerBridge,
+            track_assignments: cleanTrackAssignments,
             eligibility_summary_en: String(p.eligibility_summary_en || fallbackBlueprint.eligibility_summary_en).slice(0, 320),
             eligibility_summary_or: String(p.eligibility_summary_or || fallbackBlueprint.eligibility_summary_or).slice(0, 340),
             ai_provider: aiRes.provider
@@ -1444,8 +1766,8 @@ export async function handleCandidateOnboardingDesign(request, env) {
       INSERT INTO candidate_dashboard_blueprints (
         candidate_id, hero_title_en, hero_title_or, subtitle_en, subtitle_or,
         widget_order_json, priority_tags_json, daily_roadmap_json, career_bridge_json,
-        eligibility_summary_en, eligibility_summary_or, ai_provider, generated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        eligibility_summary_en, eligibility_summary_or, track_assignments_json, ai_provider, generated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(candidate_id) DO UPDATE SET
         hero_title_en = excluded.hero_title_en,
         hero_title_or = excluded.hero_title_or,
@@ -1457,6 +1779,7 @@ export async function handleCandidateOnboardingDesign(request, env) {
         career_bridge_json = excluded.career_bridge_json,
         eligibility_summary_en = excluded.eligibility_summary_en,
         eligibility_summary_or = excluded.eligibility_summary_or,
+        track_assignments_json = excluded.track_assignments_json,
         ai_provider = excluded.ai_provider,
         generated_at = excluded.generated_at
     `).bind(
@@ -1471,6 +1794,7 @@ export async function handleCandidateOnboardingDesign(request, env) {
       JSON.stringify(blueprint.career_bridge),
       blueprint.eligibility_summary_en,
       blueprint.eligibility_summary_or,
+      JSON.stringify(blueprint.track_assignments || fallbackBlueprint.track_assignments),
       blueprint.ai_provider,
       nowIso
     ).run();
@@ -1505,6 +1829,7 @@ export async function handleCandidateOnboardingDesign(request, env) {
     recentQuizAttempts: liveFeeds.recentQuizAttempts,
     closingSoon72hCount: liveFeeds.closingSoon72hCount,
     eligibilityWindow: liveFeeds.eligibilityWindow,
+    trackAssignments: blueprint.track_assignments || fallbackBlueprint.track_assignments,
     readinessScore,
     rateLimit
   });
@@ -1783,8 +2108,8 @@ export async function handleCandidatePresets(request, env) {
       INSERT INTO candidate_dashboard_blueprints (
         candidate_id, hero_title_en, hero_title_or, subtitle_en, subtitle_or,
         widget_order_json, priority_tags_json, daily_roadmap_json, career_bridge_json,
-        eligibility_summary_en, eligibility_summary_or, ai_provider, generated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        eligibility_summary_en, eligibility_summary_or, track_assignments_json, ai_provider, generated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(candidate_id) DO UPDATE SET
         hero_title_en = excluded.hero_title_en,
         hero_title_or = excluded.hero_title_or,
@@ -1796,6 +2121,7 @@ export async function handleCandidatePresets(request, env) {
         career_bridge_json = excluded.career_bridge_json,
         eligibility_summary_en = excluded.eligibility_summary_en,
         eligibility_summary_or = excluded.eligibility_summary_or,
+        track_assignments_json = excluded.track_assignments_json,
         ai_provider = excluded.ai_provider,
         generated_at = excluded.generated_at
     `).bind(
@@ -1805,6 +2131,7 @@ export async function handleCandidatePresets(request, env) {
       JSON.stringify(blueprint.widget_order), JSON.stringify(blueprint.priority_tags),
       JSON.stringify(blueprint.daily_roadmap), JSON.stringify(blueprint.career_bridge),
       blueprint.eligibility_summary_en, blueprint.eligibility_summary_or,
+      JSON.stringify(blueprint.track_assignments || []),
       'preset_instant_switch', nowIso
     ).run().catch(() => {});
 
@@ -1822,6 +2149,7 @@ export async function handleCandidatePresets(request, env) {
       preset_name: presetRow.preset_name,
       preferences: savedPrefs,
       blueprint: { ...blueprint, ai_provider: 'preset_instant_switch', generated_at: nowIso },
+      trackAssignments: blueprint.track_assignments || [],
       ageProfile: liveFeeds.ageProfile,
       stateUt: liveFeeds.stateUt,
       homeDistrict: liveFeeds.homeDistrict,
@@ -1908,4 +2236,85 @@ export async function handleCandidateDocToggle(request, env) {
   });
 
   return json({ ok: true, docChecklist, readinessScore });
+}
+
+// ---------------------------------------------------------------------------
+// POST /api/candidate/assignment-toggle (v563 Track-Matched Assignments Persistence)
+// ---------------------------------------------------------------------------
+export async function handleCandidateAssignmentToggle(request, env) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: NO_STORE_JSON });
+  if (request.method !== 'POST') return json({ ok: false, error: 'Method not allowed' }, 405);
+
+  const auth = await requireCandidateSession(request, env);
+  if (!auth.ok) return json({ ok: false, error: auth.error }, auth.status);
+
+  await ensureOnboardingArchitectSchema(env.DB);
+  const body = await request.json().catch(() => ({}));
+  const assignmentId = String(body.assignment_id || body.id || '').trim();
+  const batchItems = Array.isArray(body.items) ? body.items : null;
+  if (!assignmentId && (!batchItems || !batchItems.length)) {
+    return json({ ok: false, error: 'assignment_id is required.' }, 400);
+  }
+
+  const [bpRow, prefs, docChecklist, quizAttempts] = await Promise.all([
+    safeFirst(env.DB, 'SELECT * FROM candidate_dashboard_blueprints WHERE candidate_id = ?', [auth.candidateId]),
+    safeFirst(env.DB, 'SELECT * FROM candidate_preferences WHERE LOWER(candidate_email) = ?', [auth.email]),
+    getCandidateDocChecklist(env.DB, auth.candidateId),
+    safeAll(env.DB, 'SELECT id, subject, score, total, created_at FROM candidate_quiz_attempts WHERE candidate_id = ? ORDER BY created_at DESC LIMIT 10', [auth.candidateId])
+  ]);
+
+  let current = safeParseJson(bpRow?.track_assignments_json, []);
+  if (!Array.isArray(current) || !current.length) {
+    current = buildDeterministicTrackAssignments({ prefs: prefs || { district: auth.district || 'Khordha' }, liveFeeds: { homeDistrict: prefs?.home_district || auth.district || 'Khordha' } });
+  }
+
+  let updatedAssignment = null;
+  const updatesMap = new Map();
+  if (batchItems && batchItems.length) {
+    batchItems.forEach((it) => {
+      const k = String(it?.assignment_id || it?.id || '').trim();
+      if (k) updatesMap.set(k, Boolean(it.done));
+    });
+  } else {
+    updatesMap.set(assignmentId, body.done !== undefined ? Boolean(body.done) : null);
+  }
+
+  const nextAssignments = current.map((item) => {
+    const k = String(item.id);
+    if (updatesMap.has(k)) {
+      const requested = updatesMap.get(k);
+      const nextDone = requested === null ? !Boolean(item.done) : Boolean(requested);
+      const nextItem = { ...item, done: nextDone };
+      if (k === assignmentId) updatedAssignment = nextItem;
+      return nextItem;
+    }
+    return item;
+  });
+
+  const nowIso = new Date().toISOString();
+  if (bpRow) {
+    await env.DB.prepare('UPDATE candidate_dashboard_blueprints SET track_assignments_json = ? WHERE candidate_id = ?')
+      .bind(JSON.stringify(nextAssignments), auth.candidateId).run();
+  } else {
+    await env.DB.prepare(`
+      INSERT INTO candidate_dashboard_blueprints (
+        candidate_id, track_assignments_json, ai_provider, generated_at
+      ) VALUES (?, ?, 'deterministic', ?)
+    `).bind(auth.candidateId, JSON.stringify(nextAssignments), nowIso).run().catch(() => {});
+  }
+
+  const readinessScore = computeReadinessScore({
+    prefs,
+    docChecklist,
+    roadmap: safeParseJson(bpRow?.daily_roadmap_json, []),
+    quizAttempts
+  });
+
+  return json({
+    ok: true,
+    assignment: updatedAssignment,
+    trackAssignments: nextAssignments,
+    track_assignments: nextAssignments,
+    readinessScore
+  });
 }

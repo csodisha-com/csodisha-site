@@ -13,6 +13,7 @@ import {
   ensureOnboardingArchitectSchema,
   computeLivePersonalizedFeeds,
   computeReadinessScore,
+  buildDeterministicTrackAssignments,
   getWidgetOrderForMode,
   SGI_BADGE
 } from './onboarding-design.js';
@@ -67,6 +68,7 @@ export async function handleCandidateLmsFeed(request, env) {
     let directMaterials = [];
     let liveFeeds = null;
     let readinessScore = 0;
+    let trackAssignments = [];
 
     if (session && session.email) {
       const email = String(session.email).trim().toLowerCase();
@@ -88,8 +90,21 @@ export async function handleCandidateLmsFeed(request, env) {
       onboardingCompleted = Number(prefRow?.onboarding_completed || 0) === 1 ? 1 : 0;
       directMaterials = Array.isArray(matRes?.results) ? matRes.results : [];
 
+      liveFeeds = await computeLivePersonalizedFeeds(
+        env.DB,
+        prefRow || { state_ut: 'Odisha', district: candRow?.district || 'Khordha', category: 'UR' },
+        candId
+      ).catch(() => null);
+
+      const fallbackTrackAssigns = buildDeterministicTrackAssignments({
+        prefs: prefRow || { district: candRow?.district || 'Khordha' },
+        liveFeeds: liveFeeds || { homeDistrict: candRow?.district || 'Khordha' }
+      });
+
       if (bpRow) {
         const mode = (prefRow && prefRow.workspace_mode) || 'balanced';
+        const savedTrackAssigns = safeParseArray(bpRow.track_assignments_json, []);
+        trackAssignments = savedTrackAssigns.length ? savedTrackAssigns : fallbackTrackAssigns;
         blueprint = {
           candidate_id: bpRow.candidate_id,
           hero_title_en: bpRow.hero_title_en || '',
@@ -100,18 +115,15 @@ export async function handleCandidateLmsFeed(request, env) {
           priority_tags: safeParseArray(bpRow.priority_tags_json, []),
           daily_roadmap: safeParseArray(bpRow.daily_roadmap_json, []),
           career_bridge: safeParseArray(bpRow.career_bridge_json, []),
+          track_assignments: trackAssignments,
           eligibility_summary_en: bpRow.eligibility_summary_en || '',
           eligibility_summary_or: bpRow.eligibility_summary_or || '',
           ai_provider: bpRow.ai_provider || 'deterministic',
           generated_at: bpRow.generated_at || ''
         };
+      } else {
+        trackAssignments = fallbackTrackAssigns;
       }
-
-      liveFeeds = await computeLivePersonalizedFeeds(
-        env.DB,
-        prefRow || { state_ut: 'Odisha', district: candRow?.district || 'Khordha', category: 'UR' },
-        candId
-      ).catch(() => null);
 
       readinessScore = computeReadinessScore({
         prefs: prefRow,
@@ -159,6 +171,7 @@ export async function handleCandidateLmsFeed(request, env) {
       recentQuizAttempts: liveFeeds ? liveFeeds.recentQuizAttempts : [],
       closingSoon72hCount: liveFeeds ? liveFeeds.closingSoon72hCount : 0,
       eligibilityWindow: liveFeeds ? liveFeeds.eligibilityWindow : null,
+      trackAssignments,
       readinessScore,
       directMaterials
     }), { status: 200, headers: JSON_HEADERS });

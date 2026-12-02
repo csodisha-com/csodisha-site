@@ -211,7 +211,8 @@ import {
   handleCandidateWorkspaceMode,
   handleCandidateRoadmapToggle,
   handleCandidatePresets,
-  handleCandidateDocToggle
+  handleCandidateDocToggle,
+  handleCandidateAssignmentToggle
 } from './functions/api/candidate/onboarding-design.js';
 import { handleCandidateAiCoach } from './functions/api/candidate/ai-coach.js';
 import { handleAdminOverviewLiveApi, handleAdminOverviewProbeApi } from './functions/api/admin/overview-live.js';
@@ -2022,6 +2023,9 @@ export default {
     }
     if (pathname === '/api/candidate/doc-toggle' || pathname === '/api/candidate/doc-toggle/') {
       return handleCandidateDocToggle(request, env);
+    }
+    if (pathname === '/api/candidate/assignment-toggle' || pathname === '/api/candidate/assignment-toggle/') {
+      return handleCandidateAssignmentToggle(request, env);
     }
     if (pathname === '/api/candidate/ai-coach' || pathname === '/api/candidate/ai-coach/') {
       return handleCandidateAiCoach(request, env);
