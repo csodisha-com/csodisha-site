@@ -17,12 +17,12 @@
   <link rel="icon" href="/favicon.ico?v=20261126v330" sizes="any">
   <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png?v=20261126v330">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="stylesheet" href="/assets/css/cso-themes.css?v=20261202v563">
-  <link rel="stylesheet" href="/assets/style.css?v=20261202v563">
-  <link rel="stylesheet" href="/assets/css/cso-v466.css?v=20261202v563">
-  <link rel="stylesheet" href="/assets/css/candidate-v503.css?v=20261202v563">
-  <script src="/assets/js/cso-nav-v466.js?v=20261202v563" defer></script>
-  <script src="/assets/js/candidate-v503.js?v=20261202v563" defer></script>
+  <link rel="stylesheet" href="/assets/css/cso-themes.css?v=20261202v564">
+  <link rel="stylesheet" href="/assets/style.css?v=20261202v564">
+  <link rel="stylesheet" href="/assets/css/cso-v466.css?v=20261202v564">
+  <link rel="stylesheet" href="/assets/css/candidate-v503.css?v=20261202v564">
+  <script src="/assets/js/cso-nav-v466.js?v=20261202v564" defer></script>
+  <script src="/assets/js/candidate-v503.js?v=20261202v564" defer></script>
 </head>
 <body class="cso-lms-page" data-cso-lms="v503">
   <a class="cso-skip-link" href="#lms-center">Skip to main content</a>
@@ -75,60 +75,67 @@
   <!-- Mobile Quick-Switch Strip (< 900px) -->
   <nav class="lms-mobile-strip" id="lms-mobile-strip" aria-label="Quick switch">
     <button type="button" class="lms-strip-pill is-active" data-lms-view="overview">Overview</button>
-    <button type="button" class="lms-strip-pill" data-lms-view="courses">Courses</button>
-    <button type="button" class="lms-strip-pill" data-lms-view="tests">Tests</button>
-    <button type="button" class="lms-strip-pill" data-lms-view="materials">Materials</button>
-    <button type="button" class="lms-strip-pill" data-lms-scroll="lms-right-rail">Calendar</button>
+    <button type="button" class="lms-strip-pill" data-lms-view="dossier">Dossier</button>
+    <button type="button" class="lms-strip-pill" data-lms-view="syllabus">Syllabus</button>
+    <button type="button" class="lms-strip-pill" data-lms-view="drives">Drives</button>
+    <button type="button" class="lms-strip-pill" data-lms-view="requests">Requests</button>
+    <button type="button" class="lms-strip-pill" data-lms-scroll="lms-right-rail">Timer &amp; Cal</button>
   </nav>
 
-  <!-- 3-Column LMS Shell -->
+  <!-- 3-Column Living Civic Bento Guidance Hub Shell -->
   <div class="lms-shell" id="lms-shell">
     <div class="lms-drawer-backdrop" id="lms-drawer-backdrop" hidden></div>
 
-    <!-- Left Sidebar -->
-    <aside class="lms-sidebar" id="lms-sidebar" aria-label="Student LMS Navigation">
+    <!-- Left Clickable Navigation Dock (240px, Sticky) -->
+    <aside class="lms-sidebar" id="lms-sidebar" aria-label="Guidance Hub Navigation">
       <div class="lms-sidebar__head">
-        <span class="lms-sidebar__heading" data-i18n="sidebarTitle">Student LMS</span>
+        <span class="lms-sidebar__heading" data-i18n="sidebarTitle">GUIDANCE HUB</span>
         <button type="button" class="lms-icon-btn lms-drawer-close" id="lms-drawer-close" aria-label="Close navigation menu">✕</button>
       </div>
 
-      <nav class="lms-sidebar__nav" id="lms-sidebar-nav" aria-label="Primary modules">
+      <nav class="lms-sidebar__nav" id="lms-sidebar-nav" aria-label="Guidance Hub views">
         <button type="button" class="lms-nav-item is-active" data-lms-view="overview">
           <span class="lms-nav-ico" aria-hidden="true">🏠</span>
-          <span class="lms-nav-label" data-i18n="navDashboard">Dashboard</span>
+          <span class="lms-nav-label" data-i18n="navOverview">Overview &amp; Brief</span>
         </button>
 
         <div class="lms-nav-divider" role="separator"></div>
 
-        <button type="button" class="lms-nav-item" data-lms-view="courses">
+        <button type="button" class="lms-nav-item" data-lms-view="dossier">
+          <span class="lms-nav-ico" aria-hidden="true">🧭</span>
+          <span class="lms-nav-label" data-i18n="navDossier">Track Dossier &amp; Dates</span>
+        </button>
+        <button type="button" class="lms-nav-item" data-lms-view="syllabus">
+          <span class="lms-nav-ico" aria-hidden="true">📐</span>
+          <span class="lms-nav-label" data-i18n="navSyllabus">Syllabus &amp; Progress</span>
+          <span class="lms-nav-badge" id="lms-badge-courses" hidden>0</span>
+        </button>
+        <button type="button" class="lms-nav-item" data-lms-view="pyqs">
+          <span class="lms-nav-ico" aria-hidden="true">⚡</span>
+          <span class="lms-nav-label" data-i18n="navPyqs">PYQs &amp; Practice Drill</span>
+          <span class="lms-nav-badge" id="lms-badge-tests" hidden>0</span>
+        </button>
+        <button type="button" class="lms-nav-item" data-lms-view="references">
           <span class="lms-nav-ico" aria-hidden="true">📚</span>
-          <span class="lms-nav-label" data-i18n="navCourses">My Courses</span>
+          <span class="lms-nav-label" data-i18n="navReferences">Reference Point</span>
         </button>
-        <button type="button" class="lms-nav-item" data-lms-view="report">
-          <span class="lms-nav-ico" aria-hidden="true">📊</span>
-          <span class="lms-nav-label" data-i18n="navReport">Report Card</span>
+        <button type="button" class="lms-nav-item" data-lms-view="dv_shield">
+          <span class="lms-nav-ico" aria-hidden="true">🛡️</span>
+          <span class="lms-nav-label" data-i18n="navDvShield">DV Shield &amp; Vault</span>
         </button>
-        <button type="button" class="lms-nav-item" data-lms-view="notices">
-          <span class="lms-nav-ico" aria-hidden="true">🔔</span>
-          <span class="lms-nav-label" data-i18n="navNotices">Notice or Inbox</span>
+        <button type="button" class="lms-nav-item" data-lms-view="drives">
+          <span class="lms-nav-ico" aria-hidden="true">🎯</span>
+          <span class="lms-nav-label" data-i18n="navDrives">Drives &amp; Applications</span>
           <span class="lms-nav-badge" id="lms-badge-notices" hidden>0</span>
         </button>
-        <button type="button" class="lms-nav-item" data-lms-view="materials">
-          <span class="lms-nav-ico" aria-hidden="true">📖</span>
-          <span class="lms-nav-label" data-i18n="navMaterials">Material &amp; Ebook</span>
+        <button type="button" class="lms-nav-item" data-lms-view="requests">
+          <span class="lms-nav-ico" aria-hidden="true">✉️</span>
+          <span class="lms-nav-label" data-i18n="navRequests">Messages &amp; Requests</span>
+          <span class="lms-nav-badge" id="lms-badge-requests" hidden>0</span>
         </button>
         <button type="button" class="lms-nav-item" data-lms-view="utilities">
           <span class="lms-nav-ico" aria-hidden="true">🛠️</span>
-          <span class="lms-nav-label" data-i18n="navUtilities">Utilities</span>
-        </button>
-        <button type="button" class="lms-nav-item" data-lms-view="community">
-          <span class="lms-nav-ico" aria-hidden="true">💬</span>
-          <span class="lms-nav-label" data-i18n="navCommunity">Community</span>
-        </button>
-        <button type="button" class="lms-nav-item" data-lms-view="tests">
-          <span class="lms-nav-ico" aria-hidden="true">📝</span>
-          <span class="lms-nav-label" data-i18n="navTests">Test &amp; Exams</span>
-          <span class="lms-nav-badge" id="lms-badge-tests" hidden>0</span>
+          <span class="lms-nav-label" data-i18n="navUtilities">Prep Utilities</span>
         </button>
       </nav>
 
@@ -148,15 +155,16 @@
       </div>
     </aside>
 
-    <!-- Center Workspace -->
+    <!-- Center Bento Workspace -->
     <main class="lms-center" id="lms-center" tabindex="-1" aria-live="polite">
-      <div class="lms-loading" id="lms-loading" role="status">Loading Student Dashboard...</div>
+      <div class="lms-loading" id="lms-loading" role="status">Loading Guidance Hub...</div>
     </main>
 
-    <!-- Right Rail: Smart Calendar + Assignments -->
-    <aside class="lms-right-rail" id="lms-right-rail" aria-label="Calendar and Assignments">
-      <section class="lms-card lms-cal-card" id="lms-calendar-card" aria-label="Smart Calendar"></section>
-      <section class="lms-card lms-assign-card" id="lms-assignments-card" aria-label="Assignments"></section>
+    <!-- Right Tactile Utility Dock (300px, Sticky) -->
+    <aside class="lms-right-rail" id="lms-right-rail" aria-label="Focus Timer, Calendar and Milestones">
+      <section class="lms-card lms-v563-rail-card" id="lms-pomodoro-card" aria-label="Pomodoro Focus Timer"></section>
+      <section class="lms-card lms-cal-card" id="lms-calendar-card" aria-label="Smart Exam Calendar"></section>
+      <section class="lms-card lms-assign-card" id="lms-assignments-card" aria-label="Daily Focus Milestones"></section>
     </aside>
   </div>
 

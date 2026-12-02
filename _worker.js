@@ -215,6 +215,13 @@ import {
   handleCandidateAssignmentToggle
 } from './functions/api/candidate/onboarding-design.js';
 import { handleCandidateAiCoach } from './functions/api/candidate/ai-coach.js';
+import { handleCandidateTrackResolve } from './functions/api/candidate/track-resolve.js';
+import {
+  handleCandidateRequests,
+  handleCandidateSyllabusToggle,
+  handleCandidateMistakeLog,
+  handleCandidateApplicationStage
+} from './functions/api/candidate/requests.js';
 import { handleAdminOverviewLiveApi, handleAdminOverviewProbeApi } from './functions/api/admin/overview-live.js';
 import { handleAdminAnalyticsInsightsApi } from './functions/api/admin/analytics-insights.js';
 import { handleAdminHomepageStudioApi, handlePublicHomepageLiveApi } from './functions/api/admin/homepage-studio.js';
@@ -2029,6 +2036,21 @@ export default {
     }
     if (pathname === '/api/candidate/ai-coach' || pathname === '/api/candidate/ai-coach/') {
       return handleCandidateAiCoach(request, env);
+    }
+    if (pathname === '/api/candidate/track-resolve' || pathname === '/api/candidate/track-resolve/') {
+      return handleCandidateTrackResolve(request, env);
+    }
+    if (pathname === '/api/candidate/requests' || pathname === '/api/candidate/requests/') {
+      return handleCandidateRequests(request, env);
+    }
+    if (pathname === '/api/candidate/syllabus-toggle' || pathname === '/api/candidate/syllabus-toggle/') {
+      return handleCandidateSyllabusToggle(request, env);
+    }
+    if (pathname === '/api/candidate/mistake-log' || pathname === '/api/candidate/mistake-log/') {
+      return handleCandidateMistakeLog(request, env);
+    }
+    if (pathname === '/api/candidate/application-stage' || pathname === '/api/candidate/application-stage/') {
+      return handleCandidateApplicationStage(request, env);
     }
     if (pathname === '/api/public/homepage-live') {
       return handlePublicHomepageLiveApi(request, env);

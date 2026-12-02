@@ -13,8 +13,8 @@
   const STORAGE_ACCOUNT = 'cso_lms_account_v504';
   const STORAGE_COURSE_PROGRESS = 'cso_lms_v553_course_progress';
   const STORAGE_TEST_ATTEMPTS = 'cso_lms_v553_attempts';
-  const STORAGE_POCKET = 'cso_pocket_dashboard_v563';
-  const STORAGE_POCKET_LEGACY = 'cso_pocket_dashboard_v562';
+  const STORAGE_POCKET = 'cso_pocket_dashboard_v564';
+  const STORAGE_POCKET_LEGACY = 'cso_pocket_dashboard_v563';
   const SGI_BADGE_TEXT = 'AI-Assisted Study Guidance · Verify with Official .gov.in Notice';
 
   const FALLBACK_CBT_QUESTIONS = [
@@ -55,34 +55,42 @@
 
   const I18N = {
     en: {
-      sidebarTitle: 'Student LMS',
-      navDashboard: 'Dashboard',
-      navCourses: 'My Courses',
-      navReport: 'Report Card',
-      navNotices: 'Notice or Inbox',
-      navMaterials: 'Material & Ebook',
-      navUtilities: 'Utilities',
+      sidebarTitle: 'GUIDANCE HUB',
+      navOverview: 'Overview & Brief',
+      navDossier: 'Track Dossier & Dates',
+      navSyllabus: 'Syllabus & Progress',
+      navPyqs: 'PYQs & Practice Drill',
+      navReferences: 'Reference Point',
+      navDvShield: 'DV Shield & Vault',
+      navDrives: 'Drives & Applications',
+      navRequests: 'Messages & Requests',
+      navDashboard: 'Overview & Brief',
+      navCourses: 'My Selected Tracks',
+      navReport: 'Progress & Readiness',
+      navNotices: 'Drives & Notices',
+      navMaterials: 'Reference Point',
+      navUtilities: 'Prep Utilities',
       navCommunity: 'Community',
-      navTests: 'Test & Exams',
+      navTests: 'PYQs & Practice Drill',
       navProfile: 'Profile',
       navSettings: 'Settings',
       navLogout: 'Logout',
-      searchPlaceholder: 'Search courses, materials, notices, tests...',
+      searchPlaceholder: 'Search tracks, syllabus, references, drives...',
       welcome: 'Welcome back',
       guestName: 'Aspirant',
-      welcomeSub: 'Track your Odisha & National exam prep, deadlines, and study progress in one place.',
-      kpiCourses: 'Active Courses',
-      kpiScore: 'Avg. Test Score',
-      kpiAssign: 'Pending Assignments',
-      resumeTitle: 'Continue Where You Left Off',
-      resumeBtn: 'Resume Module',
-      noticesTitle: 'Latest Notices & Deadlines',
+      welcomeSub: 'Your independent Odisha & National exam guidance, syllabus tracker, DV shield & curated references in one calm workspace.',
+      kpiCourses: 'Selected Tracks',
+      kpiScore: 'Readiness Score',
+      kpiAssign: 'Daily Focus Milestones',
+      resumeTitle: 'Continue Syllabus Unit',
+      resumeBtn: 'Resume Focus',
+      noticesTitle: 'Matched Drives & Deadlines',
       viewAll: 'View All',
-      calTitle: 'Smart Calendar',
-      assignTitle: 'Assignments',
+      calTitle: 'Smart Exam Calendar',
+      assignTitle: 'Daily Focus Milestones',
       clearFilter: 'Show All',
-      legendAssign: 'Assignment',
-      legendTest: 'Test / Exam',
+      legendAssign: 'Milestone',
+      legendTest: 'Exam / Review',
       legendDeadline: 'Deadline',
       markRead: 'Mark Read',
       markUnread: 'Unread',
@@ -91,39 +99,47 @@
       loginBtn: 'Sign In',
       signupBtn: 'Sign Up',
       adminBtn: 'Admin Studio',
-      dashBtn: 'Student Dashboard',
+      dashBtn: 'Guidance Hub',
       accountSettingsBtn: 'Account Settings',
       saveBtn: 'Save Changes',
       savedMsg: 'Saved successfully.'
     },
     or: {
-      sidebarTitle: 'ଛାତ୍ର LMS',
-      navDashboard: 'ଡ୍ୟାସବୋର୍ଡ',
-      navCourses: 'ମୋ ପାଠ୍ୟକ୍ରମ',
-      navReport: 'ରିପୋର୍ଟ କାର୍ଡ',
-      navNotices: 'ସୂଚନା ଓ ଇନବକ୍ସ',
-      navMaterials: 'ଅଧ୍ୟୟନ ସାମଗ୍ରୀ',
-      navUtilities: 'ଉପକରଣ',
+      sidebarTitle: 'ମାର୍ଗଦର୍ଶନ କେନ୍ଦ୍ର',
+      navOverview: 'ସାରାଂଶ ଓ ବିବରଣୀ',
+      navDossier: 'ଟ୍ରାକ୍ ଡୋସିଅର୍ ଓ ତାରିଖ',
+      navSyllabus: 'ସିଲାବସ୍ ଓ ପ୍ରଗତି',
+      navPyqs: 'PYQ ଓ ଅଭ୍ୟାସ ଡ୍ରିଲ୍',
+      navReferences: 'ରେଫରେନ୍ସ ପଏଣ୍ଟ',
+      navDvShield: 'DV ସିଲ୍ଡ ଓ ଡକ୍ୟୁମେଣ୍ଟ୍',
+      navDrives: 'ନିଯୁକ୍ତି ଓ ଆବେଦନ',
+      navRequests: 'ବାର୍ତ୍ତା ଓ ଅନୁରୋଧ',
+      navDashboard: 'ସାରାଂଶ ଓ ବିବରଣୀ',
+      navCourses: 'ମୋ ନିର୍ବାଚିତ ଟ୍ରାକ୍',
+      navReport: 'ପ୍ରଗତି ଓ ପ୍ରସ୍ତୁତି',
+      navNotices: 'ନିଯୁକ୍ତି ଓ ସୂଚନା',
+      navMaterials: 'ରେଫରେନ୍ସ ପଏଣ୍ଟ',
+      navUtilities: 'ପ୍ରସ୍ତୁତି ଉପକରଣ',
       navCommunity: 'ସମୁଦାୟ',
-      navTests: 'ପରୀକ୍ଷା ଓ ମକ୍ ଟେଷ୍ଟ',
+      navTests: 'PYQ ଓ ଅଭ୍ୟାସ',
       navProfile: 'ପ୍ରୋଫାଇଲ୍',
       navSettings: 'ସେଟିଂସ୍',
       navLogout: 'ଲଗଆଉଟ୍',
-      searchPlaceholder: 'ପାଠ୍ୟକ୍ରମ, ସୂଚନା, ପରୀକ୍ଷା ଖୋଜନ୍ତୁ...',
+      searchPlaceholder: 'ଟ୍ରାକ୍, ସିଲାବସ୍, ରେଫରେନ୍ସ, ନିଯୁକ୍ତି ଖୋଜନ୍ତୁ...',
       welcome: 'ସ୍ୱାଗତମ୍',
       guestName: 'ଆଶାୟୀ',
-      welcomeSub: 'ଓଡ଼ିଶା ଓ ଜାତୀୟ ପରୀକ୍ଷା ପ୍ରସ୍ତୁତି, ସମୟସୀମା ଏବଂ ଅଧ୍ୟୟନ ପ୍ରଗତି ଗୋଟିଏ ସ୍ଥାନରେ ଟ୍ରାକ୍ କରନ୍ତୁ।',
-      kpiCourses: 'ସକ୍ରିୟ ପାଠ୍ୟକ୍ରମ',
-      kpiScore: 'ହାରାହାରି ସ୍କୋର',
-      kpiAssign: 'ବାକି ଆସାଇନମେଣ୍ଟ',
+      welcomeSub: 'ଓଡ଼ିଶା ଓ ଜାତୀୟ ପରୀକ୍ଷା ମାର୍ଗଦର୍ଶନ, ସିଲାବସ୍ ଟ୍ରାକର୍, DV ସୁରକ୍ଷା ଏବଂ ପ୍ରାମାଣିକ ରେଫରେନ୍ସ ଗୋଟିଏ ସ୍ଥାନରେ।',
+      kpiCourses: 'ନିର୍ବାଚିତ ଟ୍ରାକ୍',
+      kpiScore: 'ପ୍ରସ୍ତୁତି ସ୍କୋର',
+      kpiAssign: 'ଦୈନିକ ଲକ୍ଷ୍ୟ',
       resumeTitle: 'ଯେଉଁଠାରୁ ଛାଡ଼ିଥିଲେ ସେଠାରୁ ଆରମ୍ଭ କରନ୍ତୁ',
       resumeBtn: 'ଜାରି ରଖନ୍ତୁ',
-      noticesTitle: 'ସଦ୍ୟତମ ସୂଚନା ଓ ସମୟସୀମା',
+      noticesTitle: 'ଉପଯୁକ୍ତ ନିଯୁକ୍ତି ଓ ସମୟସୀମା',
       viewAll: 'ସବୁ ଦେଖନ୍ତୁ',
-      calTitle: 'ସ୍ମାର୍ଟ କ୍ୟାଲେଣ୍ଡର',
-      assignTitle: 'ଆସାଇନମେଣ୍ଟ',
+      calTitle: 'ସ୍ମାର୍ଟ ପରୀକ୍ଷା କ୍ୟାଲେଣ୍ଡର',
+      assignTitle: 'ଦୈନିକ ଫୋକସ୍ ଲକ୍ଷ୍ୟ',
       clearFilter: 'ସବୁ ଦେଖାନ୍ତୁ',
-      legendAssign: 'ଆସାଇନମେଣ୍ଟ',
+      legendAssign: 'ଲକ୍ଷ୍ୟ',
       legendTest: 'ପରୀକ୍ଷା',
       legendDeadline: 'ଶେଷ ତାରିଖ',
       markRead: 'ପଢ଼ା ହେଲା',
@@ -133,40 +149,48 @@
       loginBtn: 'ଲଗଇନ୍',
       signupBtn: 'ସାଇନ୍ ଅପ୍',
       adminBtn: 'ଆଡମିନ୍ ଷ୍ଟୁଡିଓ',
-      dashBtn: 'ଛାତ୍ର ଡ୍ୟାସବୋର୍ଡ',
+      dashBtn: 'ମାର୍ଗଦର୍ଶନ କେନ୍ଦ୍ର',
       accountSettingsBtn: 'ଆକାଉଣ୍ଟ ସେଟିଂସ୍',
       saveBtn: 'ସଂରକ୍ଷଣ କରନ୍ତୁ',
       savedMsg: 'ସଫଳତାର ସହ ସଂରକ୍ଷିତ ହେଲା।'
     },
     hi: {
-      sidebarTitle: 'छात्र LMS',
-      navDashboard: 'डैशबोर्ड',
-      navCourses: 'मेरे पाठ्यक्रम',
-      navReport: 'रिपोर्ट कार्ड',
-      navNotices: 'सूचना व इनबॉक्स',
-      navMaterials: 'अध्ययन सामग्री',
-      navUtilities: 'उपकरण',
+      sidebarTitle: 'मार्गदर्शन केंद्र',
+      navOverview: 'सारांश व ब्रीफ',
+      navDossier: 'ट्रैक डोज़ियर व तिथियाँ',
+      navSyllabus: 'सिलेबस व प्रगति',
+      navPyqs: 'PYQ व अभ्यास ड्रिल',
+      navReferences: 'रेफरेंस पॉइंट',
+      navDvShield: 'DV शील्ड व वॉल्ट',
+      navDrives: 'भर्तियाँ व आवेदन',
+      navRequests: 'संदेश व अनुरोध',
+      navDashboard: 'सारांश व ब्रीफ',
+      navCourses: 'चयनित ट्रैक',
+      navReport: 'प्रगति व तैयारी',
+      navNotices: 'भर्तियाँ व सूचनाएँ',
+      navMaterials: 'रेफरेंस पॉइंट',
+      navUtilities: 'तैयारी उपकरण',
       navCommunity: 'समुदाय',
-      navTests: 'परीक्षा व मॉक टेस्ट',
+      navTests: 'PYQ व अभ्यास',
       navProfile: 'प्रोफ़ाइल',
       navSettings: 'सेटिंग्स',
       navLogout: 'लॉगआउट',
-      searchPlaceholder: 'कोर्स, सामग्री, सूचना, टेस्ट खोजें...',
+      searchPlaceholder: 'ट्रैक, सिलेबस, रेफरेंस, भर्ती खोजें...',
       welcome: 'स्वागत है',
       guestName: 'अभ्यर्थी',
-      welcomeSub: 'ओडिशा व राष्ट्रीय परीक्षा की तैयारी, अंतिम तिथि और अध्ययन प्रगति एक साथ ट्रैक करें।',
-      kpiCourses: 'सक्रिय पाठ्यक्रम',
-      kpiScore: 'औसत टेस्ट स्कोर',
-      kpiAssign: 'लंबित असाइनमेंट',
+      welcomeSub: 'ओडिशा व राष्ट्रीय परीक्षा मार्गदर्शन, सिलेबस ट्रैकर, DV शील्ड व प्रमाणित रेफरेंस एक ही स्थान पर।',
+      kpiCourses: 'चयनित ट्रैक',
+      kpiScore: 'तैयारी स्कोर',
+      kpiAssign: 'दैनिक लक्ष्य',
       resumeTitle: 'जहाँ छोड़ा था वहाँ से जारी रखें',
-      resumeBtn: 'मॉड्यूल जारी रखें',
-      noticesTitle: 'नवीनतम सूचनाएँ व अंतिम तिथियाँ',
+      resumeBtn: 'जारी रखें',
+      noticesTitle: 'उपयुक्त भर्तियाँ व अंतिम तिथियाँ',
       viewAll: 'सभी देखें',
-      calTitle: 'स्मार्ट कैलेंडर',
-      assignTitle: 'असाइनमेंट',
+      calTitle: 'स्मार्ट परीक्षा कैलेंडर',
+      assignTitle: 'दैनिक फोकस लक्ष्य',
       clearFilter: 'सभी दिखाएँ',
-      legendAssign: 'असाइनमेंट',
-      legendTest: 'परीक्षा / टेस्ट',
+      legendAssign: 'लक्ष्य',
+      legendTest: 'परीक्षा / रिव्यू',
       legendDeadline: 'अंतिम तिथि',
       markRead: 'पढ़ा हुआ',
       markUnread: 'अपठित',
@@ -175,7 +199,7 @@
       loginBtn: 'लॉगिन',
       signupBtn: 'साइन अप',
       adminBtn: 'एडमिन स्टूडियो',
-      dashBtn: 'छात्र डैशबोर्ड',
+      dashBtn: 'मार्गदर्शन केंद्र',
       accountSettingsBtn: 'खाता सेटिंग्स',
       saveBtn: 'बदलाव सहेजें',
       savedMsg: 'सफलतापूर्वक सहेजा गया।'
@@ -250,6 +274,21 @@
     closingSoon72hCount: 0,
     eligibilityWindow: null,
     trackAssignments: [],
+    syllabusProgress: [],
+    mistakeLog: [],
+    applications: [],
+    curatedReferences: [],
+    pinnedRefs: [],
+    trackDossier: null,
+    requestsList: [],
+    requestsLoaded: false,
+    unreadRequestsCount: 0,
+    prefillRequestType: '',
+    focusMinutesByDate: {},
+    pomoMinutes: 25,
+    pomoRemainingSec: 25 * 60,
+    pomoRunning: false,
+    pomoTimerId: null,
     readinessScore: 0,
     directMaterials: [],
     decodedCache: {},
@@ -439,13 +478,26 @@
     try { localStorage.setItem('cso_lang_pref', state.lang); } catch {}
   }
 
+  function computeProfileAccuracyPct() {
+    const p = state.studentPreferences || {};
+    let pts = 20;
+    if (Number(p.onboarding_completed || 0) === 1) pts += 25;
+    if (p.age_years || (state.ageProfile && state.ageProfile.ageYears)) pts += 15;
+    if (p.qualification) pts += 10;
+    if (p.category) pts += 10;
+    if (p.home_district || p.district) pts += 10;
+    if (safeJsonArray(p.weak_subjects_json, []).length) pts += 10;
+    return Math.min(100, pts);
+  }
+
   function updateBadges() {
     const filteredNotices = getPreferenceFilteredNotices();
     const unread = filteredNotices.filter((n) => !state.readNotices.has(n.id)).length;
     const bNotices = document.getElementById('lms-badge-notices');
     if (bNotices) {
-      bNotices.textContent = String(unread);
-      bNotices.hidden = unread === 0;
+      const drvCnt = (state.eligibleJobs && state.eligibleJobs.length) || unread;
+      bNotices.textContent = String(drvCnt);
+      bNotices.hidden = drvCnt === 0;
     }
     const filteredTests = getPreferenceFilteredTests();
     const pendingTests = filteredTests.length;
@@ -454,17 +506,18 @@
       bTests.textContent = String(pendingTests);
       bTests.hidden = pendingTests === 0;
     }
-    const filteredCourses = getPreferenceFilteredCourses();
-    const coursesNavBtn = document.querySelector('#lms-sidebar-nav [data-lms-view="courses"]');
-    if (coursesNavBtn) {
-      let bCourses = document.getElementById('lms-badge-courses');
-      if (!bCourses) {
-        bCourses = el('span', 'lms-nav-badge', '0');
-        bCourses.id = 'lms-badge-courses';
-        coursesNavBtn.appendChild(bCourses);
-      }
-      bCourses.textContent = String(filteredCourses.length);
-      bCourses.hidden = filteredCourses.length === 0;
+    const bCourses = document.getElementById('lms-badge-courses');
+    if (bCourses) {
+      const sylDone = (state.syllabusProgress || []).filter((u) => u.status === 'exam_ready' || u.status === 'practised').length;
+      const sylTotal = getActiveSyllabusUnits().length || getPreferenceFilteredCourses().length;
+      bCourses.textContent = sylDone > 0 ? `${sylDone}/${sylTotal}` : String(sylTotal);
+      bCourses.hidden = sylTotal === 0;
+    }
+    const bReqs = document.getElementById('lms-badge-requests');
+    if (bReqs) {
+      const uReq = Number(state.unreadRequestsCount || 0);
+      bReqs.textContent = String(uReq);
+      bReqs.hidden = uReq === 0;
     }
   }
 
@@ -472,11 +525,11 @@
     const sidebar = document.getElementById('lms-sidebar');
     if (!sidebar) return;
 
-    // 1. Compact Active Profile Summary Pill at top of Left Sidebar
+    // 1. Top Profile Accuracy Card (initials ring, Profile Accuracy %, active Persona Preset chip, age + category + state/district)
     const head = sidebar.querySelector('.lms-sidebar__head');
     let pill = document.getElementById('lms-sidebar-profile-pill');
     if (!pill) {
-      pill = el('button', 'lms-v563-profile-pill');
+      pill = el('button', 'lms-v564-profile-card lms-v563-profile-pill');
       pill.id = 'lms-sidebar-profile-pill';
       pill.type = 'button';
       pill.setAttribute('aria-label', 'Edit active student preferences');
@@ -488,28 +541,36 @@
     const activePreset = (state.presets || []).find((p) => p.id === prefs.active_preset_id);
     const exams = safeJsonArray(prefs.target_exams_json, []);
     const trackHeadline = (activePreset && `★ ${activePreset.preset_name}`)
+      || prefs.exact_track
       || exams[0]
       || prefs.exam_track
-      || (state.lang === 'or' ? 'ପ୍ରୋଫାଇଲ୍ ସେଟ୍ କରନ୍ତୁ' : 'Personalize Workspace');
+      || (state.lang === 'or' ? 'ପ୍ରୋଫାଇଲ୍ ସେଟ୍ କରନ୍ତୁ' : 'Calibrate Profile');
     const ageNum = prefs.age_years || (state.ageProfile && state.ageProfile.ageYears);
     const agePart = ageNum ? `${ageNum}y` : '';
     const catPart = prefs.category || (state.ageProfile && state.ageProfile.category) || 'UR';
     const locPart = `${state.homeDistrict || prefs.home_district || 'Khordha'}${state.stateUt && state.stateUt !== 'Odisha' ? ', ' + state.stateUt : ''}`;
+    const accPct = computeProfileAccuracyPct();
+    const gName = resolveGreetingName();
+    const initials = gName.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || 'AS';
     const metaLine = [agePart, catPart, locPart].filter(Boolean).join(' · ');
 
+    const bodyBox = el('span', 'lms-row__main');
+    bodyBox.appendChild(el('span', 'lms-v563-profile-pill__track', trackHeadline));
+    bodyBox.appendChild(el('span', 'lms-v563-profile-pill__meta', `${accPct}% Accuracy · ${metaLine}`));
+
     pill.replaceChildren(
-      el('span', 'lms-v563-profile-pill__track', trackHeadline),
-      el('span', 'lms-v563-profile-pill__meta', metaLine)
+      el('span', 'lms-v564-avatar-ring', initials),
+      bodyBox
     );
 
-    // 2. Highlight & prioritize nav links matching active workspace_mode
+    // 2. Highlight & prioritize 9 clickable nav views matching active workspace_mode
     const nav = document.getElementById('lms-sidebar-nav');
     if (nav) {
       const modePriority = {
-        study: { order: ['courses', 'materials', 'tests', 'report', 'notices', 'utilities', 'community'], top: ['courses', 'materials', 'tests'] },
-        application: { order: ['notices', 'utilities', 'tests', 'courses', 'materials', 'report', 'community'], top: ['notices', 'utilities', 'tests'] },
-        career_discovery: { order: ['courses', 'materials', 'community', 'utilities', 'notices', 'tests', 'report'], top: ['courses', 'materials', 'community'] },
-        balanced: { order: ['courses', 'report', 'notices', 'materials', 'utilities', 'community', 'tests'], top: ['courses', 'notices'] }
+        study: { order: ['syllabus', 'pyqs', 'references', 'dossier', 'dv_shield', 'drives', 'requests', 'utilities'], top: ['syllabus', 'pyqs', 'references'] },
+        application: { order: ['drives', 'dv_shield', 'dossier', 'requests', 'utilities', 'syllabus', 'pyqs', 'references'], top: ['drives', 'dv_shield', 'dossier'] },
+        career_discovery: { order: ['dossier', 'references', 'drives', 'syllabus', 'requests', 'dv_shield', 'pyqs', 'utilities'], top: ['dossier', 'references', 'drives'] },
+        balanced: { order: ['dossier', 'syllabus', 'pyqs', 'references', 'dv_shield', 'drives', 'requests', 'utilities'], top: ['dossier', 'syllabus', 'drives'] }
       };
       const cfg = modePriority[state.workspaceMode] || modePriority.balanced;
       const topSet = new Set(cfg.top);
@@ -676,9 +737,15 @@
       pushEv(a.due, a.dotType === 'test' ? 'test' : (a.dotType === 'deadline' ? 'deadline' : 'assign'), lbl, '');
     });
 
-    // 2. Matched exams & preference-filtered tests
+    // 2. Matched exams, tracked application exam dates, syllabus review dates & filtered tests
     (state.eligibleExams || []).forEach((ex) => {
       pushEv(ex.exam_event_date, 'test', (isOr && ex.title_or) ? ex.title_or : ex.title_en, ex.href || '/exam-updates/');
+    });
+    (state.applications || []).forEach((ap) => {
+      if (ap.exam_date) pushEv(ap.exam_date, 'test', `[${ap.stage}] ${ap.title}`, '');
+    });
+    (state.syllabusProgress || []).forEach((sp) => {
+      if (sp.next_review_at) pushEv(sp.next_review_at, 'assign', `Review Unit: ${sp.unit_key}`, '');
     });
     getPreferenceFilteredTests().forEach((x) => {
       pushEv(x.date, 'test', x.title, x.href || '/study-library/');
@@ -1042,11 +1109,118 @@
     noticeCard.replaceChildren(nFrag);
   }
 
+  function logFocusMinutes(mins) {
+    const m = Math.max(1, Math.min(180, Math.round(Number(mins || 0))));
+    const today = formatIsoDate(new Date());
+    state.focusMinutesByDate[today] = Number(state.focusMinutesByDate[today] || 0) + m;
+    savePocketDashboard();
+    if (state.view === 'overview') renderCenter();
+  }
+
+  function renderPomodoro() {
+    const card = document.getElementById('lms-pomodoro-card');
+    if (!card) return;
+    const isOr = state.lang === 'or' || state.languageMode === 'or';
+    const isHi = state.lang === 'hi' || state.languageMode === 'hi';
+    const frag = document.createDocumentFragment();
+    const head = el('div', 'lms-sec-head');
+    head.appendChild(el('h2', 'lms-sec-title', isOr ? '⏱️ ଫୋକସ୍ ଟାଇମର୍' : (isHi ? '⏱️ फोकस टाइमर' : '⏱️ Pomodoro Focus Timer')));
+    const todayMins = Number(state.focusMinutesByDate[formatIsoDate(new Date())] || 0);
+    head.appendChild(el('span', 'lms-tag lms-tag--ok', `${todayMins}m today`));
+    frag.appendChild(head);
+
+    const box = el('div', 'lms-v564-pomo-box');
+    const totalSec = Math.max(60, state.pomoMinutes * 60);
+    const ratio = Math.max(0, Math.min(1, state.pomoRemainingSec / totalSec));
+    const svgNs = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNs, 'svg');
+    svg.setAttribute('viewBox', '0 0 80 80');
+    svg.setAttribute('class', 'lms-v564-svg-ring');
+    svg.setAttribute('aria-hidden', 'true');
+    const cTrack = document.createElementNS(svgNs, 'circle');
+    cTrack.setAttribute('cx', '40'); cTrack.setAttribute('cy', '40'); cTrack.setAttribute('r', '32');
+    cTrack.setAttribute('class', 'lms-v564-ring-track');
+    const cFill = document.createElementNS(svgNs, 'circle');
+    cFill.setAttribute('cx', '40'); cFill.setAttribute('cy', '40'); cFill.setAttribute('r', '32');
+    cFill.setAttribute('class', 'lms-v564-ring-fill');
+    const circ = 2 * Math.PI * 32;
+    cFill.setAttribute('stroke-dasharray', circ.toFixed(1));
+    cFill.setAttribute('stroke-dashoffset', (circ * (1 - ratio)).toFixed(1));
+    svg.append(cTrack, cFill);
+    box.appendChild(svg);
+
+    const timeEl = el('div', 'lms-v564-pomo-time', fmtMmSs(state.pomoRemainingSec));
+    timeEl.id = 'lms-pomo-readout';
+    box.appendChild(timeEl);
+
+    const presetsRow = el('div', 'lms-inline-actions');
+    [25, 45, 15].forEach((m) => {
+      const b = el('button', 'lms-strip-pill' + (state.pomoMinutes === m ? ' is-active' : ''), `${m}m`);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        if (state.pomoTimerId) { clearInterval(state.pomoTimerId); state.pomoTimerId = null; }
+        state.pomoRunning = false;
+        state.pomoMinutes = m;
+        state.pomoRemainingSec = m * 60;
+        renderPomodoro();
+      });
+      presetsRow.appendChild(b);
+    });
+    box.appendChild(presetsRow);
+
+    const ctrlRow = el('div', 'lms-inline-actions');
+    const startBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', state.pomoRunning ? '⏸ Pause' : '▶ Start');
+    startBtn.type = 'button';
+    startBtn.addEventListener('click', () => {
+      if (state.pomoRunning) {
+        if (state.pomoTimerId) { clearInterval(state.pomoTimerId); state.pomoTimerId = null; }
+        state.pomoRunning = false;
+        renderPomodoro();
+        return;
+      }
+      state.pomoRunning = true;
+      state.pomoTimerId = setInterval(() => {
+        state.pomoRemainingSec -= 1;
+        if (state.pomoRemainingSec <= 0) {
+          clearInterval(state.pomoTimerId);
+          state.pomoTimerId = null;
+          state.pomoRunning = false;
+          logFocusMinutes(state.pomoMinutes);
+          state.pomoRemainingSec = state.pomoMinutes * 60;
+          renderPomodoro();
+          return;
+        }
+        const rd = document.getElementById('lms-pomo-readout');
+        if (rd) rd.textContent = fmtMmSs(state.pomoRemainingSec);
+      }, 1000);
+      renderPomodoro();
+    });
+    const resetBtn = el('button', 'lms-btn lms-btn--sm', '↻ Reset');
+    resetBtn.type = 'button';
+    resetBtn.addEventListener('click', () => {
+      if (state.pomoTimerId) { clearInterval(state.pomoTimerId); state.pomoTimerId = null; }
+      state.pomoRunning = false;
+      state.pomoRemainingSec = state.pomoMinutes * 60;
+      renderPomodoro();
+    });
+    const logBtn = el('button', 'lms-btn lms-btn--sm', `+${state.pomoMinutes}m Log`);
+    logBtn.type = 'button';
+    logBtn.addEventListener('click', () => {
+      logFocusMinutes(state.pomoMinutes);
+      renderPomodoro();
+    });
+    ctrlRow.append(startBtn, resetBtn, logBtn);
+    box.appendChild(ctrlRow);
+    frag.appendChild(box);
+    card.replaceChildren(frag);
+  }
+
   function renderAllSurfaces() {
     syncLangUI();
     renderLeftSidebar();
     updateBadges();
     renderAccountPopover();
+    renderPomodoro();
     renderCalendar();
     renderAssignments();
     renderRightRailExtras();
@@ -1208,6 +1382,13 @@
       closingSoon72hCount: state.closingSoon72hCount,
       eligibilityWindow: state.eligibilityWindow,
       trackAssignments: state.trackAssignments,
+      syllabusProgress: state.syllabusProgress,
+      mistakeLog: state.mistakeLog,
+      applications: state.applications,
+      curatedReferences: state.curatedReferences,
+      pinnedRefs: state.pinnedRefs,
+      trackDossier: state.trackDossier,
+      focusMinutesByDate: state.focusMinutesByDate,
       readinessScore: state.readinessScore,
       decodedCache: state.decodedCache,
       offlineQueue: state.offlineQueue
@@ -1215,7 +1396,7 @@
   }
 
   function hydratePocketDashboard() {
-    const pocket = safeGetJson(STORAGE_POCKET, null) || safeGetJson(STORAGE_POCKET_LEGACY, null);
+    const pocket = safeGetJson(STORAGE_POCKET, null) || safeGetJson(STORAGE_POCKET_LEGACY, null) || safeGetJson('cso_pocket_dashboard_v562', null);
     if (!pocket || typeof pocket !== 'object') return;
     if (pocket.languageMode) state.languageMode = pocket.languageMode;
     if (pocket.workspaceMode && ['study', 'balanced', 'application', 'career_discovery'].includes(pocket.workspaceMode)) {
@@ -1239,6 +1420,13 @@
     if (pocket.closingSoon72hCount !== undefined) state.closingSoon72hCount = Number(pocket.closingSoon72hCount || 0);
     if (pocket.eligibilityWindow) state.eligibilityWindow = pocket.eligibilityWindow;
     if (Array.isArray(pocket.trackAssignments) && pocket.trackAssignments.length) state.trackAssignments = pocket.trackAssignments;
+    if (Array.isArray(pocket.syllabusProgress)) state.syllabusProgress = pocket.syllabusProgress;
+    if (Array.isArray(pocket.mistakeLog)) state.mistakeLog = pocket.mistakeLog;
+    if (Array.isArray(pocket.applications)) state.applications = pocket.applications;
+    if (Array.isArray(pocket.curatedReferences)) state.curatedReferences = pocket.curatedReferences;
+    if (Array.isArray(pocket.pinnedRefs)) state.pinnedRefs = pocket.pinnedRefs;
+    if (pocket.trackDossier) state.trackDossier = pocket.trackDossier;
+    if (pocket.focusMinutesByDate && typeof pocket.focusMinutesByDate === 'object') state.focusMinutesByDate = pocket.focusMinutesByDate;
     if (pocket.readinessScore !== undefined) state.readinessScore = Number(pocket.readinessScore || 0);
     if (pocket.decodedCache && typeof pocket.decodedCache === 'object') state.decodedCache = pocket.decodedCache;
     if (Array.isArray(pocket.offlineQueue)) state.offlineQueue = pocket.offlineQueue;
@@ -1324,9 +1512,280 @@
     } else if (pFeed.blueprint && Array.isArray(pFeed.blueprint.track_assignments) && pFeed.blueprint.track_assignments.length) {
       state.trackAssignments = pFeed.blueprint.track_assignments;
     }
+    if (Array.isArray(pFeed.syllabusProgress)) state.syllabusProgress = pFeed.syllabusProgress;
+    if (Array.isArray(pFeed.mistakeLog)) state.mistakeLog = pFeed.mistakeLog;
+    if (Array.isArray(pFeed.applications)) state.applications = pFeed.applications;
+    if (Array.isArray(pFeed.curatedReferences)) state.curatedReferences = pFeed.curatedReferences;
+    if (pFeed.unreadRequestsCount !== undefined) state.unreadRequestsCount = Number(pFeed.unreadRequestsCount || 0);
+    if (pFeed.trackDossier) state.trackDossier = pFeed.trackDossier;
     if (pFeed.readinessScore !== undefined) state.readinessScore = Number(pFeed.readinessScore || 0);
     if (Array.isArray(pFeed.directMaterials)) state.directMaterials = pFeed.directMaterials;
     savePocketDashboard();
+  }
+
+  // v564: 3-Level Cascading Domain Taxonomy + Guidance Hub Actions
+  const V564_TAXONOMY = {
+    'Competitive & Govt': {
+      'Odisha State Commissions': ['OPSC OAS / State Civil', 'OSSC CGLRE / Departmental', 'OSSSC RI / ARI / Amin / Forest', 'Odisha Police / Constable / SI'],
+      'Central SSC & Railways': ['SSC CGL / CHSL / MTS', 'RRB NTPC / ALP / Group D', 'UPSC CSE / CDS / CAPF'],
+      'Banking & Insurance': ['IBPS PO / Clerk', 'SBI PO / Clerk', 'RBI Grade B / LIC AAO']
+    },
+    'Teaching & Education': {
+      'Odisha & Central TET': ['OTET (Paper I & II)', 'OSSTET (Secondary)', 'CTET (Central TET)'],
+      'Public School Cadres': ['Odisha LTR / High School Teacher', 'OAVS PRT / TGT / PGT', 'KVS / NVS / EMRS Teacher'],
+      'Higher Ed & Lecturer': ['Odisha SSB Lecturer', 'OPSC Assistant Professor', 'UGC NET / JRF']
+    },
+    'Entrance Exams': {
+      'Undergraduate & Integrated': ['OJEE (B.Tech / B.Pharm / Lateral)', 'CUET UG', 'ITEP 4-Year Integrated B.Ed', 'JEE Main / NEET UG'],
+      'Postgraduate & Law': ['CUET PG / CPET Odisha', 'GATE (Engineering)', 'CAT / OJEE MBA & MCA', 'CLAT / AILET Law']
+    },
+    'Qualifying & Certification': {
+      'National Eligibility': ['UGC NET / CSIR NET', 'CA / CS / CMA Foundation', 'NISM / Banking Certifications'],
+      'Digital & Language Tests': ['PGDCA / O-Level Computer', 'Odia & English Typing Skill Test', 'NIELIT CCC']
+    },
+    'Academic Boards, Scholarships & Skills': {
+      'School Boards & Scholarships': ['BSE Odisha Class 10 / CHSE +2', 'Odisha State Post-Matric Scholarship', 'Pathani Samanta / NMMS Scholarship'],
+      'Vocational & Technical Skills': ['ITI / Polytechnic Apprenticeship (NAPS)', 'Software & Cloud Coding Track', 'Odisha Skill Development (OSDA)']
+    }
+  };
+
+  function getActiveTrackDossier() {
+    if (state.trackDossier && state.trackDossier.course_name) return state.trackDossier;
+    const p = state.studentPreferences || {};
+    const name = p.exact_track || p.exam_track || 'OSSC CGLRE / Departmental';
+    return {
+      slug: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 60) || 'default-track',
+      course_name: name,
+      conducting_body: 'Odisha State Recruitment Commission',
+      official_portal: 'https://www.odisha.gov.in',
+      exam_pattern: 'Objective CBT Screening -> Mains Written / Skill Test -> Certificate Verification (DV).',
+      negative_marking: '0.25 marks per wrong response (verify official .gov.in PDF).',
+      strategy_summary: 'Anchor daily study around high-weightage units, pair every topic with 20 PYQs, and review wrong answers weekly.',
+      highlighted_category: p.category || 'UR',
+      category_cutoffs: [
+        { category: 'UR', range: '68% – 76%', note: 'Indicative range — verify official commission cutoff PDF' },
+        { category: 'SEBC', range: '64% – 72%', note: 'Odisha SEBC benchmark' },
+        { category: 'OBC', range: '63% – 71%', note: 'Central OBC-NCL benchmark' },
+        { category: 'EWS', range: '62% – 70%', note: '10% EWS benchmark' },
+        { category: 'Women', range: '60% – 69%', note: '33% Odisha Women reservation' },
+        { category: 'SC', range: '54% – 63%', note: 'SC indicative benchmark' },
+        { category: 'ST', range: '48% – 58%', note: 'ST indicative benchmark' },
+        { category: 'PwBD', range: '42% – 52%', note: 'PwBD benchmark' }
+      ],
+      core_subjects: safeJsonArray(p.weak_subjects_json, ['Odisha GK & History', 'Quantitative Aptitude', 'Odia Grammar', 'Computer Awareness']),
+      syllabus_papers: [
+        {
+          paper: 'Paper I · Core Foundation & State General Studies',
+          units: [
+            { key: 'u_odisha_gk', title: 'Odisha History, Geography & Polity', weightage: 'High (30%)', topics: ['30 Districts & Rivers', 'Freedom Movement & Governance', 'Current Odisha Schemes'] },
+            { key: 'u_quant_di', title: 'Quantitative Aptitude & Data Interpretation', weightage: 'High (25%)', topics: ['Percentage, Ratio & Profit/Loss', 'Time-Speed-Distance & Work', 'Tables & Charts DI'] }
+          ]
+        },
+        {
+          paper: 'Paper II · Language, Reasoning & Digital Literacy',
+          units: [
+            { key: 'u_lang', title: 'Odia & English Grammar + Comprehension', weightage: 'Medium (25%)', topics: ['Sandhi, Samasa & Antonyms', 'Error Spotting & Active/Passive', 'Reading Passage Accuracy'] },
+            { key: 'u_comp_ca', title: 'Computer Awareness & Current Affairs', weightage: 'Medium (20%)', topics: ['MS Office, Shortcuts & Networking', 'Cyber Safety & e-Governance', 'Last 12 Months Current Affairs'] }
+          ]
+        }
+      ],
+      pyq_pointers: [
+        'Solve last 5 years of official question papers under timed conditions',
+        'Log mistakes into Concept Gap / Calculation / Misread / Time Pressure',
+        'Re-attempt error-log questions every Sunday'
+      ],
+      reference_books: [
+        { title: 'NCERT ePathshala Official Textbooks (Class 6–12)', author: 'NCERT (Free Official)', url: 'https://epathshala.nic.in' },
+        { title: 'National Digital Library of India (NDLI)', author: 'IIT Kharagpur / MoE', url: 'https://ndl.iitkgp.ac.in' },
+        { title: 'CSOdisha Official Syllabus & Notes Archive', author: 'CSOdisha Study Library', url: '/study-library/notes/' }
+      ],
+      reference_websites: [
+        { title: 'OPSC Official Portal', url: 'https://www.opsc.gov.in' },
+        { title: 'OSSC Official Portal', url: 'https://www.ossc.gov.in' },
+        { title: 'OSSSC Official Portal', url: 'https://www.osssc.gov.in' }
+      ],
+      youtube_queries: [
+        { title: `${name} Complete Syllabus & Strategy`, query: `${name} syllabus preparation strategy` },
+        { title: `${name} Previous Year Question Paper Discussion`, query: `${name} previous year paper solved` }
+      ]
+    };
+  }
+
+  function getActiveSyllabusUnits() {
+    const dossier = getActiveTrackDossier();
+    const out = [];
+    (dossier.syllabus_papers || []).forEach((pp) => {
+      (pp.units || []).forEach((u) => out.push(Object.assign({}, u, { paper: pp.paper, track_slug: dossier.slug })));
+    });
+    return out;
+  }
+
+  function getUnitProgress(trackSlug, unitKey) {
+    return (state.syllabusProgress || []).find((r) => r.unit_key === unitKey && (!r.track_slug || r.track_slug === trackSlug)) || { status: 'new', next_review_at: '' };
+  }
+
+  async function cycleSyllabusUnit(trackSlug, unitKey) {
+    const order = ['new', 'in_progress', 'practised', 'exam_ready'];
+    const reviewDays = { new: 1, in_progress: 3, practised: 7, exam_ready: 14 };
+    const cur = getUnitProgress(trackSlug, unitKey);
+    const nextStatus = order[(order.indexOf(cur.status || 'new') + 1) % order.length];
+    const nextReview = addDaysIso(reviewDays[nextStatus] || 3);
+
+    const rest = (state.syllabusProgress || []).filter((r) => !(r.unit_key === unitKey && (!r.track_slug || r.track_slug === trackSlug)));
+    state.syllabusProgress = [{ track_slug: trackSlug, unit_key: unitKey, status: nextStatus, next_review_at: nextReview, updated_at: new Date().toISOString() }].concat(rest);
+    savePocketDashboard();
+    renderAllSurfaces();
+
+    if (!state.user) return;
+    const payload = { track_slug: trackSlug, unit_key: unitKey, status: nextStatus, next_review_at: nextReview };
+    if (state.isOffline) {
+      enqueueOfflineMutation('/api/candidate/syllabus-toggle', payload);
+      return;
+    }
+    try {
+      const r = await fetch('/api/candidate/syllabus-toggle', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const d = await r.json().catch(() => null);
+      if (r.ok && d && d.ok && Array.isArray(d.syllabusProgress)) {
+        state.syllabusProgress = d.syllabusProgress;
+        savePocketDashboard();
+        renderAllSurfaces();
+      }
+    } catch {
+      enqueueOfflineMutation('/api/candidate/syllabus-toggle', payload);
+    }
+  }
+
+  async function rebalanceSundayPlan() {
+    const units = getActiveSyllabusUnits();
+    const now = new Date();
+    const daysToSunday = (7 - now.getDay()) % 7 || 7;
+    const sundayIso = addDaysIso(daysToSunday);
+    const batch = [];
+    units.forEach((u) => {
+      const cur = getUnitProgress(u.track_slug, u.key);
+      if (cur.status !== 'exam_ready') {
+        batch.push({ track_slug: u.track_slug, unit_key: u.key, status: cur.status === 'new' ? 'in_progress' : cur.status, next_review_at: sundayIso });
+      }
+    });
+    if (!batch.length) return;
+    batch.forEach((b) => {
+      const rest = (state.syllabusProgress || []).filter((r) => r.unit_key !== b.unit_key);
+      state.syllabusProgress = [Object.assign({}, b, { updated_at: new Date().toISOString() })].concat(rest);
+    });
+    savePocketDashboard();
+    renderAllSurfaces();
+    if (!state.user) return;
+    try {
+      const r = await fetch('/api/candidate/syllabus-toggle', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: batch })
+      });
+      const d = await r.json().catch(() => null);
+      if (r.ok && d && d.ok && Array.isArray(d.syllabusProgress)) {
+        state.syllabusProgress = d.syllabusProgress;
+        savePocketDashboard();
+        renderAllSurfaces();
+      }
+    } catch {
+      enqueueOfflineMutation('/api/candidate/syllabus-toggle', { items: batch });
+    }
+  }
+
+  async function addMistakeLogEntry(subject, errorType, note) {
+    const cleanNote = String(note || '').trim();
+    if (!cleanNote) return;
+    const dossier = getActiveTrackDossier();
+    const localItem = { id: `mst_${Date.now().toString(36)}`, track_slug: dossier.slug, subject, error_type: errorType, note: cleanNote, created_at: new Date().toISOString() };
+    state.mistakeLog = [localItem].concat(state.mistakeLog || []);
+    savePocketDashboard();
+    renderCenter();
+    if (!state.user) return;
+    const payload = { action: 'add', track_slug: dossier.slug, subject, error_type: errorType, note: cleanNote };
+    if (state.isOffline) { enqueueOfflineMutation('/api/candidate/mistake-log', payload); return; }
+    try {
+      const r = await fetch('/api/candidate/mistake-log', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const d = await r.json().catch(() => null);
+      if (r.ok && d && d.ok && Array.isArray(d.mistakeLog)) {
+        state.mistakeLog = d.mistakeLog;
+        savePocketDashboard();
+        renderCenter();
+      }
+    } catch {
+      enqueueOfflineMutation('/api/candidate/mistake-log', payload);
+    }
+  }
+
+  async function deleteMistakeLogEntry(id) {
+    state.mistakeLog = (state.mistakeLog || []).filter((m) => m.id !== id);
+    savePocketDashboard();
+    renderCenter();
+    if (!state.user) return;
+    try {
+      await fetch('/api/candidate/mistake-log', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'delete', id })
+      });
+    } catch {}
+  }
+
+  async function setApplicationStage(itemId, title, stage, examDate) {
+    const rest = (state.applications || []).filter((a) => a.item_id !== itemId);
+    if (stage === 'remove') {
+      state.applications = rest;
+    } else {
+      state.applications = [{ item_id: itemId, title, stage, exam_date: examDate || '', updated_at: new Date().toISOString() }].concat(rest);
+    }
+    savePocketDashboard();
+    renderAllSurfaces();
+    if (!state.user) return;
+    const payload = stage === 'remove'
+      ? { action: 'remove', item_id: itemId }
+      : { item_id: itemId, title, stage, exam_date: examDate || '' };
+    if (state.isOffline) { enqueueOfflineMutation('/api/candidate/application-stage', payload); return; }
+    try {
+      const r = await fetch('/api/candidate/application-stage', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const d = await r.json().catch(() => null);
+      if (r.ok && d && d.ok && Array.isArray(d.applications)) {
+        state.applications = d.applications;
+        savePocketDashboard();
+        renderAllSurfaces();
+      }
+    } catch {
+      enqueueOfflineMutation('/api/candidate/application-stage', payload);
+    }
+  }
+
+  function togglePinReference(refObj) {
+    const key = refObj.url || refObj.title;
+    const exists = (state.pinnedRefs || []).some((p) => (p.url || p.title) === key);
+    if (exists) state.pinnedRefs = state.pinnedRefs.filter((p) => (p.url || p.title) !== key);
+    else state.pinnedRefs = [refObj].concat(state.pinnedRefs || []).slice(0, 20);
+    savePocketDashboard();
+    renderCenter();
+  }
+
+  async function loadCandidateRequests() {
+    if (!state.user) return;
+    try {
+      const r = await fetch('/api/candidate/requests', { credentials: 'include', cache: 'no-store' });
+      const d = await r.json().catch(() => null);
+      if (r.ok && d && d.ok) {
+        state.requestsList = Array.isArray(d.requests) ? d.requests : [];
+        state.unreadRequestsCount = Number(d.unreadCount || 0);
+        state.requestsLoaded = true;
+        updateBadges();
+        if (state.view === 'requests') renderCenter();
+      }
+    } catch {}
   }
 
   async function switchWorkspaceMode(nextMode) {
@@ -1818,6 +2277,15 @@
       qualification: V562_QUALS.includes(prefs.qualification) ? prefs.qualification : 'Graduation',
       category: V562_CATEGORIES.includes(prefs.category) ? prefs.category : 'UR',
       current_stage: V562_STAGES.includes(prefs.current_stage) ? prefs.current_stage : 'Full-Time Aspirant',
+      odia_proof: prefs.odia_proof === undefined ? true : Number(prefs.odia_proof) === 1,
+      main_domain: prefs.main_domain || 'Competitive & Govt',
+      sub_domain: prefs.sub_domain || 'Odisha State Commissions',
+      exact_track: prefs.exact_track || prefs.exam_track || 'OSSC CGLRE / Departmental',
+      custom_track_slug: prefs.custom_track_slug || '',
+      custom_query: '',
+      resolving_track: false,
+      verification_card: null,
+      suggested_courses: [],
       target_exams: safeJsonArray(prefs.target_exams_json, ['OPSC OAS / State Civil', 'OSSC CGLRE / Departmental']),
       weak_subjects: safeJsonArray(prefs.weak_subjects_json, ['Odisha GK & History', 'Quantitative Aptitude']),
       subject_search: '',
@@ -1917,6 +2385,11 @@
             qualification: draft.qualification,
             category: draft.category,
             current_stage: draft.current_stage,
+            odia_proof: draft.odia_proof,
+            main_domain: draft.main_domain,
+            sub_domain: draft.sub_domain,
+            exact_track: draft.exact_track,
+            custom_track_slug: draft.custom_track_slug,
             target_exams: draft.target_exams,
             weak_subjects: draft.weak_subjects,
             language_mode: draft.language_mode,
@@ -2086,10 +2559,201 @@
         g.append(fAge, fState, fDist, fQual, fCat, fStage);
         form.appendChild(g);
 
+        const odiaLbl = el('label', 'lms-check-row');
+        const odiaChk = document.createElement('input');
+        odiaChk.type = 'checkbox';
+        odiaChk.checked = draft.odia_proof;
+        odiaChk.addEventListener('change', () => { draft.odia_proof = odiaChk.checked; });
+        odiaLbl.append(odiaChk, el('span', '', 'Odia Language Proof (Class 7 / 10 ME Standard Pass — Required for OPSC / OSSC / OSSSC)'));
+        form.appendChild(odiaLbl);
+
         if (isMinorDraft) {
           form.appendChild(el('div', 'lms-dpdp-notice', '🛡 DPDP Rules 2025 Minor Safe-Mode Active (Under 18): Deterministic Study Mode enforced automatically with zero AI profiling.'));
         }
       } else if (draft.step === 2) {
+        // 3-Level Cascading Domain Taxonomy + '+ Others (AI Search & Suggest)' + 'Suggest Eligible Courses For Me'
+        const taxBox = el('div', 'lms-v562-pulse-box');
+        const taxHead = el('div', 'lms-sec-head');
+        taxHead.appendChild(el('strong', '', '🧭 3-Level Domain & Exact Track Selector'));
+        const sugBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', '✨ Suggest Eligible Courses For Me');
+        sugBtn.type = 'button';
+        sugBtn.addEventListener('click', async () => {
+          sugBtn.disabled = true;
+          sugBtn.textContent = 'Scanning profile…';
+          try {
+            const r = await fetch('/api/candidate/track-resolve', {
+              method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'suggest_eligible',
+                age_years: draft.age_years,
+                qualification: draft.qualification,
+                state_ut: draft.state_ut,
+                category: draft.category,
+                odia_proof: draft.odia_proof
+              })
+            });
+            const d = await r.json().catch(() => null);
+            if (r.ok && d && d.ok && Array.isArray(d.suggestions)) {
+              draft.suggested_courses = d.suggestions;
+            } else {
+              draft.suggested_courses = [
+                { domain: 'Competitive & Govt', sub_domain: 'Odisha State Commissions', course_name: 'OSSC CGLRE / Departmental', fit_reason: 'High-volume Odisha graduate CBT' },
+                { domain: 'Teaching & Education', sub_domain: 'Odisha & Central TET', course_name: 'OTET / OSSTET & LTR Teacher', fit_reason: 'Teaching qualification match' }
+              ];
+            }
+          } catch {}
+          paintStep();
+        });
+        taxHead.appendChild(sugBtn);
+        taxBox.appendChild(taxHead);
+
+        const domains = Object.keys(V564_TAXONOMY);
+        const subMap = V564_TAXONOMY[draft.main_domain] || {};
+        const subDomains = Object.keys(subMap);
+        const tracks = subMap[draft.sub_domain] || [];
+
+        const tGrid = el('div', 'lms-grid-2');
+        const fDom = el('div', 'lms-field');
+        fDom.appendChild(el('label', '', '1. Main Domain'));
+        const selDom = el('select', 'lms-input');
+        domains.concat(['__others__']).forEach((dm) => {
+          const o = el('option', '', dm === '__others__' ? '+ Others (AI Search & Suggest)' : dm);
+          o.value = dm;
+          if (draft.main_domain === dm) o.selected = true;
+          selDom.appendChild(o);
+        });
+        selDom.addEventListener('change', () => {
+          draft.main_domain = selDom.value;
+          const nextSubs = Object.keys(V564_TAXONOMY[draft.main_domain] || {});
+          draft.sub_domain = nextSubs[0] || '__others__';
+          const nextTrks = (V564_TAXONOMY[draft.main_domain] && V564_TAXONOMY[draft.main_domain][draft.sub_domain]) || [];
+          draft.exact_track = nextTrks[0] || '__others__';
+          paintStep();
+        });
+        fDom.appendChild(selDom);
+
+        const fSubD = el('div', 'lms-field');
+        fSubD.appendChild(el('label', '', '2. Sub-Domain'));
+        const selSubD = el('select', 'lms-input');
+        subDomains.concat(['__others__']).forEach((sd) => {
+          const o = el('option', '', sd === '__others__' ? '+ Others (AI Search & Suggest)' : sd);
+          o.value = sd;
+          if (draft.sub_domain === sd) o.selected = true;
+          selSubD.appendChild(o);
+        });
+        selSubD.addEventListener('change', () => {
+          draft.sub_domain = selSubD.value;
+          const nextTrks = (V564_TAXONOMY[draft.main_domain] && V564_TAXONOMY[draft.main_domain][draft.sub_domain]) || [];
+          draft.exact_track = nextTrks[0] || '__others__';
+          paintStep();
+        });
+        fSubD.appendChild(selSubD);
+
+        const fTrkSel = el('div', 'lms-field');
+        fTrkSel.appendChild(el('label', '', '3. Exact Track / Course'));
+        const selTrk = el('select', 'lms-input');
+        tracks.concat(['__others__']).forEach((tr) => {
+          const o = el('option', '', tr === '__others__' ? '+ Others (AI Search & Suggest)' : tr);
+          o.value = tr;
+          if (draft.exact_track === tr) o.selected = true;
+          selTrk.appendChild(o);
+        });
+        selTrk.addEventListener('change', () => {
+          draft.exact_track = selTrk.value;
+          if (selTrk.value !== '__others__' && !draft.target_exams.includes(selTrk.value)) {
+            draft.target_exams = [selTrk.value].concat(draft.target_exams).slice(0, 8);
+          }
+          paintStep();
+        });
+        fTrkSel.appendChild(selTrk);
+
+        tGrid.append(fDom, fSubD, fTrkSel);
+        taxBox.appendChild(tGrid);
+
+        // AI 'Others' Course Resolver Box
+        if (draft.main_domain === '__others__' || draft.sub_domain === '__others__' || draft.exact_track === '__others__' || draft.verification_card) {
+          const resRow = el('div', 'lms-inline-actions');
+          const cQ = el('input', 'lms-input');
+          cQ.type = 'text';
+          cQ.placeholder = 'Enter any exam, course, or certification (e.g., Odisha Junior Teacher, GATE CSE, Nursing)…';
+          cQ.value = draft.custom_query;
+          cQ.addEventListener('input', () => { draft.custom_query = cQ.value; });
+          const resBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', draft.resolving_track ? 'Resolving…' : '✦ AI Resolve Course');
+          resBtn.type = 'button';
+          resBtn.disabled = draft.resolving_track;
+          resBtn.addEventListener('click', async () => {
+            if (!draft.custom_query.trim()) return;
+            draft.resolving_track = true;
+            paintStep();
+            try {
+              const r = await fetch('/api/candidate/track-resolve', {
+                method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  action: 'resolve',
+                  course_name: draft.custom_query.trim(),
+                  domain: draft.main_domain === '__others__' ? '' : draft.main_domain,
+                  sub_domain: draft.sub_domain === '__others__' ? '' : draft.sub_domain,
+                  state_ut: draft.state_ut,
+                  qualification: draft.qualification,
+                  category: draft.category,
+                  language_mode: draft.language_mode
+                })
+              });
+              const d = await r.json().catch(() => null);
+              if (r.ok && d && d.ok && d.verification_card) {
+                draft.verification_card = d.verification_card;
+                draft.exact_track = d.verification_card.course_name;
+                draft.custom_track_slug = d.verification_card.slug;
+                if (!draft.target_exams.includes(d.verification_card.course_name)) {
+                  draft.target_exams = [d.verification_card.course_name].concat(draft.target_exams).slice(0, 8);
+                }
+                if (Array.isArray(d.verification_card.core_subjects)) {
+                  d.verification_card.core_subjects.slice(0, 3).forEach((cs) => {
+                    if (!draft.weak_subjects.includes(cs)) draft.weak_subjects.push(cs);
+                  });
+                }
+                state.trackDossier = d.verification_card;
+              }
+            } catch {}
+            draft.resolving_track = false;
+            paintStep();
+          });
+          resRow.append(cQ, resBtn);
+          taxBox.appendChild(resRow);
+
+          if (draft.verification_card) {
+            const vc = draft.verification_card;
+            const vcBox = el('div', 'lms-dpdp-notice');
+            vcBox.appendChild(el('strong', '', `✓ Verification Card: ${vc.course_name} (${vc.conducting_body})`));
+            vcBox.appendChild(el('div', '', `Official Portal: ${vc.official_portal} · Pattern: ${vc.exam_pattern}`));
+            vcBox.appendChild(el('span', 'lms-v561-sgi-badge', vc.sgi_badge || SGI_BADGE_TEXT));
+            taxBox.appendChild(vcBox);
+          }
+        }
+
+        if (draft.suggested_courses.length) {
+          const sWrap = el('div', 'lms-list');
+          draft.suggested_courses.forEach((sc) => {
+            const sr = el('div', 'lms-row');
+            const sm = el('div', 'lms-row__main');
+            sm.appendChild(el('strong', '', sc.course_name));
+            sm.appendChild(el('div', 'lms-row__meta', sc.fit_reason));
+            const pick = el('button', 'lms-btn lms-btn--sm', 'Select');
+            pick.type = 'button';
+            pick.addEventListener('click', () => {
+              draft.exact_track = sc.course_name;
+              if (!draft.target_exams.includes(sc.course_name)) {
+                draft.target_exams = [sc.course_name].concat(draft.target_exams).slice(0, 8);
+              }
+              paintStep();
+            });
+            sr.append(sm, pick);
+            sWrap.appendChild(sr);
+          });
+          taxBox.appendChild(sWrap);
+        }
+        form.appendChild(taxBox);
+
         const fEx = el('div', 'lms-field');
         fEx.appendChild(el('label', '', 'Target Odisha & Central Tracks (Select all that apply)'));
         const chips = el('div', 'lms-chip-group');
@@ -2362,7 +3026,14 @@
     const welcome = el('section', 'lms-card lms-welcome');
     const wCopy = el('div');
     const name = resolveGreetingName();
-    const heroTitle = (bp && ((isOr && bp.hero_title_or) || bp.hero_title_en)) || `${t('welcome')}, ${name}`;
+    // IST time-aware Living Hero greeting
+    const istHour = new Date(Date.now() + 5.5 * 3600 * 1000).getUTCHours();
+    const istGreeting = istHour < 12
+      ? (isOr ? 'ଶୁଭ ସକାଳ' : (isHi ? 'सुप्रभात' : 'Good Morning'))
+      : (istHour < 17
+        ? (isOr ? 'ଶୁଭ ଅପରାହ୍ନ' : (isHi ? 'नमस्कार' : 'Good Afternoon'))
+        : (isOr ? 'ଶୁଭ ସନ୍ଧ୍ୟା' : (isHi ? 'शुभ संध्या' : 'Good Evening')));
+    const heroTitle = (bp && ((isOr && bp.hero_title_or) || bp.hero_title_en)) || `${istGreeting}, ${name}`;
     const heroSub = (bp && ((isOr && bp.subtitle_or) || bp.subtitle_en)) || t('welcomeSub');
     wCopy.appendChild(el('h1', 'lms-welcome__title', heroTitle));
     wCopy.appendChild(el('p', 'lms-welcome__sub', heroSub));
@@ -2444,25 +3115,83 @@
     welcome.appendChild(wCopy);
     frag.appendChild(welcome);
 
-    const kpis = el('section', 'lms-kpi-grid');
+    // v564 Living Civic Bento 3-Tile Strip: SVG Readiness Ring | 7-Day Study Momentum Strip | <72h Urgency Card
+    const bento = el('section', 'lms-v564-bento-grid');
     const activeAssignList = getActiveTrackAssignments();
     const pendingAssign = activeAssignList.filter((a) => !a.done).length;
-    const avgScore = Math.round(state.reports.reduce((s, r) => s + r.score, 0) / Math.max(1, state.reports.length));
     const docsList = state.docChecklist.length ? state.docChecklist : V562_DEFAULT_DOCS;
     const docsDone = docsList.filter((d) => Boolean(d.checked)).length;
-    const filteredCoursesCount = getPreferenceFilteredCourses().length;
-    [
-      [t('kpiCourses'), String(filteredCoursesCount), (state.studentPreferences && state.studentPreferences.exam_track) || 'OPSC · OSSC · OSSSC'],
-      ['Readiness Score', `${state.readinessScore || avgScore}%`, `Docs ${docsDone}/${docsList.length} · Level: ${(state.studentPreferences && state.studentPreferences.calibration_level) || 'practice'}`],
-      [t('kpiAssign'), String(pendingAssign), state.closingSoon72hCount ? `🔥 ${state.closingSoon72hCount} closing in 72h` : `${activeAssignList.length} total`]
-    ].forEach(([lbl, val, hint]) => {
-      const k = el('div', 'lms-kpi');
-      k.appendChild(el('div', 'lms-kpi__label', lbl));
-      k.appendChild(el('div', 'lms-kpi__val', val));
-      k.appendChild(el('div', 'lms-kpi__hint', hint));
-      kpis.appendChild(k);
+    const sylUnits = getActiveSyllabusUnits();
+    const sylReady = (state.syllabusProgress || []).filter((u) => u.status === 'exam_ready' || u.status === 'practised').length;
+    const readinessVal = Math.max(0, Math.min(100, Number(state.readinessScore || computeProfileAccuracyPct())));
+
+    // Tile 1: SVG Readiness Ring
+    const t1 = el('div', 'lms-v564-bento-tile lms-v564-bento-tile--teal');
+    t1.appendChild(el('div', 'lms-kpi__label', isOr ? 'ପ୍ରସ୍ତୁତି ରିଙ୍ଗ୍' : (isHi ? 'तैयारी रिंग' : 'Exam Readiness Ring')));
+    const ringRow = el('div', 'lms-v564-ring-wrap');
+    const svgNs = 'http://www.w3.org/2000/svg';
+    const svgR = document.createElementNS(svgNs, 'svg');
+    svgR.setAttribute('viewBox', '0 0 80 80');
+    svgR.setAttribute('class', 'lms-v564-svg-ring');
+    svgR.setAttribute('aria-hidden', 'true');
+    const rTrk = document.createElementNS(svgNs, 'circle');
+    rTrk.setAttribute('cx', '40'); rTrk.setAttribute('cy', '40'); rTrk.setAttribute('r', '32');
+    rTrk.setAttribute('class', 'lms-v564-ring-track');
+    const rFil = document.createElementNS(svgNs, 'circle');
+    rFil.setAttribute('cx', '40'); rFil.setAttribute('cy', '40'); rFil.setAttribute('r', '32');
+    rFil.setAttribute('class', 'lms-v564-ring-fill');
+    const rCirc = 2 * Math.PI * 32;
+    rFil.setAttribute('stroke-dasharray', rCirc.toFixed(1));
+    rFil.setAttribute('stroke-dashoffset', (rCirc * (1 - readinessVal / 100)).toFixed(1));
+    svgR.append(rTrk, rFil);
+    const rMeta = el('div');
+    rMeta.appendChild(el('div', 'lms-v564-ring-num', `${readinessVal}%`));
+    rMeta.appendChild(el('div', 'lms-row__meta', `Docs ${docsDone}/${docsList.length} · Syllabus ${sylReady}/${Math.max(1, sylUnits.length)}`));
+    ringRow.append(svgR, rMeta);
+    t1.appendChild(ringRow);
+    bento.appendChild(t1);
+
+    // Tile 2: 7-Day Study Momentum Strip
+    const t2 = el('div', 'lms-v564-bento-tile lms-v564-bento-tile--emerald');
+    let weekMins = 0;
+    const days7 = [];
+    for (let i = 6; i >= 0; i--) {
+      const dObj = new Date();
+      dObj.setDate(dObj.getDate() - i);
+      const iso = formatIsoDate(dObj);
+      const m = Number(state.focusMinutesByDate[iso] || 0);
+      weekMins += m;
+      days7.push({ lbl: dObj.toLocaleDateString('en-IN', { weekday: 'narrow' }), mins: m });
+    }
+    t2.appendChild(el('div', 'lms-kpi__label', `7-Day Study Momentum (${weekMins}m logged)`));
+    const mRow = el('div', 'lms-v564-momentum-row');
+    days7.forEach((d) => {
+      const col = el('div', 'lms-v564-day-col');
+      const lv = d.mins >= 45 ? ' is-lv3' : (d.mins >= 20 ? ' is-lv2' : (d.mins > 0 ? ' is-lv1' : ''));
+      const bar = el('div', 'lms-v564-day-bar' + lv);
+      bar.title = `${d.mins} min`;
+      col.append(bar, el('span', 'lms-v564-day-lbl', d.lbl));
+      mRow.appendChild(col);
     });
-    frag.appendChild(kpis);
+    t2.appendChild(mRow);
+    t2.appendChild(el('div', 'lms-row__meta', `Pending Focus Milestones: ${pendingAssign}/${activeAssignList.length}`));
+    bento.appendChild(t2);
+
+    // Tile 3: <72h Urgency & Active Track Card
+    const t3 = el('div', 'lms-v564-bento-tile lms-v564-bento-tile--amber');
+    t3.appendChild(el('div', 'lms-kpi__label', '<72h Urgency & Track Brief'));
+    t3.appendChild(el('div', 'lms-kpi__val', state.closingSoon72hCount ? `🔥 ${state.closingSoon72hCount} Closing` : `${(state.eligibleJobs || []).length} Matched`));
+    const uActs = el('div', 'lms-inline-actions');
+    const goDrives = el('button', 'lms-btn lms-btn--primary lms-btn--sm', 'Drives & Pipeline');
+    goDrives.type = 'button';
+    goDrives.addEventListener('click', () => setView('drives'));
+    const goDossier = el('button', 'lms-btn lms-btn--sm', 'Track Dossier');
+    goDossier.type = 'button';
+    goDossier.addEventListener('click', () => setView('dossier'));
+    uActs.append(goDrives, goDossier);
+    t3.appendChild(uActs);
+    bento.appendChild(t3);
+    frag.appendChild(bento);
 
     // Modular twin-engine sections reordered live by Workspace Mode
     const sectionBuilders = {
@@ -2817,12 +3546,12 @@
       }
     };
 
-    // v563 Balanced 3-Column Layout: Active Eligibility Window & Latest Notices live in Right Sidebar (#lms-right-rail)
+    // v564 Compact Living Civic Bento Overview (deep tools live in dedicated Left Dock tabs)
     const modeOrders = {
-      study: ['roadmap', 'resume', 'doc_checklist', 'direct_materials', 'career_bridge', 'eligible_jobs', 'district_radar'],
-      balanced: ['roadmap', 'eligible_jobs', 'doc_checklist', 'direct_materials', 'resume', 'district_radar', 'career_bridge'],
-      application: ['eligible_jobs', 'doc_checklist', 'district_radar', 'roadmap', 'career_bridge', 'resume', 'direct_materials'],
-      career_discovery: ['career_bridge', 'roadmap', 'eligible_jobs', 'district_radar', 'resume', 'doc_checklist', 'direct_materials']
+      study: ['roadmap', 'eligible_jobs', 'career_bridge'],
+      balanced: ['roadmap', 'eligible_jobs', 'career_bridge'],
+      application: ['eligible_jobs', 'roadmap', 'district_radar'],
+      career_discovery: ['career_bridge', 'roadmap', 'eligible_jobs']
     };
     const activeOrder = modeOrders[state.workspaceMode] || modeOrders.balanced;
     activeOrder.forEach((key) => {
@@ -3872,18 +4601,776 @@
     renderSecurityAndDpdpCards(frag);
   }
 
+  // =========================================================================
+  // v564 Dedicated Views for the 9-Button Living Civic Bento Left Dock
+  // =========================================================================
+
+  // View 2: Track Dossier & Dates
+  function renderDossier(frag) {
+    const d = getActiveTrackDossier();
+    const myCat = (state.studentPreferences && state.studentPreferences.category) || d.highlighted_category || 'UR';
+    const card = el('section', 'lms-card');
+    const head = el('div', 'lms-sec-head');
+    head.appendChild(el('h1', 'lms-sec-title', `🧭 ${tModeLabel('navDossier')}: ${d.course_name}`));
+    const hActs = el('div', 'lms-inline-actions');
+    const wizBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', '✦ Resolve Other Course');
+    wizBtn.type = 'button';
+    wizBtn.addEventListener('click', openPreferenceWizardModal);
+    const portalA = el('a', 'lms-btn lms-btn--sm', 'Official .gov.in Portal ↗');
+    portalA.href = d.official_portal || 'https://www.odisha.gov.in';
+    portalA.target = '_blank';
+    portalA.rel = 'noopener noreferrer';
+    hActs.append(wizBtn, portalA);
+    head.appendChild(hActs);
+    card.appendChild(head);
+
+    card.appendChild(el('span', 'lms-v561-sgi-badge', d.sgi_badge || SGI_BADGE_TEXT));
+
+    const metaGrid = el('div', 'lms-grid-2');
+    [
+      ['Conducting Authority', d.conducting_body || 'Official State Commission'],
+      ['Negative Marking Rule', d.negative_marking || 'Verify official notice PDF'],
+      ['Exam Pattern & Stages', d.exam_pattern || 'CBT Screening + Mains + DV'],
+      ['High-Yield Strategy', d.strategy_summary || 'Focus on core syllabus + last 5 years PYQs']
+    ].forEach(([lbl, val]) => {
+      const box = el('div', 'lms-row');
+      const m = el('div', 'lms-row__main');
+      m.appendChild(el('strong', '', lbl));
+      m.appendChild(el('div', 'lms-row__meta', val));
+      box.appendChild(m);
+      metaGrid.appendChild(box);
+    });
+    card.appendChild(metaGrid);
+    frag.appendChild(card);
+
+    // Highlighted Category-Wise Cut-Offs Table
+    const cutCard = el('section', 'lms-card');
+    const cHead = el('div', 'lms-sec-head');
+    cHead.appendChild(el('h2', 'lms-sec-title', `📊 Category-Wise Indicative Cut-Offs (Your Category: ${myCat})`));
+    cutCard.appendChild(cHead);
+    const tbl = el('table', 'lms-v564-cutoff-table');
+    const thead = document.createElement('thead');
+    const hr = document.createElement('tr');
+    ['Category', 'Indicative Safe Range', 'Guidance Note'].forEach((h) => hr.appendChild(el('th', '', h)));
+    thead.appendChild(hr);
+    tbl.appendChild(thead);
+    const tbody = document.createElement('tbody');
+    (d.category_cutoffs || []).forEach((row) => {
+      const tr = document.createElement('tr');
+      if (String(row.category || '').toLowerCase() === String(myCat).toLowerCase()) tr.className = 'is-my-cat';
+      tr.append(
+        el('td', '', row.category + (tr.className ? ' ★ You' : '')),
+        el('td', 'lms-v564-tabular', row.range),
+        el('td', '', row.note)
+      );
+      tbody.appendChild(tr);
+    });
+    tbl.appendChild(tbody);
+    cutCard.appendChild(tbl);
+    frag.appendChild(cutCard);
+
+    // Official Upcoming Dates
+    if (Array.isArray(state.eligibleExams) && state.eligibleExams.length) {
+      const exCard = el('section', 'lms-card');
+      exCard.appendChild(el('h2', 'lms-sec-title', '📅 Verified Upcoming Exam Dates & Schedules'));
+      const list = el('div', 'lms-list');
+      state.eligibleExams.forEach((ex) => {
+        const r = el('div', 'lms-row');
+        const m = el('div', 'lms-row__main');
+        const a = el('a', 'lms-row__title', ex.title_en);
+        a.href = ex.href || '/exam-updates/';
+        m.append(a, el('div', 'lms-row__meta', `${ex.conducting_body} · ${ex.exam_event_date || 'Check Schedule'} · ${ex.stage}`));
+        r.append(m, el('span', 'lms-tag lms-tag--ok', ex.eligibilityTag || 'Verified'));
+        list.appendChild(r);
+      });
+      exCard.appendChild(list);
+      frag.appendChild(exCard);
+    }
+  }
+
+  // View 3: Syllabus & Progress (Unit cycling + Spaced Repetition + Sunday Plan Rebalancer)
+  function renderSyllabus(frag) {
+    const d = getActiveTrackDossier();
+    const card = el('section', 'lms-card');
+    const head = el('div', 'lms-sec-head');
+    head.appendChild(el('h1', 'lms-sec-title', `📐 ${tModeLabel('navSyllabus')} — ${d.course_name}`));
+    const rebBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', '🗓️ Sunday Plan Rebalancer');
+    rebBtn.type = 'button';
+    rebBtn.addEventListener('click', rebalanceSundayPlan);
+    head.appendChild(rebBtn);
+    card.appendChild(head);
+    card.appendChild(el('p', 'lms-row__meta', 'Tap any unit status pill to cycle: New -> In Progress -> Practised -> Exam-Ready. Spaced-repetition next-review dates auto-plot onto your Smart Exam Calendar.'));
+
+    const statusMeta = {
+      new: { lbl: 'New', cls: 'lms-tag' },
+      in_progress: { lbl: 'In Progress', cls: 'lms-tag lms-tag--info' },
+      practised: { lbl: 'Practised', cls: 'lms-tag lms-tag--warn' },
+      exam_ready: { lbl: '✓ Exam-Ready', cls: 'lms-tag lms-tag--ok' }
+    };
+
+    (d.syllabus_papers || []).forEach((pp) => {
+      const pBox = el('div', 'lms-list');
+      pBox.appendChild(el('h2', 'lms-sec-title', pp.paper));
+      (pp.units || []).forEach((u) => {
+        if (!matchesSearch(`${u.title} ${(u.topics || []).join(' ')}`)) return;
+        const prog = getUnitProgress(d.slug, u.key);
+        const stInfo = statusMeta[prog.status] || statusMeta.new;
+        const row = el('div', 'lms-row');
+        const main = el('div', 'lms-row__main');
+        main.appendChild(el('div', 'lms-row__title', u.title));
+        const topicTxt = Array.isArray(u.topics) && u.topics.length ? u.topics.join(' · ') : '';
+        main.appendChild(el('div', 'lms-row__meta', `${u.weightage || 'Core'}${topicTxt ? ' — ' + topicTxt : ''}${prog.next_review_at ? ' · Next Review: ' + prog.next_review_at : ''}`));
+        row.appendChild(main);
+
+        const cycBtn = el('button', 'lms-btn lms-btn--sm', stInfo.lbl);
+        cycBtn.type = 'button';
+        cycBtn.addEventListener('click', () => cycleSyllabusUnit(d.slug, u.key));
+        row.appendChild(cycBtn);
+        pBox.appendChild(row);
+      });
+      card.appendChild(pBox);
+    });
+    frag.appendChild(card);
+  }
+
+  // View 4: PYQs & Practice Drill (PYQ Vault + 5-MCQ Drill + CBT Mock + Interactive Mistake Log)
+  function renderPyqs(frag) {
+    const d = getActiveTrackDossier();
+    const pyqCard = el('section', 'lms-card');
+    const head = el('div', 'lms-sec-head');
+    head.appendChild(el('h1', 'lms-sec-title', `⚡ ${tModeLabel('navPyqs')} — ${d.course_name}`));
+    const acts = el('div', 'lms-inline-actions');
+    const drillBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', '⚡ 5-MCQ Weak-Subject Drill');
+    drillBtn.type = 'button';
+    drillBtn.addEventListener('click', () => openDailyMicroQuizModal());
+    const pyqVaultA = el('a', 'lms-btn lms-btn--sm', 'Open Full PYQ Vault ↗');
+    pyqVaultA.href = '/study-library/pyqs/';
+    acts.append(drillBtn, pyqVaultA);
+    head.appendChild(acts);
+    pyqCard.appendChild(head);
+
+    const pList = el('div', 'lms-list');
+    (d.pyq_pointers || []).forEach((pt, idx) => {
+      pList.appendChild(el('div', 'lms-row', `${idx + 1}. ${pt}`));
+    });
+    pyqCard.appendChild(pList);
+    frag.appendChild(pyqCard);
+
+    // Interactive Mistake Log
+    const misCard = el('section', 'lms-card');
+    misCard.appendChild(el('h2', 'lms-sec-title', `📝 Interactive Mistake Log (${(state.mistakeLog || []).length})`));
+    const mForm = el('form', 'lms-form');
+    const mg = el('div', 'lms-grid-2');
+    const subjIn = el('input', 'lms-input');
+    subjIn.type = 'text';
+    subjIn.placeholder = 'Subject / Topic (e.g., Odia Sandhi, DI, Polity)';
+    subjIn.value = (d.core_subjects && d.core_subjects[0]) || 'Odisha GK';
+    const errSel = el('select', 'lms-input');
+    ['Concept Gap', 'Calculation', 'Misread', 'Time Pressure'].forEach((et) => {
+      const o = el('option', '', et); o.value = et; errSel.appendChild(o);
+    });
+    mg.append(subjIn, errSel);
+    const noteIn = el('input', 'lms-input');
+    noteIn.type = 'text';
+    noteIn.required = true;
+    noteIn.placeholder = 'What went wrong & the 1-line fix to remember…';
+    const logBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', '+ Log Mistake');
+    logBtn.type = 'submit';
+    mForm.append(mg, noteIn, logBtn);
+    mForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!noteIn.value.trim()) return;
+      addMistakeLogEntry(subjIn.value.trim() || 'General', errSel.value, noteIn.value.trim());
+      noteIn.value = '';
+    });
+    misCard.appendChild(mForm);
+
+    if (Array.isArray(state.mistakeLog) && state.mistakeLog.length) {
+      const mList = el('div', 'lms-list');
+      state.mistakeLog.slice(0, 12).forEach((m) => {
+        const r = el('div', 'lms-row');
+        const main = el('div', 'lms-row__main');
+        main.appendChild(el('div', 'lms-row__title', m.note));
+        main.appendChild(el('div', 'lms-row__meta', `${m.subject} · ${(m.created_at || '').slice(0, 10)}`));
+        const rActs = el('div', 'lms-inline-actions');
+        rActs.appendChild(el('span', 'lms-tag lms-tag--warn', m.error_type));
+        const delB = el('button', 'lms-btn lms-btn--sm', '×');
+        delB.type = 'button';
+        delB.setAttribute('aria-label', 'Delete mistake entry');
+        delB.addEventListener('click', () => deleteMistakeLogEntry(m.id));
+        rActs.appendChild(delB);
+        r.append(main, rActs);
+        mList.appendChild(r);
+      });
+      misCard.appendChild(mList);
+    }
+    frag.appendChild(misCard);
+
+    // Preserve Interactive CBT Mock Runner directly below
+    renderTests(frag);
+  }
+
+  // View 5: Reference Point (4 Preference-Driven Shelves + Pin + '+ Request Book/Content')
+  function renderReferences(frag) {
+    const d = getActiveTrackDossier();
+    const headCard = el('section', 'lms-card');
+    const head = el('div', 'lms-sec-head');
+    head.appendChild(el('h1', 'lms-sec-title', `📚 ${tModeLabel('navReferences')} — ${d.course_name}`));
+    const reqBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', '+ Request Book / Content');
+    reqBtn.type = 'button';
+    reqBtn.addEventListener('click', () => {
+      state.prefillRequestType = 'book_request';
+      setView('requests');
+    });
+    head.appendChild(reqBtn);
+    headCard.appendChild(head);
+    headCard.appendChild(el('p', 'lms-row__meta', 'Verified open-access textbooks (NCERT ePathshala, NDLI), official .gov.in portals, YouTube smart-search lectures, and PYQ PDFs. Pin your active favourites for offline access.'));
+    frag.appendChild(headCard);
+
+    // Active Pinned Shelf
+    if (Array.isArray(state.pinnedRefs) && state.pinnedRefs.length) {
+      const pinCard = el('section', 'lms-card');
+      pinCard.appendChild(el('h2', 'lms-sec-title', `★ Pinned Active Shelf (${state.pinnedRefs.length})`));
+      const pList = el('div', 'lms-list');
+      state.pinnedRefs.forEach((pf) => {
+        const r = el('div', 'lms-row');
+        const m = el('div', 'lms-row__main');
+        const a = el('a', 'lms-row__title', pf.title);
+        a.href = pf.url || '/study-library/';
+        if (/^https?:\/\//.test(a.href)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+        m.append(a, el('div', 'lms-row__meta', pf.meta || pf.author || 'Pinned Reference'));
+        const unpin = el('button', 'lms-btn lms-btn--sm', 'Unpin');
+        unpin.type = 'button';
+        unpin.addEventListener('click', () => togglePinReference(pf));
+        r.append(m, unpin);
+        pList.appendChild(r);
+      });
+      pinCard.appendChild(pList);
+      frag.appendChild(pinCard);
+    }
+
+    const adminRefs = Array.isArray(state.curatedReferences) ? state.curatedReferences : [];
+    const books = (d.reference_books || []).concat(adminRefs.filter((r) => r.ref_type === 'book').map((r) => ({ title: r.title, author: r.author_or_channel || 'Verified', url: r.url })));
+    const sites = (d.reference_websites || []).concat(adminRefs.filter((r) => r.ref_type === 'website').map((r) => ({ title: r.title, url: r.url })));
+    const ytItems = (d.youtube_queries || []).map((y) => ({
+      title: y.title,
+      author: 'YouTube Smart Study Search',
+      url: `https://www.youtube.com/results?search_query=${encodeURIComponent(y.query || y.title)}`
+    })).concat(adminRefs.filter((r) => r.ref_type === 'youtube').map((r) => ({ title: r.title, author: r.author_or_channel || 'Verified Channel', url: r.url })));
+    const pyqPdfs = (state.directMaterials || []).map((m) => ({ title: m.title, author: m.note || 'Mentor Assigned', url: m.url || '/study-library/' }))
+      .concat(adminRefs.filter((r) => r.ref_type === 'pyq').map((r) => ({ title: r.title, author: r.author_or_channel || 'Official PYQ', url: r.url })))
+      .concat(state.materials.map((m) => ({ title: m.title, author: m.category, url: m.href })));
+
+    const renderShelf = (title, items) => {
+      const sc = el('section', 'lms-card');
+      sc.appendChild(el('h2', 'lms-sec-title', title));
+      const list = el('div', 'lms-list');
+      items.filter((it) => matchesSearch(`${it.title} ${it.author || ''}`)).slice(0, 8).forEach((it) => {
+        const isPinned = (state.pinnedRefs || []).some((p) => (p.url || p.title) === (it.url || it.title));
+        const r = el('div', 'lms-row');
+        const m = el('div', 'lms-row__main');
+        const a = el('a', 'lms-row__title', it.title);
+        a.href = it.url || '/study-library/';
+        if (/^https?:\/\//.test(it.url || '')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+        m.append(a, el('div', 'lms-row__meta', it.author || it.url));
+        const acts = el('div', 'lms-inline-actions');
+        const pinB = el('button', 'lms-btn lms-btn--sm', isPinned ? '★ Pinned' : '☆ Pin');
+        pinB.type = 'button';
+        pinB.addEventListener('click', () => togglePinReference({ title: it.title, author: it.author || '', url: it.url || '/study-library/' }));
+        const decB = el('button', 'lms-btn lms-btn--sm', '✦ Decode');
+        decB.type = 'button';
+        decB.addEventListener('click', () => openDecodeNoticeModal({ item_type: 'study', item_id: '', title: it.title, meta: it.author || title, href: it.url || '/study-library/' }));
+        acts.append(pinB, decB);
+        r.append(m, acts);
+        list.appendChild(r);
+      });
+      sc.appendChild(list);
+      frag.appendChild(sc);
+    };
+
+    renderShelf('1. Books & Open Textbooks (NCERT ePathshala · NDLI)', books);
+    renderShelf('2. Official .gov.in Portals & Free Websites', sites);
+    renderShelf('3. YouTube Lectures & Smart Search Playlists', ytItems);
+    renderShelf('4. Associated PYQs, Notes & Mentor PDFs', pyqPdfs);
+  }
+
+  // View 6: DV Shield & Vault (Conditional Odisha DV Rejection Shield + Checkable Vault)
+  function renderDvShield(frag) {
+    const prefs = state.studentPreferences || {};
+    const stateUt = prefs.state_ut || state.stateUt || 'Odisha';
+    const cat = prefs.category || (state.ageProfile && state.ageProfile.category) || 'UR';
+    const hasOdia = prefs.odia_proof === undefined ? true : Number(prefs.odia_proof) === 1;
+    const isOdisha = stateUt === 'Odisha';
+
+    const shieldCard = el('section', 'lms-card');
+    shieldCard.appendChild(el('h1', 'lms-sec-title', `🛡️ ${tModeLabel('navDvShield')} — Odisha Document Verification (DV) Rejection Shield`));
+    shieldCard.appendChild(el('p', 'lms-row__meta', 'Automated pre-check against the top 4 reasons Odisha & Central candidates face rejection at Certificate Verification.'));
+
+    const rules = [
+      {
+        title: '1. Domicile vs Out-of-State UR / NCTE Check',
+        warn: !isOdisha,
+        body: isOdisha
+          ? `Odisha Resident (${state.homeDistrict}): Eligible for Odisha State domicile & SEBC/SC/ST/Women reservations. Keep valid e-District Resident Certificate ready.`
+          : `Out-of-State Candidate (${stateUt}): In Odisha State Commission drives (OPSC/OSSC/OSSSC), non-Odisha residents are generally treated under UR category and must still meet Odia language & NCTE norms where applicable.`
+      },
+      {
+        title: "2. Women 'Daughter of' Caste Certificate & NCL Window",
+        warn: ['Women', 'SEBC', 'OBC', 'EWS'].includes(cat),
+        body: ['Women', 'SEBC', 'OBC', 'EWS'].includes(cat)
+          ? `Active Category (${cat}): Ensure SEBC/OBC/SC/ST certificate is issued in Father's name ("Daughter of / Son of", NEVER husband's name for married women) and SEBC/OBC-NCL / EWS validity covers the advertisement financial year.`
+          : `Active Category (${cat}): Verify standard category proof validity date prior to the advertisement closing date.`
+      },
+      {
+        title: '3. Odia Language Proof Pre-Check (OPSC / OSSC / OSSSC)',
+        warn: !hasOdia,
+        body: hasOdia
+          ? 'Odia Pass Proof Marked Ready: Keep Class 7 (ME Standard) / Class 10 Odia subject marksheet or BSE Odisha Odia pass certificate handy for DV.'
+          : 'Action Needed: Most Odisha State Govt recruitments mandate passing Odia as a language subject (Class 7/10 ME standard). Focus on Central/All-India drives or verify exemption clauses.'
+      },
+      {
+        title: '4. APAAR = ABC Single 12-Digit ID & 10th/Aadhaar Name-Match Audit',
+        warn: false,
+        body: 'Verify character-for-character spelling of Name, Father/Mother Name, and DOB across Class 10 Board Certificate, Aadhaar, OTR profile, and single 12-digit APAAR/ABC ID before applying.'
+      }
+    ];
+
+    const grid = el('div', 'lms-grid-2');
+    rules.forEach((rl) => {
+      const box = el('div', `lms-v564-shield-card ${rl.warn ? 'lms-v564-shield-card--warn' : 'lms-v564-shield-card--ok'}`);
+      box.appendChild(el('strong', '', `${rl.warn ? '⚠️ ' : '✓ '}${rl.title}`));
+      box.appendChild(el('div', 'lms-row__meta', rl.body));
+      grid.appendChild(box);
+    });
+    shieldCard.appendChild(grid);
+    frag.appendChild(shieldCard);
+
+    // Checkable Document Vault
+    const docs = state.docChecklist.length ? state.docChecklist : V562_DEFAULT_DOCS;
+    const doneCount = docs.filter((d) => Boolean(d.checked)).length;
+    const isOr = state.lang === 'or' || state.languageMode === 'or';
+    const vaultCard = el('section', 'lms-card');
+    const vHead = el('div', 'lms-sec-head');
+    vHead.appendChild(el('h2', 'lms-sec-title', isOr ? '📋 ଓଡ଼ିଶା ଡକ୍ୟୁମେଣ୍ଟ୍ ପ୍ରସ୍ତୁତି ଭଲ୍ଟ' : '📋 Checkable Odisha Document Vault'));
+    vHead.appendChild(el('span', `lms-tag ${doneCount === docs.length ? 'lms-tag--ok' : 'lms-tag--info'}`, `${doneCount}/${docs.length} Verified`));
+    vaultCard.appendChild(vHead);
+    const dGrid = el('div', 'lms-grid-2');
+    docs.forEach((doc) => {
+      const row = el('div', 'lms-row');
+      const lbl = el('label', 'lms-check-row lms-row__main');
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.checked = Boolean(doc.checked);
+      chk.addEventListener('change', () => toggleDocChecklistItem(doc.doc_key, chk.checked));
+      lbl.append(chk, el('span', doc.checked ? 'lms-v561-row-done' : '', (isOr && doc.label_or) ? doc.label_or : doc.label_en));
+      row.appendChild(lbl);
+      dGrid.appendChild(row);
+    });
+    vaultCard.appendChild(dGrid);
+    frag.appendChild(vaultCard);
+  }
+
+  // View 7: Drives & Applications (Matched Only/Show All + Decode + 7-Stage Application Lifecycle Pipeline)
+  function renderDrives(frag) {
+    const STAGES = [
+      ['saved', 'Saved'],
+      ['applied', 'Applied'],
+      ['admit_card', 'Admit Card'],
+      ['exam_given', 'Exam Given'],
+      ['answer_key', 'Answer Key'],
+      ['dv', 'DV'],
+      ['result', 'Result']
+    ];
+    const appMap = new Map((state.applications || []).map((a) => [String(a.item_id), a]));
+
+    // Tracked Applications Pipeline Summary
+    if (state.applications && state.applications.length) {
+      const pipeCard = el('section', 'lms-card');
+      pipeCard.appendChild(el('h2', 'lms-sec-title', `🗂️ My Application Lifecycle Pipeline (${state.applications.length} tracked)`));
+      const pList = el('div', 'lms-list');
+      state.applications.forEach((ap) => {
+        const r = el('div', 'lms-row');
+        const main = el('div', 'lms-row__main');
+        main.appendChild(el('div', 'lms-row__title', ap.title));
+        const pipe = el('div', 'lms-v564-pipeline');
+        STAGES.forEach(([sk, sl]) => {
+          const b = el('button', 'lms-v564-stage-btn' + (ap.stage === sk ? ' is-active' : ''), sl);
+          b.type = 'button';
+          b.addEventListener('click', () => setApplicationStage(ap.item_id, ap.title, sk, ap.exam_date));
+          pipe.appendChild(b);
+        });
+        const rm = el('button', 'lms-v564-stage-btn', '× Remove');
+        rm.type = 'button';
+        rm.addEventListener('click', () => setApplicationStage(ap.item_id, ap.title, 'remove', ''));
+        pipe.appendChild(rm);
+        main.appendChild(pipe);
+        r.appendChild(main);
+        pList.appendChild(r);
+      });
+      pipeCard.appendChild(pList);
+      frag.appendChild(pipeCard);
+    }
+
+    // Matched Jobs & Schemes Feed with Pipeline Tracker + Decode
+    const strictList = Array.isArray(state.eligibleJobs) ? state.eligibleJobs : [];
+    const nearList = Array.isArray(state.nearMatchJobs) ? state.nearMatchJobs : [];
+    const displayList = state.strictMatchOnly ? (strictList.length ? strictList : nearList) : strictList.concat(nearList);
+    const isOr = state.lang === 'or' || state.languageMode === 'or';
+
+    const card = el('section', 'lms-card');
+    const head = el('div', 'lms-sec-head');
+    head.appendChild(el('h1', 'lms-sec-title', `🎯 ${tModeLabel('navDrives')}`));
+    const hActs = el('div', 'lms-inline-actions');
+    const tog = el('button', 'lms-strip-pill' + (state.strictMatchOnly ? ' is-active' : ''), state.strictMatchOnly ? 'Matched Only' : 'Show All');
+    tog.type = 'button';
+    tog.addEventListener('click', toggleStrictMatchMode);
+    const allA = el('a', 'lms-btn lms-btn--sm', 'All Jobs ↗');
+    allA.href = '/jobs/';
+    hActs.append(tog, allA);
+    head.appendChild(hActs);
+    card.appendChild(head);
+
+    if (!displayList.length) {
+      card.appendChild(el('div', 'lms-empty', 'No live drives matched yet. Click "Show All" or refine your preferences.'));
+    } else {
+      const list = el('div', 'lms-list');
+      displayList.filter((j) => matchesSearch(`${j.title_en} ${j.organisation}`)).forEach((j) => {
+        const keyId = String(j.id || j.slug || j.title_en);
+        const tracked = appMap.get(keyId);
+        const row = el('div', 'lms-row');
+        const main = el('div', 'lms-row__main');
+        const a = el('a', 'lms-row__title', (isOr && j.title_or) ? j.title_or : j.title_en);
+        a.href = j.href || '/jobs/';
+        main.appendChild(a);
+        main.appendChild(el('div', 'lms-row__meta', `${j.organisation} · ${j.last_date ? 'Last Date: ' + j.last_date : j.location_district}`));
+
+        const pipe = el('div', 'lms-v564-pipeline');
+        STAGES.forEach(([sk, sl]) => {
+          const b = el('button', 'lms-v564-stage-btn' + (tracked && tracked.stage === sk ? ' is-active' : ''), sl);
+          b.type = 'button';
+          b.addEventListener('click', () => setApplicationStage(keyId, j.title_en, sk, j.last_date || ''));
+          pipe.appendChild(b);
+        });
+        main.appendChild(pipe);
+        row.appendChild(main);
+
+        const acts = el('div', 'lms-inline-actions');
+        if (j.closingSoon72h) acts.appendChild(el('span', 'lms-tag lms-tag--warn', '🔥 72h'));
+        acts.appendChild(el('span', `lms-tag lms-tag--${(j.eligibility && j.eligibility.tone) || 'ok'}`, (j.eligibility && j.eligibility.tag) || 'Eligible'));
+        const decBtn = el('button', 'lms-btn lms-btn--sm', '✦ Decode');
+        decBtn.type = 'button';
+        decBtn.addEventListener('click', () => openDecodeNoticeModal({ item_type: 'job', item_id: keyId, title: j.title_en, organisation: j.organisation, meta: `${j.organisation} · ${j.last_date || ''}`, href: j.href }));
+        acts.appendChild(decBtn);
+        row.appendChild(acts);
+        list.appendChild(row);
+      });
+      card.appendChild(list);
+    }
+    frag.appendChild(card);
+
+    // Local District & Schemes Radar
+    if (Array.isArray(state.districtRadar) && state.districtRadar.length) {
+      const rCard = el('section', 'lms-card');
+      rCard.appendChild(el('h2', 'lms-sec-title', `📍 ${state.homeDistrict} District & Welfare Schemes Radar`));
+      const rList = el('div', 'lms-list');
+      state.districtRadar.forEach((it) => {
+        const r = el('div', 'lms-row');
+        const m = el('div', 'lms-row__main');
+        const a = el('a', 'lms-row__title', (isOr && it.title_or) ? it.title_or : it.title_en);
+        a.href = it.href || '/schemes/';
+        m.append(a, el('div', 'lms-row__meta', it.meta || it.kind));
+        r.append(m, el('span', 'lms-tag lms-tag--info', it.badge));
+        rList.appendChild(r);
+      });
+      rCard.appendChild(rList);
+      frag.appendChild(rCard);
+    }
+  }
+
+  // View 8: Messages & Requests (Direct-to-Admin Request Desk + 2-Way Threads)
+  function renderRequests(frag) {
+    const d = getActiveTrackDossier();
+    const card = el('section', 'lms-card');
+    const head = el('div', 'lms-sec-head');
+    head.appendChild(el('h1', 'lms-sec-title', `✉️ ${tModeLabel('navRequests')} — Direct-to-Admin Desk`));
+    if (state.unreadRequestsCount > 0 && state.user) {
+      const mkBtn = el('button', 'lms-btn lms-btn--sm', 'Mark All Read');
+      mkBtn.type = 'button';
+      mkBtn.addEventListener('click', async () => {
+        await fetch('/api/candidate/requests', {
+          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'mark_read' })
+        }).catch(() => {});
+        state.unreadRequestsCount = 0;
+        loadCandidateRequests();
+      });
+      head.appendChild(mkBtn);
+    }
+    card.appendChild(head);
+    card.appendChild(el('div', 'lms-dpdp-notice', '🛡️ DPDP Rules 2025 Privacy Reminder: Never share Aadhaar number, PAN, bank account, OTPs, or passwords. Your exam track, qualification & district profile are attached automatically.'));
+
+    const form = el('form', 'lms-form');
+    const fg = el('div', 'lms-grid-2');
+    const typeSel = el('select', 'lms-input');
+    [
+      ['book_request', '📚 Book / Textbook Request'],
+      ['pyq_request', '📄 PYQ / Official Paper Request'],
+      ['guidance_query', '🧭 Career / Exam Guidance Query'],
+      ['notice_correction', '⚠️ Official Notice Correction']
+    ].forEach(([v, l]) => {
+      const o = el('option', '', l); o.value = v;
+      if ((state.prefillRequestType || 'book_request') === v) o.selected = true;
+      typeSel.appendChild(o);
+    });
+    const titleIn = el('input', 'lms-input');
+    titleIn.type = 'text';
+    titleIn.required = true;
+    titleIn.placeholder = 'Book title, PYQ year/shift, or query subject *';
+    fg.append(typeSel, titleIn);
+
+    const detIn = el('textarea', 'lms-input');
+    detIn.rows = 3;
+    detIn.placeholder = 'Optional details (paper, language preference, or specific doubt)…';
+    const msgBox = el('div', 'lms-toast', '');
+    msgBox.hidden = true;
+    const subBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', 'Send Request to CSOdisha Desk');
+    subBtn.type = 'submit';
+    form.append(fg, detIn, subBtn, msgBox);
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!state.user) {
+        msgBox.className = 'lms-toast lms-toast--err';
+        msgBox.textContent = 'Please sign in to send direct requests to the CSOdisha Admin Desk.';
+        msgBox.hidden = false;
+        return;
+      }
+      subBtn.disabled = true;
+      try {
+        const r = await fetch('/api/candidate/requests', {
+          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create',
+            request_type: typeSel.value,
+            track_slug: d.slug,
+            subject_or_book: titleIn.value.trim(),
+            details: detIn.value.trim()
+          })
+        });
+        const res = await r.json().catch(() => null);
+        if (r.ok && res && res.ok) {
+          state.requestsList = res.requests || [];
+          state.unreadRequestsCount = Number(res.unreadCount || 0);
+          state.prefillRequestType = '';
+          titleIn.value = '';
+          detIn.value = '';
+          msgBox.className = 'lms-toast';
+          msgBox.textContent = 'Request submitted! Admin replies & curated resource cards will appear below.';
+          msgBox.hidden = false;
+          updateBadges();
+          renderCenter();
+        } else {
+          msgBox.className = 'lms-toast lms-toast--err';
+          msgBox.textContent = (res && res.error) || 'Could not submit request.';
+          msgBox.hidden = false;
+        }
+      } catch {
+        msgBox.className = 'lms-toast lms-toast--err';
+        msgBox.textContent = 'Network issue submitting request.';
+        msgBox.hidden = false;
+      }
+      subBtn.disabled = false;
+    });
+    card.appendChild(form);
+    frag.appendChild(card);
+
+    // 2-Way Threaded Conversations
+    const thCard = el('section', 'lms-card');
+    thCard.appendChild(el('h2', 'lms-sec-title', `💬 My Request Threads (${(state.requestsList || []).length})`));
+    if (!state.user) {
+      thCard.appendChild(el('div', 'lms-empty', 'Sign in to view your 2-way messages and admin-shared Curated Resource Cards.'));
+    } else if (!state.requestsList.length) {
+      thCard.appendChild(el('div', 'lms-empty', 'No requests yet. Use the form above to request a book, PYQ, or guidance note.'));
+    } else {
+      const tList = el('div', 'lms-list');
+      state.requestsList.forEach((rq) => {
+        const box = el('div', 'lms-card');
+        const bh = el('div', 'lms-sec-head');
+        bh.appendChild(el('strong', '', rq.subject_or_book));
+        bh.appendChild(el('span', `lms-tag ${rq.status === 'fulfilled' || rq.status === 'resolved' ? 'lms-tag--ok' : 'lms-tag--info'}`, `${rq.request_type} · ${rq.status}`));
+        box.appendChild(bh);
+
+        const mWrap = el('div', 'lms-list');
+        (rq.messages || []).forEach((m) => {
+          const isAdm = m.sender_role === 'admin';
+          const mb = el('div', `lms-v564-thread-msg${isAdm ? ' lms-v564-thread-msg--admin' : ''}`);
+          mb.appendChild(el('strong', '', isAdm ? 'CSOdisha Guidance Desk' : 'You'));
+          mb.appendChild(el('div', '', m.body));
+          if (m.attachment_ref) {
+            const resA = el('a', 'lms-btn lms-btn--primary lms-btn--sm', `📎 Curated Resource (${m.attachment_type || 'Link'}) ↗`);
+            resA.href = m.attachment_ref;
+            if (/^https?:\/\//.test(m.attachment_ref)) { resA.target = '_blank'; resA.rel = 'noopener noreferrer'; }
+            mb.appendChild(resA);
+          }
+          mWrap.appendChild(mb);
+        });
+        box.appendChild(mWrap);
+
+        const repForm = el('form', 'lms-inline-actions');
+        const repIn = el('input', 'lms-input');
+        repIn.type = 'text';
+        repIn.placeholder = 'Reply to this thread…';
+        const repBtn = el('button', 'lms-btn lms-btn--sm', 'Reply');
+        repBtn.type = 'submit';
+        repForm.append(repIn, repBtn);
+        repForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          if (!repIn.value.trim()) return;
+          const r = await fetch('/api/candidate/requests', {
+            method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'reply', request_id: rq.id, body: repIn.value.trim() })
+          }).catch(() => null);
+          if (r && r.ok) {
+            repIn.value = '';
+            loadCandidateRequests();
+          }
+        });
+        box.appendChild(repForm);
+        tList.appendChild(box);
+      });
+      thCard.appendChild(tList);
+    }
+    frag.appendChild(thCard);
+  }
+
+  // View 9: Prep Utilities (100% Browser-Local Safe-Attempt Simulator + HTML5 Canvas Photo/Sig/Thumb Resizer + Print Blueprint)
+  function renderPrepUtilities(frag) {
+    // 1. Safe-Attempt & Negative Marking Simulator
+    const simCard = el('section', 'lms-card');
+    const sHead = el('div', 'lms-sec-head');
+    sHead.appendChild(el('h1', 'lms-sec-title', '🧮 Safe-Attempt & Negative Marking Simulator (100% Browser-Local)'));
+    const printBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', '🖨️ Print 2-Page Wall Study Blueprint');
+    printBtn.type = 'button';
+    printBtn.addEventListener('click', () => window.print());
+    sHead.appendChild(printBtn);
+    simCard.appendChild(sHead);
+
+    const sg = el('div', 'lms-grid-2');
+    const mkNum = (lbl, def, step) => {
+      const f = el('div', 'lms-field');
+      f.appendChild(el('label', '', lbl));
+      const inp = el('input', 'lms-input');
+      inp.type = 'number'; inp.value = String(def); if (step) inp.step = String(step);
+      f.appendChild(inp);
+      return { f, inp };
+    };
+    const fTot = mkNum('Total Questions', 150, 1);
+    const fAtt = mkNum('Attempted Questions', 120, 1);
+    const fAcc = mkNum('Expected Accuracy (%)', 80, 1);
+    const fNeg = mkNum('Negative Marking per Wrong (e.g. 0.25 or 0.33)', 0.25, 0.01);
+    sg.append(fTot.f, fAtt.f, fAcc.f, fNeg.f);
+    simCard.appendChild(sg);
+
+    const simOut = el('div', 'lms-dpdp-notice lms-v564-tabular', '');
+    function updateSim() {
+      const tot = Math.max(1, Number(fTot.inp.value || 100));
+      const att = Math.max(0, Math.min(tot, Number(fAtt.inp.value || 0)));
+      const acc = Math.max(0, Math.min(100, Number(fAcc.inp.value || 0)));
+      const neg = Math.max(0, Number(fNeg.inp.value || 0));
+      const correct = Math.round(att * (acc / 100));
+      const wrong = att - correct;
+      const net = Number((correct - wrong * neg).toFixed(2));
+      const pct = Number(((net / tot) * 100).toFixed(1));
+      const breakeven = neg > 0 ? Math.round((neg / (1 + neg)) * 100) : 0;
+      simOut.textContent = `Net Score: ${net} / ${tot} (${pct}%) · Correct: ${correct} · Wrong: ${wrong} (-${(wrong * neg).toFixed(2)}) · Guessing Break-Even Accuracy: ${breakeven}%`;
+    }
+    [fTot.inp, fAtt.inp, fAcc.inp, fNeg.inp].forEach((i) => i.addEventListener('input', updateSim));
+    updateSim();
+    simCard.appendChild(simOut);
+    frag.appendChild(simCard);
+
+    // 2. Client-Side HTML5 Canvas Photo / Signature / Thumb Resizer (Zero Server Upload)
+    const resCard = el('section', 'lms-card');
+    resCard.appendChild(el('h2', 'lms-sec-title', '🖼️ Client-Side Photo / Signature / Thumb Resizer (Zero Server Upload)'));
+    resCard.appendChild(el('p', 'lms-row__meta', 'All resizing runs strictly in your browser HTML5 Canvas — your photo never leaves your device (DPDP private).'));
+    const rg = el('div', 'lms-grid-2');
+    const presetSel = el('select', 'lms-input');
+    [
+      ['200x230', 'OPSC / OSSC / OSSSC Passport Photo (200 × 230 px)'],
+      ['200x80', 'Exam Signature Scan (200 × 80 px)'],
+      ['160x160', 'Left Thumb Impression (160 × 160 px)']
+    ].forEach(([v, l]) => { const o = el('option', '', l); o.value = v; presetSel.appendChild(o); });
+    const fileIn = el('input', 'lms-input');
+    fileIn.type = 'file';
+    fileIn.accept = 'image/jpeg,image/png,image/webp';
+    rg.append(presetSel, fileIn);
+    resCard.appendChild(rg);
+
+    const canvas = document.createElement('canvas');
+    canvas.className = 'lms-v564-canvas-preview';
+    canvas.width = 200;
+    canvas.height = 230;
+    const statusLine = el('div', 'lms-row__meta', 'Select an image file to resize locally into a < 50 KB JPG.');
+    const dlLink = el('a', 'lms-btn lms-btn--primary lms-btn--sm', '⬇ Download Resized JPG');
+    dlLink.hidden = true;
+    dlLink.download = 'csodisha-exam-photo.jpg';
+
+    let loadedImg = null;
+    function drawResized() {
+      if (!loadedImg) return;
+      const dims = presetSel.value.split('x').map(Number);
+      canvas.width = dims[0] || 200;
+      canvas.height = dims[1] || 230;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(loadedImg, 0, 0, canvas.width, canvas.height);
+      let quality = 0.85;
+      let dataUrl = canvas.toDataURL('image/jpeg', quality);
+      while (dataUrl.length * 0.75 > 48 * 1024 && quality > 0.35) {
+        quality -= 0.1;
+        dataUrl = canvas.toDataURL('image/jpeg', quality);
+      }
+      const kb = Math.round((dataUrl.length * 0.75) / 1024);
+      statusLine.textContent = `Ready locally: ${canvas.width}×${canvas.height} px · ~${kb} KB JPG (Zero server upload)`;
+      dlLink.href = dataUrl;
+      dlLink.hidden = false;
+    }
+    fileIn.addEventListener('change', () => {
+      const f = fileIn.files && fileIn.files[0];
+      if (!f) return;
+      const img = new Image();
+      const objUrl = URL.createObjectURL(f);
+      img.onload = () => { loadedImg = img; drawResized(); URL.revokeObjectURL(objUrl); };
+      img.src = objUrl;
+    });
+    presetSel.addEventListener('change', drawResized);
+    resCard.append(canvas, statusLine, dlLink);
+    frag.appendChild(resCard);
+
+    // Quick links to all 24 CSOdisha utilities
+    renderUtilities(frag);
+  }
+
   function renderCenter() {
     const center = document.getElementById('lms-center');
     if (!center) return;
     const frag = document.createDocumentFragment();
     if (state.view === 'overview') renderOverview(frag);
-    else if (state.view === 'courses') renderCourses(frag);
+    else if (state.view === 'dossier') renderDossier(frag);
+    else if (state.view === 'syllabus') renderSyllabus(frag);
+    else if (state.view === 'pyqs') renderPyqs(frag);
+    else if (state.view === 'references') renderReferences(frag);
+    else if (state.view === 'dv_shield') renderDvShield(frag);
+    else if (state.view === 'drives') renderDrives(frag);
+    else if (state.view === 'requests') renderRequests(frag);
+    else if (state.view === 'utilities') renderPrepUtilities(frag);
+    else if (state.view === 'courses') renderSyllabus(frag);
     else if (state.view === 'report') renderReport(frag);
-    else if (state.view === 'notices') renderNotices(frag);
-    else if (state.view === 'materials') renderMaterials(frag);
-    else if (state.view === 'utilities') renderUtilities(frag);
+    else if (state.view === 'notices') renderDrives(frag);
+    else if (state.view === 'materials') renderReferences(frag);
     else if (state.view === 'community') renderCommunity(frag);
-    else if (state.view === 'tests') renderTests(frag);
+    else if (state.view === 'tests') renderPyqs(frag);
     else if (state.view === 'profile') renderProfile(frag);
     else if (state.view === 'account-settings') renderAccountSettings(frag);
     else if (state.view === 'settings') renderSettings(frag);
@@ -3896,6 +5383,9 @@
       btn.classList.toggle('is-active', btn.getAttribute('data-lms-view') === viewName);
     });
     closeDrawer();
+    if (viewName === 'requests' && state.user && !state.requestsLoaded) {
+      loadCandidateRequests();
+    }
     renderCenter();
   }
 

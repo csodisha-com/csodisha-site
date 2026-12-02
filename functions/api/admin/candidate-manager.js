@@ -164,6 +164,41 @@ export async function ensureCandidateManagerSchema(db) {
           decoded_json TEXT NOT NULL,
           ai_provider TEXT DEFAULT 'deterministic',
           created_at TEXT NOT NULL
+        )`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS curated_references (
+          id TEXT PRIMARY KEY,
+          domain TEXT DEFAULT 'Competitive & Govt',
+          track_slug TEXT DEFAULT '',
+          subject TEXT DEFAULT '',
+          ref_type TEXT NOT NULL,
+          title TEXT NOT NULL,
+          url TEXT NOT NULL,
+          author_or_channel TEXT DEFAULT '',
+          language_mode TEXT DEFAULT 'bilingual',
+          verified_by_admin INTEGER DEFAULT 1,
+          created_at TEXT NOT NULL
+        )`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS candidate_requests (
+          id TEXT PRIMARY KEY,
+          candidate_id TEXT NOT NULL,
+          request_type TEXT NOT NULL,
+          track_slug TEXT DEFAULT '',
+          subject_or_book TEXT NOT NULL,
+          details TEXT DEFAULT '',
+          status TEXT DEFAULT 'submitted',
+          unread_by_student INTEGER DEFAULT 0,
+          unread_by_admin INTEGER DEFAULT 1,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS candidate_messages (
+          id TEXT PRIMARY KEY,
+          request_id TEXT NOT NULL,
+          sender_role TEXT NOT NULL,
+          body TEXT NOT NULL,
+          attachment_type TEXT DEFAULT '',
+          attachment_ref TEXT DEFAULT '',
+          created_at TEXT NOT NULL
         )`)
       ]);
     })().catch((e) => { schemaReady = null; throw e; });
@@ -542,6 +577,88 @@ export async function handleAdminCandidateManagerApi(request, env) {
         }
       } catch {}
       return json({ ok: true, reply, provider });
+    }
+
+    // 6. v564 STUDENT REQUESTS & CONTENT DEMAND INBOX + CURATED REFERENCES PUBLISHER
+    if (action === 'list_requests_inbox') {
+      const [reqs, msgs, demandRows, refs] = await Promise.all([
+        safeAll(env.DB, `
+          SELECT r.*, c.full_name, c.email, c.district
+          FROM candidate_requests r
+          LEFT JOIN candidates c ON c.id = r.candidate_id
+          ORDER BY r.unread_by_admin DESC, r.updated_at DESC LIMIT 80
+        `),
+        safeAll(env.DB, 'SELECT * FROM candidate_messages ORDER BY created_at ASC LIMIT 400'),
+        safeAll(env.DB, "SELECT COALESCE(NULLIF(track_slug, ''), 'General') AS track, COUNT(*) AS demand_count FROM candidate_requests GROUP BY COALESCE(NULLIF(track_slug, ''), 'General') ORDER BY demand_count DESC LIMIT 20"),
+        safeAll(env.DB, 'SELECT * FROM curated_references ORDER BY created_at DESC LIMIT 60')
+      ]);
+      const byReq = new Map();
+      for (const m of msgs) {
+        if (!byReq.has(m.request_id)) byReq.set(m.request_id, []);
+        byReq.get(m.request_id).push(m);
+      }
+      const enriched = reqs.map((r) => ({ ...r, messages: byReq.get(r.id) || [] }));
+      const unreadAdminCount = enriched.filter((r) => Number(r.unread_by_admin || 0) === 1).length;
+      return json({ ok: true, requests: enriched, unreadAdminCount, demandByTrack: demandRows, curatedReferences: refs });
+    }
+
+    if (action === 'reply_student_request') {
+      const requestId = String(body.request_id || '').trim();
+      const replyBody = String(body.body || '').replace(/[<>]/g, '').trim().slice(0, 1500);
+      const attachmentType = ['study_library', 'r2_pdf', 'youtube', 'website', 'book', ''].includes(String(body.attachment_type || ''))
+        ? String(body.attachment_type || '')
+        : '';
+      const attachmentRef = String(body.attachment_ref || '').replace(/[<>]/g, '').trim().slice(0, 400);
+      const nextStatus = ['submitted', 'in_review', 'fulfilled', 'resolved'].includes(String(body.status || ''))
+        ? String(body.status)
+        : 'fulfilled';
+      if (!requestId || !replyBody) return json({ ok: false, error: 'request_id and reply body are required.' }, 400);
+
+      const msgId = `cmsg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      await env.DB.batch([
+        env.DB.prepare(`
+          INSERT INTO candidate_messages (id, request_id, sender_role, body, attachment_type, attachment_ref, created_at)
+          VALUES (?, ?, 'admin', ?, ?, ?, ?)
+        `).bind(msgId, requestId, replyBody, attachmentType, attachmentRef, nowIso),
+        env.DB.prepare(`
+          UPDATE candidate_requests
+          SET status = ?, unread_by_student = 1, unread_by_admin = 0, updated_at = ?
+          WHERE id = ?
+        `).bind(nextStatus, nowIso, requestId)
+      ]);
+      await invalidateAllPublicCaches(request, ['/api/candidate/lms-feed']).catch(() => {});
+      return json({ ok: true, id: msgId, request_id: requestId, status: nextStatus });
+    }
+
+    if (action === 'add_curated_reference') {
+      const title = String(body.title || '').replace(/[<>]/g, '').trim().slice(0, 180);
+      const url = String(body.url || '').trim().slice(0, 400);
+      const refType = ['book', 'website', 'youtube', 'pyq'].includes(String(body.ref_type || '')) ? String(body.ref_type) : 'book';
+      if (!title || !url) return json({ ok: false, error: 'Reference title and URL are required.' }, 400);
+      if (!/^(\/|https?:\/\/)/i.test(url)) return json({ ok: false, error: 'URL must start with / or https://' }, 400);
+      const id = `cref_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      await env.DB.prepare(`
+        INSERT INTO curated_references (id, domain, track_slug, subject, ref_type, title, url, author_or_channel, language_mode, verified_by_admin, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+      `).bind(
+        id,
+        String(body.domain || 'Competitive & Govt').slice(0, 80),
+        String(body.track_slug || '').slice(0, 80),
+        String(body.subject || '').slice(0, 80),
+        refType,
+        title,
+        url,
+        String(body.author_or_channel || actorLabel).slice(0, 100),
+        String(body.language_mode || 'bilingual').slice(0, 20),
+        nowIso
+      ).run();
+      await invalidateAllPublicCaches(request, ['/api/candidate/lms-feed']).catch(() => {});
+      return json({ ok: true, id });
+    }
+
+    if (action === 'delete_curated_reference' && body.id) {
+      await env.DB.prepare('DELETE FROM curated_references WHERE id = ?').bind(String(body.id)).run();
+      return json({ ok: true, deleted: true });
     }
 
     return json({ ok: false, error: `Unknown action: ${action}` }, 400);

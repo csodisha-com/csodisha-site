@@ -921,3 +921,25 @@ body[data-cso-theme="odisha"] {
     -webkit-backdrop-filter: none !important;
   }
 }
+
+/* v564 Living Civic Bento Tokens (Scoped strictly to /candidate-hub/ & /student-dashboard/) */
+:root body.cso-lms-page {
+  --cso-bento-canvas: #f4f6f4;
+  --cso-bento-card: #ffffff;
+  --cso-bento-teal: #0f766e;
+  --cso-bento-emerald: #047857;
+  --cso-bento-amber: #b45309;
+  --cso-bento-indigo: #4338ca;
+  --cso-bento-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+}
+
+:root[data-cso-resolved-mode="dark"] body.cso-lms-page,
+:root[data-theme="dark"] body.cso-lms-page {
+  --cso-bento-canvas: #0b1215;
+  --cso-bento-card: #131d21;
+  --cso-bento-teal: #14b8a6;
+  --cso-bento-emerald: #34d399;
+  --cso-bento-amber: #fbbf24;
+  --cso-bento-indigo: #818cf8;
+  --cso-bento-shadow: 0 6px 24px rgba(2, 6, 23, 0.38);
+}

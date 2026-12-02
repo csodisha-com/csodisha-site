@@ -17,6 +17,8 @@ import {
   getWidgetOrderForMode,
   SGI_BADGE
 } from './onboarding-design.js';
+import { ensureGuidanceHubV564Schema } from './requests.js';
+import { ensureCustomTrackCacheSchema, buildDeterministicTrackDossier, slugifyTrack } from './track-resolve.js';
 
 const JSON_HEADERS = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -60,6 +62,8 @@ export async function handleCandidateLmsFeed(request, env) {
   try {
     await ensureLmsSchema(env);
     await ensureOnboardingArchitectSchema(env.DB);
+    await ensureGuidanceHubV564Schema(env.DB);
+    await ensureCustomTrackCacheSchema(env.DB);
     const session = await getSessionFromRequest(request, env).catch(() => null);
 
     let studentPreferences = null;
@@ -69,6 +73,12 @@ export async function handleCandidateLmsFeed(request, env) {
     let liveFeeds = null;
     let readinessScore = 0;
     let trackAssignments = [];
+    let syllabusProgress = [];
+    let mistakeLog = [];
+    let applications = [];
+    let curatedReferences = [];
+    let unreadRequestsCount = 0;
+    let trackDossier = null;
 
     if (session && session.email) {
       const email = String(session.email).trim().toLowerCase();
@@ -131,6 +141,37 @@ export async function handleCandidateLmsFeed(request, env) {
         roadmap: blueprint ? blueprint.daily_roadmap : [],
         quizAttempts: liveFeeds ? liveFeeds.recentQuizAttempts : []
       });
+
+      const [sylRes, misRes, appRes, refRes, unreadRes] = await Promise.all([
+        env.DB.prepare('SELECT track_slug, unit_key, status, next_review_at, updated_at FROM candidate_syllabus_progress WHERE candidate_id = ? ORDER BY updated_at DESC LIMIT 120').bind(candId).all().catch(() => ({ results: [] })),
+        env.DB.prepare('SELECT id, track_slug, subject, error_type, note, created_at FROM candidate_mistake_log WHERE candidate_id = ? ORDER BY created_at DESC LIMIT 40').bind(candId).all().catch(() => ({ results: [] })),
+        env.DB.prepare('SELECT item_id, title, stage, exam_date, updated_at FROM candidate_applications WHERE candidate_id = ? ORDER BY updated_at DESC LIMIT 40').bind(candId).all().catch(() => ({ results: [] })),
+        env.DB.prepare('SELECT * FROM curated_references WHERE COALESCE(verified_by_admin, 1) = 1 ORDER BY created_at DESC LIMIT 60').all().catch(() => ({ results: [] })),
+        env.DB.prepare('SELECT COUNT(*) AS n FROM candidate_requests WHERE candidate_id = ? AND unread_by_student = 1').bind(candId).first().catch(() => ({ n: 0 }))
+      ]);
+      syllabusProgress = Array.isArray(sylRes?.results) ? sylRes.results : [];
+      mistakeLog = Array.isArray(misRes?.results) ? misRes.results : [];
+      applications = Array.isArray(appRes?.results) ? appRes.results : [];
+      curatedReferences = Array.isArray(refRes?.results) ? refRes.results : [];
+      unreadRequestsCount = Number(unreadRes?.n || 0);
+
+      const activeCourseName = (prefRow && (prefRow.exact_track || prefRow.exam_track)) || 'OSSC CGLRE';
+      const activeSlug = (prefRow && prefRow.custom_track_slug) || slugifyTrack(activeCourseName);
+      const cachedTrack = await env.DB.prepare('SELECT dossier_json FROM ai_custom_track_cache WHERE slug = ? LIMIT 1').bind(activeSlug).first().catch(() => null);
+      if (cachedTrack && cachedTrack.dossier_json) {
+        try { trackDossier = JSON.parse(cachedTrack.dossier_json); } catch {}
+      }
+      if (!trackDossier) {
+        trackDossier = buildDeterministicTrackDossier({
+          courseName: activeCourseName,
+          domain: prefRow?.main_domain || '',
+          subDomain: prefRow?.sub_domain || '',
+          stateUt: prefRow?.state_ut || 'Odisha',
+          qualification: prefRow?.qualification || 'Graduation',
+          category: prefRow?.category || 'UR',
+          d1Matches: []
+        });
+      }
     }
 
     const [courses, notices, assignments, resources] = await Promise.all([
@@ -172,6 +213,12 @@ export async function handleCandidateLmsFeed(request, env) {
       closingSoon72hCount: liveFeeds ? liveFeeds.closingSoon72hCount : 0,
       eligibilityWindow: liveFeeds ? liveFeeds.eligibilityWindow : null,
       trackAssignments,
+      syllabusProgress,
+      mistakeLog,
+      applications,
+      curatedReferences,
+      unreadRequestsCount,
+      trackDossier,
       readinessScore,
       directMaterials
     }), { status: 200, headers: JSON_HEADERS });

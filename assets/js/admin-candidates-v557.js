@@ -77,8 +77,35 @@
       detail: null,
       detailLoading: false,
       resetPins: {},
-      replyDrafts: {}
+      replyDrafts: {},
+      activeDeskTab: 'roster',
+      inboxLoading: false,
+      inboxFilter: 'all',
+      inboxRequests: [],
+      inboxDemand: [],
+      curatedReferences: [],
+      unreadAdminCount: 0,
+      reqReplyDrafts: {},
+      reqAttachType: {},
+      reqAttachRef: {}
     };
+
+    function loadRequestsInbox() {
+      state.inboxLoading = true;
+      paint();
+      apiPost({ action: 'list_requests_inbox' }).then(function (d) {
+        state.inboxLoading = false;
+        state.inboxRequests = Array.isArray(d.requests) ? d.requests : [];
+        state.inboxDemand = Array.isArray(d.demandByTrack) ? d.demandByTrack : [];
+        state.curatedReferences = Array.isArray(d.curatedReferences) ? d.curatedReferences : [];
+        state.unreadAdminCount = Number(d.unreadAdminCount || 0);
+        paint();
+      }).catch(function (err) {
+        state.inboxLoading = false;
+        state.error = err.message || 'Unable to load Student Requests Inbox.';
+        paint();
+      });
+    }
 
     function loadAll() {
       state.loading = true;
@@ -124,31 +151,189 @@
       var bar = el('div', 'cm557-bar');
       var left = el('div', 'cm557-group');
       left.appendChild(el('strong', '', '👤 Unified Candidate Manager (360° Desk)'));
-      [
-        ['all', 'All (' + state.students.length + ')'],
-        ['verified', 'Verified'],
-        ['unverified', 'Unverified'],
-        ['blocked', 'Blocked / Locked'],
-        ['queries', 'Has Open Queries']
-      ].forEach(function (f) {
-        left.appendChild(btn(f[1], (state.filter === f[0] ? 'cm557-btn--primary ' : '') + 'cm557-btn--sm', function () {
-          state.filter = f[0];
-          paint();
-        }));
-      });
+      left.appendChild(btn('Student Roster (' + state.students.length + ')', (state.activeDeskTab === 'roster' ? 'cm557-btn--primary ' : '') + 'cm557-btn--sm', function () {
+        state.activeDeskTab = 'roster';
+        paint();
+      }));
+      left.appendChild(btn('Requests & Content Demand Inbox' + (state.unreadAdminCount ? ' (' + state.unreadAdminCount + ' unread)' : ''), (state.activeDeskTab === 'inbox' ? 'cm557-btn--primary ' : '') + 'cm557-btn--sm', function () {
+        state.activeDeskTab = 'inbox';
+        loadRequestsInbox();
+      }));
+      if (state.activeDeskTab === 'roster') {
+        [
+          ['all', 'All'],
+          ['verified', 'Verified'],
+          ['unverified', 'Unverified'],
+          ['blocked', 'Blocked / Locked'],
+          ['queries', 'Has Open Queries']
+        ].forEach(function (f) {
+          left.appendChild(btn(f[1], (state.filter === f[0] ? 'cm557-btn--info ' : '') + 'cm557-btn--sm', function () {
+            state.filter = f[0];
+            paint();
+          }));
+        });
+      }
 
       var right = el('div', 'cm557-group');
       var sIn = el('input', 'cm557-input');
       sIn.type = 'search';
-      sIn.placeholder = 'Search student name, email, district…';
+      sIn.placeholder = state.activeDeskTab === 'inbox' ? 'Search book/content requests, tracks…' : 'Search student name, email, district…';
       sIn.value = state.search;
       sIn.addEventListener('input', function () { state.search = sIn.value; paint(); });
-      right.append(sIn, btn('↻ Refresh', 'cm557-btn--sm', loadAll));
+      right.append(sIn, btn('↻ Refresh', 'cm557-btn--sm', function () {
+        if (state.activeDeskTab === 'inbox') loadRequestsInbox();
+        else loadAll();
+      }));
       bar.append(left, right);
       wrap.appendChild(bar);
 
       if (state.error) wrap.appendChild(el('div', 'cm557-pill cm557-pill--err', state.error));
       if (state.notice) wrap.appendChild(el('div', 'cm557-pill cm557-pill--ok', state.notice));
+
+      if (state.activeDeskTab === 'inbox') {
+        var inbBar = el('div', 'cm557-group');
+        [
+          ['all', 'All Requests (' + state.inboxRequests.length + ')'],
+          ['unread', 'Unread (' + state.unreadAdminCount + ')'],
+          ['book_request', 'Book / PYQ Requests'],
+          ['guidance_query', 'Guidance Queries']
+        ].forEach(function (fl) {
+          inbBar.appendChild(btn(fl[1], (state.inboxFilter === fl[0] ? 'cm557-btn--primary ' : '') + 'cm557-btn--sm', function () {
+            state.inboxFilter = fl[0];
+            paint();
+          }));
+        });
+        wrap.appendChild(inbBar);
+
+        if (state.inboxDemand.length) {
+          var demRow = el('div', 'cm557-group');
+          demRow.appendChild(el('strong', '', 'Content Demand by Track:'));
+          state.inboxDemand.forEach(function (dm) {
+            demRow.appendChild(el('span', 'cm557-pill cm557-pill--info', dm.track + ' (' + dm.demand_count + ')'));
+          });
+          wrap.appendChild(demRow);
+        }
+
+        var inbSplit = el('div', 'cm557-split');
+        var reqCol = el('div', 'cm557-list');
+        var qInb = state.search.trim().toLowerCase();
+        var filteredReqs = state.inboxRequests.filter(function (r) {
+          if (state.inboxFilter === 'unread' && Number(r.unread_by_admin) !== 1) return false;
+          if (state.inboxFilter === 'book_request' && r.request_type !== 'book_request' && r.request_type !== 'pyq_request') return false;
+          if (state.inboxFilter === 'guidance_query' && r.request_type !== 'guidance_query' && r.request_type !== 'notice_correction') return false;
+          if (qInb && [r.subject_or_book, r.track_slug, r.details, r.full_name, r.email].join(' ').toLowerCase().indexOf(qInb) < 0) return false;
+          return true;
+        });
+
+        if (state.inboxLoading) {
+          reqCol.appendChild(el('div', 'cm557-empty', 'Loading Student Requests & Content Demand Inbox…'));
+        } else if (!filteredReqs.length) {
+          reqCol.appendChild(el('div', 'cm557-empty', 'No student requests match this filter yet.'));
+        } else {
+          filteredReqs.forEach(function (rq) {
+            var rCard = el('article', 'cm557-panel');
+            var rHead = el('div', 'cm557-group');
+            rHead.appendChild(el('strong', '', rq.subject_or_book));
+            rHead.appendChild(el('span', 'cm557-pill cm557-pill--info', rq.request_type));
+            if (rq.track_slug) rHead.appendChild(el('span', 'cm557-pill', rq.track_slug));
+            rHead.appendChild(el('span', 'cm557-pill ' + (Number(rq.unread_by_admin) === 1 ? 'cm557-pill--warn' : 'cm557-pill--ok'), Number(rq.unread_by_admin) === 1 ? 'Unread' : rq.status));
+            rCard.appendChild(rHead);
+            rCard.appendChild(el('div', 'cm557-sub', (rq.full_name || 'Student') + ' (' + (rq.email || rq.candidate_id) + ') · ' + (rq.district || 'Odisha')));
+
+            (rq.messages || []).forEach(function (m) {
+              var mb = el('div', 'cm557-row');
+              mb.appendChild(el('strong', '', m.sender_role === 'admin' ? 'Admin Reply' : 'Student'));
+              mb.appendChild(el('div', 'cm557-sub', m.body));
+              if (m.attachment_ref) mb.appendChild(el('span', 'cm557-pill cm557-pill--ok', (m.attachment_type || 'resource') + ': ' + m.attachment_ref));
+              rCard.appendChild(mb);
+            });
+
+            var repArea = el('textarea', 'cm557-textarea');
+            repArea.rows = 2;
+            repArea.placeholder = 'Write official guidance reply or attach verified resource…';
+            repArea.value = state.reqReplyDrafts[rq.id] || '';
+            repArea.addEventListener('input', function () { state.reqReplyDrafts[rq.id] = repArea.value; });
+
+            var attRow = el('div', 'cm557-grid-2');
+            var selAtt = el('select', 'cm557-select');
+            [['', 'No Resource Attachment'], ['study_library', 'Study Library Link'], ['r2_pdf', 'R2 Media PDF'], ['youtube', 'Verified YouTube Link'], ['book', 'Book / NCERT Link']].forEach(function (oPair) {
+              var o = el('option', '', oPair[1]); o.value = oPair[0]; if ((state.reqAttachType[rq.id] || '') === oPair[0]) o.selected = true; selAtt.appendChild(o);
+            });
+            selAtt.addEventListener('change', function () { state.reqAttachType[rq.id] = selAtt.value; });
+            var inAtt = el('input', 'cm557-input');
+            inAtt.placeholder = 'Optional URL (/study-library/..., /files/..., https://...)';
+            inAtt.value = state.reqAttachRef[rq.id] || '';
+            inAtt.addEventListener('input', function () { state.reqAttachRef[rq.id] = inAtt.value; });
+            attRow.append(selAtt, inAtt);
+
+            var rBtns = el('div', 'cm557-group');
+            rBtns.appendChild(btn('Send Reply & Mark Fulfilled', 'cm557-btn--primary cm557-btn--sm', function () {
+              if (!repArea.value.trim()) return;
+              apiPost({
+                action: 'reply_student_request',
+                request_id: rq.id,
+                body: repArea.value.trim(),
+                attachment_type: selAtt.value,
+                attachment_ref: inAtt.value.trim(),
+                status: 'fulfilled'
+              }).then(function () {
+                state.reqReplyDrafts[rq.id] = '';
+                state.reqAttachRef[rq.id] = '';
+                state.notice = 'Sent reply to student request "' + rq.subject_or_book + '".';
+                loadRequestsInbox();
+              }).catch(function (err) { state.error = err.message; paint(); });
+            }));
+            rCard.append(repArea, attRow, rBtns);
+            reqCol.appendChild(rCard);
+          });
+        }
+
+        // Right card: Publish Verified Item to Curated References Shelf
+        var refCard = el('section', 'cm557-card');
+        refCard.appendChild(el('h3', 'cm557-h3', '📚 Publish Verified Reference Point Resource (' + state.curatedReferences.length + ')'));
+        var refForm = el('form', 'cm557-list');
+        refForm.setAttribute('data-cso-native-actions', '1');
+        var rTypeSel = el('select', 'cm557-select');
+        [['book', 'Book / NCERT / NDLI'], ['website', 'Official .gov.in / Website'], ['youtube', 'YouTube Playlist / Video'], ['pyq', 'Associated PYQ / PDF']].forEach(function (pair) {
+          var o = el('option', '', pair[1]); o.value = pair[0]; rTypeSel.appendChild(o);
+        });
+        var rTrackIn = el('input', 'cm557-input'); rTrackIn.placeholder = 'Track Slug / Name (e.g., opsc-oas, otet, ossc-cglre)';
+        var rTitleIn = el('input', 'cm557-input'); rTitleIn.placeholder = 'Verified Resource Title *';
+        var rUrlIn = el('input', 'cm557-input'); rUrlIn.placeholder = 'URL (/study-library/..., /files/..., https://...) *';
+        var rAuthIn = el('input', 'cm557-input'); rAuthIn.placeholder = 'Author / Official Channel / Portal';
+        refForm.append(rTypeSel, rTrackIn, rTitleIn, rUrlIn, rAuthIn, btn('+ Publish to Student Reference Point', 'cm557-btn--ok cm557-btn--sm', null, { type: 'submit' }));
+        refForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          if (!rTitleIn.value.trim() || !rUrlIn.value.trim()) return;
+          apiPost({
+            action: 'add_curated_reference',
+            ref_type: rTypeSel.value,
+            track_slug: rTrackIn.value.trim(),
+            title: rTitleIn.value.trim(),
+            url: rUrlIn.value.trim(),
+            author_or_channel: rAuthIn.value.trim()
+          }).then(function () {
+            state.notice = 'Published verified reference "' + rTitleIn.value.trim() + '" to Reference Point.';
+            loadRequestsInbox();
+          }).catch(function (err) { state.error = err.message; paint(); });
+        });
+        refCard.appendChild(refForm);
+
+        state.curatedReferences.slice(0, 15).forEach(function (cr) {
+          var crRow = el('div', 'cm557-group');
+          crRow.appendChild(el('span', 'cm557-pill cm557-pill--info', cr.ref_type));
+          crRow.appendChild(el('span', '', cr.title + (cr.track_slug ? ' (' + cr.track_slug + ')' : '')));
+          crRow.appendChild(btn('Delete', 'cm557-btn--danger cm557-btn--sm', function () {
+            apiPost({ action: 'delete_curated_reference', id: cr.id }).then(loadRequestsInbox);
+          }));
+          refCard.appendChild(crRow);
+        });
+
+        inbSplit.append(reqCol, refCard);
+        wrap.appendChild(inbSplit);
+        container.appendChild(wrap);
+        return;
+      }
 
       var q = state.search.trim().toLowerCase();
       var filtered = state.students.filter(function (s) {

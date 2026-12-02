@@ -223,7 +223,13 @@ export async function ensureOnboardingArchitectSchema(db) {
         ['closing_alerts_enabled', 'INTEGER DEFAULT 1'],
         ['weekly_digest_enabled', 'INTEGER DEFAULT 0'],
         ['active_preset_id', "TEXT DEFAULT ''"],
-        ['preference_hash', "TEXT DEFAULT ''"]
+        ['preference_hash', "TEXT DEFAULT ''"],
+        // v564 columns
+        ['odia_proof', 'INTEGER DEFAULT 1'],
+        ['main_domain', "TEXT DEFAULT ''"],
+        ['sub_domain', "TEXT DEFAULT ''"],
+        ['exact_track', "TEXT DEFAULT ''"],
+        ['custom_track_slug', "TEXT DEFAULT ''"]
       ];
       for (const [col, def] of requiredCols) {
         if (!existing.has(col)) {
@@ -1569,8 +1575,13 @@ export async function handleCandidateOnboardingDesign(request, env) {
   const weeklyDigestEnabled = body.weekly_digest_enabled === true || Number(body.weekly_digest_enabled) === 1 ? 1 : 0;
   // DPDP Minor Guard: If age_years < 18, automatically enforce deterministic study mode without AI profiling
   const aiConsent = isMinor ? 0 : (body.ai_personalization_consent === false || Number(body.ai_personalization_consent) === 0 ? 0 : 1);
-  const primaryTrack = targetExams[0] || 'OSSC / OSSSC';
+  const primaryTrack = String(body.exact_track || targetExams[0] || 'OSSC / OSSSC').trim().slice(0, 80);
   const activePresetId = String(body.active_preset_id !== undefined ? body.active_preset_id : (prevRow?.active_preset_id || '')).trim().slice(0, 80);
+  const odiaProof = body.odia_proof === false || Number(body.odia_proof) === 0 ? 0 : 1;
+  const mainDomain = String(body.main_domain || prevRow?.main_domain || '').trim().slice(0, 80);
+  const subDomain = String(body.sub_domain || prevRow?.sub_domain || '').trim().slice(0, 80);
+  const exactTrack = String(body.exact_track || prevRow?.exact_track || primaryTrack).trim().slice(0, 100);
+  const customTrackSlug = String(body.custom_track_slug !== undefined ? body.custom_track_slug : (prevRow?.custom_track_slug || '')).trim().slice(0, 80);
 
   const nextHash = await computePreferenceHash({
     age_years: ageYears,
@@ -1599,8 +1610,8 @@ export async function handleCandidateOnboardingDesign(request, env) {
         weak_subjects_json, workspace_mode, ai_personalization_consent,
         age_years, state_ut, current_stage, learning_style, study_slot,
         calibration_level, strict_match_only, closing_alerts_enabled, weekly_digest_enabled,
-        active_preset_id, preference_hash, updated_by, updated_at
-      ) VALUES (?, ?, ?, ?, ?, 'overview', 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Candidate', ?)
+        active_preset_id, preference_hash, odia_proof, main_domain, sub_domain, exact_track, custom_track_slug, updated_by, updated_at
+      ) VALUES (?, ?, ?, ?, ?, 'overview', 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Candidate', ?)
       ON CONFLICT(candidate_email) DO UPDATE SET
         candidate_id = excluded.candidate_id,
         exam_track = excluded.exam_track,
@@ -1630,6 +1641,11 @@ export async function handleCandidateOnboardingDesign(request, env) {
         weekly_digest_enabled = excluded.weekly_digest_enabled,
         active_preset_id = excluded.active_preset_id,
         preference_hash = excluded.preference_hash,
+        odia_proof = excluded.odia_proof,
+        main_domain = excluded.main_domain,
+        sub_domain = excluded.sub_domain,
+        exact_track = excluded.exact_track,
+        custom_track_slug = excluded.custom_track_slug,
         updated_by = 'Candidate',
         updated_at = excluded.updated_at
     `).bind(
@@ -1639,7 +1655,7 @@ export async function handleCandidateOnboardingDesign(request, env) {
       JSON.stringify(weakSubjects), workspaceMode, aiConsent,
       ageYears, stateUt, currentStage, learningStyle, studySlot,
       calibrationLevel, strictMatchOnly, closingAlertsEnabled, weeklyDigestEnabled,
-      activePresetId, nextHash, nowIso
+      activePresetId, nextHash, odiaProof, mainDomain, subDomain, exactTrack, customTrackSlug, nowIso
     ),
     env.DB.prepare('UPDATE candidates SET district = ? WHERE LOWER(email) = ?').bind(homeDistrict, auth.email)
   ]);
