@@ -16,6 +16,7 @@
   const STORAGE_POCKET = 'cso_pocket_dashboard_v568';
   const STORAGE_POCKET_LEGACY = 'cso_pocket_dashboard_v567';
   const STORAGE_CUSTOM_REFS = 'cso_custom_references_v576';
+  const STORAGE_CUSTOM_DRIVES = 'cso_custom_drives_v577';
   const SGI_BADGE_TEXT = 'AI-Assisted Study Guidance · Verify with Official .gov.in Notice';
   const BASE_DOC_TITLE = 'Student Dashboard | Common Sense Odisha';
 
@@ -438,9 +439,80 @@
     return d === null || d >= 0;
   }
 
+  function isTeachingTrackActive() {
+    const prefs = state.studentPreferences || {};
+    const exams = safeJsonArray(prefs.target_exams_json, []);
+    const hay = [
+      state.syllabusCustomExam || '',
+      (state.aiSyllabus && state.aiSyllabus.exam_name) || '',
+      prefs.exact_track || '',
+      prefs.exam_track || '',
+      (state.trackDossier && state.trackDossier.course_name) || '',
+      ...exams
+    ].join(' ').toLowerCase();
+    return /ltr|high school|oavs|otet|osstet|ctet|kvs|nvs|teach|pedagog|itep|b\.?ed|tgt|pgt|faculty|lecturer|school\s*edu/.test(hay);
+  }
+
+  function isTeachingFacultyDrive(j) {
+    if (!j) return false;
+    const hay = [
+      j.title_en || '',
+      j.title_or || '',
+      j.title || '',
+      j.organisation || '',
+      j.organisation_en || '',
+      j.category || '',
+      j.department || '',
+      j.summary_en || '',
+      Array.isArray(j.whyMatched) ? j.whyMatched.join(' ') : ''
+    ].join(' ').toLowerCase();
+    return /teach|faculty|itep|jnv|navodaya|pm\s*shri|kvs|nvs|oavs|otet|osstet|ltr|tgt|pgt|prt|b\.?ed|lecturer|professor|shailabala|mmu|bhawanipatna|scert|osepa|guest\s*faculty|school|college|university|academic|education/.test(hay);
+  }
+
   function getActiveMatchedJobs() {
-    const strict = (Array.isArray(state.eligibleJobs) ? state.eligibleJobs : []).filter(isDriveActiveToday);
-    const near = (Array.isArray(state.nearMatchJobs) ? state.nearMatchJobs : []).filter(isDriveActiveToday);
+    const rawStrict = (Array.isArray(state.eligibleJobs) ? state.eligibleJobs : []).filter(isDriveActiveToday);
+    const rawNear = (Array.isArray(state.nearMatchJobs) ? state.nearMatchJobs : []).filter(isDriveActiveToday);
+    const customActive = (Array.isArray(state.customDrives) ? state.customDrives : []).filter(isDriveActiveToday);
+    const teachingMode = isTeachingTrackActive();
+    const tokens = getActiveTrackTokens();
+
+    const strict = [];
+    const near = [];
+    const seen = new Set();
+    const keyOf = (j) => String(j.id || j.slug || j.title_en || '').toLowerCase().trim();
+
+    const pushStrict = (j, promotedNote) => {
+      const k = keyOf(j);
+      if (!k || seen.has(k)) return;
+      seen.add(k);
+      if (promotedNote) {
+        const why = Array.isArray(j.whyMatched) ? j.whyMatched.slice() : [];
+        if (!why.includes(promotedNote)) why.push(promotedNote);
+        strict.push(Object.assign({}, j, { whyMatched: why }));
+      } else {
+        strict.push(j);
+      }
+    };
+
+    customActive.forEach((j) => pushStrict(j, 'Personal Tracked Drive'));
+    rawStrict.forEach((j) => pushStrict(j));
+
+    rawNear.forEach((j) => {
+      const k = keyOf(j);
+      if (!k || seen.has(k)) return;
+      if (teachingMode && isTeachingFacultyDrive(j)) {
+        pushStrict(j, 'Teaching & Faculty Track Match');
+        return;
+      }
+      const hay = `${j.title_en || ''} ${j.organisation || ''} ${j.category || ''}`.toLowerCase();
+      if (tokens.length && tokens.some((tk) => tk.length >= 3 && hay.includes(tk))) {
+        pushStrict(j, 'Exam Track Match');
+        return;
+      }
+      seen.add(k);
+      near.push(j);
+    });
+
     return { strict, near };
   }
 
@@ -1118,6 +1190,9 @@
     mistakeBucketFilter: 'All',
     customReferences: safeGetJson(STORAGE_CUSTOM_REFS, []) || [],
     customRefFormOpen: false,
+    customDrives: safeGetJson(STORAGE_CUSTOM_DRIVES, []) || [],
+    customDriveFormOpen: false,
+    drivePipelineStageFilter: 'all',
     pomoMinutes: 25,
     pomoRemainingSec: 25 * 60,
     pomoRunning: false,
@@ -1504,11 +1579,11 @@
 
   function updateBadges() {
     const activeJobs = getActiveMatchedJobs();
-    const bNotices = document.getElementById('lms-badge-notices');
-    if (bNotices) {
+    const bDrives = document.getElementById('lms-badge-drives') || document.getElementById('lms-badge-notices');
+    if (bDrives) {
       const drvCnt = activeJobs.strict.length;
-      bNotices.textContent = String(drvCnt);
-      bNotices.hidden = drvCnt === 0;
+      bDrives.textContent = String(drvCnt);
+      bDrives.hidden = drvCnt === 0;
     }
     const visibleMocks = getVisibleCbtMocks(state.pyqMockFilter || 'track').filter((x) => matchesSearch(`${x.title} ${x.status} ${x.trackTag || ''}`));
     const pendingTests = visibleMocks.length;
@@ -1847,7 +1922,8 @@
   function renderCalendar() {
     const card = document.getElementById('lms-calendar-card');
     if (!card) return;
-    // v575: Explicitly clear calendar container before single-pass rebuild (strict CSP, zero stale/duplicate day rows)
+    // v577: Explicitly clear any prior #lms-cal-grid & calendar container before single-pass rebuild (strict CSP, zero duplicate 27-31 rows)
+    card.querySelectorAll('#lms-cal-grid').forEach((n) => n.remove());
     card.replaceChildren();
     const year = state.calDate.getFullYear();
     const month = state.calDate.getMonth();
@@ -8901,7 +8977,138 @@
     frag.appendChild(vaultCard);
   }
 
-  // View 7: Drives & Applications (Matched Only/Show All + Decode + 7-Stage Application Lifecycle Pipeline)
+  // v577 Drives & Tracker helpers: custom local drives, single-drive .ics reminder & eligibility/age-relaxation calculator
+  function addCustomDrive(entry) {
+    const title = String((entry && entry.title) || '').trim();
+    if (!title) return false;
+    const org = String((entry && entry.organisation) || 'Personal Tracked Drive').trim();
+    const lastDate = String((entry && entry.last_date) || '').slice(0, 10);
+    const applyUrl = sanitizeCustomRefUrl(entry && entry.apply_url);
+    const stage = String((entry && entry.stage) || 'saved');
+    const feeNote = String((entry && entry.fee_note) || '').trim();
+    const id = `cdrv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    const item = {
+      id,
+      slug: id,
+      title_en: title,
+      organisation: org,
+      last_date: /^\d{4}-\d{2}-\d{2}$/.test(lastDate) ? lastDate : addDaysIso(14),
+      apply_url: applyUrl,
+      href: applyUrl || '/jobs/',
+      location_district: state.homeDistrict || 'Odisha',
+      feeWaiverHint: feeNote || 'Verify official .gov.in notification for category fee waiver.',
+      eligibility: { tag: 'Personal Track', tone: 'info' },
+      whyMatched: ['Personal Tracked Drive'],
+      isCustomDrive: true,
+      created_at: new Date().toISOString()
+    };
+    state.customDrives = [item].concat(Array.isArray(state.customDrives) ? state.customDrives : []).slice(0, 40);
+    safeSetJson(STORAGE_CUSTOM_DRIVES, state.customDrives);
+    state.customDriveFormOpen = false;
+    setApplicationStage(id, title, stage, item.last_date);
+    updateBadges();
+    renderCalendar();
+    showUndoToast('Added custom drive to your Drives & Application Pipeline!');
+    renderCenter();
+    return true;
+  }
+
+  function deleteCustomDrive(id) {
+    const prev = Array.isArray(state.customDrives) ? state.customDrives.slice() : [];
+    state.customDrives = prev.filter((d) => String(d.id) !== String(id));
+    safeSetJson(STORAGE_CUSTOM_DRIVES, state.customDrives);
+    setApplicationStage(id, '', 'remove', '');
+    updateBadges();
+    renderCalendar();
+    showUndoToast('Removed custom tracked drive.', () => {
+      state.customDrives = prev;
+      safeSetJson(STORAGE_CUSTOM_DRIVES, state.customDrives);
+      updateBadges();
+      renderCalendar();
+      renderCenter();
+    });
+    renderCenter();
+  }
+
+  function exportSingleDriveIcs(j) {
+    if (!j) return;
+    const title = String(j.title_en || j.title || 'Application Deadline').trim();
+    const iso = String(j.last_date || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+      exportSmartCalendarIcs();
+      return;
+    }
+    const ymd = iso.replace(/-/g, '');
+    const esc = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+    const org = String(j.organisation || 'Official Portal').trim();
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Common Sense Odisha//Student Guidance Hub v577//EN',
+      'CALSCALE:GREGORIAN',
+      'BEGIN:VEVENT',
+      `UID:cso-drv-${ymd}-${Math.random().toString(36).slice(2, 8)}@csodisha.com`,
+      `DTSTART;VALUE=DATE:${ymd}`,
+      `DTEND;VALUE=DATE:${ymd}`,
+      `SUMMARY:${esc(`Last Date: ${title}`)}`,
+      `DESCRIPTION:${esc(`${org} · Verify official portal before submission (${j.apply_url || 'https://csodisha.com/jobs/'})`)}`,
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ];
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `csodisha-deadline-${ymd}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showUndoToast(`Added "${title.slice(0, 34)}" deadline (.ics) to calendar!`);
+  }
+
+  function computeDriveEligibilityDecode(j) {
+    const prefs = state.studentPreferences || {};
+    const cat = String(prefs.category || (state.ageProfile && state.ageProfile.category) || 'UR').toUpperCase();
+    const candAge = Number((state.ageProfile && state.ageProfile.ageYears) || prefs.age_years || 0);
+    const qual = String(prefs.qualification || 'Graduate').trim();
+    const hay = `${(j && j.title_en) || ''} ${(j && j.organisation) || ''} ${(j && j.category) || ''}`.toLowerCase();
+    const isCentral = /jnv|navodaya|kvs|nvs|ctet|upsc|ssc|rrb|ibps|central|iit|nit/.test(hay);
+    const baseMaxAge = Number((j && j.max_age) || (isCentral ? 35 : 38));
+    let relaxYrs = 0;
+    let relaxLabel = 'Standard UR Limit';
+    if (/pwbd|pwd/.test(cat.toLowerCase())) {
+      relaxYrs = 10;
+      relaxLabel = '+10 yrs PwBD relaxation';
+    } else if (/sc|st/.test(cat.toLowerCase())) {
+      relaxYrs = 5;
+      relaxLabel = '+5 yrs SC/ST relaxation';
+    } else if (/sebc|women/.test(cat.toLowerCase())) {
+      relaxYrs = isCentral ? 3 : 5;
+      relaxLabel = isCentral ? '+3 yrs OBC-NCL (Central)' : '+5 yrs Odisha SEBC/Women';
+    } else if (/obc/.test(cat.toLowerCase())) {
+      relaxYrs = isCentral ? 3 : 5;
+      relaxLabel = isCentral ? '+3 yrs Central OBC-NCL' : '+5 yrs Odisha SEBC/OBC';
+    }
+    const effectiveMaxAge = baseMaxAge + relaxYrs;
+    const ageStatus = candAge > 0
+      ? (candAge <= effectiveMaxAge
+          ? `Age ${candAge} yrs vs ${effectiveMaxAge} yrs max (${baseMaxAge}${relaxYrs ? ` + ${relaxYrs} yrs ${cat}` : ''}) — Eligible`
+          : `Age ${candAge} yrs exceeds ${effectiveMaxAge} yrs (${baseMaxAge}${relaxYrs ? ` + ${relaxYrs} yrs` : ''}) — Verify Gazette relaxation`)
+      : `Upper Limit: ${effectiveMaxAge} yrs (${baseMaxAge}${relaxYrs ? ` + ${relaxYrs} yrs ${cat}` : ''} · ${relaxLabel})`;
+
+    const qualReq = String((j && (j.qualification || j.eligibility_summary)) || (isTeachingFacultyDrive(j) ? 'Graduate / PG + B.Ed / OTET / OSSTET / NET (verify post-wise PDF)' : 'Graduate / Relevant Odisha Qualification (verify official PDF)'));
+    const feeText = String((j && (j.feeWaiverHint || j.application_fee)) || (isCentral ? 'SC/ST/PwBD/Women typically exempted; verify official portal PDF.' : 'Odisha Govt drives often exempt SC/ST/PwBD/Odisha exam fee; verify official notice PDF.'));
+    const dvDocs = [
+      'Odisha Resident / Domicile Certificate (e-District)',
+      `${cat} Caste / Valid Non-Creamy Layer (NCL) Certificate`,
+      isTeachingFacultyDrive(j) ? 'B.Ed / NCTE Recognition Proof & OTET / OSSTET Marksheet' : '10th / Graduation Marksheets & Odia ME-Standard Proof',
+      'OTR Profile Printout & Recent Passport Photo/Signature'
+    ];
+    return { cat, candAge, baseMaxAge, relaxYrs, relaxLabel, effectiveMaxAge, ageStatus, qual, qualReq, feeText, dvDocs };
+  }
+
+  // View 7: Drives & Applications (v577: Expanded Teaching Matching, Pipeline Stage Bar, + Track Custom Drive, Action Strip & 1.5px SVGs)
   function renderDrives(frag) {
     const STAGES = [
       ['saved', 'Saved'],
@@ -8912,14 +9119,71 @@
       ['dv', 'DV'],
       ['result', 'Result']
     ];
-    const appMap = new Map((state.applications || []).map((a) => [String(a.item_id), a]));
+    const allApps = Array.isArray(state.applications) ? state.applications : [];
+    const appMap = new Map(allApps.map((a) => [String(a.item_id), a]));
+    const activeStageFilter = state.drivePipelineStageFilter || 'all';
+    const stageCount = (sk) => sk === 'all' ? allApps.length : allApps.filter((a) => String(a.stage || '') === sk).length;
 
-    // Tracked Applications Pipeline Summary
-    if (state.applications && state.applications.length) {
-      const pipeCard = el('section', 'lms-card');
-      pipeCard.appendChild(el('h2', 'lms-sec-title', `🗂️ My Application Lifecycle Pipeline (${state.applications.length} tracked)`));
+    const { strict: strictList, near: nearList } = getActiveMatchedJobs();
+    const closedList = getRecentlyClosedJobsList();
+    const baseDisplayList = state.showRecentlyClosed
+      ? closedList
+      : (state.strictMatchOnly ? (strictList.length ? strictList : nearList) : strictList.concat(nearList));
+    const displayList = activeStageFilter === 'all'
+      ? baseDisplayList
+      : baseDisplayList.filter((j) => {
+          const kId = String(j.id || j.slug || j.title_en);
+          const tr = appMap.get(kId);
+          return tr && String(tr.stage || '') === activeStageFilter;
+        });
+
+    // Keep left sidebar #lms-badge-drives synced strictly with active matched drives count
+    const bDrvSync = document.getElementById('lms-badge-drives') || document.getElementById('lms-badge-notices');
+    if (bDrvSync) {
+      bDrvSync.textContent = String(strictList.length);
+      bDrvSync.hidden = strictList.length === 0;
+    }
+
+    const isOr = state.lang === 'or' || state.languageMode === 'or';
+    const prefs = state.studentPreferences || {};
+    const activeCat = String(prefs.category || (state.ageProfile && state.ageProfile.category) || 'SEBC').toUpperCase();
+    const nearestDrive = strictList[0] || nearList[0] || null;
+
+    // 1. Application Pipeline Stage Bar + Tracked Pipeline Card
+    const pipeCard = el('section', 'lms-card lms-v577-pipeline-card');
+    const pHead = el('div', 'lms-sec-head');
+    const pH2 = el('h2', 'lms-sec-title');
+    pH2.appendChild(icoLabel('layers', `Application Pipeline Stages (${allApps.length} tracked)`, 'lms-svg-ico--indigo'));
+    pHead.appendChild(pH2);
+    if (activeStageFilter !== 'all') {
+      const clrStage = el('button', 'lms-btn lms-btn--sm', 'Show All Stages');
+      clrStage.type = 'button';
+      clrStage.addEventListener('click', () => { state.drivePipelineStageFilter = 'all'; renderCenter(); });
+      pHead.appendChild(clrStage);
+    }
+    pipeCard.appendChild(pHead);
+
+    const stageBar = el('div', 'lms-v577-pipeline-bar');
+    stageBar.setAttribute('role', 'group');
+    stageBar.setAttribute('aria-label', 'Filter drives and applications by pipeline stage');
+    [['all', 'All']].concat(STAGES).forEach(([sk, sl]) => {
+      const cnt = stageCount(sk);
+      const isAct = activeStageFilter === sk;
+      const pill = el('button', `lms-v577-stage-pill${isAct ? ' is-active' : ''}`, `${sl} (${cnt})`);
+      pill.type = 'button';
+      pill.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+      pill.addEventListener('click', () => {
+        state.drivePipelineStageFilter = sk;
+        renderCenter();
+      });
+      stageBar.appendChild(pill);
+    });
+    pipeCard.appendChild(stageBar);
+
+    const visibleApps = activeStageFilter === 'all' ? allApps : allApps.filter((a) => String(a.stage || '') === activeStageFilter);
+    if (visibleApps.length) {
       const pList = el('div', 'lms-list');
-      state.applications.forEach((ap) => {
+      visibleApps.forEach((ap) => {
         const r = el('div', 'lms-row');
         const main = el('div', 'lms-row__main');
         main.appendChild(el('div', 'lms-row__title', ap.title));
@@ -8939,22 +9203,26 @@
         pList.appendChild(r);
       });
       pipeCard.appendChild(pList);
-      frag.appendChild(pipeCard);
     }
+    frag.appendChild(pipeCard);
 
-    // Matched Active Jobs & Recently Closed Toggle + Pipeline Tracker + Decode
-    const { strict: strictList, near: nearList } = getActiveMatchedJobs();
-    const closedList = getRecentlyClosedJobsList();
-    const displayList = state.showRecentlyClosed
-      ? closedList
-      : (state.strictMatchOnly ? (strictList.length ? strictList : nearList) : strictList.concat(nearList));
-    const isOr = state.lang === 'or' || state.languageMode === 'or';
-
+    // 2. Active Matched Drives Card + '+ Track Custom Drive' Form + Active Drive Action Strip
     const card = el('section', 'lms-card');
     const head = el('div', 'lms-sec-head');
-    head.appendChild(el('h1', 'lms-sec-title', `🎯 ${tModeLabel('navDrives')}`));
+    const drvH1 = el('h1', 'lms-sec-title');
+    drvH1.appendChild(icoLabel('target', `${tModeLabel('navDrives')} (${strictList.length} matched)`, 'lms-svg-ico--indigo'));
+    head.appendChild(drvH1);
+
     const hActs = el('div', 'lms-inline-actions');
-    const tog = el('button', 'lms-strip-pill' + (!state.showRecentlyClosed && state.strictMatchOnly ? ' is-active' : ''), state.strictMatchOnly ? 'Matched Only' : 'Show All');
+    const addDrvBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm');
+    addDrvBtn.type = 'button';
+    addDrvBtn.id = 'lms-track-custom-drive-btn';
+    setBtnIcoText(addDrvBtn, state.customDriveFormOpen ? 'x' : 'plus', state.customDriveFormOpen ? 'Close Form' : '+ Track Custom Drive', 'lms-svg-ico--sm');
+    addDrvBtn.addEventListener('click', () => {
+      state.customDriveFormOpen = !state.customDriveFormOpen;
+      renderCenter();
+    });
+    const tog = el('button', 'lms-strip-pill' + (!state.showRecentlyClosed && state.strictMatchOnly ? ' is-active' : ''), state.strictMatchOnly ? `Matched Only (${strictList.length})` : `Show All (${strictList.length + nearList.length})`);
     tog.type = 'button';
     tog.addEventListener('click', () => {
       if (state.showRecentlyClosed) { state.showRecentlyClosed = false; renderCenter(); return; }
@@ -8966,17 +9234,111 @@
       state.showRecentlyClosed = !state.showRecentlyClosed;
       renderCenter();
     });
-    const allA = el('a', 'lms-btn lms-btn--sm', 'All Jobs ↗');
+    const allA = el('a', 'lms-btn lms-btn--sm');
     allA.href = '/jobs/';
-    hActs.append(tog, closedTog, allA);
+    setBtnIcoText(allA, 'external', 'All Jobs', 'lms-svg-ico--sm');
+    hActs.append(addDrvBtn, tog, closedTog, allA);
     head.appendChild(hActs);
     card.appendChild(head);
 
-    if (!displayList.length) {
-      card.appendChild(el('div', 'lms-empty', state.showRecentlyClosed ? 'No recently closed drives archived.' : 'No active drives matched today. Click "Recently Closed" or "All Jobs".'));
+    // Inline '+ Track Custom Drive' Form (localStorage: cso_custom_drives_v577)
+    if (state.customDriveFormOpen) {
+      const cForm = el('form', 'lms-form lms-v577-custom-drive-form');
+      cForm.id = 'lms-custom-drive-form';
+      const fHead = el('div', 'lms-v576-custom-ref-form__head');
+      fHead.appendChild(icoLabel('plus', 'Track Personal Recruitment Drive Locally (On-Device · DPDP Compliant)', 'lms-svg-ico--sm lms-svg-ico--emerald'));
+      cForm.appendChild(fHead);
+
+      const g1 = el('div', 'lms-grid-2');
+      const titleIn = el('input', 'lms-input');
+      titleIn.type = 'text';
+      titleIn.required = true;
+      titleIn.maxLength = 140;
+      titleIn.placeholder = 'Drive / Post Title (e.g., OSSC LTR Teacher 2026 — TGT Arts)';
+      const orgIn = el('input', 'lms-input');
+      orgIn.type = 'text';
+      orgIn.maxLength = 100;
+      orgIn.placeholder = 'Organisation (e.g., OSSC / OSEPA / JNV Sundargarh)';
+      g1.append(titleIn, orgIn);
+
+      const g2 = el('div', 'lms-grid-2');
+      const dateIn = el('input', 'lms-input');
+      dateIn.type = 'date';
+      dateIn.value = addDaysIso(14);
+      dateIn.setAttribute('aria-label', 'Application Last Date');
+      const urlIn = el('input', 'lms-input');
+      urlIn.type = 'url';
+      urlIn.placeholder = 'Official .gov.in Notice URL (optional)';
+      g2.append(dateIn, urlIn);
+
+      const g3 = el('div', 'lms-grid-2');
+      const stSel = el('select', 'lms-input');
+      stSel.setAttribute('aria-label', 'Initial Application Stage');
+      STAGES.forEach(([sk, sl]) => {
+        const o = el('option', '', sl); o.value = sk; stSel.appendChild(o);
+      });
+      const feeIn = el('input', 'lms-input');
+      feeIn.type = 'text';
+      feeIn.maxLength = 120;
+      feeIn.placeholder = 'Fee / Qualification note (optional)';
+      g3.append(stSel, feeIn);
+
+      const fActs = el('div', 'lms-inline-actions');
+      const saveB = el('button', 'lms-btn lms-btn--primary lms-btn--sm');
+      saveB.type = 'submit';
+      setBtnIcoText(saveB, 'check', 'Save & Track Drive', 'lms-svg-ico--sm');
+      const cancelB = el('button', 'lms-btn lms-btn--sm', 'Cancel');
+      cancelB.type = 'button';
+      cancelB.addEventListener('click', () => { state.customDriveFormOpen = false; renderCenter(); });
+      fActs.append(saveB, cancelB);
+
+      cForm.append(g1, g2, g3, fActs);
+      cForm.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        addCustomDrive({
+          title: titleIn.value,
+          organisation: orgIn.value,
+          last_date: dateIn.value,
+          apply_url: urlIn.value,
+          stage: stSel.value,
+          fee_note: feeIn.value
+        });
+      });
+      card.appendChild(cForm);
+    }
+
+    // Compact Active Drive Action Strip (keeps single-drive & multi-drive views actionable & balanced)
+    const actionStrip = el('div', 'lms-v577-action-strip');
+    const dvBtn = el('button', 'lms-btn lms-btn--sm');
+    dvBtn.type = 'button';
+    setBtnIcoText(dvBtn, 'shield', `Verify ${activeCat}/OTR in DV Shield`, 'lms-svg-ico--sm lms-svg-ico--emerald');
+    dvBtn.addEventListener('click', () => setView('dv_shield'));
+
+    const icsBtn = el('button', 'lms-btn lms-btn--sm');
+    icsBtn.type = 'button';
+    setBtnIcoText(icsBtn, 'calendar', 'Add Last Date (.ics)', 'lms-svg-ico--sm lms-svg-ico--amber');
+    icsBtn.addEventListener('click', () => {
+      if (nearestDrive && nearestDrive.last_date) exportSingleDriveIcs(nearestDrive);
+      else exportSmartCalendarIcs();
+    });
+
+    const ageA = el('a', 'lms-btn lms-btn--sm');
+    ageA.href = '/utilities/age-calculator';
+    setBtnIcoText(ageA, 'sliders', 'Age & Relaxation Check', 'lms-svg-ico--sm lms-svg-ico--indigo');
+
+    actionStrip.append(dvBtn, icsBtn, ageA);
+    card.appendChild(actionStrip);
+
+    const filteredDrives = displayList.filter((j) => matchesSearch(`${j.title_en} ${j.organisation}`));
+    if (!filteredDrives.length) {
+      card.appendChild(el('div', 'lms-empty', state.showRecentlyClosed
+        ? 'No recently closed drives archived.'
+        : (activeStageFilter !== 'all'
+            ? 'No active drives currently tagged in this pipeline stage. Select "All" above or tag a drive below.'
+            : 'No active drives matched today. Click "+ Track Custom Drive", "Show All", or "All Jobs".')));
     } else {
       const list = el('div', 'lms-list');
-      displayList.filter((j) => matchesSearch(`${j.title_en} ${j.organisation}`)).forEach((j) => {
+      filteredDrives.forEach((j) => {
         const isClosedItem = Boolean(state.showRecentlyClosed || j.isClosed || !isDriveActiveToday(j));
         const keyId = String(j.id || j.slug || j.title_en);
         const tracked = appMap.get(keyId);
@@ -8987,9 +9349,14 @@
         });
         const topLine = el('div', 'lms-v567-drive-top');
         const main = el('div', 'lms-row__main');
-        const a = el('a', 'lms-row__title', (isOr && j.title_or) ? j.title_or : j.title_en);
-        a.href = j.href || '/jobs/';
-        main.appendChild(a);
+        const titleBtn = el('button', 'lms-row__title lms-v577-drive-title-btn', (isOr && j.title_or) ? j.title_or : j.title_en);
+        titleBtn.type = 'button';
+        titleBtn.title = 'Click to Decode Eligibility, Age Relaxation, Fee & DV Documents';
+        titleBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          openInspectorDrawer({ kind: 'drive', drive: j, isClosed: isClosedItem });
+        });
+        main.appendChild(titleBtn);
         main.appendChild(buildDriveMetaElement(j));
         if (!isClosedItem && Array.isArray(j.whyMatched) && j.whyMatched.length) {
           const whyRow = el('div', 'lms-v567-why-row');
@@ -9010,7 +9377,7 @@
         STAGES.forEach(([sk, sl]) => {
           const b = el('button', 'lms-v564-stage-btn' + (tracked && tracked.stage === sk ? ' is-active' : ''), sl);
           b.type = 'button';
-          b.addEventListener('click', () => setApplicationStage(keyId, j.title_en, sk, j.last_date || ''));
+          b.addEventListener('click', (ev) => { ev.stopPropagation(); setApplicationStage(keyId, j.title_en, sk, j.last_date || ''); });
           pipe.appendChild(b);
         });
         main.appendChild(pipe);
@@ -9037,6 +9404,14 @@
           openInspectorDrawer({ kind: 'drive', drive: j, isClosed: isClosedItem });
         });
         acts.appendChild(decBtn);
+        if (j.isCustomDrive) {
+          const delD = el('button', 'lms-btn lms-btn--sm');
+          delD.type = 'button';
+          delD.setAttribute('aria-label', `Delete custom drive ${j.title_en}`);
+          delD.appendChild(svgIcon('trash', 'lms-svg-ico--sm'));
+          delD.addEventListener('click', (ev) => { ev.stopPropagation(); deleteCustomDrive(j.id); });
+          acts.appendChild(delD);
+        }
         topLine.append(main, acts);
         row.appendChild(topLine);
         list.appendChild(row);
@@ -9045,10 +9420,12 @@
     }
     frag.appendChild(card);
 
-    // Local District & Schemes Radar
+    // 3. Local District & Schemes Radar (1.5px monochrome mapPin SVG)
     if (Array.isArray(state.districtRadar) && state.districtRadar.length) {
       const rCard = el('section', 'lms-card');
-      rCard.appendChild(el('h2', 'lms-sec-title', `📍 ${state.homeDistrict} District & Welfare Schemes Radar`));
+      const rH2 = el('h2', 'lms-sec-title');
+      rH2.appendChild(icoLabel('mapPin', `${state.homeDistrict} District & Welfare Schemes Radar`, 'lms-svg-ico--emerald'));
+      rCard.appendChild(rH2);
       const rList = el('div', 'lms-list');
       state.districtRadar.forEach((it) => {
         const r = el('div', 'lms-row');
@@ -9852,20 +10229,63 @@
         metaSec.appendChild(fh);
       }
       const linkRow = el('div', 'lms-inline-actions');
+      if (!st.isClosed && j.last_date) {
+        const icsBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm');
+        icsBtn.type = 'button';
+        setBtnIcoText(icsBtn, 'calendar', 'Add Deadline (.ics)', 'lms-svg-ico--sm');
+        icsBtn.addEventListener('click', () => exportSingleDriveIcs(j));
+        linkRow.appendChild(icsBtn);
+      }
+      const dvShortcut = el('button', 'lms-btn lms-btn--sm');
+      dvShortcut.type = 'button';
+      setBtnIcoText(dvShortcut, 'shield', 'DV Shield Docs', 'lms-svg-ico--sm lms-svg-ico--emerald');
+      dvShortcut.addEventListener('click', () => {
+        closeInspectorDrawer();
+        setView('dv_shield');
+      });
+      linkRow.appendChild(dvShortcut);
       if (j.href) {
-        const detA = el('a', 'lms-btn lms-btn--sm', 'Full Notice ↗');
+        const detA = el('a', 'lms-btn lms-btn--sm');
         detA.href = j.href;
+        setBtnIcoText(detA, 'external', 'Full Notice', 'lms-svg-ico--sm');
         linkRow.appendChild(detA);
       }
       if (!st.isClosed && j.apply_url) {
-        const apA = el('a', 'lms-btn lms-btn--primary lms-btn--sm', vDomain ? `Official Portal (${vDomain}) ↗` : 'Official Apply ↗');
+        const apA = el('a', 'lms-btn lms-btn--sm');
         apA.href = j.apply_url;
         apA.target = '_blank';
         apA.rel = 'noopener noreferrer';
+        setBtnIcoText(apA, 'globe', vDomain ? `Official (${vDomain})` : 'Official Apply', 'lms-svg-ico--sm');
         linkRow.appendChild(apA);
       }
       metaSec.appendChild(linkRow);
       body.appendChild(metaSec);
+
+      // v577 Structured Eligibility, Age Relaxation, Fee & Required DV Documents Breakdown
+      const elig = computeDriveEligibilityDecode(j);
+      const eligSec = el('div', 'lms-v568-inspector__section lms-v577-elig-box');
+      const eH3 = el('strong', 'lms-row__title');
+      eH3.appendChild(icoLabel('shield', 'Eligibility, Age Relaxation & DV Decode', 'lms-svg-ico--sm lms-svg-ico--emerald'));
+      eligSec.appendChild(eH3);
+
+      const eGrid = el('div', 'lms-v577-inspector-grid');
+      [
+        ['Age Relaxation Check', elig.ageStatus],
+        ['Qualification Match', `Your profile: ${elig.qual} · Required: ${elig.qualReq}`],
+        ['Application Fee', elig.feeText]
+      ].forEach(([lbl, val]) => {
+        const item = el('div', 'lms-v577-inspector-kv');
+        item.append(el('div', 'lms-v577-inspector-kv__k', lbl), el('div', 'lms-v577-inspector-kv__v', val));
+        eGrid.appendChild(item);
+      });
+      eligSec.appendChild(eGrid);
+
+      const dvHead = el('div', 'lms-v577-inspector-kv__k', 'Required DV Documents Checklist');
+      eligSec.appendChild(dvHead);
+      const dvUl = el('ul', 'lms-v567-decode-list');
+      elig.dvDocs.forEach((docTxt) => dvUl.appendChild(el('li', '', docTxt)));
+      eligSec.appendChild(dvUl);
+      body.appendChild(eligSec);
 
       // Bilingual AI Decoded Notice Section
       const decSec = el('div', 'lms-v568-inspector__section');
