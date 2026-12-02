@@ -4768,3 +4768,103 @@ body.cso-lms-page footer.cso-footer {
   color: var(--cso-accent-ink);
   border-color: var(--cso-accent);
 }
+
+/* ============================================================================
+   v580: Prep Utilities Track Rules, Safe-Attempts, Dropzone & Spec Card
+   ============================================================================ */
+.lms-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.lms-v580-rule-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.45rem;
+  margin-bottom: 0.7rem;
+}
+
+.lms-v580-safe-attempts {
+  margin-top: 0.5rem;
+  margin-bottom: 0.65rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-bento-hairline, var(--cso-border));
+  background: var(--cso-bento-pill-bg, var(--cso-surface-alt));
+  color: var(--cso-ink);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.lms-v580-dropzone-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+  border: 1.5px dashed var(--cso-accent);
+  background: var(--cso-bento-pill-bg, var(--cso-surface-alt));
+  color: var(--cso-ink);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.lms-v580-dropzone-btn:hover,
+.lms-v580-dropzone-btn:focus-visible,
+.lms-v580-dropzone-btn.is-dragover {
+  background: var(--cso-surface);
+  border-color: var(--cso-accent);
+  outline: none;
+}
+
+.lms-v580-spec-card {
+  margin-top: 0.75rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid var(--cso-bento-hairline, var(--cso-border));
+  background: var(--cso-bento-pill-bg, var(--cso-surface-alt));
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.lms-v580-spec-card[hidden] {
+  display: none;
+}
+
+.lms-v580-spec-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  font-weight: 700;
+  font-size: 0.86rem;
+  color: var(--cso-ink);
+}
+
+.lms-v580-util-link {
+  text-decoration: none;
+  color: var(--cso-ink);
+}
+
+.lms-v580-util-link:hover,
+.lms-v580-util-link:focus-visible {
+  color: var(--cso-accent);
+  text-decoration: underline;
+  outline: none;
+}

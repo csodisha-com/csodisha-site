@@ -71,7 +71,8 @@
     alertTriangle: [['path', { d: 'M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z' }], ['line', { x1: '12', y1: '9', x2: '12', y2: '13' }], ['line', { x1: '12', y1: '17', x2: '12.01', y2: '17' }]],
     printer: [['polyline', { points: '6 9 6 2 18 2 18 9' }], ['path', { d: 'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2' }], ['rect', { x: '6', y: '14', width: '12', height: '8' }]],
     lock: [['rect', { x: '3', y: '11', width: '18', height: '11', rx: '2' }], ['path', { d: 'M7 11V7a5 5 0 0 1 10 0v4' }]],
-    messageSquare: [['path', { d: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' }]]
+    messageSquare: [['path', { d: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' }]],
+    image: [['rect', { x: '3', y: '3', width: '18', height: '18', rx: '2' }], ['circle', { cx: '8.5', cy: '8.5', r: '1.5' }], ['polyline', { points: '21 15 16 10 5 21' }]]
   };
 
   function svgIcon(name, extraCls) {
@@ -1200,6 +1201,8 @@
     customDriveFormOpen: false,
     drivePipelineStageFilter: 'all',
     requestThreadFilter: 'all',
+    simTrackKey: '',
+    simCustomValues: null,
     pomoMinutes: 25,
     pomoRemainingSec: 25 * 60,
     pomoRunning: false,
@@ -6507,25 +6510,40 @@
   function renderUtilities(frag) {
     const card = el('section', 'lms-card');
     const head = el('div', 'lms-sec-head');
-    head.appendChild(el('h1', 'lms-sec-title', t('navUtilities')));
-    const all = el('a', 'lms-btn lms-btn--primary lms-btn--sm', 'All 24 Utilities ↗');
+    const uH2 = el('h2', 'lms-sec-title');
+    uH2.appendChild(icoLabel('wrench', 'Companion Exam & Citizen Utilities', 'lms-svg-ico--emerald'));
+    head.appendChild(uH2);
+    const all = el('a', 'lms-btn lms-btn--primary lms-btn--sm');
     all.href = '/utilities/';
+    setBtnIcoText(all, 'external', 'All 24 Utilities', 'lms-svg-ico--sm');
     head.appendChild(all);
     card.appendChild(head);
 
+    // v580: 6 distinct companion utilities (inline tools above are not repeated here)
     const grid = el('div', 'lms-grid-2');
     [
-      ['Age-on-Cutoff Calculator', '/utilities/age-calculator'],
-      ['Exam Photo & Signature Resizer', '/utilities/photo-resizer'],
-      ['PDF Compressor & Merger', '/utilities/pdf-compressor'],
-      ['Negative Marking Simulator', '/utilities/negative-marking-calculator'],
-      ['Odisha 30-District Atlas', '/utilities/odisha-atlas'],
-      ['OPSC / OSSC OTR Checklist', '/utilities/otr-document-checklist']
-    ].forEach(([title, href]) => {
-      const row = el('div', 'lms-row');
-      const a = el('a', 'lms-row__title', title);
-      a.href = href;
-      row.appendChild(a);
+      { title: 'Age-on-Cutoff Calculator', meta: 'Odisha SEBC / SC / ST / Women age check', href: '/utilities/age-calculator', icon: 'calendar' },
+      { title: 'Percentage ↔ CGPA Converter', meta: 'BSE / CHSE / University marks conversion', href: '/utilities/cgpa-percentage-converter', icon: 'barChart' },
+      { title: 'PDF Compressor & Merger', meta: '100% browser-local PDF shrink for OTR uploads', href: '/utilities/pdf-compressor', icon: 'fileText' },
+      { title: 'OPSC / OSSC OTR Checklist', meta: 'Pre-application document & ID checklist', href: '/utilities/otr-document-checklist', icon: 'clipboard' },
+      { title: 'Odisha 30 District Atlas', meta: '30 districts, 314 blocks & local recruitment hubs', href: '/utilities/odisha-atlas', icon: 'mapPin' },
+      { title: 'EWS / SEBC Validity Checker', meta: 'Check 3-Yr SEBC, FY EWS & Employment Exchange expiry', actionView: 'dv_shield', icon: 'shield' }
+    ].forEach((u) => {
+      const row = el('div', 'lms-row lms-v580-util-row');
+      const main = el('div', 'lms-row__main');
+      if (u.actionView) {
+        const btn = el('button', 'lms-row__title lms-v577-drive-title-btn');
+        btn.type = 'button';
+        btn.appendChild(icoLabel(u.icon, u.title, 'lms-svg-ico--sm lms-svg-ico--indigo'));
+        btn.addEventListener('click', () => setView(u.actionView));
+        main.append(btn, el('div', 'lms-row__meta', u.meta));
+      } else {
+        const a = el('a', 'lms-row__title lms-v580-util-link');
+        a.href = u.href;
+        a.appendChild(icoLabel(u.icon, u.title, 'lms-svg-ico--sm lms-svg-ico--indigo'));
+        main.append(a, el('div', 'lms-row__meta', u.meta));
+      }
+      row.appendChild(main);
       grid.appendChild(row);
     });
     card.appendChild(grid);
@@ -9835,17 +9853,132 @@
     frag.appendChild(thCard);
   }
 
-  // View 9: Prep Utilities (100% Browser-Local Safe-Attempt Simulator + HTML5 Canvas Photo/Sig/Thumb Resizer + Print Blueprint)
+  // v580 Track-Synced Marking & Cut-Off Rules helper for Safe-Attempt Simulator
+  function getTrackMarkingRules(trackName, categoryRaw) {
+    const tName = String(trackName || 'OSSC CGLRE').trim();
+    const low = tName.toLowerCase();
+    const cat = String(categoryRaw || 'UR').toUpperCase();
+    const isReserved = ['SEBC', 'OBC', 'SC', 'ST', 'PWBD', 'PWD'].includes(cat);
+    if (/otet|osstet|ctet|\btet\b/.test(low)) {
+      const passPct = isReserved ? 50 : 60;
+      return {
+        totalQuestions: 150,
+        defaultAttempts: 150,
+        defaultAccuracy: Math.max(65, passPct + 8),
+        negPerWrong: 0,
+        targetPct: passPct,
+        rangeText: `${passPct}% Statutory Pass`,
+        benchmarkLabel: `Statutory Qualifying Pass Mark (${passPct}% ${cat})`,
+        ruleSummary: `${tName} · 150 MCQs · Zero Negative Marking · Qualifying Threshold`
+      };
+    }
+    if (/opsc|oas|ocs|civil|upsc/.test(low)) {
+      const targetPct = cat === 'SC' || cat === 'ST' ? 48 : (cat === 'SEBC' || cat === 'OBC' || cat === 'WOMEN' ? 54 : 58);
+      return {
+        totalQuestions: 100,
+        defaultAttempts: 82,
+        defaultAccuracy: 78,
+        negPerWrong: 0.33,
+        targetPct,
+        rangeText: `${targetPct - 3}% – ${targetPct + 3}%`,
+        benchmarkLabel: `${cat} OPSC Prelims Cut-Off Band (~${targetPct}%)`,
+        ruleSummary: `${tName} · 100 MCQs · -0.33 Negative Marking (1/3rd)`
+      };
+    }
+    if (/ltr|high school|oavs|tgt|pgt|ossc|cgl/.test(low)) {
+      const targetPct = cat === 'SC' || cat === 'ST' ? 56 : (cat === 'SEBC' || cat === 'OBC' || cat === 'WOMEN' ? 64 : 70);
+      return {
+        totalQuestions: 100,
+        defaultAttempts: 86,
+        defaultAccuracy: 82,
+        negPerWrong: 0.25,
+        targetPct,
+        rangeText: `${targetPct - 4}% – ${targetPct + 4}%`,
+        benchmarkLabel: `${cat} Competitive CBT Cut-Off (~${targetPct}%)`,
+        ruleSummary: `${tName} · 100 MCQs · -0.25 Negative Marking`
+      };
+    }
+    if (/osssc|cre|\bri\b|\bari\b|amin|forest|icds|sfs|police/.test(low)) {
+      const targetPct = cat === 'SC' || cat === 'ST' ? 55 : (cat === 'SEBC' || cat === 'OBC' || cat === 'WOMEN' ? 62 : 68);
+      return {
+        totalQuestions: 100,
+        defaultAttempts: 85,
+        defaultAccuracy: 80,
+        negPerWrong: 0.33,
+        targetPct,
+        rangeText: `${targetPct - 4}% – ${targetPct + 4}%`,
+        benchmarkLabel: `${cat} OSSSC District-Cadre Cut-Off (~${targetPct}%)`,
+        ruleSummary: `${tName} · 100 MCQs · -0.33 Negative Marking`
+      };
+    }
+    if (/ugc|net|jrf|set|assistant professor/.test(low)) {
+      const targetPct = isReserved ? 56 : 62;
+      return {
+        totalQuestions: 150,
+        defaultAttempts: 150,
+        defaultAccuracy: 68,
+        negPerWrong: 0,
+        targetPct,
+        rangeText: `${targetPct - 2}% – ${targetPct + 3}%`,
+        benchmarkLabel: `${cat} UGC NET Qualifying Band (~${targetPct}%)`,
+        ruleSummary: `${tName} · 150 MCQs · Zero Negative Marking`
+      };
+    }
+    const targetPct = isReserved ? 64 : 70;
+    return {
+      totalQuestions: 150,
+      defaultAttempts: 120,
+      defaultAccuracy: 80,
+      negPerWrong: 0.25,
+      targetPct,
+      rangeText: `${targetPct - 4}% – ${targetPct + 4}%`,
+      benchmarkLabel: `${cat} Indicative Cut-Off (~${targetPct}%)`,
+      ruleSummary: `${tName} · 150 MCQs · -0.25 Negative Marking`
+    };
+  }
+
+  // View 9: Prep Utilities (v580: Track-Synced Simulator, Expanded Odisha Exam Photo/Sign/Thumb Presets + Dropzone, Deduplicated Quick Grid & 1.5px SVGs)
   function renderPrepUtilities(frag) {
-    // 1. Safe-Attempt & Negative Marking Simulator
+    const dossier = getActiveTrackDossier();
+    const activeTrackName = getCanonicalActiveTrackName();
+    const myCat = (state.studentPreferences && state.studentPreferences.category) || dossier.highlighted_category || 'UR';
+    const trackRules = getTrackMarkingRules(activeTrackName, myCat);
+    const trackSig = `${activeTrackName}|${myCat}`;
+
+    // Auto-sync simulator defaults whenever the candidate's active track or category changes
+    if (state.simTrackKey !== trackSig || !state.simCustomValues) {
+      state.simTrackKey = trackSig;
+      state.simCustomValues = {
+        tot: trackRules.totalQuestions,
+        att: trackRules.defaultAttempts,
+        acc: trackRules.defaultAccuracy,
+        neg: trackRules.negPerWrong
+      };
+    }
+
+    // 1. Track-Synced Safe-Attempt & Negative Marking Simulator
     const simCard = el('section', 'lms-card');
     const sHead = el('div', 'lms-sec-head');
-    sHead.appendChild(el('h1', 'lms-sec-title', '🧮 Safe-Attempt & Negative Marking Simulator (100% Browser-Local)'));
-    const printBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', '🖨️ Print 2-Page Wall Study Blueprint');
+    const simH1 = el('h1', 'lms-sec-title');
+    simH1.appendChild(icoLabel('barChart', 'Safe-Attempt & Negative Marking Simulator (100% Browser-Local)', 'lms-svg-ico--indigo'));
+    sHead.appendChild(simH1);
+    const sHeadActs = el('div', 'lms-inline-actions');
+    const resetTrackBtn = el('button', 'lms-strip-pill');
+    resetTrackBtn.type = 'button';
+    resetTrackBtn.id = 'lms-sim-reset-track-btn';
+    setBtnIcoText(resetTrackBtn, 'refresh', 'Reset to Active Track Rules', 'lms-svg-ico--sm');
+    const printBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm');
     printBtn.type = 'button';
+    setBtnIcoText(printBtn, 'printer', 'Print 2-Page Wall Study Blueprint', 'lms-svg-ico--sm');
     printBtn.addEventListener('click', () => window.print());
-    sHead.appendChild(printBtn);
+    sHeadActs.append(resetTrackBtn, printBtn);
+    sHead.appendChild(sHeadActs);
     simCard.appendChild(sHead);
+
+    const ruleStrip = el('div', 'lms-v580-rule-strip');
+    ruleStrip.appendChild(el('span', 'lms-tag lms-tag--info', trackRules.ruleSummary));
+    ruleStrip.appendChild(el('span', 'lms-tag lms-tag--ok', trackRules.benchmarkLabel));
+    simCard.appendChild(ruleStrip);
 
     const sg = el('div', 'lms-grid-2');
     const mkNum = (lbl, def, step) => {
@@ -9856,24 +9989,20 @@
       f.appendChild(inp);
       return { f, inp };
     };
-    const fTot = mkNum('Total Questions', 150, 1);
-    const fAtt = mkNum('Attempted Questions', 120, 1);
-    const fAcc = mkNum('Expected Accuracy (%)', 80, 1);
-    const fNeg = mkNum('Negative Marking per Wrong (e.g. 0.25 or 0.33)', 0.25, 0.01);
+    const fTot = mkNum('Total Questions', state.simCustomValues.tot, 1);
+    const fAtt = mkNum('Attempted Questions', state.simCustomValues.att, 1);
+    const fAcc = mkNum('Expected Accuracy (%)', state.simCustomValues.acc, 1);
+    const fNeg = mkNum('Negative Marking per Wrong (0, 0.25 or 0.33)', state.simCustomValues.neg, 0.01);
     sg.append(fTot.f, fAtt.f, fAcc.f, fNeg.f);
     simCard.appendChild(sg);
 
     const simOut = el('div', 'lms-dpdp-notice lms-v564-tabular', '');
-    // v566: Visual Simulated Score vs. Category Cut-Off Comparison Bar
-    const dossier = getActiveTrackDossier();
-    const myCat = (state.studentPreferences && state.studentPreferences.category) || dossier.highlighted_category || 'UR';
-    const catCutoffObj = (dossier.category_cutoffs || []).find((c) => String(c.category || '').toLowerCase() === String(myCat).toLowerCase()) || { category: myCat, range: '65% – 73%' };
-    const rangeNums = String(catCutoffObj.range || '65').match(/\d+/g) || ['65', '73'];
-    const cutoffTargetPct = Math.round((Number(rangeNums[0] || 65) + Number(rangeNums[1] || rangeNums[0] || 73)) / 2);
+    const safeOut = el('div', 'lms-v580-safe-attempts lms-v564-tabular', '');
+    const cutoffTargetPct = trackRules.targetPct;
 
     const cmpWrap = el('div', 'lms-v566-sim-compare');
     const cmpLbl = el('div', 'lms-v565-tile-head');
-    const cmpTitle = el('span', 'lms-row__meta', `Simulated Score vs. ${myCat} Indicative Cut-Off (${catCutoffObj.range})`);
+    const cmpTitle = el('span', 'lms-row__meta', `Simulated Score vs. ${trackRules.benchmarkLabel} (${trackRules.rangeText})`);
     const cmpVerdict = el('span', 'lms-tag lms-tag--info', '');
     cmpLbl.append(cmpTitle, cmpVerdict);
     const cmpBarSim = el('div', 'lms-progress');
@@ -9882,106 +10011,194 @@
     const cmpBarCut = el('div', 'lms-progress lms-v566-cutoff-bar');
     const cmpBarCutFill = el('div', `lms-progress__bar lms-v566-cutoff-fill ${pctToClass(cutoffTargetPct)}`);
     cmpBarCut.appendChild(cmpBarCutFill);
-    cmpWrap.append(cmpLbl, cmpBarSim, el('div', 'lms-row__meta', `Category Benchmark (~${cutoffTargetPct}%):`), cmpBarCut);
+    cmpWrap.append(cmpLbl, cmpBarSim, el('div', 'lms-row__meta', `Target Benchmark (~${cutoffTargetPct}%):`), cmpBarCut);
 
     function updateSim() {
       const tot = Math.max(1, Number(fTot.inp.value || 100));
       const att = Math.max(0, Math.min(tot, Number(fAtt.inp.value || 0)));
       const acc = Math.max(0, Math.min(100, Number(fAcc.inp.value || 0)));
       const neg = Math.max(0, Number(fNeg.inp.value || 0));
+      state.simCustomValues = { tot, att, acc, neg };
+
       const correct = Math.round(att * (acc / 100));
       const wrong = att - correct;
-      const net = Number((correct - wrong * neg).toFixed(2));
+      const penalty = Number((wrong * neg).toFixed(2));
+      const net = Number((correct - penalty).toFixed(2));
       const pct = Math.max(0, Number(((net / tot) * 100).toFixed(1)));
       const breakeven = neg > 0 ? Math.round((neg / (1 + neg)) * 100) : 0;
-      simOut.textContent = `Net Score: ${net} / ${tot} (${pct}%) · Correct: ${correct} · Wrong: ${wrong} (-${(wrong * neg).toFixed(2)}) · Guessing Break-Even Accuracy: ${breakeven}%`;
+      simOut.textContent = `Net Score: ${net} / ${tot} (${pct}%) · Correct: ${correct} · Wrong: ${wrong} (-${penalty} penalty) · Guessing Break-Even Accuracy: ${breakeven}%`;
+
+      const p = acc / 100;
+      const netPerAttempt = p - (1 - p) * neg;
+      const targetMarks = tot * (cutoffTargetPct / 100);
+      safeOut.replaceChildren();
+      if (netPerAttempt <= 0) {
+        safeOut.appendChild(icoLabel('alertTriangle', `At ${acc}% accuracy with -${neg} negative marking, net marks per question are non-positive — push accuracy above ${breakeven + 5}%.`, 'lms-svg-ico--sm lms-svg-ico--amber'));
+      } else {
+        const minSafe = Math.ceil(targetMarks / netPerAttempt);
+        if (minSafe > tot) {
+          const minAccNeeded = Math.min(100, Math.ceil((((cutoffTargetPct / 100) + neg) / (1 + neg)) * 100));
+          safeOut.appendChild(icoLabel('alertTriangle', `At ${acc}% accuracy, even attempting all ${tot} Qs falls short of ${cutoffTargetPct}% — target at least ${minAccNeeded}% accuracy.`, 'lms-svg-ico--sm lms-svg-ico--amber'));
+        } else {
+          safeOut.appendChild(icoLabel('checkCircle', `Minimum Safe Attempts Needed at ${acc}% Accuracy: ${minSafe} / ${tot} Questions (to score ~${Number(targetMarks.toFixed(1))} marks / ${cutoffTargetPct}%).`, 'lms-svg-ico--sm lms-svg-ico--emerald'));
+        }
+      }
+
       cmpBarSimFill.className = `lms-progress__bar ${pctToClass(pct)}`;
       const diff = Number((pct - cutoffTargetPct).toFixed(1));
       cmpVerdict.className = diff >= 0 ? 'lms-tag lms-tag--ok' : 'lms-tag lms-tag--warn';
-      cmpVerdict.textContent = diff >= 0 ? `✓ +${diff}% above ${myCat} cut-off` : `${diff}% below ${myCat} cut-off`;
+      cmpVerdict.textContent = diff >= 0 ? `+${diff}% above ${myCat} target` : `${diff}% below ${myCat} target`;
     }
+
+    resetTrackBtn.addEventListener('click', () => {
+      fTot.inp.value = String(trackRules.totalQuestions);
+      fAtt.inp.value = String(trackRules.defaultAttempts);
+      fAcc.inp.value = String(trackRules.defaultAccuracy);
+      fNeg.inp.value = String(trackRules.negPerWrong);
+      updateSim();
+      showUndoToast(`Simulator reset to ${activeTrackName} (${myCat}) rules.`);
+    });
     [fTot.inp, fAtt.inp, fAcc.inp, fNeg.inp].forEach((i) => i.addEventListener('input', updateSim));
     updateSim();
-    simCard.append(simOut, cmpWrap);
+    simCard.append(simOut, safeOut, cmpWrap);
     frag.appendChild(simCard);
 
-    // 2. Client-Side HTML5 Canvas Photo / Signature / Thumb Resizer (Zero Server Upload)
+    // 2. Expanded Odisha Exam Photo / Signature / Thumb Resizer + Clean Dropzone (Zero Server Upload)
     const resCard = el('section', 'lms-card');
-    resCard.appendChild(el('h2', 'lms-sec-title', '🖼️ Client-Side Photo / Signature / Thumb Resizer (Zero Server Upload)'));
+    const resH2 = el('h2', 'lms-sec-title');
+    resH2.appendChild(icoLabel('image', 'Client-Side Photo / Signature / Thumb Resizer (Zero Server Upload)', 'lms-svg-ico--indigo'));
+    resCard.appendChild(resH2);
     resCard.appendChild(el('p', 'lms-row__meta', 'All resizing runs strictly in your browser HTML5 Canvas — your photo never leaves your device (DPDP private).'));
-    const presetSel = el('select', 'lms-input');
-    const RESIZER_PRESETS = [
-      ['200x230', 'OPSC Photo 20–100 KB', 'OPSC / OSSC / OSSSC Passport Photo (200 × 230 px · 20–100 KB)', 95],
-      ['200x80', 'OSSC Signature 10–50 KB', 'OSSC / OSSSC Signature Scan (200 × 80 px · 10–50 KB)', 48],
-      ['160x160', 'Left Thumb Impression', 'Left Thumb Impression (160 × 160 px · 15–50 KB)', 48]
-    ];
-    RESIZER_PRESETS.forEach(([v, , l]) => { const o = el('option', '', l); o.value = v; presetSel.appendChild(o); });
 
-    // v566: 1-Click Odisha Form Preset Pills
+    const RESIZER_PRESETS = [
+      { id: 'opsc_photo', w: 200, h: 230, maxKb: 95, shortLbl: 'OPSC Photo 20–100 KB', label: 'OPSC / OSSC Photo (200×230 px · 20–100 KB)', spec: '200×230 px · Target 20–100 KB JPG · Clear light background' },
+      { id: 'osssc_photo', w: 200, h: 230, maxKb: 48, shortLbl: 'OSSSC / OAVS / BSE Photo', label: 'OSSSC / OAVS / BSE Odisha Photo (20–50 KB)', spec: '200×230 px · Target 20–50 KB JPG · Recent passport photograph' },
+      { id: 'ossc_sig', w: 140, h: 60, maxKb: 48, shortLbl: 'OSSC Signature 10–50 KB', label: 'OSSC / OSSSC Signature (140×60 px · 10–50 KB)', spec: '140×60 px · Target 10–50 KB JPG · Running hand on white paper' },
+      { id: 'bse_sig', w: 140, h: 60, maxKb: 19, shortLbl: 'BSE / OTET Signature (10–20 KB)', label: 'BSE Odisha / OTET Signature (10–20 KB)', spec: '140×60 px · Target 10–20 KB JPG · Tightly cropped dark ink' },
+      { id: 'left_thumb', w: 240, h: 240, maxKb: 48, shortLbl: 'Left Thumb (240×240 px)', label: 'Left Thumb Impression (240×240 px · 20–50 KB)', spec: '240×240 px · Target 20–50 KB JPG · Clear blue/black stamp ink' }
+    ];
+
+    const presetSel = el('select', 'lms-input');
+    presetSel.id = 'lms-resizer-preset-select';
+    presetSel.setAttribute('aria-label', 'Select Odisha exam photo or signature preset');
+    RESIZER_PRESETS.forEach((p) => { const o = el('option', '', p.label); o.value = p.id; presetSel.appendChild(o); });
+    const getActivePreset = () => RESIZER_PRESETS.find((p) => p.id === presetSel.value) || RESIZER_PRESETS[0];
+
     const presetPills = el('div', 'lms-v566-ref-filters');
-    RESIZER_PRESETS.forEach(([v, shortLbl]) => {
-      const pb = el('button', 'lms-strip-pill' + (presetSel.value === v ? ' is-active' : ''), shortLbl);
+    RESIZER_PRESETS.forEach((p) => {
+      const pb = el('button', 'lms-strip-pill' + (presetSel.value === p.id ? ' is-active' : ''), p.shortLbl);
       pb.type = 'button';
+      pb.setAttribute('data-preset-id', p.id);
       pb.addEventListener('click', () => {
-        presetSel.value = v;
-        presetPills.querySelectorAll('.lms-strip-pill').forEach((n) => n.classList.remove('is-active'));
-        pb.classList.add('is-active');
+        presetSel.value = p.id;
+        syncPresetUI();
         drawResized();
       });
       presetPills.appendChild(pb);
     });
     resCard.appendChild(presetPills);
 
-    const rg = el('div', 'lms-grid-2');
-    const fileIn = el('input', 'lms-input');
+    const fileIn = document.createElement('input');
     fileIn.type = 'file';
+    fileIn.id = 'lms-resizer-file-input';
+    fileIn.className = 'lms-sr-only';
     fileIn.accept = 'image/jpeg,image/png,image/webp';
-    rg.append(presetSel, fileIn);
-    resCard.appendChild(rg);
+
+    const dropBtn = el('button', 'lms-v580-dropzone-btn');
+    dropBtn.type = 'button';
+    dropBtn.id = 'lms-resizer-dropzone';
+    setBtnIcoText(dropBtn, 'upload', 'Select JPG / PNG Image (Processed Locally)', 'lms-svg-ico--sm lms-svg-ico--indigo');
+    dropBtn.addEventListener('click', () => fileIn.click());
+    dropBtn.addEventListener('dragover', (ev) => { ev.preventDefault(); dropBtn.classList.add('is-dragover'); });
+    dropBtn.addEventListener('dragleave', () => dropBtn.classList.remove('is-dragover'));
+    dropBtn.addEventListener('drop', (ev) => {
+      ev.preventDefault();
+      dropBtn.classList.remove('is-dragover');
+      const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+      if (f) loadFileIntoResizer(f);
+    });
+
+    const rg = el('div', 'lms-grid-2');
+    rg.append(presetSel, dropBtn);
+    resCard.append(rg, fileIn);
+
+    // Clean Specification Card shown until an image is loaded (no empty blank canvas box)
+    const specCard = el('div', 'lms-v580-spec-card');
+    specCard.id = 'lms-resizer-spec-card';
 
     const canvas = document.createElement('canvas');
     canvas.className = 'lms-v564-canvas-preview';
     canvas.width = 200;
     canvas.height = 230;
-    const statusLine = el('div', 'lms-row__meta', 'Select an image file to resize locally into a < 50 KB JPG.');
-    const dlLink = el('a', 'lms-btn lms-btn--primary lms-btn--sm', '⬇ Download Resized JPG');
+    canvas.hidden = true;
+
+    const statusLine = el('div', 'lms-row__meta', '');
+    statusLine.hidden = true;
+    const dlLink = el('a', 'lms-btn lms-btn--primary lms-btn--sm');
+    setBtnIcoText(dlLink, 'upload', 'Download Resized JPG', 'lms-svg-ico--sm');
     dlLink.hidden = true;
     dlLink.download = 'csodisha-exam-photo.jpg';
 
+    function syncPresetUI() {
+      const p = getActivePreset();
+      presetPills.querySelectorAll('.lms-strip-pill').forEach((n) => {
+        n.classList.toggle('is-active', n.getAttribute('data-preset-id') === p.id);
+      });
+      specCard.replaceChildren();
+      const sTop = el('div', 'lms-v580-spec-card__head');
+      sTop.appendChild(icoLabel('image', p.label, 'lms-svg-ico--sm lms-svg-ico--indigo'));
+      sTop.appendChild(el('span', 'lms-tag lms-tag--ok', '100% On-Device · Zero Upload'));
+      specCard.append(sTop, el('div', 'lms-row__meta', p.spec));
+    }
+
     let loadedImg = null;
     function drawResized() {
+      syncPresetUI();
       if (!loadedImg) return;
-      const dims = presetSel.value.split('x').map(Number);
-      canvas.width = dims[0] || 200;
-      canvas.height = dims[1] || 230;
+      const p = getActivePreset();
+      canvas.width = p.w;
+      canvas.height = p.h;
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(loadedImg, 0, 0, canvas.width, canvas.height);
-      let quality = 0.85;
+      let quality = 0.88;
       let dataUrl = canvas.toDataURL('image/jpeg', quality);
-      while (dataUrl.length * 0.75 > 48 * 1024 && quality > 0.35) {
-        quality -= 0.1;
+      while (dataUrl.length * 0.75 > p.maxKb * 1024 && quality > 0.2) {
+        quality -= 0.08;
         dataUrl = canvas.toDataURL('image/jpeg', quality);
       }
-      const kb = Math.round((dataUrl.length * 0.75) / 1024);
-      statusLine.textContent = `Ready locally: ${canvas.width}×${canvas.height} px · ~${kb} KB JPG (Zero server upload)`;
+      const kb = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
+      specCard.hidden = true;
+      canvas.hidden = false;
+      statusLine.hidden = false;
+      statusLine.textContent = `Ready locally: ${p.label} · ${canvas.width}×${canvas.height} px · ~${kb} KB JPG (Zero server upload)`;
       dlLink.href = dataUrl;
+      dlLink.download = `csodisha-${p.id}.jpg`;
       dlLink.hidden = false;
     }
-    fileIn.addEventListener('change', () => {
-      const f = fileIn.files && fileIn.files[0];
-      if (!f) return;
+
+    function loadFileIntoResizer(f) {
+      if (!f || !/^image\//i.test(f.type || '')) {
+        showUndoToast('Please choose a valid JPG, PNG, or WebP image file.');
+        return;
+      }
       const img = new Image();
       const objUrl = URL.createObjectURL(f);
       img.onload = () => { loadedImg = img; drawResized(); URL.revokeObjectURL(objUrl); };
       img.src = objUrl;
+    }
+
+    fileIn.addEventListener('change', () => {
+      const f = fileIn.files && fileIn.files[0];
+      if (f) loadFileIntoResizer(f);
     });
     presetSel.addEventListener('change', drawResized);
-    resCard.append(canvas, statusLine, dlLink);
+    syncPresetUI();
+    resCard.append(specCard, canvas, statusLine, dlLink);
     frag.appendChild(resCard);
 
-    // Quick links to all 24 CSOdisha utilities
+    // 3. Deduplicated Companion Prep Utilities Quick Grid (6 distinct tools)
     renderUtilities(frag);
   }
 
