@@ -4868,3 +4868,37 @@ body.cso-lms-page footer.cso-footer {
   text-decoration: underline;
   outline: none;
 }
+
+/* ============================================================================
+   v581: Profile & Settings Full Preference Sync + Session-Aware DPDP Card
+   ============================================================================ */
+.lms-v581-inline-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.2rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-ok-border);
+  background: var(--cso-ok-bg);
+  color: var(--cso-ok-fg);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.lms-v581-inline-toast[hidden] {
+  display: none;
+}
+
+.lms-v581-session-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+.lms-v581-rights-row {
+  margin-top: 0.35rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--cso-bento-hairline, var(--cso-border));
+}

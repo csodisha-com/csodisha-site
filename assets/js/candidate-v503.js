@@ -72,7 +72,8 @@
     printer: [['polyline', { points: '6 9 6 2 18 2 18 9' }], ['path', { d: 'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2' }], ['rect', { x: '6', y: '14', width: '12', height: '8' }]],
     lock: [['rect', { x: '3', y: '11', width: '18', height: '11', rx: '2' }], ['path', { d: 'M7 11V7a5 5 0 0 1 10 0v4' }]],
     messageSquare: [['path', { d: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' }]],
-    image: [['rect', { x: '3', y: '3', width: '18', height: '18', rx: '2' }], ['circle', { cx: '8.5', cy: '8.5', r: '1.5' }], ['polyline', { points: '21 15 16 10 5 21' }]]
+    image: [['rect', { x: '3', y: '3', width: '18', height: '18', rx: '2' }], ['circle', { cx: '8.5', cy: '8.5', r: '1.5' }], ['polyline', { points: '21 15 16 10 5 21' }]],
+    user: [['circle', { cx: '12', cy: '8', r: '4' }], ['path', { d: 'M4 20c0-4 3.6-6 8-6s8 2 8 6' }]]
   };
 
   function svgIcon(name, extraCls) {
@@ -134,8 +135,8 @@
     'Polity & Economy'
   ];
 
-  const CATEGORIES = ['UR', 'SEBC', 'SC', 'ST', 'EWS', 'PwBD'];
-  const EXAM_TRACKS = ['OSSC / OSSSC', 'OPSC OAS', 'OTET / OSSTET / LTR', 'SSC / Banking / Railway', 'College / Scholarship'];
+  const CATEGORIES = ['UR', 'SEBC', 'OBC', 'SC', 'ST', 'EWS', 'Women', 'PwBD'];
+  const EXAM_TRACKS = ['Odisha LTR Teacher', 'OTET / OSSTET / OAVS', 'OSSC CGLRE', 'OPSC OAS / OCS', 'OSSSC RI / ARI / AMIN', 'CTET / KVS / NVS', 'SSB Odisha Lecturer / UGC NET', 'SSC CGL / RRB NTPC', 'OSSC / OSSSC', 'College / Scholarship'];
   const QUALIFICATIONS = ['10th / Matric', '+2 / Intermediate', 'Graduate', 'Post-Graduate', 'B.Ed / Technical'];
 
   const I18N = {
@@ -2951,6 +2952,28 @@
     if (pocket.readinessScore !== undefined) state.readinessScore = Number(pocket.readinessScore || 0);
     if (pocket.decodedCache && typeof pocket.decodedCache === 'object') state.decodedCache = pocket.decodedCache;
     if (Array.isArray(pocket.offlineQueue)) state.offlineQueue = pocket.offlineQueue;
+    if (!state.studentPreferences) {
+      const legacyPrefs = safeGetJson(STORAGE_PREFS, null);
+      if (legacyPrefs && typeof legacyPrefs === 'object' && Object.keys(legacyPrefs).length) {
+        const ageNum = Number(legacyPrefs.age || 0);
+        state.studentPreferences = {
+          category: legacyPrefs.category || 'UR',
+          age_years: ageNum >= 14 && ageNum <= 65 ? ageNum : 24,
+          exact_track: legacyPrefs.examTrack || '',
+          exam_track: legacyPrefs.examTrack || '',
+          target_exams: legacyPrefs.examTrack ? [legacyPrefs.examTrack] : [],
+          stream: legacyPrefs.stream || 'arts',
+          qualification: legacyPrefs.qualification || 'Graduate',
+          weak_subjects: Array.isArray(legacyPrefs.subjects) ? legacyPrefs.subjects : []
+        };
+        if (legacyPrefs.district && !state.homeDistrict) state.homeDistrict = legacyPrefs.district;
+        if (ageNum >= 14 && ageNum <= 65 && !state.ageProfile) {
+          state.ageProfile = { exactAge: ageNum, isMinor: ageNum < 18, ageBand: ageNum < 18 ? 'under_18' : '18_plus' };
+        }
+        if (legacyPrefs.stream && !state.syllabusStream) state.syllabusStream = legacyPrefs.stream;
+        if (legacyPrefs.examTrack && !state.syllabusCustomExam) state.syllabusCustomExam = legacyPrefs.examTrack;
+      }
+    }
   }
 
   function enqueueOfflineMutation(url, body) {
@@ -6831,30 +6854,110 @@
     frag.appendChild(card);
   }
 
+  function getCanonicalProfileSnapshot() {
+    const saved = safeGetJson(STORAGE_PREFS, {}) || {};
+    const prefs = state.studentPreferences || {};
+    const ageNum = Number(
+      (state.ageProfile && state.ageProfile.ageYears) ||
+      prefs.age_years ||
+      saved.age ||
+      0
+    );
+    const activeTrack = getCanonicalActiveTrackName() || saved.examTrack || 'OSSC CGLRE';
+    const rawCat = String(prefs.category || (state.ageProfile && state.ageProfile.category) || saved.category || 'UR').trim();
+    const matchedCat = CATEGORIES.find((c) => c.toLowerCase() === rawCat.toLowerCase()) || 'UR';
+    const rawDistrict = String(state.homeDistrict || prefs.home_district || prefs.district || saved.district || (state.user && state.user.district) || 'Khordha').trim();
+    const matchedDistrict = ODISHA_DISTRICTS.find((d) => d.toLowerCase() === rawDistrict.toLowerCase()) || 'Khordha';
+    const rawQual = String(prefs.qualification || saved.qualification || 'Graduate').trim();
+    const matchedQual = QUALIFICATIONS.find((q) => q.toLowerCase() === rawQual.toLowerCase()) || rawQual || 'Graduate';
+    const streamKey = String(state.syllabusStream || prefs.stream || saved.stream || 'general').trim();
+    const validStream = V572_STREAM_OPTIONS.some(([k]) => k === streamKey) ? streamKey : 'general';
+    const weakFromPrefs = safeJsonArray(prefs.weak_subjects_json, []);
+    const subjects = (Array.isArray(saved.subjects) && saved.subjects.length)
+      ? saved.subjects
+      : (weakFromPrefs.length ? weakFromPrefs : ['Odisha GK & Current Affairs', 'Odia Grammar']);
+    return {
+      district: matchedDistrict,
+      category: matchedCat,
+      age: ageNum >= 14 && ageNum <= 65 ? ageNum : 24,
+      examTrack: activeTrack,
+      stream: validStream,
+      qualification: matchedQual,
+      subjects
+    };
+  }
+
+  function applyCanonicalProfileUpdate(updated) {
+    const cleanAge = Math.max(14, Math.min(65, Math.round(Number(updated.age || 24))));
+    const nextPrefs = Object.assign({}, state.studentPreferences || {}, {
+      home_district: updated.district,
+      district: updated.district,
+      category: updated.category,
+      age_years: cleanAge,
+      exact_track: updated.examTrack,
+      exam_track: updated.examTrack,
+      target_exams_json: JSON.stringify([updated.examTrack]),
+      stream: updated.stream,
+      qualification: updated.qualification,
+      weak_subjects_json: JSON.stringify(Array.isArray(updated.subjects) ? updated.subjects : []),
+      onboarding_completed: 1
+    });
+    state.studentPreferences = nextPrefs;
+    state.homeDistrict = updated.district;
+    state.syllabusStream = updated.stream;
+    state.syllabusCustomExam = updated.examTrack;
+    state.simTrackKey = '';
+    state.simCustomValues = null;
+    state.ageProfile = Object.assign({}, state.ageProfile || {}, {
+      ageYears: cleanAge,
+      category: updated.category,
+      isMinor: cleanAge < 18
+    });
+    state.minorSafeMode = cleanAge < 18;
+
+    safeSetJson(STORAGE_PREFS, {
+      district: updated.district,
+      category: updated.category,
+      age: cleanAge,
+      examTrack: updated.examTrack,
+      trackId: updated.examTrack,
+      stream: updated.stream,
+      qualification: updated.qualification,
+      subjects: Array.isArray(updated.subjects) ? updated.subjects : []
+    });
+    savePocketDashboard();
+
+    // Immediately re-sync AI Syllabus, Sidebar Badges, Calendar, DV Shield, Overview & Drives
+    try { ensureAutoSyllabusForPreferences({ forceAi: false, silent: true, syncRoadmap: true }); } catch {}
+    updateBadges();
+    renderLeftSidebar();
+    renderCalendar();
+    renderFocusChecklistCard();
+  }
+
   function renderProfile(frag) {
     const card = el('section', 'lms-card');
-    card.appendChild(el('h1', 'lms-sec-title', t('navProfile')));
+    const pH1 = el('h1', 'lms-sec-title');
+    pH1.appendChild(icoLabel('user', t('navProfile'), 'lms-svg-ico--indigo'));
+    card.appendChild(pH1);
 
-    const saved = safeGetJson(STORAGE_PREFS, {});
-    const profile = {
-      district: saved.district || (state.user && state.user.district) || 'Khordha',
-      category: saved.category || 'UR',
-      examTrack: saved.examTrack || 'OSSC / OSSSC',
-      qualification: saved.qualification || 'Graduate',
-      subjects: Array.isArray(saved.subjects) && saved.subjects.length ? saved.subjects : ['Odisha GK & Current Affairs', 'Odia Grammar']
-    };
+    const profile = getCanonicalProfileSnapshot();
+    const streamObj = V572_STREAM_OPTIONS.find(([k]) => k === profile.stream) || V572_STREAM_OPTIONS[0];
 
-    // Profile Summary Header
+    // Canonical Profile Summary Header (matches Sidebar, DV Shield & Syllabus)
     const summary = el('div', 'lms-profile-summary');
     summary.appendChild(el('div', 'lms-row__title', `${profile.examTrack} · ${profile.district}`));
     const metaRow = el('div', 'lms-profile-meta-row');
-    metaRow.appendChild(el('span', 'lms-tag', profile.category));
+    metaRow.appendChild(el('span', 'lms-tag lms-tag--info', profile.category));
+    metaRow.appendChild(el('span', 'lms-tag lms-tag--ok', `Age: ${profile.age} yrs`));
     metaRow.appendChild(el('span', 'lms-tag lms-tag--ok', profile.qualification));
-    profile.subjects.forEach((s) => metaRow.appendChild(el('span', 'lms-tag lms-tag--warn', s)));
+    metaRow.appendChild(el('span', 'lms-tag', streamObj[1]));
+    profile.subjects.slice(0, 4).forEach((s) => metaRow.appendChild(el('span', 'lms-tag lms-tag--warn', s)));
     summary.appendChild(metaRow);
     card.appendChild(summary);
 
     const form = el('form', 'lms-form');
+    form.id = 'lms-profile-sync-form';
 
     // Subject Preferences (multi-select chips)
     const fSub = el('div', 'lms-field');
@@ -6876,31 +6979,63 @@
     fSub.appendChild(chipGroup);
     form.appendChild(fSub);
 
-    function makeSelect(labelText, options, current) {
+    function makeSelect(labelText, options, current, idStr) {
       const f = el('div', 'lms-field');
-      f.appendChild(el('label', '', labelText));
+      const l = el('label', '', labelText);
+      if (idStr) l.htmlFor = idStr;
+      f.appendChild(l);
       const sel = el('select', 'lms-input');
-      options.forEach((opt) => {
+      if (idStr) sel.id = idStr;
+      const optList = options.slice();
+      const hasCurrent = optList.some((opt) => (Array.isArray(opt) ? opt[0] : opt) === current);
+      if (current && !hasCurrent) optList.unshift(current);
+      optList.forEach((opt) => {
+        const val = Array.isArray(opt) ? opt[0] : opt;
+        const txt = Array.isArray(opt) ? opt[1] : opt;
         const o = document.createElement('option');
-        o.value = opt;
-        o.textContent = opt;
-        if (opt === current) o.selected = true;
+        o.value = val;
+        o.textContent = txt;
+        if (val === current) o.selected = true;
         sel.appendChild(o);
       });
       f.appendChild(sel);
       return { f, sel };
     }
 
-    const dist = makeSelect('Region / District (30 Odisha Districts)', ODISHA_DISTRICTS, profile.district);
-    const cat = makeSelect('Community / Category', CATEGORIES, profile.category);
-    const track = makeSelect('Target Exam Track', EXAM_TRACKS, profile.examTrack);
-    const qual = makeSelect('Highest Qualification', QUALIFICATIONS, profile.qualification);
-    form.append(dist.f, cat.f, track.f, qual.f);
+    const trackOptions = Array.from(new Set(V572_TRACK_PRESETS.filter((x) => x !== '__custom__').concat(EXAM_TRACKS)));
+    const gridA = el('div', 'lms-grid-2');
+    const dist = makeSelect('Region / District (30 Odisha Districts)', ODISHA_DISTRICTS, profile.district, 'lms-prof-district');
+    const cat = makeSelect('Community / Category', CATEGORIES, profile.category, 'lms-prof-category');
+    gridA.append(dist.f, cat.f);
 
-    const toast = el('div', 'lms-toast', '');
+    const gridB = el('div', 'lms-grid-2');
+    const fAge = el('div', 'lms-field');
+    const ageLbl = el('label', '', 'Numeric Age (Years)');
+    ageLbl.htmlFor = 'lms-prof-age';
+    const ageIn = el('input', 'lms-input');
+    ageIn.id = 'lms-prof-age';
+    ageIn.type = 'number';
+    ageIn.min = '14';
+    ageIn.max = '65';
+    ageIn.required = true;
+    ageIn.value = String(profile.age);
+    fAge.append(ageLbl, ageIn, el('span', 'lms-row__meta', 'DPDP Rules 2025 safeguard: numeric age only (no full DOB, Aadhaar, or PAN stored).'));
+    const streamSel = makeSelect('Subject Stream', V572_STREAM_OPTIONS, profile.stream, 'lms-prof-stream');
+    gridB.append(fAge, streamSel.f);
+
+    const gridC = el('div', 'lms-grid-2');
+    const track = makeSelect('Target Exam Track', trackOptions, profile.examTrack, 'lms-prof-track');
+    const qual = makeSelect('Highest Qualification', QUALIFICATIONS, profile.qualification, 'lms-prof-qualification');
+    gridC.append(track.f, qual.f);
+
+    form.append(gridA, gridB, gridC);
+
+    const toast = el('div', 'lms-toast lms-v581-inline-toast');
+    toast.id = 'lms-profile-save-toast';
     toast.hidden = true;
-    const btn = el('button', 'lms-btn lms-btn--primary', t('saveBtn'));
+    const btn = el('button', 'lms-btn lms-btn--primary');
     btn.type = 'submit';
+    setBtnIcoText(btn, 'checkCircle', t('saveBtn'), 'lms-svg-ico--sm');
     form.append(btn, toast);
 
     form.addEventListener('submit', async (e) => {
@@ -6908,11 +7043,13 @@
       const updated = {
         district: dist.sel.value,
         category: cat.sel.value,
+        age: Number(ageIn.value || 24),
         examTrack: track.sel.value,
+        stream: streamSel.sel.value,
         qualification: qual.sel.value,
         subjects: Array.from(selectedSet)
       };
-      safeSetJson(STORAGE_PREFS, updated);
+      applyCanonicalProfileUpdate(updated);
       if (state.user) {
         try {
           await fetch('/api/candidate/account', {
@@ -6922,13 +7059,32 @@
             body: JSON.stringify({ district: updated.district, targetStreams: updated.subjects })
           });
         } catch {}
+        try {
+          await fetch('/api/candidate/preferences', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              home_district: updated.district,
+              category: updated.category,
+              age_years: updated.age,
+              exact_track: updated.examTrack,
+              exam_track: updated.examTrack,
+              target_exams: [updated.examTrack],
+              stream: updated.stream,
+              qualification: updated.qualification,
+              weak_subjects: updated.subjects
+            })
+          });
+        } catch {}
       }
       renderCenter();
-      const liveToast = document.querySelector('#lms-center .lms-toast');
+      const liveToast = document.getElementById('lms-profile-save-toast');
       if (liveToast) {
-        liveToast.textContent = t('savedMsg');
+        liveToast.replaceChildren(icoLabel('checkCircle', 'Saved & synced across AI Syllabus, Drives, Cut-Offs, and DV Shield!', 'lms-svg-ico--sm lms-svg-ico--emerald'));
         liveToast.hidden = false;
       }
+      showUndoToast('Profile synced across Syllabus, Drives, Cut-Offs & DV Shield.');
     });
 
     card.appendChild(form);
@@ -6938,22 +7094,26 @@
 
   function renderDpdpConsentNoticeBox() {
     const box = el('div', 'lms-dpdp-notice');
-    box.appendChild(el('strong', '', 'DPDP Rules 2025 (Rule 3) — Plain-Language Consent & Purpose Notice'));
+    const dpHead = el('strong', 'lms-v578-rule-head');
+    dpHead.appendChild(icoLabel('shield', 'DPDP Rules 2025 (Rule 3) — Plain-Language Consent & Purpose Notice', 'lms-svg-ico--sm lms-svg-ico--emerald'));
+    box.appendChild(dpHead);
     box.appendChild(el('div', '', 'Common Sense Odisha (csodisha.com) collects only the minimum personal data needed for your student workspace:'));
     const ul = document.createElement('ul');
     [
-      'Account & Identity: Name, email address, optional district & mobile for exam alerts and OPSC/OSSC/OSSSC eligibility matching.',
-      'Learning Telemetry: Saved courses, study notes progress, mock test scores, and bookmarks.',
+      'Account & Identity: Name, email address, optional district, numeric age & mobile for exam alerts and OPSC/OSSC/OSSSC eligibility matching (zero Aadhaar/PAN storage).',
+      'Learning Telemetry: Saved exam tracks, syllabus progress, study notes, mock test scores, and bookmarks.',
       'Security Safeguards (DPDP Rule 6): Passwords hashed with PBKDF2-SHA256 (100,000 iterations), emit-time PII redaction in audit logs, and zero third-party data resale.',
-      'Your Rights (DPDP Rule 8 / Sections 11–12): Export all your personal data as JSON anytime or permanently erase your account below.'
+      'Your Rights (DPDP Rule 8 / Sections 11–12): Export all your personal data as JSON anytime or permanently erase your local workspace / account below.'
     ].forEach((txt) => ul.appendChild(el('li', '', txt)));
     box.appendChild(ul);
     const links = el('div', 'lms-inline-actions');
     links.appendChild(el('span', 'lms-row__meta', 'Grievance Officer: grievance@csodisha.com ·'));
-    const privA = el('a', 'lms-btn lms-btn--sm', 'Privacy Policy ↗');
+    const privA = el('a', 'lms-btn lms-btn--sm');
     privA.href = '/about/privacy-policy';
-    const grvA = el('a', 'lms-btn lms-btn--sm', 'Grievance Desk ↗');
+    setBtnIcoText(privA, 'external', 'Privacy Policy', 'lms-svg-ico--sm');
+    const grvA = el('a', 'lms-btn lms-btn--sm');
     grvA.href = '/about/contact';
+    setBtnIcoText(grvA, 'external', 'Grievance Desk', 'lms-svg-ico--sm');
     links.append(privA, grvA);
     box.appendChild(links);
     return box;
@@ -7049,9 +7209,26 @@
 
   function renderSecurityAndDpdpCards(frag) {
     const secCard = el('section', 'lms-card');
-    secCard.appendChild(el('h2', 'lms-sec-title', 'Account Security, Email Verification & DPDP Rights'));
+    const secHead = el('div', 'lms-sec-head');
+    const secH2 = el('h2', 'lms-sec-title');
+    secH2.appendChild(icoLabel('lock', 'Account Security, Email Verification & DPDP Rights', 'lms-svg-ico--indigo'));
+    secHead.appendChild(secH2);
 
     const comp = state.compliance || { authenticated: Boolean(state.user), email_verified: false };
+    const sessBadge = el('span', state.user ? 'lms-tag lms-tag--ok lms-v581-session-badge' : 'lms-tag lms-tag--info lms-v581-session-badge');
+    sessBadge.id = 'lms-session-state-badge';
+    sessBadge.appendChild(icoLabel(
+      state.user ? 'shield' : 'lock',
+      state.user ? 'Verified Account Session' : 'Local-First On-Device Session',
+      state.user ? 'lms-svg-ico--sm lms-svg-ico--emerald' : 'lms-svg-ico--sm lms-svg-ico--indigo'
+    ));
+    secHead.appendChild(sessBadge);
+    secCard.appendChild(secHead);
+
+    if (!state.user) {
+      secCard.appendChild(el('p', 'lms-row__meta', 'Guest mode active: your exam preferences, syllabus progress, custom bookmarks, tracked drives, and DV checklist stay strictly on this device. Export DPDP JSON or reset your local workspace anytime below.'));
+    }
+
     if (state.user && !comp.email_verified) {
       const ban = el('div', 'lms-dpdp-banner');
       ban.appendChild(el('strong', '', 'Verify Your Email Address (6-Digit OTP · 15-Minute Expiry)'));
@@ -7105,7 +7282,9 @@
       secCard.appendChild(ban);
     } else if (state.user && comp.email_verified) {
       const okPill = el('div', 'lms-inline-actions');
-      okPill.appendChild(el('span', 'lms-tag lms-tag--ok', '✓ Email Verified'));
+      const vTag = el('span', 'lms-tag lms-tag--ok');
+      vTag.appendChild(icoLabel('checkCircle', 'Email Verified', 'lms-svg-ico--sm lms-svg-ico--emerald'));
+      okPill.appendChild(vTag);
       if (comp.dpdp_consent_at) {
         okPill.appendChild(el('span', 'lms-tag', 'DPDP Rule 3 Consent Recorded'));
       }
@@ -7202,18 +7381,23 @@
     }
     secCard.appendChild(pwCard);
 
-    const rightsRow = el('div', 'lms-inline-actions');
-    const expBtn = el('button', 'lms-btn lms-btn--sm', 'Download My Data (DPDP JSON)');
+    const rightsRow = el('div', 'lms-inline-actions lms-v581-rights-row');
+    const expBtn = el('button', 'lms-btn lms-btn--sm');
     expBtn.type = 'button';
+    setBtnIcoText(expBtn, 'fileText', 'Download My Data (DPDP JSON)', 'lms-svg-ico--sm');
     expBtn.addEventListener('click', async () => {
       if (!state.user) {
         const localExport = {
           exported_at: new Date().toISOString(),
-          mode: 'guest_local_storage',
+          mode: 'local_first_on_device_session',
           prefs: safeGetJson(STORAGE_PREFS, {}),
           account: safeGetJson(STORAGE_ACCOUNT, {}),
           assignments: safeGetJson(STORAGE_ASSIGN, []),
-          courseProgress: safeGetJson(STORAGE_COURSE_PROGRESS, {}),
+          syllabusMicroTopics: safeGetJson(STORAGE_MICRO_TOPICS, {}),
+          customReferences: safeGetJson(STORAGE_CUSTOM_REFS, []),
+          customDrives: safeGetJson(STORAGE_CUSTOM_DRIVES, []),
+          dvChecks: safeGetJson(STORAGE_DV_CHECKS, {}),
+          dvCertCalc: safeGetJson(STORAGE_DV_CERT_CALC, {}),
           testAttempts: safeGetJson(STORAGE_TEST_ATTEMPTS, [])
         };
         const blob = new Blob([JSON.stringify(localExport, null, 2)], { type: 'application/json;charset=utf-8' });
@@ -7243,7 +7427,21 @@
         setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
       } catch {}
     });
-    rightsRow.appendChild(expBtn);
+    const resetLocalBtn = el('button', 'lms-btn lms-btn--sm');
+    resetLocalBtn.type = 'button';
+    resetLocalBtn.id = 'lms-reset-local-workspace-btn';
+    setBtnIcoText(resetLocalBtn, 'trash', 'Reset Local Workspace State', 'lms-svg-ico--sm');
+    resetLocalBtn.addEventListener('click', () => {
+      if (!window.confirm('Reset all local browser workspace data (preferences, bookmarks, custom drives, DV checklist) on this device?')) return;
+      [
+        STORAGE_PREFS, STORAGE_ASSIGN, STORAGE_POCKET, STORAGE_POCKET_LEGACY,
+        STORAGE_CUSTOM_REFS, STORAGE_CUSTOM_DRIVES, STORAGE_DV_CHECKS,
+        STORAGE_DV_CERT_CALC, STORAGE_MICRO_TOPICS, STORAGE_AI_SYLLABUS
+      ].forEach((k) => { try { localStorage.removeItem(k); } catch {} });
+      showUndoToast('Local workspace state cleared. Reloading fresh defaults…');
+      setTimeout(() => window.location.reload(), 450);
+    });
+    rightsRow.append(expBtn, resetLocalBtn);
     secCard.appendChild(rightsRow);
 
     if (state.user) {
@@ -7297,7 +7495,9 @@
 
   function renderAccountSettings(frag) {
     const card = el('section', 'lms-card');
-    card.appendChild(el('h1', 'lms-sec-title', t('accountSettingsBtn')));
+    const accH1 = el('h1', 'lms-sec-title');
+    accH1.appendChild(icoLabel('user', t('accountSettingsBtn'), 'lms-svg-ico--indigo'));
+    card.appendChild(accH1);
     const saved = safeGetJson(STORAGE_ACCOUNT, {});
     const form = el('form', 'lms-form');
 
@@ -7393,11 +7593,15 @@
 
   function renderSettings(frag) {
     const card = el('section', 'lms-card');
-    card.appendChild(el('h1', 'lms-sec-title', t('navSettings')));
+    const setH1 = el('h1', 'lms-sec-title');
+    setH1.appendChild(icoLabel('sliders', t('navSettings'), 'lms-svg-ico--indigo'));
+    card.appendChild(setH1);
     const list = el('div', 'lms-list');
 
     const r1 = el('div', 'lms-row');
-    r1.appendChild(el('div', 'lms-row__title', 'Language (English / ଓଡ଼ିଆ)'));
+    const r1Title = el('div', 'lms-row__title');
+    r1Title.appendChild(icoLabel('globe', 'Language (English / ଓଡ଼ିଆ)', 'lms-svg-ico--sm lms-svg-ico--indigo'));
+    r1.appendChild(r1Title);
     const lBtn = el('button', 'lms-btn lms-btn--sm', state.lang === 'or' ? 'ଓଡ଼ିଆ' : 'English');
     lBtn.type = 'button';
     lBtn.addEventListener('click', toggleLang);
@@ -7405,7 +7609,9 @@
     list.appendChild(r1);
 
     const r2 = el('div', 'lms-row');
-    r2.appendChild(el('div', 'lms-row__title', 'Theme (Light / Dark)'));
+    const r2Title = el('div', 'lms-row__title');
+    r2Title.appendChild(icoLabel('sun', 'Theme (Light / Dark)', 'lms-svg-ico--sm lms-svg-ico--amber'));
+    r2.appendChild(r2Title);
     const tBtn = el('button', 'lms-btn lms-btn--sm', 'Toggle Theme');
     tBtn.type = 'button';
     tBtn.addEventListener('click', toggleTheme);
@@ -7416,8 +7622,9 @@
     const r3Main = el('div', 'lms-row__main');
     r3Main.appendChild(el('div', 'lms-row__title', 'Cache & Sync Diagnostic'));
     r3Main.appendChild(el('div', 'lms-row__meta', 'Clears stale local Pocket Dashboard & Service Worker cache and re-hydrates cleanly from Cloudflare D1 (zero server data loss).'));
-    const clearBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', '↻ Clear Local Cache & Sync');
+    const clearBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm');
     clearBtn.type = 'button';
+    setBtnIcoText(clearBtn, 'refresh', 'Clear Local Cache & Sync', 'lms-svg-ico--sm');
     clearBtn.addEventListener('click', clearLocalCacheAndSync);
     r3.append(r3Main, clearBtn);
     list.appendChild(r3);
