@@ -23,6 +23,7 @@ import {
   sha256Hex,
   SGI_BADGE
 } from './onboarding-design.js';
+import { ensureGuidanceHubV564Schema } from './requests.js';
 
 const NO_STORE_JSON = {
   'Content-Type': 'application/json; charset=utf-8',
@@ -282,12 +283,43 @@ export async function handleCandidateAiCoach(request, env) {
   }
 
   // -------------------------------------------------------------------------
-  // Action 2: micro_quiz (Adaptive 5-MCQ Weak-Subject Daily Drill)
+  // Action 2: micro_quiz (Adaptive 5-MCQ Weak-Subject + Mistake-Log Loop)
   // -------------------------------------------------------------------------
   if (action === 'micro_quiz') {
+    await ensureGuidanceHubV564Schema(env.DB);
     const weakList = safeParseJson(prefs?.weak_subjects_json, []);
-    const recent = await safeAll(env.DB, 'SELECT subject, score, total FROM candidate_quiz_attempts WHERE candidate_id = ? ORDER BY created_at DESC LIMIT 8', [auth.candidateId]);
+    const [recent, mistakeRows] = await Promise.all([
+      safeAll(env.DB, 'SELECT subject, score, total FROM candidate_quiz_attempts WHERE candidate_id = ? ORDER BY created_at DESC LIMIT 8', [auth.candidateId]),
+      safeAll(env.DB, 'SELECT subject, error_type, note FROM candidate_mistake_log WHERE candidate_id = ? ORDER BY created_at DESC LIMIT 30', [auth.candidateId])
+    ]);
+
+    // Analyze most frequent recurring error_type & subject from candidate_mistake_log
+    const errCounts = new Map();
+    const subjCounts = new Map();
+    for (const m of mistakeRows) {
+      const et = String(m.error_type || '').trim();
+      const sb = String(m.subject || '').trim();
+      if (et) errCounts.set(et, (errCounts.get(et) || 0) + 1);
+      if (sb) subjCounts.set(sb, (subjCounts.get(sb) || 0) + 1);
+    }
+    let topErrorType = '';
+    let topErrorCount = 0;
+    for (const [k, v] of errCounts.entries()) {
+      if (v > topErrorCount) { topErrorType = k; topErrorCount = v; }
+    }
+    let topMistakeSubject = '';
+    let topSubjCount = 0;
+    for (const [k, v] of subjCounts.entries()) {
+      if (v > topSubjCount) { topMistakeSubject = k; topSubjCount = v; }
+    }
+    const mistakeFocus = topErrorType
+      ? { error_type: topErrorType, subject: topMistakeSubject || '', count: topErrorCount, sample_notes: mistakeRows.slice(0, 3).map((m) => String(m.note || '').slice(0, 100)).filter(Boolean) }
+      : null;
+
     let targetSubject = String(body.subject || '').trim().slice(0, 80);
+    if (!targetSubject && topMistakeSubject) {
+      targetSubject = topMistakeSubject;
+    }
     if (!targetSubject && recent.length) {
       const weakestAttempt = recent.slice().sort((a, b) => (a.score / Math.max(1, a.total)) - (b.score / Math.max(1, b.total)))[0];
       if (weakestAttempt && weakestAttempt.score / Math.max(1, weakestAttempt.total) < 0.7) {
@@ -301,21 +333,37 @@ export async function handleCandidateAiCoach(request, env) {
       : 'practice';
 
     let questions = pickBankForSubject(targetSubject);
+    if (mistakeFocus) {
+      const tipByType = {
+        'Concept Gap': 'Concept Check — verify the core rule before picking.',
+        'Calculation': 'Calculation Trap — double-check units and arithmetic step.',
+        'Misread': 'Read Carefully — watch for NOT / EXCEPT wording.',
+        'Time Pressure': 'Speed Drill — eliminate 2 options within 15 seconds.'
+      };
+      const tip = tipByType[mistakeFocus.error_type] || '';
+      if (tip) {
+        questions = questions.map((q) => Object.assign({}, q, { exp: `${q.exp} [${mistakeFocus.error_type} Focus: ${tip}]` }));
+      }
+    }
     let aiProvider = isMinor ? 'deterministic_minor_guard' : 'deterministic';
 
     if (aiAllowed) {
       const systemPrompt = [
         'You are CSOdisha Adaptive Exam Tutor for Odisha & Indian competitive exams.',
         'Generate exactly 5 accurate, unambiguous multiple-choice questions for the requested subject and difficulty calibration_level (foundation=easy concepts, practice=exam standard, revision=tricky high-yield).',
+        mistakeFocus
+          ? `CRITICAL PERSONALIZATION: The student frequently makes "${mistakeFocus.error_type}" mistakes${mistakeFocus.subject ? ' in ' + mistakeFocus.subject : ''}. Design questions and concise explanations that specifically drill and cure this recurring "${mistakeFocus.error_type}" pattern.`
+          : '',
         'Return STRICT JSON ONLY: {"questions":[{"q_en":"...","q_alt":"Odia or Hindi translation","opts":["A","B","C","D"],"ans":0,"exp":"Concise explanation <=140 chars"}]}',
         'Ensure ans is an integer 0..3 matching the exact correct option in opts.'
-      ].join(' ');
+      ].filter(Boolean).join(' ');
       const userPrompt = JSON.stringify({
         subject: targetSubject,
         calibration_level: calLevel,
         language_mode: langMode,
         qualification: prefs?.qualification || 'Graduation',
-        target_exams: safeParseJson(prefs?.target_exams_json, ['OSSC CGLRE'])
+        target_exams: safeParseJson(prefs?.target_exams_json, ['OSSC CGLRE']),
+        recurring_mistake_pattern: mistakeFocus
       });
 
       const aiRes = await callFreeAiJsonWaterfall(
@@ -348,6 +396,7 @@ export async function handleCandidateAiCoach(request, env) {
       ok: true,
       subject: targetSubject,
       calibration_level: calLevel,
+      mistakeFocus,
       questions,
       ai_provider: aiProvider,
       sgi_badge: SGI_BADGE

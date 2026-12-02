@@ -17,12 +17,12 @@
   <link rel="icon" href="/favicon.ico?v=20261126v330" sizes="any">
   <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png?v=20261126v330">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="stylesheet" href="/assets/css/cso-themes.css?v=20261202v565">
-  <link rel="stylesheet" href="/assets/style.css?v=20261202v565">
-  <link rel="stylesheet" href="/assets/css/cso-v466.css?v=20261202v565">
-  <link rel="stylesheet" href="/assets/css/candidate-v503.css?v=20261202v565">
-  <script src="/assets/js/cso-nav-v466.js?v=20261202v565" defer></script>
-  <script src="/assets/js/candidate-v503.js?v=20261202v565" defer></script>
+  <link rel="stylesheet" href="/assets/css/cso-themes.css?v=20261202v566">
+  <link rel="stylesheet" href="/assets/style.css?v=20261202v566">
+  <link rel="stylesheet" href="/assets/css/cso-v466.css?v=20261202v566">
+  <link rel="stylesheet" href="/assets/css/candidate-v503.css?v=20261202v566">
+  <script src="/assets/js/cso-nav-v466.js?v=20261202v566" defer></script>
+  <script src="/assets/js/candidate-v503.js?v=20261202v566" defer></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Course","name":"OPSC OAS Prelims & Mains Foundation","description":"Complete Odisha Civil Services Prelims GS-I/CSAT and Mains Odisha Geography, History, Polity & Ethics roadmap.","provider":{"@type":"Organization","name":"Common Sense Odisha","sameAs":"https://csodisha.com/"},"inLanguage":["en","or"],"isAccessibleForFree":true,"offers":{"@type":"Offer","category":"Free","price":"0","priceCurrency":"INR"},"url":"https://csodisha.com/candidate-hub/"},{"@type":"Course","name":"OSSC CGL & Departmental Cadres Complete Track","description":"Speed Arithmetic, Data Interpretation, Logical Reasoning & Computer Awareness tailored for OSSC CGLRE multi-shift CBT.","provider":{"@type":"Organization","name":"Common Sense Odisha","sameAs":"https://csodisha.com/"},"inLanguage":["en","or"],"isAccessibleForFree":true,"offers":{"@type":"Offer","category":"Free","price":"0","priceCurrency":"INR"},"url":"https://csodisha.com/candidate-hub/"},{"@type":"Course","name":"OSSSC RI / ARI / Amin / Forest Guard Batch","description":"District-cadre OSSSC CRE syllabus coverage across Odia Grammar, English, Mathematics, Computer & Odisha GK.","provider":{"@type":"Organization","name":"Common Sense Odisha","sameAs":"https://csodisha.com/"},"inLanguage":["en","or"],"isAccessibleForFree":true,"offers":{"@type":"Offer","category":"Free","price":"0","priceCurrency":"INR"},"url":"https://csodisha.com/candidate-hub/"},{"@type":"Course","name":"OTET / OSSTET / CTET & ITEP Pedagogy Foundation","description":"Child Development, School Pedagogy, NEP 2020 and Odia/English language drills for Odisha teaching & ITEP aspirants.","provider":{"@type":"Organization","name":"Common Sense Odisha","sameAs":"https://csodisha.com/"},"inLanguage":["en","or"],"isAccessibleForFree":true,"offers":{"@type":"Offer","category":"Free","price":"0","priceCurrency":"INR"},"url":"https://csodisha.com/candidate-hub/"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://csodisha.com/"},{"@type":"ListItem","position":2,"name":"Student Dashboard","item":"https://csodisha.com/candidate-hub/"}]}]}</script>
 </head>
 <body class="cso-lms-page" data-cso-lms="v503">
@@ -89,58 +89,61 @@
   <div class="lms-shell" id="lms-shell">
     <div class="lms-drawer-backdrop" id="lms-drawer-backdrop" hidden></div>
 
-    <!-- Left Clickable Navigation Dock (240px, Sticky, 3 Clean Clusters) -->
+    <!-- Left Clickable Navigation Dock (240px / 64px Compact, Sticky, 3 Clean Clusters) -->
     <aside class="lms-sidebar" id="lms-sidebar" role="region" aria-label="Guidance Hub Navigation">
       <div class="lms-sidebar__head">
         <span class="lms-sidebar__heading" data-i18n="sidebarTitle">GUIDANCE HUB</span>
-        <button type="button" class="lms-icon-btn lms-drawer-close" id="lms-drawer-close" aria-label="Close navigation menu">✕</button>
+        <div class="lms-inline-actions">
+          <button type="button" class="lms-icon-btn lms-rail-collapse-btn" id="lms-rail-collapse" aria-label="Collapse left navigation to icon rail" aria-pressed="false" title="Toggle compact 64px icon rail">⇄</button>
+          <button type="button" class="lms-icon-btn lms-drawer-close" id="lms-drawer-close" aria-label="Close navigation menu">✕</button>
+        </div>
       </div>
 
       <nav class="lms-sidebar__nav" id="lms-sidebar-nav" aria-label="Guidance Hub views">
         <div class="lms-nav-cluster-label" data-i18n="clusterCore">Core Prep</div>
-        <button type="button" class="lms-nav-item is-active" data-lms-view="overview" data-cluster="core" aria-current="page">
+        <button type="button" class="lms-nav-item is-active" data-lms-view="overview" data-cluster="core" aria-current="page" title="Overview &amp; Brief (1)">
           <span class="lms-nav-ico" aria-hidden="true">🏠</span>
           <span class="lms-nav-label" data-i18n="navOverview">Overview &amp; Brief</span>
         </button>
-        <button type="button" class="lms-nav-item" data-lms-view="dossier" data-cluster="core">
+        <button type="button" class="lms-nav-item" data-lms-view="dossier" data-cluster="core" title="Track Dossier (2)">
           <span class="lms-nav-ico" aria-hidden="true">🧭</span>
           <span class="lms-nav-label" data-i18n="navDossier">Track Dossier</span>
         </button>
-        <button type="button" class="lms-nav-item" data-lms-view="syllabus" data-cluster="core">
+        <button type="button" class="lms-nav-item" data-lms-view="syllabus" data-cluster="core" title="Syllabus (3)">
           <span class="lms-nav-ico" aria-hidden="true">📐</span>
           <span class="lms-nav-label" data-i18n="navSyllabus">Syllabus</span>
           <span class="lms-nav-badge" id="lms-badge-courses" hidden>0</span>
         </button>
-        <button type="button" class="lms-nav-item" data-lms-view="pyqs" data-cluster="core">
+        <button type="button" class="lms-nav-item" data-lms-view="pyqs" data-cluster="core" title="PYQs &amp; Drills (4)">
           <span class="lms-nav-ico" aria-hidden="true">⚡</span>
           <span class="lms-nav-label" data-i18n="navPyqs">PYQs &amp; Drills</span>
           <span class="lms-nav-badge" id="lms-badge-tests" hidden>0</span>
         </button>
-        <button type="button" class="lms-nav-item" data-lms-view="references" data-cluster="core">
+        <button type="button" class="lms-nav-item" data-lms-view="references" data-cluster="core" title="Reference Point (5)">
           <span class="lms-nav-ico" aria-hidden="true">📚</span>
           <span class="lms-nav-label" data-i18n="navReferences">Reference Point</span>
         </button>
 
         <div class="lms-nav-divider" role="separator"></div>
         <div class="lms-nav-cluster-label" data-i18n="clusterApps">Applications</div>
-        <button type="button" class="lms-nav-item" data-lms-view="drives" data-cluster="apps">
+        <button type="button" class="lms-nav-item" data-lms-view="drives" data-cluster="apps" title="Drives &amp; Tracker (6)">
           <span class="lms-nav-ico" aria-hidden="true">🎯</span>
           <span class="lms-nav-label" data-i18n="navDrives">Drives &amp; Tracker</span>
           <span class="lms-nav-badge" id="lms-badge-notices" hidden>0</span>
         </button>
-        <button type="button" class="lms-nav-item" data-lms-view="dv_shield" data-cluster="apps">
+        <button type="button" class="lms-nav-item" data-lms-view="dv_shield" data-cluster="apps" title="DV Shield &amp; Vault (7)">
           <span class="lms-nav-ico" aria-hidden="true">🛡️</span>
           <span class="lms-nav-label" data-i18n="navDvShield">DV Shield &amp; Vault</span>
         </button>
 
         <div class="lms-nav-divider" role="separator"></div>
         <div class="lms-nav-cluster-label" data-i18n="clusterTools">Support &amp; Tools</div>
-        <button type="button" class="lms-nav-item" data-lms-view="requests" data-cluster="tools">
+        <button type="button" class="lms-nav-item" data-lms-view="requests" data-cluster="tools" title="Messages &amp; Requests (8)">
           <span class="lms-nav-ico" aria-hidden="true">✉️</span>
           <span class="lms-nav-label" data-i18n="navRequests">Messages &amp; Requests</span>
           <span class="lms-nav-badge" id="lms-badge-requests" hidden>0</span>
         </button>
-        <button type="button" class="lms-nav-item" data-lms-view="utilities" data-cluster="tools">
+        <button type="button" class="lms-nav-item" data-lms-view="utilities" data-cluster="tools" title="Prep Utilities (9)">
           <span class="lms-nav-ico" aria-hidden="true">🛠️</span>
           <span class="lms-nav-label" data-i18n="navUtilities">Prep Utilities</span>
         </button>
@@ -202,6 +205,9 @@
       <span class="lms-v565-mb-lbl">More</span>
     </button>
   </nav>
+
+  <!-- Print-only Monochrome Reference Footer (2-Page Wall Study Blueprint) -->
+  <div class="lms-v566-print-footer" aria-hidden="true">csodisha.com · Common Sense Odisha Independent Student Guidance Hub — Verify all exam dates, cut-offs &amp; rules on official .gov.in portals.</div>
 
   <!-- Unified v496 Sitewide Footer -->
   <footer><div class="w cso-footer-grid">

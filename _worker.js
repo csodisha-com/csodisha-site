@@ -1128,6 +1128,30 @@ export default {
     if (pathname === '/api/public/support') {
       return handlePublicSupportSubmitApi(request, env);
     }
+    // v566: Strict CSP-safe same-origin proxy for admin-verified YouTube oEmbed thumbnails (i.ytimg.com / img.youtube.com ONLY)
+    if (pathname === '/api/public/yt-thumb' && request.method === 'GET') {
+      const rawUrl = String(url.searchParams.get('url') || '').trim();
+      try {
+        const parsed = new URL(rawUrl);
+        if (parsed.protocol !== 'https:' || !['i.ytimg.com', 'img.youtube.com'].includes(parsed.hostname.toLowerCase())) {
+          return new Response('Forbidden thumbnail host', { status: 403 });
+        }
+        const upstream = await fetch(parsed.toString(), { cf: { cacheTtl: 86400, cacheEverything: true } });
+        if (!upstream.ok) return new Response('Not found', { status: 404 });
+        const ct = upstream.headers.get('Content-Type') || 'image/jpeg';
+        if (!ct.startsWith('image/')) return new Response('Invalid content type', { status: 400 });
+        return new Response(upstream.body, {
+          status: 200,
+          headers: {
+            'Content-Type': ct,
+            'Cache-Control': 'public, max-age=86400, immutable',
+            'X-Content-Type-Options': 'nosniff'
+          }
+        });
+      } catch {
+        return new Response('Invalid thumbnail URL', { status: 400 });
+      }
+    }
     if (pathname === '/api/public/ads' && (request.method === 'GET' || request.method === 'HEAD')) {
       return serveEdgeCachedPublicApi(request, edgeCache, ctx, isAnonGet, () => handlePublicAdsApi(request, env, ''));
     }

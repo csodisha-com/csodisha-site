@@ -2347,6 +2347,323 @@ body.cso-lms-page select:focus-visible {
   }
 }
 
+/* ---------- v566 Deep Workflow, Hero Compression, 64px Icon Rail & Utility Polish (100% var(--cso-*)) ---------- */
+.lms-v566-hero-wrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.lms-v566-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.lms-v566-hero-left {
+  flex: 1 1 280px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.lms-v566-hero-sync-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.15rem;
+}
+
+.lms-v566-sync-stamp {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--cso-hero-sub-ink);
+  opacity: 0.9;
+}
+
+.lms-v566-ghost-btn {
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface);
+  color: var(--cso-ink);
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lms-v566-ghost-btn:hover {
+  border-color: var(--cso-accent);
+}
+
+.lms-v566-hero-util {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.lms-v566-quiet-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: var(--cso-surface);
+  border: 1px solid var(--cso-ok-border);
+  color: var(--cso-ok-fg);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.lms-v566-dot-green {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--cso-bento-emerald, var(--cso-ok-fg));
+}
+
+.lms-v566-sync-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-warn-border);
+  background: var(--cso-warn-bg);
+  color: var(--cso-warn-fg);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+/* Active Track & Presets Dropdown Popover */
+.lms-v566-track-dd-wrap {
+  position: relative;
+}
+
+.lms-v566-track-btn {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lms-v566-track-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 240px;
+  padding: 0.45rem;
+  border-radius: 12px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-elevated);
+  color: var(--cso-ink);
+  box-shadow: var(--cso-card-shadow);
+  z-index: 95;
+  opacity: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.lms-v566-track-menu[hidden] {
+  display: none;
+}
+
+.lms-v566-menu-hd {
+  padding: 0.3rem 0.5rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--cso-ink-muted);
+  border-bottom: 1px solid var(--cso-border);
+}
+
+.lms-v566-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+/* 64px Compact Icon-Only Left Dock on Desktop */
+.lms-rail-collapse-btn {
+  width: 28px;
+  height: 28px;
+  font-size: 0.8rem;
+}
+
+@media (min-width: 900px) {
+  .lms-shell.c503-shell--rail-compact {
+    grid-template-columns: 64px minmax(0, 1fr) 300px;
+  }
+  .lms-shell.c503-shell--rail-compact.c503-shell--right-hidden {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .lms-shell.c503-shell--rail-compact .lms-sidebar {
+    padding: 0.55rem 0.35rem;
+    align-items: center;
+  }
+  .lms-shell.c503-shell--rail-compact .lms-sidebar__heading,
+  .lms-shell.c503-shell--rail-compact .lms-nav-cluster-label,
+  .lms-shell.c503-shell--rail-compact .lms-nav-label,
+  .lms-shell.c503-shell--rail-compact .lms-nav-badge,
+  .lms-shell.c503-shell--rail-compact .lms-v565-profile-track,
+  .lms-shell.c503-shell--rail-compact .lms-v565-profile-chips {
+    display: none;
+  }
+  .lms-shell.c503-shell--rail-compact .lms-v564-profile-card {
+    padding: 0.35rem;
+    align-items: center;
+  }
+  .lms-shell.c503-shell--rail-compact .lms-nav-item {
+    justify-content: center;
+    padding: 0.55rem 0.25rem;
+  }
+  .lms-shell.c503-shell--rail-compact .lms-sidebar__footer--compact {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+}
+
+/* Taxonomy Autocomplete & Popular Tracks */
+.lms-v566-tax-search {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.lms-v566-tax-hits {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.35rem;
+  border-radius: 10px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface);
+}
+
+.lms-v566-tax-hit-btn {
+  padding: 0.4rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cso-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lms-v566-tax-hit-btn:hover {
+  background: var(--cso-surface-alt);
+  border-color: var(--cso-accent);
+}
+
+.lms-v566-pop-tracks,
+.lms-v566-ref-filters,
+.lms-v566-req-meta,
+.lms-v566-req-templates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+}
+
+/* Syllabus Unit Personal Notes */
+.lms-v566-syl-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.55rem;
+}
+
+.lms-v566-syl-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.lms-v566-unit-note-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--cso-border);
+}
+
+.lms-v566-unit-note-form .lms-input {
+  flex: 1 1 200px;
+  height: 32px;
+  font-size: 0.8rem;
+}
+
+/* YouTube oEmbed Thumbnail Preview */
+.lms-v566-yt-row {
+  align-items: center;
+}
+
+.lms-v566-yt-thumb {
+  width: 96px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--cso-border);
+  flex-shrink: 0;
+  background: var(--cso-surface-alt);
+}
+
+/* DV Shield & Prep Utilities */
+.lms-v566-dw-alert {
+  margin-top: 0.85rem;
+  margin-bottom: 0;
+}
+
+.lms-v566-ncl-calc {
+  margin-top: 0.85rem;
+}
+
+.lms-v566-sim-compare {
+  margin-top: 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.lms-v566-cutoff-bar {
+  background: var(--cso-surface-alt);
+}
+
+.lms-v566-cutoff-fill {
+  background: var(--cso-bento-amber, var(--cso-warn-fg));
+}
+
+/* Print-Only Monochrome csodisha.com Reference Footer */
+.lms-v566-print-footer {
+  display: none;
+}
+
+@media print {
+  .lms-v566-print-footer {
+    display: block !important;
+    margin-top: 1rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--cso-ink);
+    color: var(--cso-ink);
+    font-size: 0.78rem;
+    text-align: center;
+  }
+}
+
 /* ---------- Responsive Breakpoints ---------- */
 @media (max-width: 1099px) {
   .lms-shell {

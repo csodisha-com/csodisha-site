@@ -636,10 +636,32 @@ export async function handleAdminCandidateManagerApi(request, env) {
       const refType = ['book', 'website', 'youtube', 'pyq'].includes(String(body.ref_type || '')) ? String(body.ref_type) : 'book';
       if (!title || !url) return json({ ok: false, error: 'Reference title and URL are required.' }, 400);
       if (!/^(\/|https?:\/\/)/i.test(url)) return json({ ok: false, error: 'URL must start with / or https://' }, 400);
+
+      let authorOrChannel = String(body.author_or_channel || actorLabel).slice(0, 100);
+      let thumbnailUrl = String(body.thumbnail_url || '').trim().slice(0, 400);
+      // v566: Server-side $0 YouTube oEmbed metadata fetch (zero API key) for admin-verified YouTube links
+      if ((refType === 'youtube' || /^https?:\/\/(www\.)?(youtube\.com|youtu\.be)\//i.test(url)) && !thumbnailUrl) {
+        try {
+          const ctrl = new AbortController();
+          const tmr = setTimeout(() => ctrl.abort(), 4000);
+          const oRes = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url)}`, { signal: ctrl.signal });
+          clearTimeout(tmr);
+          if (oRes.ok) {
+            const oData = await oRes.json().catch(() => null);
+            if (oData && typeof oData.thumbnail_url === 'string' && /^https:\/\//i.test(oData.thumbnail_url)) {
+              thumbnailUrl = oData.thumbnail_url.slice(0, 400);
+            }
+            if (oData && oData.author_name && (!body.author_or_channel || !String(body.author_or_channel).trim())) {
+              authorOrChannel = String(oData.author_name).replace(/[<>]/g, '').trim().slice(0, 100);
+            }
+          }
+        } catch {}
+      }
+
       const id = `cref_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
       await env.DB.prepare(`
-        INSERT INTO curated_references (id, domain, track_slug, subject, ref_type, title, url, author_or_channel, language_mode, verified_by_admin, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+        INSERT INTO curated_references (id, domain, track_slug, subject, ref_type, title, url, author_or_channel, language_mode, thumbnail_url, verified_by_admin, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
       `).bind(
         id,
         String(body.domain || 'Competitive & Govt').slice(0, 80),
@@ -648,12 +670,13 @@ export async function handleAdminCandidateManagerApi(request, env) {
         refType,
         title,
         url,
-        String(body.author_or_channel || actorLabel).slice(0, 100),
+        authorOrChannel,
         String(body.language_mode || 'bilingual').slice(0, 20),
+        thumbnailUrl,
         nowIso
       ).run();
       await invalidateAllPublicCaches(request, ['/api/candidate/lms-feed']).catch(() => {});
-      return json({ ok: true, id });
+      return json({ ok: true, id, thumbnail_url: thumbnailUrl, author_or_channel: authorOrChannel });
     }
 
     if (action === 'delete_curated_reference' && body.id) {

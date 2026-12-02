@@ -148,7 +148,7 @@ export async function handleCandidateLmsFeed(request, env) {
       });
 
       const [sylRes, misRes, appRes, refRes, unreadRes] = await Promise.all([
-        env.DB.prepare('SELECT track_slug, unit_key, status, next_review_at, updated_at FROM candidate_syllabus_progress WHERE candidate_id = ? ORDER BY updated_at DESC LIMIT 120').bind(candId).all().catch(() => ({ results: [] })),
+        env.DB.prepare("SELECT track_slug, unit_key, status, next_review_at, COALESCE(personal_note, '') AS personal_note, updated_at FROM candidate_syllabus_progress WHERE candidate_id = ? ORDER BY updated_at DESC LIMIT 120").bind(candId).all().catch(() => ({ results: [] })),
         env.DB.prepare('SELECT id, track_slug, subject, error_type, note, created_at FROM candidate_mistake_log WHERE candidate_id = ? ORDER BY created_at DESC LIMIT 40').bind(candId).all().catch(() => ({ results: [] })),
         env.DB.prepare('SELECT item_id, title, stage, exam_date, updated_at FROM candidate_applications WHERE candidate_id = ? ORDER BY updated_at DESC LIMIT 40').bind(candId).all().catch(() => ({ results: [] })),
         env.DB.prepare('SELECT * FROM curated_references WHERE COALESCE(verified_by_admin, 1) = 1 ORDER BY created_at DESC LIMIT 60').all().catch(() => ({ results: [] })),

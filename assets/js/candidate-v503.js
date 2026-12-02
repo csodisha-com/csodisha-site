@@ -13,8 +13,8 @@
   const STORAGE_ACCOUNT = 'cso_lms_account_v504';
   const STORAGE_COURSE_PROGRESS = 'cso_lms_v553_course_progress';
   const STORAGE_TEST_ATTEMPTS = 'cso_lms_v553_attempts';
-  const STORAGE_POCKET = 'cso_pocket_dashboard_v565';
-  const STORAGE_POCKET_LEGACY = 'cso_pocket_dashboard_v564';
+  const STORAGE_POCKET = 'cso_pocket_dashboard_v566';
+  const STORAGE_POCKET_LEGACY = 'cso_pocket_dashboard_v565';
   const SGI_BADGE_TEXT = 'AI-Assisted Study Guidance · Verify with Official .gov.in Notice';
   const BASE_DOC_TITLE = 'Student Dashboard | Common Sense Odisha';
 
@@ -424,6 +424,202 @@
     return `lms-h-${p}`;
   }
 
+  function formatTimeAgoShort(isoStr) {
+    if (!isoStr) return 'Cached';
+    const ts = Date.parse(isoStr);
+    if (Number.isNaN(ts)) return 'Cached';
+    const diffMin = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+    if (diffMin < 1) return 'Updated just now · Cached';
+    if (diffMin < 60) return `Updated ${diffMin}m ago · Cached`;
+    const hrs = Math.floor(diffMin / 60);
+    if (hrs < 24) return `Updated ${hrs}h ago · Cached`;
+    return `Updated ${Math.floor(hrs / 24)}d ago · Cached`;
+  }
+
+  function playPomodoroChime() {
+    if (!state.pomoSoundEnabled) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(660, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.18);
+      gain.gain.setValueAtTime(0.14, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.45);
+      setTimeout(() => { try { ctx.close(); } catch {} }, 600);
+    } catch {}
+  }
+
+  function buildLocalizedIstGreeting(name) {
+    const istHour = new Date(Date.now() + 5.5 * 3600 * 1000).getUTCHours();
+    const slot = istHour < 12 ? 'm' : (istHour < 17 ? 'a' : 'e');
+    const map = {
+      en: { m: 'Good Morning', a: 'Good Afternoon', e: 'Good Evening' },
+      or: { m: 'ଶୁଭ ସକାଳ', a: 'ଶୁଭ ଅପରାହ୍ନ', e: 'ଶୁଭ ସନ୍ଧ୍ୟା' },
+      hi: { m: 'सुप्रभात', a: 'नमस्कार', e: 'शुभ संध्या' },
+      bilingual: { m: 'Good Morning · ଶୁଭ ସକାଳ', a: 'Good Afternoon · ଶୁଭ ଅପରାହ୍ନ', e: 'Good Evening · ଶୁଭ ସନ୍ଧ୍ୟା' },
+      bilingual_hi: { m: 'Good Morning · सुप्रभात', a: 'Good Afternoon · नमस्कार', e: 'Good Evening · शुभ संध्या' }
+    };
+    const m = map[state.languageMode] || map[state.lang] || map.en;
+    return `${m[slot]}, ${name}`;
+  }
+
+  function exportSmartCalendarIcs() {
+    const events = [];
+    const pushEv = (iso, summary, desc) => {
+      const cleanIso = String(iso || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanIso)) return;
+      const dt = cleanIso.replace(/-/g, '');
+      const uid = `cso-${dt}-${Math.random().toString(36).slice(2, 8)}@csodisha.com`;
+      const escIcs = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+      events.push([
+        'BEGIN:VEVENT',
+        `UID:${uid}`,
+        `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
+        `DTSTART;VALUE=DATE:${dt}`,
+        `SUMMARY:${escIcs(summary)}`,
+        `DESCRIPTION:${escIcs(desc)}`,
+        'END:VEVENT'
+      ].join('\r\n'));
+    };
+    (state.eligibleExams || []).forEach((ex) => pushEv(ex.exam_event_date, `[Exam] ${ex.title_en}`, `${ex.conducting_body || 'Odisha'} · Verify on official .gov.in portal`));
+    const { strict } = getActiveMatchedJobs();
+    strict.forEach((j) => pushEv(j.last_date, `[Deadline] ${j.title_en}`, `${j.organisation} · Last Date ${j.last_date} · csodisha.com`));
+    (state.applications || []).forEach((ap) => pushEv(ap.exam_date, `[${ap.stage}] ${ap.title}`, `Tracked application stage on CSOdisha Guidance Hub`));
+    getActiveTrackAssignments().filter((a) => !a.done).forEach((a) => pushEv(a.due, `[Milestone] ${a.title}`, 'CSOdisha Daily Focus Milestone'));
+
+    if (!events.length) {
+      showUndoToast('No dated exams, deadlines, or milestones to export yet.');
+      return;
+    }
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Common Sense Odisha//Student Guidance Hub v566//EN',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      ...events,
+      'END:VCALENDAR'
+    ].join('\r\n');
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `csodisha-exam-calendar-${getTodayIstIso()}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    showUndoToast(`Exported ${events.length} events to .ics calendar file!`);
+  }
+
+  async function saveSyllabusPersonalNote(trackSlug, unitKey, noteText) {
+    const clean = String(noteText || '').replace(/[<>]/g, '').trim().slice(0, 500);
+    const cur = getUnitProgress(trackSlug, unitKey);
+    const rest = (state.syllabusProgress || []).filter((r) => !(r.unit_key === unitKey && (!r.track_slug || r.track_slug === trackSlug)));
+    state.syllabusProgress = [Object.assign({}, cur, {
+      track_slug: trackSlug,
+      unit_key: unitKey,
+      status: cur.status || 'in_progress',
+      next_review_at: cur.next_review_at || addDaysIso(3),
+      personal_note: clean,
+      updated_at: new Date().toISOString()
+    })].concat(rest);
+    savePocketDashboard();
+    showUndoToast('Revision note saved to unit!');
+    if (!state.user) return;
+    const payload = { track_slug: trackSlug, unit_key: unitKey, status: cur.status || 'in_progress', next_review_at: cur.next_review_at || addDaysIso(3), personal_note: clean };
+    if (state.isOffline) { enqueueOfflineMutation('/api/candidate/syllabus-toggle', payload); return; }
+    try {
+      const r = await fetch('/api/candidate/syllabus-toggle', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const d = await r.json().catch(() => null);
+      if (r.ok && d && d.ok && Array.isArray(d.syllabusProgress)) {
+        state.syllabusProgress = d.syllabusProgress;
+        savePocketDashboard();
+      }
+    } catch {
+      enqueueOfflineMutation('/api/candidate/syllabus-toggle', payload);
+    }
+  }
+
+  function cyclePinnedRefStatus(refKey) {
+    const order = ['Queued', 'In Progress', 'Completed'];
+    state.pinnedRefs = (state.pinnedRefs || []).map((p) => {
+      if ((p.url || p.title) !== refKey) return p;
+      const cur = order.includes(p.status) ? p.status : 'Queued';
+      const next = order[(order.indexOf(cur) + 1) % order.length];
+      return Object.assign({}, p, { status: next });
+    });
+    savePocketDashboard();
+    renderCenter();
+  }
+
+  async function clearLocalCacheAndSync() {
+    try {
+      ['cso_pocket_dashboard_v566', 'cso_pocket_dashboard_v565', 'cso_pocket_dashboard_v564', 'cso_pocket_dashboard_v563', 'cso_pocket_dashboard_v562'].forEach((k) => {
+        try { localStorage.removeItem(k); } catch {}
+      });
+      if ('caches' in window) {
+        const names = await caches.keys();
+        await Promise.all(names.filter((n) => n.startsWith('cso-candidate-cache')).map((n) => caches.delete(n)));
+      }
+    } catch {}
+    showUndoToast('Local cache cleared — syncing fresh data from D1…');
+    await hydrateLiveD1();
+    renderAllSurfaces();
+  }
+
+  async function refreshAiBlueprintNow() {
+    if (!state.user) {
+      openPreferenceWizardModal();
+      return;
+    }
+    const p = state.studentPreferences || {};
+    showUndoToast('Refreshing AI Study Plan from D1…');
+    try {
+      const r = await fetch('/api/candidate/onboarding-design', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          force_refresh: true,
+          age_years: p.age_years,
+          state_ut: p.state_ut || state.stateUt,
+          home_district: p.home_district || state.homeDistrict,
+          qualification: p.qualification || 'Graduation',
+          category: p.category || 'UR',
+          current_stage: p.current_stage || 'Full-Time Aspirant',
+          target_exams: safeJsonArray(p.target_exams_json, []),
+          weak_subjects: safeJsonArray(p.weak_subjects_json, []),
+          language_mode: state.languageMode,
+          workspace_mode: state.workspaceMode,
+          calibration_level: p.calibration_level || 'practice',
+          exact_track: p.exact_track || p.exam_track || ''
+        })
+      });
+      const d = await r.json().catch(() => null);
+      if (r.ok && d && d.ok) {
+        applyPersonalizedFeedPayload(d);
+        renderAllSurfaces();
+        showUndoToast('Study plan refreshed!');
+      } else {
+        showUndoToast((d && d.error) || 'Could not refresh plan right now.');
+      }
+    } catch {
+      showUndoToast('Offline — using Pocket Dashboard snapshot.');
+    }
+  }
+
   const state = {
     lang: (function () {
       try {
@@ -475,8 +671,13 @@
     pomoRemainingSec: 25 * 60,
     pomoRunning: false,
     pomoIsBreak: false,
+    pomoSoundEnabled: false,
     pomoTaskLabel: '',
     pomoTimerId: null,
+    syllabusHighYieldOnly: false,
+    refLangFilter: 'all',
+    refFreeGovtOnly: false,
+    presetMenuOpen: false,
     customRoadmapGoals: [],
     readinessBreakdownOpen: false,
     undoTimerId: null,
@@ -954,6 +1155,16 @@
     });
     (state.syllabusProgress || []).forEach((sp) => {
       if (sp.next_review_at) pushEv(sp.next_review_at, 'assign', `Review Unit: ${sp.unit_key}`, '');
+      // v566: Automatically plot +2d and +7d spaced-repetition review dots whenever a unit is marked Practised
+      if (sp.status === 'practised') {
+        const baseDt = /^\d{4}-\d{2}-\d{2}/.test(String(sp.updated_at || '')) ? new Date(String(sp.updated_at).slice(0, 10) + 'T00:00:00Z') : new Date();
+        if (!Number.isNaN(baseDt.getTime())) {
+          const d2 = new Date(baseDt.getTime() + 2 * 86400000).toISOString().slice(0, 10);
+          const d7 = new Date(baseDt.getTime() + 7 * 86400000).toISOString().slice(0, 10);
+          pushEv(d2, 'assign', `Spaced Review (+2d): ${sp.unit_key}`, '');
+          pushEv(d7, 'assign', `Spaced Review (+7d): ${sp.unit_key}`, '');
+        }
+      }
     });
     getPreferenceFilteredTests().forEach((x) => {
       pushEv(x.date, 'test', x.title, x.href || '/study-library/');
@@ -987,6 +1198,11 @@
     head.appendChild(el('div', 'lms-cal-month', monthLabel));
 
     const nav = el('div', 'lms-cal-nav');
+    const icsBtn = el('button', 'lms-btn lms-btn--sm lms-cal-today-btn', '⬇ .ics');
+    icsBtn.type = 'button';
+    icsBtn.title = 'Export matched exams, deadlines & stages as .ics calendar file';
+    icsBtn.setAttribute('aria-label', 'Export .ics Calendar');
+    icsBtn.addEventListener('click', exportSmartCalendarIcs);
     const todayBtn = el('button', 'lms-btn lms-btn--sm lms-cal-today-btn', 'Today');
     todayBtn.type = 'button';
     todayBtn.setAttribute('aria-label', 'Jump to Today');
@@ -1005,7 +1221,7 @@
     next.type = 'button';
     next.setAttribute('aria-label', 'Next month');
     next.addEventListener('click', () => { state.calDate = new Date(year, month + 1, 1); renderCalendar(); });
-    nav.append(todayBtn, prev, next);
+    nav.append(icsBtn, todayBtn, prev, next);
     head.appendChild(nav);
     frag.appendChild(head);
 
@@ -1370,6 +1586,7 @@
         clearInterval(state.pomoTimerId);
         state.pomoTimerId = null;
         state.pomoRunning = false;
+        playPomodoroChime();
         if (!state.pomoIsBreak) {
           logFocusMinutes(state.pomoMinutes);
           // Automatically queue optional 5m Short Break mode after focus sprint
@@ -1500,7 +1717,16 @@
       syncDocumentTitleWithPomo();
       renderPomodoro();
     });
-    ctrlRow.append(startBtn, resetBtn);
+    const soundBtn = el('button', 'lms-btn lms-btn--sm', state.pomoSoundEnabled ? '🔊 Sound On' : '🔇 Sound Off');
+    soundBtn.type = 'button';
+    soundBtn.setAttribute('aria-pressed', state.pomoSoundEnabled ? 'true' : 'false');
+    soundBtn.title = 'Toggle gentle Web Audio completion chime (muted by default)';
+    soundBtn.addEventListener('click', () => {
+      state.pomoSoundEnabled = !state.pomoSoundEnabled;
+      if (state.pomoSoundEnabled) playPomodoroChime();
+      renderPomodoro();
+    });
+    ctrlRow.append(startBtn, resetBtn, soundBtn);
     box.appendChild(ctrlRow);
 
     // Log Offline Study quick strip (15m / 30m / 60m)
@@ -1950,7 +2176,7 @@
     const nextReview = addDaysIso(reviewDays[nextStatus] || 3);
 
     const rest = (state.syllabusProgress || []).filter((r) => !(r.unit_key === unitKey && (!r.track_slug || r.track_slug === trackSlug)));
-    state.syllabusProgress = [{ track_slug: trackSlug, unit_key: unitKey, status: nextStatus, next_review_at: nextReview, updated_at: new Date().toISOString() }].concat(rest);
+    state.syllabusProgress = [{ track_slug: trackSlug, unit_key: unitKey, status: nextStatus, next_review_at: nextReview, personal_note: cur.personal_note || '', updated_at: new Date().toISOString() }].concat(rest);
     savePocketDashboard();
     renderAllSurfaces();
 
@@ -2490,6 +2716,9 @@
       head.appendChild(closeBtn);
       modal.appendChild(head);
       modal.appendChild(el('span', 'lms-v561-sgi-badge', quizData.sgi_badge || SGI_BADGE_TEXT));
+      if (quizData.mistakeFocus && quizData.mistakeFocus.error_type) {
+        modal.appendChild(el('div', 'lms-dpdp-notice', `🎯 Mistake-to-Drill AI Loop Active: Targeting your recurring "${quizData.mistakeFocus.error_type}" pattern (${quizData.mistakeFocus.count} logged).`));
+      }
 
       if (qState.submitted) {
         let correct = 0;
@@ -2925,6 +3154,71 @@
         taxHead.appendChild(sugBtn);
         taxBox.appendChild(taxHead);
 
+        // v566: Instant Track Autocomplete Search + 1-Click Popular Odisha Tracks Quick-Pick Row
+        const allFlatTracks = [];
+        Object.keys(V564_TAXONOMY).forEach((dm) => {
+          Object.keys(V564_TAXONOMY[dm]).forEach((sd) => {
+            V564_TAXONOMY[dm][sd].forEach((tr) => allFlatTracks.push({ domain: dm, sub_domain: sd, track: tr }));
+          });
+        });
+
+        const taxSearchWrap = el('div', 'lms-v566-tax-search');
+        const taxSearchIn = el('input', 'lms-input');
+        taxSearchIn.type = 'search';
+        taxSearchIn.placeholder = 'Quick jump: type OSSTET, RI, CGL, OAS, Police SI, OJEE…';
+        taxSearchIn.setAttribute('aria-label', 'Search and jump to an exam track');
+        const taxSearchHits = el('div', 'lms-v566-tax-hits');
+        taxSearchHits.hidden = true;
+        taxSearchIn.addEventListener('input', () => {
+          const q = taxSearchIn.value.trim().toLowerCase();
+          if (!q) { taxSearchHits.hidden = true; taxSearchHits.replaceChildren(); return; }
+          const hits = allFlatTracks.filter((x) => `${x.track} ${x.sub_domain} ${x.domain}`.toLowerCase().includes(q)).slice(0, 6);
+          const hf = document.createDocumentFragment();
+          if (!hits.length) {
+            hf.appendChild(el('div', 'lms-row__meta', 'No preset match — pick "+ Others (AI Search & Suggest)" below.'));
+          } else {
+            hits.forEach((h) => {
+              const hb = el('button', 'lms-v566-tax-hit-btn', `${h.track} (${h.sub_domain})`);
+              hb.type = 'button';
+              hb.addEventListener('click', () => {
+                draft.main_domain = h.domain;
+                draft.sub_domain = h.sub_domain;
+                draft.exact_track = h.track;
+                if (!draft.target_exams.includes(h.track)) draft.target_exams = [h.track].concat(draft.target_exams.slice(0, 2));
+                paintStep();
+              });
+              hf.appendChild(hb);
+            });
+          }
+          taxSearchHits.replaceChildren(hf);
+          taxSearchHits.hidden = false;
+        });
+        taxSearchWrap.append(taxSearchIn, taxSearchHits);
+        taxBox.appendChild(taxSearchWrap);
+
+        const popRow = el('div', 'lms-v566-pop-tracks');
+        popRow.appendChild(el('span', 'lms-row__meta', 'Popular Odisha Tracks:'));
+        [
+          ['OPSC OCS', 'Competitive & Govt', 'Odisha State Commissions', 'OPSC OAS / State Civil'],
+          ['OSSC CGL', 'Competitive & Govt', 'Odisha State Commissions', 'OSSC CGLRE / Departmental'],
+          ['OSSSC CRE', 'Competitive & Govt', 'Odisha State Commissions', 'OSSSC RI / ARI / Amin / Forest'],
+          ['OTET / OSSTET', 'Teaching & Education', 'Odisha & Central TET', 'OTET (Paper I & II)'],
+          ['Odisha Police SI', 'Competitive & Govt', 'Odisha State Commissions', 'Odisha Police / Constable / SI'],
+          ['OJEE', 'Entrance Exams', 'Undergraduate & Integrated', 'OJEE (B.Tech / B.Pharm / Lateral)']
+        ].forEach(([lbl, dm, sd, tr]) => {
+          const pb = el('button', 'lms-strip-pill' + (draft.exact_track === tr ? ' is-active' : ''), lbl);
+          pb.type = 'button';
+          pb.addEventListener('click', () => {
+            draft.main_domain = dm;
+            draft.sub_domain = sd;
+            draft.exact_track = tr;
+            if (!draft.target_exams.includes(tr)) draft.target_exams = [tr].concat(draft.target_exams.slice(0, 2));
+            paintStep();
+          });
+          popRow.appendChild(pb);
+        });
+        taxBox.appendChild(popRow);
+
         const domains = Object.keys(V564_TAXONOMY);
         const subMap = V564_TAXONOMY[draft.main_domain] || {};
         const subDomains = Object.keys(subMap);
@@ -3341,26 +3635,91 @@
     const bp = state.blueprint;
     const isOr = state.lang === 'or' || state.languageMode === 'or';
     const isHi = state.lang === 'hi' || state.languageMode === 'hi';
+    const prefs = state.studentPreferences || {};
     const welcome = el('section', 'lms-card lms-welcome');
-    const wCopy = el('div');
+    const wCopy = el('div', 'lms-v566-hero-wrap');
     const name = resolveGreetingName();
-    // IST time-aware Living Hero greeting
-    const istHour = new Date(Date.now() + 5.5 * 3600 * 1000).getUTCHours();
-    const istGreeting = istHour < 12
-      ? (isOr ? 'ଶୁଭ ସକାଳ' : (isHi ? 'सुप्रभात' : 'Good Morning'))
-      : (istHour < 17
-        ? (isOr ? 'ଶୁଭ ଅପରାହ୍ନ' : (isHi ? 'नमस्कार' : 'Good Afternoon'))
-        : (isOr ? 'ଶୁଭ ସନ୍ଧ୍ୟା' : (isHi ? 'शुभ संध्या' : 'Good Evening')));
-    const heroTitleRaw = (bp && ((isOr && bp.hero_title_or) || bp.hero_title_en)) || `${istGreeting}, ${name}`;
-    const heroSubRaw = (bp && ((isOr && bp.subtitle_or) || bp.subtitle_en)) || t('welcomeSub');
-    wCopy.appendChild(el('h1', 'lms-welcome__title', cleanDisplayBlueprintText(heroTitleRaw)));
-    wCopy.appendChild(el('p', 'lms-welcome__sub', cleanDisplayBlueprintText(heroSubRaw)));
-    if (state.studentPreferences && state.studentPreferences.mentor_banner) {
-      const mb = el('div', 'lms-dpdp-notice', `🎓 Mentor Note (${state.studentPreferences.exam_track || 'CSOdisha'}): ${state.studentPreferences.mentor_banner}`);
-      wCopy.appendChild(mb);
+    const examsArr = safeJsonArray(prefs.target_exams_json, []);
+    const activePresetObj = (state.presets || []).find((p) => p.id === prefs.active_preset_id);
+    const activeTrackName = (activePresetObj && activePresetObj.preset_name)
+      || dedupeTrackLabel([prefs.exact_track, ...examsArr, prefs.exam_track].filter(Boolean))
+      || 'Select Track';
+
+    // ROW 1: IST Greeting + Concise 1-Line Actionable Daily Brief + Compact Top-Right Utility Cluster (Lang + Quiet Sync Dot)
+    const heroTop = el('div', 'lms-v566-hero-top');
+    const heroLeft = el('div', 'lms-v566-hero-left');
+    heroLeft.appendChild(el('h1', 'lms-welcome__title', buildLocalizedIstGreeting(name)));
+
+    // Concise 1-line Actionable Daily Brief
+    const pendingRoadmap = (bp && Array.isArray(bp.daily_roadmap) ? bp.daily_roadmap : []).filter((t) => !t.done).length;
+    const activeMatchedNow = getActiveMatchedJobs().strict.length;
+    const briefLine = isOr
+      ? `${activeTrackName} · ${pendingRoadmap} ଦୈନିକ ଲକ୍ଷ୍ୟ ବାକି · ${activeMatchedNow} ସକ୍ରିୟ ନିଯୁକ୍ତି`
+      : (isHi
+        ? `${activeTrackName} · ${pendingRoadmap} दैनिक लक्ष्य शेष · ${activeMatchedNow} सक्रिय भर्तियाँ`
+        : `${activeTrackName} · ${pendingRoadmap} roadmap step${pendingRoadmap === 1 ? '' : 's'} remaining · ${activeMatchedNow} active matched drive${activeMatchedNow === 1 ? '' : 's'}`);
+    heroLeft.appendChild(el('p', 'lms-welcome__sub', cleanDisplayBlueprintText(briefLine)));
+
+    // Last AI Blueprint sync timestamp + Refresh Plan action
+    const syncMetaRow = el('div', 'lms-v566-hero-sync-row');
+    syncMetaRow.appendChild(el('span', 'lms-v566-sync-stamp', formatTimeAgoShort(bp && bp.generated_at)));
+    const refreshPlanBtn = el('button', 'lms-v566-ghost-btn', '↻ Refresh Plan');
+    refreshPlanBtn.type = 'button';
+    refreshPlanBtn.addEventListener('click', refreshAiBlueprintNow);
+    syncMetaRow.appendChild(refreshPlanBtn);
+    heroLeft.appendChild(syncMetaRow);
+
+    // Compact Top-Right Utility Cluster: Language switcher + quiet green Pocket Synced dot
+    const heroUtil = el('div', 'lms-v566-hero-util');
+    const langSel = el('select', 'lms-v562-select-sm');
+    langSel.setAttribute('aria-label', 'Workspace language mode');
+    V562_LANG_MODES.forEach(([v, l]) => {
+      const o = el('option', '', l);
+      o.value = v;
+      if (state.languageMode === v) o.selected = true;
+      langSel.appendChild(o);
+    });
+    langSel.addEventListener('change', () => switchLanguageMode(langSel.value));
+    heroUtil.appendChild(langSel);
+
+    const needsSyncBanner = Boolean(state.isOffline || (state.offlineQueue && state.offlineQueue.length > 0));
+    if (!needsSyncBanner) {
+      const quietDot = el('span', 'lms-v566-quiet-dot');
+      quietDot.title = 'Pocket Dashboard Synced with D1';
+      quietDot.setAttribute('aria-label', 'Pocket Dashboard Synced');
+      quietDot.appendChild(el('span', 'lms-v566-dot-green'));
+      quietDot.appendChild(el('span', 'lms-v566-dot-lbl', 'Synced'));
+      heroUtil.appendChild(quietDot);
+    } else {
+      const offPill = el('span', 'lms-v562-offline-pill is-offline', state.isOffline ? `⚡ Offline (${state.offlineQueue.length})` : `↻ ${state.offlineQueue.length} queued`);
+      heroUtil.appendChild(offPill);
+    }
+    heroTop.append(heroLeft, heroUtil);
+    wCopy.appendChild(heroTop);
+
+    // Expandable Offline / Queued Writes Banner ONLY when offline or syncing, with manual Sync Now button
+    if (needsSyncBanner) {
+      const syncBanner = el('div', 'lms-v566-sync-banner');
+      syncBanner.appendChild(el('span', '', state.isOffline
+        ? `Offline Pocket Mode active — ${state.offlineQueue.length} change(s) stored locally.`
+        : `${state.offlineQueue.length} offline change(s) ready to sync with Cloudflare D1.`));
+      const syncNowBtn = el('button', 'lms-btn lms-btn--sm', '↻ Sync Now');
+      syncNowBtn.type = 'button';
+      syncNowBtn.addEventListener('click', async () => {
+        await flushOfflineQueue();
+        await hydrateLiveD1();
+        renderAllSurfaces();
+        showUndoToast('Pocket Dashboard synced!');
+      });
+      syncBanner.appendChild(syncNowBtn);
+      wCopy.appendChild(syncBanner);
     }
 
-    // Live Reactive Mode Switch + Language Mode + Offline Pocket Pill + Re-Customize
+    if (prefs.mentor_banner) {
+      wCopy.appendChild(el('div', 'lms-dpdp-notice', `🎓 Mentor Note (${prefs.exam_track || 'CSOdisha'}): ${prefs.mentor_banner}`));
+    }
+
+    // ROW 2: Workspace Mode Pills + Sleek 'Active Track: [Track Name] ▾' Presets Dropdown Popover
     const toolbar = el('div', 'lms-v561-toolbar');
     const modeGrp = el('div', 'lms-v561-mode-group');
     modeGrp.setAttribute('role', 'group');
@@ -3379,56 +3738,61 @@
       modeGrp.appendChild(mBtn);
     });
 
-    const rightControls = el('div', 'lms-inline-actions');
-    const langSel = el('select', 'lms-v562-select-sm');
-    langSel.setAttribute('aria-label', 'Workspace language mode');
-    V562_LANG_MODES.forEach(([v, l]) => {
-      const o = el('option', '', l);
-      o.value = v;
-      if (state.languageMode === v) o.selected = true;
-      langSel.appendChild(o);
+    // Sleek Active Track & Presets Dropdown Popover
+    const trackWrap = el('div', 'lms-v566-track-dd-wrap');
+    const trackBtn = el('button', 'lms-btn lms-btn--sm lms-v566-track-btn', `Active Track: ${activeTrackName.slice(0, 26)} ▾`);
+    trackBtn.type = 'button';
+    trackBtn.setAttribute('aria-haspopup', 'menu');
+    trackBtn.setAttribute('aria-expanded', state.presetMenuOpen ? 'true' : 'false');
+    const trackMenu = el('div', 'lms-v566-track-menu');
+    trackMenu.setAttribute('role', 'menu');
+    trackMenu.hidden = !state.presetMenuOpen;
+
+    trackBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      state.presetMenuOpen = !state.presetMenuOpen;
+      trackMenu.hidden = !state.presetMenuOpen;
+      trackBtn.setAttribute('aria-expanded', state.presetMenuOpen ? 'true' : 'false');
     });
-    langSel.addEventListener('change', () => switchLanguageMode(langSel.value));
-    rightControls.appendChild(langSel);
 
-    const offlineTxt = state.isOffline
-      ? `⚡ Offline Pocket (${state.offlineQueue.length} queued)`
-      : (state.offlineQueue.length ? `↻ Syncing (${state.offlineQueue.length})` : '● Pocket Synced');
-    const offPill = el('span', 'lms-v562-offline-pill' + (state.isOffline ? ' is-offline' : ''), offlineTxt);
-    rightControls.appendChild(offPill);
-
-    const wizBtn = el('button', 'lms-btn lms-btn--sm', '✦ Re-Customize with AI');
-    wizBtn.type = 'button';
-    wizBtn.addEventListener('click', openPreferenceWizardModal);
-    rightControls.appendChild(wizBtn);
-    toolbar.append(modeGrp, rightControls);
-    wCopy.appendChild(toolbar);
-
-    // Persona Presets Strip (Up to 3 Saved Presets + Save Current)
-    const presetBar = el('div', 'lms-v562-preset-bar');
-    presetBar.appendChild(el('span', 'lms-tag', isOr ? 'ପ୍ରିସେଟ୍:' : (isHi ? 'प्रीसेट:' : 'Presets:')));
-    const activePresetId = (state.studentPreferences && state.studentPreferences.active_preset_id) || '';
-    (state.presets || []).forEach((pr) => {
-      const isAct = activePresetId === pr.id;
-      const pBtn = el('button', 'lms-strip-pill' + (isAct ? ' is-active' : ''), pr.preset_name);
-      pBtn.type = 'button';
-      pBtn.addEventListener('click', () => switchPreset(pr.id));
-      presetBar.appendChild(pBtn);
-      if (isAct) {
-        const delBtn = el('button', 'lms-btn lms-btn--sm', '×');
-        delBtn.type = 'button';
-        delBtn.setAttribute('aria-label', `Delete preset ${pr.preset_name}`);
-        delBtn.addEventListener('click', () => deletePreset(pr.id));
-        presetBar.appendChild(delBtn);
-      }
-    });
-    if ((state.presets || []).length < 3) {
-      const savePrBtn = el('button', 'lms-btn lms-btn--sm', '+ Save Preset');
-      savePrBtn.type = 'button';
-      savePrBtn.addEventListener('click', saveCurrentAsPreset);
-      presetBar.appendChild(savePrBtn);
+    const activePresetId = prefs.active_preset_id || '';
+    if (Array.isArray(state.presets) && state.presets.length) {
+      trackMenu.appendChild(el('div', 'lms-v566-menu-hd', 'Saved Persona Presets'));
+      state.presets.forEach((pr) => {
+        const isAct = activePresetId === pr.id;
+        const pRow = el('div', 'lms-v566-menu-row');
+        const pBtn = el('button', 'lms-pop-item' + (isAct ? ' is-active' : ''), `${isAct ? '★ ' : ''}${pr.preset_name}`);
+        pBtn.type = 'button';
+        pBtn.setAttribute('role', 'menuitem');
+        pBtn.addEventListener('click', () => { state.presetMenuOpen = false; switchPreset(pr.id); });
+        pRow.appendChild(pBtn);
+        const delB = el('button', 'lms-btn lms-btn--sm', '×');
+        delB.type = 'button';
+        delB.setAttribute('aria-label', `Delete preset ${pr.preset_name}`);
+        delB.addEventListener('click', (ev) => { ev.stopPropagation(); state.presetMenuOpen = false; deletePreset(pr.id); });
+        pRow.appendChild(delB);
+        trackMenu.appendChild(pRow);
+      });
+    } else {
+      trackMenu.appendChild(el('div', 'lms-v566-menu-hd', 'No saved presets yet (max 3)'));
     }
-    wCopy.appendChild(presetBar);
+
+    if ((state.presets || []).length < 3) {
+      const savePrBtn = el('button', 'lms-pop-item', '+ Save Preset');
+      savePrBtn.type = 'button';
+      savePrBtn.setAttribute('role', 'menuitem');
+      savePrBtn.addEventListener('click', () => { state.presetMenuOpen = false; saveCurrentAsPreset(); });
+      trackMenu.appendChild(savePrBtn);
+    }
+    const manageBtn = el('button', 'lms-pop-item', '✦ Re-Customize with AI · Manage Presets');
+    manageBtn.type = 'button';
+    manageBtn.setAttribute('role', 'menuitem');
+    manageBtn.addEventListener('click', () => { state.presetMenuOpen = false; openPreferenceWizardModal(); });
+    trackMenu.appendChild(manageBtn);
+
+    trackWrap.append(trackBtn, trackMenu);
+    toolbar.append(modeGrp, trackWrap);
+    wCopy.appendChild(toolbar);
 
     welcome.appendChild(wCopy);
     frag.appendChild(welcome);
@@ -5113,6 +5477,16 @@
     r2.appendChild(tBtn);
     list.appendChild(r2);
 
+    const r3 = el('div', 'lms-row');
+    const r3Main = el('div', 'lms-row__main');
+    r3Main.appendChild(el('div', 'lms-row__title', 'Cache & Sync Diagnostic'));
+    r3Main.appendChild(el('div', 'lms-row__meta', 'Clears stale local Pocket Dashboard & Service Worker cache and re-hydrates cleanly from Cloudflare D1 (zero server data loss).'));
+    const clearBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', '↻ Clear Local Cache & Sync');
+    clearBtn.type = 'button';
+    clearBtn.addEventListener('click', clearLocalCacheAndSync);
+    r3.append(r3Main, clearBtn);
+    list.appendChild(r3);
+
     card.appendChild(list);
     frag.appendChild(card);
     renderSecurityAndDpdpCards(frag);
@@ -5205,44 +5579,75 @@
     }
   }
 
-  // View 3: Syllabus & Progress (Unit cycling + Spaced Repetition + Sunday Plan Rebalancer)
+  // View 3: Syllabus & Progress (Unit cycling + Personal Notes + High Yield Filter + Spaced Repetition +2d/+7d + Sunday Plan Rebalancer)
   function renderSyllabus(frag) {
     const d = getActiveTrackDossier();
     const card = el('section', 'lms-card');
     const head = el('div', 'lms-sec-head');
     head.appendChild(el('h1', 'lms-sec-title', `📐 ${tModeLabel('navSyllabus')} — ${d.course_name}`));
+    const hActs = el('div', 'lms-inline-actions');
+    const hyBtn = el('button', 'lms-strip-pill' + (state.syllabusHighYieldOnly ? ' is-active' : ''), '🔥 High Yield Only');
+    hyBtn.type = 'button';
+    hyBtn.setAttribute('aria-pressed', state.syllabusHighYieldOnly ? 'true' : 'false');
+    hyBtn.addEventListener('click', () => {
+      state.syllabusHighYieldOnly = !state.syllabusHighYieldOnly;
+      renderCenter();
+    });
     const rebBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', '🗓️ Sunday Plan Rebalancer');
     rebBtn.type = 'button';
     rebBtn.addEventListener('click', rebalanceSundayPlan);
-    head.appendChild(rebBtn);
+    hActs.append(hyBtn, rebBtn);
+    head.appendChild(hActs);
     card.appendChild(head);
-    card.appendChild(el('p', 'lms-row__meta', 'Tap any unit status pill to cycle: New -> In Progress -> Practised -> Exam-Ready. Spaced-repetition next-review dates auto-plot onto your Smart Exam Calendar.'));
+    card.appendChild(el('p', 'lms-row__meta', 'Tap any unit status pill to cycle: New → In Progress → Practised → Exam-Ready. Marking a unit Practised auto-plots +2d & +7d spaced-repetition review dots onto your Smart Calendar.'));
 
     const statusMeta = {
       new: { lbl: 'New', cls: 'lms-tag' },
       in_progress: { lbl: 'In Progress', cls: 'lms-tag lms-tag--info' },
-      practised: { lbl: 'Practised', cls: 'lms-tag lms-tag--warn' },
+      practised: { lbl: 'Practised (+2d/+7d)', cls: 'lms-tag lms-tag--warn' },
       exam_ready: { lbl: '✓ Exam-Ready', cls: 'lms-tag lms-tag--ok' }
     };
 
     (d.syllabus_papers || []).forEach((pp) => {
+      const units = (pp.units || []).filter((u) => {
+        if (!matchesSearch(`${u.title} ${(u.topics || []).join(' ')}`)) return false;
+        if (state.syllabusHighYieldOnly && !/high/i.test(String(u.weightage || ''))) return false;
+        return true;
+      });
+      if (!units.length) return;
       const pBox = el('div', 'lms-list');
       pBox.appendChild(el('h2', 'lms-sec-title', pp.paper));
-      (pp.units || []).forEach((u) => {
-        if (!matchesSearch(`${u.title} ${(u.topics || []).join(' ')}`)) return;
+      units.forEach((u) => {
         const prog = getUnitProgress(d.slug, u.key);
         const stInfo = statusMeta[prog.status] || statusMeta.new;
-        const row = el('div', 'lms-row');
+        const row = el('div', 'lms-row lms-v566-syl-row');
+        const topLine = el('div', 'lms-v566-syl-top');
         const main = el('div', 'lms-row__main');
         main.appendChild(el('div', 'lms-row__title', u.title));
         const topicTxt = Array.isArray(u.topics) && u.topics.length ? u.topics.join(' · ') : '';
         main.appendChild(el('div', 'lms-row__meta', `${u.weightage || 'Core'}${topicTxt ? ' — ' + topicTxt : ''}${prog.next_review_at ? ' · Next Review: ' + prog.next_review_at : ''}`));
-        row.appendChild(main);
-
         const cycBtn = el('button', 'lms-btn lms-btn--sm', stInfo.lbl);
         cycBtn.type = 'button';
         cycBtn.addEventListener('click', () => cycleSyllabusUnit(d.slug, u.key));
-        row.appendChild(cycBtn);
+        topLine.append(main, cycBtn);
+        row.appendChild(topLine);
+
+        // Personal Revision / Formula Note per unit (persisted in D1 & Pocket Dashboard)
+        const noteForm = el('form', 'lms-v566-unit-note-form');
+        const noteIn = el('input', 'lms-input');
+        noteIn.type = 'text';
+        noteIn.maxLength = 500;
+        noteIn.value = prog.personal_note || '';
+        noteIn.placeholder = 'Add personal revision / formula note for this unit…';
+        noteIn.setAttribute('aria-label', `Personal revision note for ${u.title}`);
+        const saveNoteBtn = el('button', 'lms-btn lms-btn--sm', 'Save Note');
+        saveNoteBtn.type = 'submit';
+        noteForm.append(noteIn, saveNoteBtn);
+        noteForm.addEventListener('submit', (ev) => {
+          ev.preventDefault();
+          saveSyllabusPersonalNote(d.slug, u.key, noteIn.value);
+        });
+        row.appendChild(noteForm);
         pBox.appendChild(row);
       });
       card.appendChild(pBox);
@@ -5327,7 +5732,7 @@
     renderTests(frag);
   }
 
-  // View 5: Reference Point (4 Preference-Driven Shelves + Pin + '+ Request Book/Content')
+  // View 5: Reference Point (Language + Free Govt PDF Filters + Pinned Status Toggles + YouTube oEmbed Previews + Smart YouTube Search)
   function renderReferences(frag) {
     const d = getActiveTrackDossier();
     const headCard = el('section', 'lms-card');
@@ -5341,25 +5746,54 @@
     });
     head.appendChild(reqBtn);
     headCard.appendChild(head);
-    headCard.appendChild(el('p', 'lms-row__meta', 'Verified open-access textbooks (NCERT ePathshala, NDLI), official .gov.in portals, YouTube smart-search lectures, and PYQ PDFs. Pin your active favourites for offline access.'));
+    headCard.appendChild(el('p', 'lms-row__meta', 'Verified open-access textbooks (NCERT ePathshala, NDLI), official .gov.in portals, YouTube lectures, and PYQ PDFs. Pin favourites & track reading progress offline.'));
+
+    // v566 Filter Bar: Language (All / Odia / English / Hindi) + Free Govt PDF (NCERT / NDLI)
+    const fBar = el('div', 'lms-v566-ref-filters');
+    [
+      ['all', 'All Languages'],
+      ['or', 'Odia'],
+      ['en', 'English'],
+      ['hi', 'Hindi']
+    ].forEach(([lk, ll]) => {
+      const fb = el('button', 'lms-strip-pill' + (state.refLangFilter === lk ? ' is-active' : ''), ll);
+      fb.type = 'button';
+      fb.addEventListener('click', () => { state.refLangFilter = lk; renderCenter(); });
+      fBar.appendChild(fb);
+    });
+    const govtBtn = el('button', 'lms-strip-pill' + (state.refFreeGovtOnly ? ' is-active' : ''), '🏛️ Free Govt PDF (NCERT / NDLI)');
+    govtBtn.type = 'button';
+    govtBtn.setAttribute('aria-pressed', state.refFreeGovtOnly ? 'true' : 'false');
+    govtBtn.addEventListener('click', () => { state.refFreeGovtOnly = !state.refFreeGovtOnly; renderCenter(); });
+    fBar.appendChild(govtBtn);
+    headCard.appendChild(fBar);
     frag.appendChild(headCard);
 
-    // Active Pinned Shelf
+    // Active Pinned Shelf with Reading/Watching Status Toggle (Queued -> In Progress -> Completed)
     if (Array.isArray(state.pinnedRefs) && state.pinnedRefs.length) {
       const pinCard = el('section', 'lms-card');
       pinCard.appendChild(el('h2', 'lms-sec-title', `★ Pinned Active Shelf (${state.pinnedRefs.length})`));
       const pList = el('div', 'lms-list');
       state.pinnedRefs.forEach((pf) => {
+        const refKey = pf.url || pf.title;
+        const curSt = pf.status || 'Queued';
+        const stCls = curSt === 'Completed' ? 'lms-tag lms-tag--ok' : (curSt === 'In Progress' ? 'lms-tag lms-tag--warn' : 'lms-tag lms-tag--info');
         const r = el('div', 'lms-row');
         const m = el('div', 'lms-row__main');
         const a = el('a', 'lms-row__title', pf.title);
         a.href = pf.url || '/study-library/';
         if (/^https?:\/\//.test(a.href)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
         m.append(a, el('div', 'lms-row__meta', pf.meta || pf.author || 'Pinned Reference'));
+        const pActs = el('div', 'lms-inline-actions');
+        const stBtn = el('button', 'lms-btn lms-btn--sm ' + stCls, curSt);
+        stBtn.type = 'button';
+        stBtn.title = 'Click to cycle status: Queued -> In Progress -> Completed';
+        stBtn.addEventListener('click', () => cyclePinnedRefStatus(refKey));
         const unpin = el('button', 'lms-btn lms-btn--sm', 'Unpin');
         unpin.type = 'button';
         unpin.addEventListener('click', () => togglePinReference(pf));
-        r.append(m, unpin);
+        pActs.append(stBtn, unpin);
+        r.append(m, pActs);
         pList.appendChild(r);
       });
       pinCard.appendChild(pList);
@@ -5367,33 +5801,86 @@
     }
 
     const adminRefs = Array.isArray(state.curatedReferences) ? state.curatedReferences : [];
-    const books = (d.reference_books || []).concat(adminRefs.filter((r) => r.ref_type === 'book').map((r) => ({ title: r.title, author: r.author_or_channel || 'Verified', url: r.url })));
-    const sites = (d.reference_websites || []).concat(adminRefs.filter((r) => r.ref_type === 'website').map((r) => ({ title: r.title, url: r.url })));
-    const ytItems = (d.youtube_queries || []).map((y) => ({
+    const books = (d.reference_books || []).map((b) => Object.assign({}, b, { lang: 'en', isFreeGovt: /ncert|epathshala|ndli|scert|gov\.in|nic\.in|ac\.in/i.test(`${b.title} ${b.author || ''} ${b.url || ''}`) }))
+      .concat(adminRefs.filter((r) => r.ref_type === 'book').map((r) => ({
+        title: r.title,
+        author: r.author_or_channel || 'Verified',
+        url: r.url,
+        lang: r.language_mode || 'bilingual',
+        isFreeGovt: /ncert|epathshala|ndli|scert|gov\.in|nic\.in|ac\.in/i.test(`${r.title} ${r.url}`)
+      })));
+    const sites = (d.reference_websites || []).map((s) => Object.assign({}, s, { lang: 'en', isFreeGovt: /\.gov\.in|\.nic\.in|\.ac\.in/i.test(s.url || '') }))
+      .concat(adminRefs.filter((r) => r.ref_type === 'website').map((r) => ({
+        title: r.title,
+        url: r.url,
+        lang: r.language_mode || 'bilingual',
+        isFreeGovt: /\.gov\.in|\.nic\.in|\.ac\.in/i.test(r.url || '')
+      })));
+    const ytItems = adminRefs.filter((r) => r.ref_type === 'youtube').map((r) => ({
+      title: r.title,
+      author: r.author_or_channel || 'Verified Channel',
+      url: r.url,
+      thumbnail_url: r.thumbnail_url || '',
+      lang: r.language_mode || 'bilingual',
+      isVerifiedYt: true,
+      isFreeGovt: false
+    })).concat((d.youtube_queries || []).map((y) => ({
       title: y.title,
-      author: 'YouTube Smart Study Search',
-      url: `https://www.youtube.com/results?search_query=${encodeURIComponent(y.query || y.title)}`
-    })).concat(adminRefs.filter((r) => r.ref_type === 'youtube').map((r) => ({ title: r.title, author: r.author_or_channel || 'Verified Channel', url: r.url })));
-    const pyqPdfs = (state.directMaterials || []).map((m) => ({ title: m.title, author: m.note || 'Mentor Assigned', url: m.url || '/study-library/' }))
-      .concat(adminRefs.filter((r) => r.ref_type === 'pyq').map((r) => ({ title: r.title, author: r.author_or_channel || 'Official PYQ', url: r.url })))
-      .concat(state.materials.map((m) => ({ title: m.title, author: m.category, url: m.href })));
+      author: 'Curated Topic Query',
+      url: `https://www.youtube.com/results?search_query=${encodeURIComponent(y.query || y.title)}`,
+      lang: 'bilingual',
+      isSmartSearch: true,
+      isFreeGovt: false
+    })));
+    const pyqPdfs = (state.directMaterials || []).map((m) => ({ title: m.title, author: m.note || 'Mentor Assigned', url: m.url || '/study-library/', lang: 'bilingual', isFreeGovt: true }))
+      .concat(adminRefs.filter((r) => r.ref_type === 'pyq').map((r) => ({ title: r.title, author: r.author_or_channel || 'Official PYQ', url: r.url, lang: r.language_mode || 'bilingual', isFreeGovt: true })))
+      .concat(state.materials.map((m) => ({ title: m.title, author: m.category, url: m.href, lang: /odia|ଓଡ଼ିଆ/i.test(m.title) ? 'or' : 'bilingual', isFreeGovt: true })));
+
+    const passesRefFilters = (it) => {
+      if (!matchesSearch(`${it.title} ${it.author || ''}`)) return false;
+      if (state.refFreeGovtOnly && !it.isFreeGovt) return false;
+      if (state.refLangFilter !== 'all') {
+        const hay = `${it.lang || ''} ${it.title || ''} ${it.author || ''}`.toLowerCase();
+        if (state.refLangFilter === 'or' && !/or|odia|ଓଡ଼ିଆ|bilingual/.test(hay)) return false;
+        if (state.refLangFilter === 'hi' && !/hi|hindi|हिन्दी|bilingual_hi/.test(hay)) return false;
+        if (state.refLangFilter === 'en' && !/en|english|bilingual/.test(hay) && /odia|ଓଡ଼ିଆ|hindi|हिन्दी/.test(hay)) return false;
+      }
+      return true;
+    };
 
     const renderShelf = (title, items) => {
+      const filtered = items.filter(passesRefFilters).slice(0, 8);
+      if (!filtered.length) return;
       const sc = el('section', 'lms-card');
       sc.appendChild(el('h2', 'lms-sec-title', title));
       const list = el('div', 'lms-list');
-      items.filter((it) => matchesSearch(`${it.title} ${it.author || ''}`)).slice(0, 8).forEach((it) => {
+      filtered.forEach((it) => {
         const isPinned = (state.pinnedRefs || []).some((p) => (p.url || p.title) === (it.url || it.title));
-        const r = el('div', 'lms-row');
+        const r = el('div', 'lms-row' + (it.thumbnail_url ? ' lms-v566-yt-row' : ''));
+        if (it.thumbnail_url && /^https:\/\/(i\.ytimg\.com|img\.youtube\.com)\//i.test(it.thumbnail_url)) {
+          const thumb = document.createElement('img');
+          thumb.className = 'lms-v566-yt-thumb';
+          thumb.src = `/api/public/yt-thumb?url=${encodeURIComponent(it.thumbnail_url)}`;
+          thumb.alt = it.title;
+          thumb.loading = 'lazy';
+          thumb.decoding = 'async';
+          thumb.width = 96;
+          thumb.height = 54;
+          thumb.addEventListener('error', () => { thumb.hidden = true; });
+          r.appendChild(thumb);
+        }
         const m = el('div', 'lms-row__main');
         const a = el('a', 'lms-row__title', it.title);
         a.href = it.url || '/study-library/';
         if (/^https?:\/\//.test(it.url || '')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
         m.append(a, el('div', 'lms-row__meta', it.author || it.url));
         const acts = el('div', 'lms-inline-actions');
+        if (it.isSmartSearch) acts.appendChild(el('span', 'lms-tag lms-tag--info', 'Smart YouTube Search'));
+        else if (it.isVerifiedYt) acts.appendChild(el('span', 'lms-tag lms-tag--ok', 'Verified Video'));
+        if (it.isFreeGovt) acts.appendChild(el('span', 'lms-tag lms-tag--ok', 'Free Govt'));
         const pinB = el('button', 'lms-btn lms-btn--sm', isPinned ? '★ Pinned' : '☆ Pin');
         pinB.type = 'button';
-        pinB.addEventListener('click', () => togglePinReference({ title: it.title, author: it.author || '', url: it.url || '/study-library/' }));
+        pinB.addEventListener('click', () => togglePinReference({ title: it.title, author: it.author || '', url: it.url || '/study-library/', status: 'Queued' }));
         const decB = el('button', 'lms-btn lms-btn--sm', '✦ Decode');
         decB.type = 'button';
         decB.addEventListener('click', () => openDecodeNoticeModal({ item_type: 'study', item_id: '', title: it.title, meta: it.author || title, href: it.url || '/study-library/' }));
@@ -5460,6 +5947,76 @@
       grid.appendChild(box);
     });
     shieldCard.appendChild(grid);
+
+    // v566 High-Visibility Conditional "'Daughter of' vs 'Wife of' Caste Certificate Alert" for Odisha Women / SC / ST / SEBC candidates
+    if (isOdisha && ['Women', 'SC', 'ST', 'SEBC', 'OBC'].includes(cat)) {
+      const dwAlert = el('div', 'lms-dpdp-banner lms-v566-dw-alert');
+      dwAlert.appendChild(el('strong', '', "⚠️ High-Priority Odisha DV Alert: 'Daughter of' vs 'Wife of' Caste Certificate Rule"));
+      dwAlert.appendChild(el('div', '', `For Odisha SC / ST / SEBC Women candidates (${cat}), OPSC / OSSC / OSSSC strictly require Caste / SEBC certificates issued by birth in the Father's name ("Daughter of / D/o"), NEVER in the Husband's name ("Wife of / W/o"). Apply via edistrict.odisha.gov.in if your certificate currently carries "W/o".`));
+      shieldCard.appendChild(dwAlert);
+    }
+
+    // v566 Interactive Odisha Caste / SEBC / EWS NCL Validity Date Calculator (100% deterministic)
+    const calcBox = el('div', 'lms-v562-pulse-box lms-v566-ncl-calc');
+    calcBox.appendChild(el('strong', '', '📅 Odisha SEBC / OBC-NCL / EWS Certificate Validity Calculator'));
+    const cg = el('div', 'lms-grid-2');
+    const fCertType = el('div', 'lms-field');
+    fCertType.appendChild(el('label', '', 'Certificate Type'));
+    const certSel = el('select', 'lms-input');
+    [
+      ['sebc_ncl', 'Odisha SEBC / Non-Creamy Layer (Valid 3 Years)'],
+      ['obc_ncl', 'Central OBC-NCL (Current Financial Year — 1 Apr to 31 Mar)'],
+      ['ews', 'EWS Income & Asset Certificate (Current Financial Year)'],
+      ['income', 'Odisha e-District Annual Income Certificate (1 Financial Year)']
+    ].forEach(([v, l]) => { const o = el('option', '', l); o.value = v; certSel.appendChild(o); });
+    fCertType.appendChild(certSel);
+
+    const fIssueDate = el('div', 'lms-field');
+    fIssueDate.appendChild(el('label', '', 'Certificate Issue Date'));
+    const issueIn = el('input', 'lms-input');
+    issueIn.type = 'date';
+    issueIn.value = `${new Date().getFullYear()}-04-15`;
+    fIssueDate.appendChild(issueIn);
+    cg.append(fCertType, fIssueDate);
+    calcBox.appendChild(cg);
+
+    const calcOut = el('div', 'lms-dpdp-notice', '');
+    function evaluateNclValidity() {
+      const raw = String(issueIn.value || '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+        calcOut.textContent = 'Select your certificate issue date to check FY & commission DV validity.';
+        return;
+      }
+      const iss = new Date(raw + 'T00:00:00Z');
+      const now = new Date();
+      const curFyStartYear = now.getUTCMonth() >= 3 ? now.getUTCFullYear() : now.getUTCFullYear() - 1;
+      const curFyStart = new Date(Date.UTC(curFyStartYear, 3, 1));
+      const curFyEnd = new Date(Date.UTC(curFyStartYear + 1, 2, 31));
+      const fyLabel = `FY ${curFyStartYear}–${String(curFyStartYear + 1).slice(-2)}`;
+      const cType = certSel.value;
+
+      if (cType === 'sebc_ncl') {
+        const expDate = new Date(Date.UTC(iss.getUTCFullYear() + 3, iss.getUTCMonth(), iss.getUTCDate()));
+        const expIso = expDate.toISOString().slice(0, 10);
+        const valid = expDate >= now;
+        calcOut.className = valid ? 'lms-toast' : 'lms-toast lms-toast--err';
+        calcOut.textContent = valid
+          ? `✓ Valid Odisha SEBC-NCL: Issued ${raw}, valid up to ~${expIso} (3-year Odisha rule). Still verify specific advertisement cutoff dates.`
+          : `⚠️ Expired Odisha SEBC-NCL: Issued ${raw} (3-year window ended ${expIso}). Renew on edistrict.odisha.gov.in before applying.`;
+      } else {
+        const inCurFy = iss >= curFyStart && iss <= curFyEnd;
+        const fyEndIso = curFyEnd.toISOString().slice(0, 10);
+        calcOut.className = inCurFy ? 'lms-toast' : 'lms-toast lms-toast--err';
+        calcOut.textContent = inCurFy
+          ? `✓ Valid for Current ${fyLabel}: Issued ${raw} — valid through ${fyEndIso} (31 March).`
+          : `⚠️ Renewal Required for ${fyLabel}: Issued ${raw} falls outside 1 Apr ${curFyStartYear} – ${fyEndIso}. Renew on e-District Odisha.`;
+      }
+    }
+    certSel.addEventListener('change', evaluateNclValidity);
+    issueIn.addEventListener('change', evaluateNclValidity);
+    evaluateNclValidity();
+    calcBox.appendChild(calcOut);
+    shieldCard.appendChild(calcBox);
     frag.appendChild(shieldCard);
 
     // Checkable Document Vault
@@ -5642,7 +6199,13 @@
       head.appendChild(mkBtn);
     }
     card.appendChild(head);
-    card.appendChild(el('div', 'lms-dpdp-notice', '🛡️ DPDP Rules 2025 Privacy Reminder: Never share Aadhaar number, PAN, bank account, OTPs, or passwords. Your exam track, qualification & district profile are attached automatically.'));
+    const prefs = state.studentPreferences || {};
+    const ctxSummary = `Attached Context: ${d.course_name} · ${prefs.qualification || 'Aspirant'} · ${prefs.category || 'UR'}${prefs.age_years ? ' · ' + prefs.age_years + ' yrs' : ''} · ${state.homeDistrict || 'Odisha'}, ${state.stateUt || 'Odisha'}`;
+    const ctxRow = el('div', 'lms-v566-req-meta');
+    ctxRow.appendChild(el('span', 'lms-tag lms-tag--info', ctxSummary));
+    ctxRow.appendChild(el('span', 'lms-tag lms-tag--ok', '⏱️ Admin typically replies within 24–48 hrs'));
+    card.appendChild(ctxRow);
+    card.appendChild(el('div', 'lms-dpdp-notice', '🛡️ DPDP Rules 2025 Privacy Reminder: Never share Aadhaar number, PAN, bank account, OTPs, or passwords. Your profile context above is attached automatically.'));
 
     const form = el('form', 'lms-form');
     const fg = el('div', 'lms-grid-2');
@@ -5666,11 +6229,46 @@
     const detIn = el('textarea', 'lms-input');
     detIn.rows = 3;
     detIn.placeholder = 'Optional details (paper, language preference, or specific doubt)…';
+
+    // v566: 1-Tap Quick-Template Chips
+    const tmplRow = el('div', 'lms-v566-req-templates');
+    tmplRow.appendChild(el('span', 'lms-row__meta', 'Quick Templates:'));
+    [
+      ['Request Missing PYQ', 'pyq_request', `Request Missing PYQ PDF for ${d.course_name}`, 'Please add the official question paper & final answer key PDF for the recent shift/year.'],
+      ['Ask Eligibility / Age Rule', 'guidance_query', `Eligibility & Age Relaxation Doubt — ${d.course_name}`, 'Please clarify upper age relaxation / qualification equivalence for my attached profile.'],
+      ['Report Updated Exam Date', 'notice_correction', `Updated Official Exam Date / Corrigendum — ${d.course_name}`, 'A new corrigendum has been published on the official .gov.in portal. Date/details: '],
+      ['Request Book Recommendation', 'book_request', `Best Standard Free Book / Notes for ${d.course_name}`, 'Please recommend verified NCERT / SCERT / Odia medium reference books for my track.']
+    ].forEach(([lbl, rType, preTitle, preDet]) => {
+      const tb = el('button', 'lms-strip-pill', lbl);
+      tb.type = 'button';
+      tb.addEventListener('click', () => {
+        typeSel.value = rType;
+        titleIn.value = preTitle;
+        detIn.value = preDet;
+        checkSensitivePii();
+        titleIn.focus();
+      });
+      tmplRow.appendChild(tb);
+    });
+    form.appendChild(tmplRow);
+
+    // Real-time Client-Side PII Warning Banner (12-digit ID / Aadhaar or PAN pattern)
+    const piiWarn = el('div', 'lms-toast lms-toast--err', '⚠️ Privacy Alert: Looks like a 12-digit ID (Aadhaar) or PAN number! Please remove personal ID numbers before submitting.');
+    piiWarn.hidden = true;
+    function checkSensitivePii() {
+      const combined = `${titleIn.value} ${detIn.value}`;
+      const hasAadhaar = /\b\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/.test(combined);
+      const hasPan = /\b[A-Z]{5}\d{4}[A-Z]\b/i.test(combined);
+      piiWarn.hidden = !(hasAadhaar || hasPan);
+    }
+    titleIn.addEventListener('input', checkSensitivePii);
+    detIn.addEventListener('input', checkSensitivePii);
+
     const msgBox = el('div', 'lms-toast', '');
     msgBox.hidden = true;
     const subBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', 'Send Request to CSOdisha Desk');
     subBtn.type = 'submit';
-    form.append(fg, detIn, subBtn, msgBox);
+    form.append(fg, detIn, piiWarn, subBtn, msgBox);
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -5742,10 +6340,23 @@
           mb.appendChild(el('strong', '', isAdm ? 'CSOdisha Guidance Desk' : 'You'));
           mb.appendChild(el('div', '', m.body));
           if (m.attachment_ref) {
+            const attRow = el('div', 'lms-inline-actions');
             const resA = el('a', 'lms-btn lms-btn--primary lms-btn--sm', `📎 Curated Resource (${m.attachment_type || 'Link'}) ↗`);
             resA.href = m.attachment_ref;
             if (/^https?:\/\//.test(m.attachment_ref)) { resA.target = '_blank'; resA.rel = 'noopener noreferrer'; }
-            mb.appendChild(resA);
+            const saveRefBtn = el('button', 'lms-btn lms-btn--sm', '+ Save to Reference Point');
+            saveRefBtn.type = 'button';
+            saveRefBtn.addEventListener('click', () => {
+              togglePinReference({
+                title: `${rq.subject_or_book} (${m.attachment_type || 'Admin Shared'})`,
+                author: 'CSOdisha Guidance Desk',
+                url: m.attachment_ref,
+                status: 'Queued'
+              });
+              showUndoToast('Saved Admin Resource to your Reference Point shelf!');
+            });
+            attRow.append(resA, saveRefBtn);
+            mb.appendChild(attRow);
           }
           mWrap.appendChild(mb);
         });
@@ -5807,6 +6418,26 @@
     simCard.appendChild(sg);
 
     const simOut = el('div', 'lms-dpdp-notice lms-v564-tabular', '');
+    // v566: Visual Simulated Score vs. Category Cut-Off Comparison Bar
+    const dossier = getActiveTrackDossier();
+    const myCat = (state.studentPreferences && state.studentPreferences.category) || dossier.highlighted_category || 'UR';
+    const catCutoffObj = (dossier.category_cutoffs || []).find((c) => String(c.category || '').toLowerCase() === String(myCat).toLowerCase()) || { category: myCat, range: '65% – 73%' };
+    const rangeNums = String(catCutoffObj.range || '65').match(/\d+/g) || ['65', '73'];
+    const cutoffTargetPct = Math.round((Number(rangeNums[0] || 65) + Number(rangeNums[1] || rangeNums[0] || 73)) / 2);
+
+    const cmpWrap = el('div', 'lms-v566-sim-compare');
+    const cmpLbl = el('div', 'lms-v565-tile-head');
+    const cmpTitle = el('span', 'lms-row__meta', `Simulated Score vs. ${myCat} Indicative Cut-Off (${catCutoffObj.range})`);
+    const cmpVerdict = el('span', 'lms-tag lms-tag--info', '');
+    cmpLbl.append(cmpTitle, cmpVerdict);
+    const cmpBarSim = el('div', 'lms-progress');
+    const cmpBarSimFill = el('div', 'lms-progress__bar lms-w-0');
+    cmpBarSim.appendChild(cmpBarSimFill);
+    const cmpBarCut = el('div', 'lms-progress lms-v566-cutoff-bar');
+    const cmpBarCutFill = el('div', `lms-progress__bar lms-v566-cutoff-fill ${pctToClass(cutoffTargetPct)}`);
+    cmpBarCut.appendChild(cmpBarCutFill);
+    cmpWrap.append(cmpLbl, cmpBarSim, el('div', 'lms-row__meta', `Category Benchmark (~${cutoffTargetPct}%):`), cmpBarCut);
+
     function updateSim() {
       const tot = Math.max(1, Number(fTot.inp.value || 100));
       const att = Math.max(0, Math.min(tot, Number(fAtt.inp.value || 0)));
@@ -5815,26 +6446,47 @@
       const correct = Math.round(att * (acc / 100));
       const wrong = att - correct;
       const net = Number((correct - wrong * neg).toFixed(2));
-      const pct = Number(((net / tot) * 100).toFixed(1));
+      const pct = Math.max(0, Number(((net / tot) * 100).toFixed(1)));
       const breakeven = neg > 0 ? Math.round((neg / (1 + neg)) * 100) : 0;
       simOut.textContent = `Net Score: ${net} / ${tot} (${pct}%) · Correct: ${correct} · Wrong: ${wrong} (-${(wrong * neg).toFixed(2)}) · Guessing Break-Even Accuracy: ${breakeven}%`;
+      cmpBarSimFill.className = `lms-progress__bar ${pctToClass(pct)}`;
+      const diff = Number((pct - cutoffTargetPct).toFixed(1));
+      cmpVerdict.className = diff >= 0 ? 'lms-tag lms-tag--ok' : 'lms-tag lms-tag--warn';
+      cmpVerdict.textContent = diff >= 0 ? `✓ +${diff}% above ${myCat} cut-off` : `${diff}% below ${myCat} cut-off`;
     }
     [fTot.inp, fAtt.inp, fAcc.inp, fNeg.inp].forEach((i) => i.addEventListener('input', updateSim));
     updateSim();
-    simCard.appendChild(simOut);
+    simCard.append(simOut, cmpWrap);
     frag.appendChild(simCard);
 
     // 2. Client-Side HTML5 Canvas Photo / Signature / Thumb Resizer (Zero Server Upload)
     const resCard = el('section', 'lms-card');
     resCard.appendChild(el('h2', 'lms-sec-title', '🖼️ Client-Side Photo / Signature / Thumb Resizer (Zero Server Upload)'));
     resCard.appendChild(el('p', 'lms-row__meta', 'All resizing runs strictly in your browser HTML5 Canvas — your photo never leaves your device (DPDP private).'));
-    const rg = el('div', 'lms-grid-2');
     const presetSel = el('select', 'lms-input');
-    [
-      ['200x230', 'OPSC / OSSC / OSSSC Passport Photo (200 × 230 px)'],
-      ['200x80', 'Exam Signature Scan (200 × 80 px)'],
-      ['160x160', 'Left Thumb Impression (160 × 160 px)']
-    ].forEach(([v, l]) => { const o = el('option', '', l); o.value = v; presetSel.appendChild(o); });
+    const RESIZER_PRESETS = [
+      ['200x230', 'OPSC Photo 20–100 KB', 'OPSC / OSSC / OSSSC Passport Photo (200 × 230 px · 20–100 KB)', 95],
+      ['200x80', 'OSSC Signature 10–50 KB', 'OSSC / OSSSC Signature Scan (200 × 80 px · 10–50 KB)', 48],
+      ['160x160', 'Left Thumb Impression', 'Left Thumb Impression (160 × 160 px · 15–50 KB)', 48]
+    ];
+    RESIZER_PRESETS.forEach(([v, , l]) => { const o = el('option', '', l); o.value = v; presetSel.appendChild(o); });
+
+    // v566: 1-Click Odisha Form Preset Pills
+    const presetPills = el('div', 'lms-v566-ref-filters');
+    RESIZER_PRESETS.forEach(([v, shortLbl]) => {
+      const pb = el('button', 'lms-strip-pill' + (presetSel.value === v ? ' is-active' : ''), shortLbl);
+      pb.type = 'button';
+      pb.addEventListener('click', () => {
+        presetSel.value = v;
+        presetPills.querySelectorAll('.lms-strip-pill').forEach((n) => n.classList.remove('is-active'));
+        pb.classList.add('is-active');
+        drawResized();
+      });
+      presetPills.appendChild(pb);
+    });
+    resCard.appendChild(presetPills);
+
+    const rg = el('div', 'lms-grid-2');
     const fileIn = el('input', 'lms-input');
     fileIn.type = 'file';
     fileIn.accept = 'image/jpeg,image/png,image/webp';
@@ -6238,22 +6890,34 @@
       }
     }, true);
 
-    // Collapsible Left Sidebar & Right Rail (v504)
+    // Collapsible Left Sidebar (full hide OR 64px compact icon rail) & Right Rail (v504 + v566)
     const shell = document.getElementById('lms-shell');
     const leftBtn = document.getElementById('lms-left-toggle');
     const rightBtn = document.getElementById('lms-right-toggle');
-    const layout = safeGetJson(STORAGE_LAYOUT, { leftHidden: false, rightHidden: false });
+    const railCollapseBtn = document.getElementById('lms-rail-collapse');
+    const layout = safeGetJson(STORAGE_LAYOUT, { leftHidden: false, rightHidden: false, railCompact: false });
     function applyLayout() {
       if (!shell) return;
       shell.classList.toggle('c503-shell--left-hidden', Boolean(layout.leftHidden));
       shell.classList.toggle('c503-shell--right-hidden', Boolean(layout.rightHidden));
+      shell.classList.toggle('c503-shell--rail-compact', Boolean(layout.railCompact));
       if (leftBtn) leftBtn.setAttribute('aria-expanded', String(!layout.leftHidden));
       if (rightBtn) rightBtn.setAttribute('aria-expanded', String(!layout.rightHidden));
+      if (railCollapseBtn) railCollapseBtn.setAttribute('aria-pressed', String(Boolean(layout.railCompact)));
       safeSetJson(STORAGE_LAYOUT, layout);
     }
     if (leftBtn) leftBtn.addEventListener('click', () => { layout.leftHidden = !layout.leftHidden; applyLayout(); });
     if (rightBtn) rightBtn.addEventListener('click', () => { layout.rightHidden = !layout.rightHidden; applyLayout(); });
+    if (railCollapseBtn) railCollapseBtn.addEventListener('click', () => { layout.railCompact = !layout.railCompact; applyLayout(); });
     applyLayout();
+
+    // Close Active Track preset dropdown on outside click
+    document.addEventListener('click', () => {
+      if (state.presetMenuOpen) {
+        state.presetMenuOpen = false;
+        document.querySelectorAll('.lms-v566-track-menu').forEach((m) => { m.hidden = true; });
+      }
+    });
 
     if (window.location.hash === '#account-settings') {
       state.view = 'account-settings';

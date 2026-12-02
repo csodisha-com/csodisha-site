@@ -131,6 +131,19 @@ export async function ensureGuidanceHubV564Schema(db) {
         )`),
         db.prepare(`CREATE INDEX IF NOT EXISTS idx_cand_msg_req ON candidate_messages(request_id, created_at ASC)`)
       ]);
+
+      // v566 idempotent column extensions (zero data loss)
+      const sylInfo = await db.prepare('PRAGMA table_info(candidate_syllabus_progress)').all().catch(() => ({ results: [] }));
+      const sylCols = new Set((sylInfo?.results || []).map((r) => String(r.name || '').trim()));
+      if (!sylCols.has('personal_note')) {
+        await db.prepare("ALTER TABLE candidate_syllabus_progress ADD COLUMN personal_note TEXT DEFAULT ''").run().catch(() => {});
+      }
+
+      const refInfo = await db.prepare('PRAGMA table_info(curated_references)').all().catch(() => ({ results: [] }));
+      const refCols = new Set((refInfo?.results || []).map((r) => String(r.name || '').trim()));
+      if (!refCols.has('thumbnail_url')) {
+        await db.prepare("ALTER TABLE curated_references ADD COLUMN thumbnail_url TEXT DEFAULT ''").run().catch(() => {});
+      }
     })().catch((e) => { _v564SchemaReady = null; throw e; });
   }
   await _v564SchemaReady;
@@ -287,7 +300,13 @@ export async function handleCandidateSyllabusToggle(request, env) {
 
   const items = Array.isArray(body.items) && body.items.length
     ? body.items.slice(0, 40)
-    : (body.unit_key ? [{ track_slug: body.track_slug || 'default', unit_key: body.unit_key, status: body.status, next_review_at: body.next_review_at }] : []);
+    : (body.unit_key ? [{
+        track_slug: body.track_slug || 'default',
+        unit_key: body.unit_key,
+        status: body.status,
+        next_review_at: body.next_review_at,
+        personal_note: body.personal_note
+      }] : []);
 
   if (!items.length) return json({ ok: false, error: 'unit_key is required.' }, 400);
 
@@ -296,26 +315,54 @@ export async function handleCandidateSyllabusToggle(request, env) {
     const trackSlug = String(it.track_slug || 'default').trim().slice(0, 80);
     const unitKey = String(it.unit_key || '').trim().slice(0, 80);
     if (!unitKey) continue;
-    const status = VALID_SYLLABUS_STATUSES.includes(String(it.status || '')) ? String(it.status) : 'in_progress';
+    const hasStatus = VALID_SYLLABUS_STATUSES.includes(String(it.status || ''));
+    const status = hasStatus ? String(it.status) : 'in_progress';
     const nextReview = /^\d{4}-\d{2}-\d{2}$/.test(String(it.next_review_at || ''))
       ? String(it.next_review_at).slice(0, 10)
       : addDaysIsoUtc(REVIEW_OFFSET_DAYS[status] || 3);
-    stmts.push(
-      env.DB.prepare(`
-        INSERT INTO candidate_syllabus_progress (candidate_id, track_slug, unit_key, status, next_review_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?)
-        ON CONFLICT(candidate_id, track_slug, unit_key) DO UPDATE SET
-          status = excluded.status,
-          next_review_at = excluded.next_review_at,
-          updated_at = excluded.updated_at
-      `).bind(auth.candidateId, trackSlug, unitKey, status, nextReview, nowIso)
-    );
+    const hasNote = it.personal_note !== undefined;
+    const cleanNote = hasNote ? String(it.personal_note || '').replace(/[<>]/g, '').trim().slice(0, 500) : '';
+
+    if (hasNote && !hasStatus) {
+      stmts.push(
+        env.DB.prepare(`
+          INSERT INTO candidate_syllabus_progress (candidate_id, track_slug, unit_key, status, next_review_at, personal_note, updated_at)
+          VALUES (?, ?, ?, 'in_progress', ?, ?, ?)
+          ON CONFLICT(candidate_id, track_slug, unit_key) DO UPDATE SET
+            personal_note = excluded.personal_note,
+            updated_at = excluded.updated_at
+        `).bind(auth.candidateId, trackSlug, unitKey, nextReview, cleanNote, nowIso)
+      );
+    } else if (hasNote) {
+      stmts.push(
+        env.DB.prepare(`
+          INSERT INTO candidate_syllabus_progress (candidate_id, track_slug, unit_key, status, next_review_at, personal_note, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(candidate_id, track_slug, unit_key) DO UPDATE SET
+            status = excluded.status,
+            next_review_at = excluded.next_review_at,
+            personal_note = excluded.personal_note,
+            updated_at = excluded.updated_at
+        `).bind(auth.candidateId, trackSlug, unitKey, status, nextReview, cleanNote, nowIso)
+      );
+    } else {
+      stmts.push(
+        env.DB.prepare(`
+          INSERT INTO candidate_syllabus_progress (candidate_id, track_slug, unit_key, status, next_review_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?)
+          ON CONFLICT(candidate_id, track_slug, unit_key) DO UPDATE SET
+            status = excluded.status,
+            next_review_at = excluded.next_review_at,
+            updated_at = excluded.updated_at
+        `).bind(auth.candidateId, trackSlug, unitKey, status, nextReview, nowIso)
+      );
+    }
   }
   if (stmts.length) await env.DB.batch(stmts);
 
   const syllabusProgress = await safeAll(
     env.DB,
-    'SELECT track_slug, unit_key, status, next_review_at, updated_at FROM candidate_syllabus_progress WHERE candidate_id = ? ORDER BY updated_at DESC LIMIT 120',
+    "SELECT track_slug, unit_key, status, next_review_at, COALESCE(personal_note, '') AS personal_note, updated_at FROM candidate_syllabus_progress WHERE candidate_id = ? ORDER BY updated_at DESC LIMIT 120",
     [auth.candidateId]
   );
 
