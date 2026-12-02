@@ -2118,6 +2118,40 @@
     card.replaceChildren(frag);
   }
 
+  function syncPrintBlueprintHeader() {
+    const hdr = document.getElementById('lms-print-blueprint-header');
+    const sub = document.getElementById('lms-print-blueprint-sub');
+    if (hdr && !hdr.querySelector('.cso-brand-mark')) {
+      const svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('class', 'cso-brand-mark');
+      svg.setAttribute('viewBox', '0 0 64 64');
+      svg.setAttribute('width', '32');
+      svg.setAttribute('height', '32');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('aria-hidden', 'true');
+      [
+        ['path', { 'class': 'cso-brand-stroke', d: 'M14 10H50V31C50 44 32 54 32 54C32 54 14 44 14 31Z', 'stroke-width': '4.2', 'stroke-linejoin': 'round' }],
+        ['path', { 'class': 'cso-brand-stroke', d: 'M32 10V13.5M32 47.5V52M14 30.5H17.5M46.5 30.5H50', 'stroke-width': '2.4', 'stroke-linecap': 'round' }],
+        ['path', { 'class': 'cso-brand-stroke', d: 'M36 18.5A11 11 0 0 0 25 29.5', 'stroke-width': '4', 'stroke-linecap': 'round' }],
+        ['path', { 'class': 'cso-brand-stroke', d: 'M28 42.5A11 11 0 0 0 39 31.5', 'stroke-width': '4', 'stroke-linecap': 'round' }],
+        ['circle', { 'class': 'cso-brand-beacon', cx: '32', cy: '30.5', r: '3.2' }]
+      ].forEach(([tag, attrs]) => {
+        const n = document.createElementNS(SVG_NS, tag);
+        Object.keys(attrs).forEach((k) => n.setAttribute(k, attrs[k]));
+        svg.appendChild(n);
+      });
+      hdr.insertBefore(svg, hdr.firstChild);
+    }
+    if (sub) {
+      const p = state.studentPreferences || {};
+      const exams = safeJsonArray(p.target_exams_json, []);
+      const track = dedupeTrackLabel([p.exact_track, ...exams, p.exam_track].filter(Boolean)) || 'Selected Track';
+      const dist = state.homeDistrict || p.home_district || 'Odisha';
+      const cat = p.category || (state.ageProfile && state.ageProfile.category) || 'UR';
+      sub.textContent = `${track} · ${cat} · ${dist} · Generated ${getTodayIstIso()} · csodisha.com`;
+    }
+  }
+
   function renderAllSurfaces() {
     syncLangUI();
     renderLeftSidebar();
@@ -2127,6 +2161,7 @@
     renderCalendar();
     renderAssignments();
     renderRightRailExtras();
+    syncPrintBlueprintHeader();
     renderCenter();
   }
 

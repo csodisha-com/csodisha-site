@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const V = '20261202v568';
+const V = '20261202v569';
 const header = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-header.part'), 'utf8');
 
 function dedupeFooterHtml(rawHtml) {
@@ -29,7 +29,7 @@ function dedupeFooterHtml(rawHtml) {
 
 const footer = dedupeFooterHtml(
   fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8')
-    .replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v568')
+    .replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v569')
 );
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -55,8 +55,10 @@ function page({ title, desc, canonical, bodyAttrs, css = [], scripts = [], main,
   <meta property="og:title" content="${esc(title)}">
   <meta property="og:description" content="${esc(desc)}">
   <meta property="og:url" content="${canonical}">
-  <link rel="icon" href="/assets/img/favicon-32x32.png?v=20261126v330" type="image/png" sizes="32x32">
-  <link rel="icon" href="/favicon.ico?v=20261126v330" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=${V}">
+  <link rel="icon" href="/assets/img/favicon-32x32.png?v=${V}" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon.ico?v=${V}" sizes="any">
+  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png?v=${V}">
 ${cssLinks}
 ${jsList}
 ${jsonLd ? `  <script type="application/ld+json">\n${JSON.stringify(jsonLd, null, 2)}\n  </script>\n` : ''}</head>
@@ -854,7 +856,7 @@ write('about/index.html', page({
         name: 'Common Sense Odisha',
         alternateName: 'CSOdisha',
         url: 'https://csodisha.com',
-        logo: 'https://csodisha.com/assets/img/cso-logo-96.webp',
+        logo: 'https://csodisha.com/assets/img/cso-logo.svg',
         email: 'contact@csodisha.com',
         publishingPrinciples: 'https://csodisha.com/about/editorial-policy',
         correctionsPolicy: 'https://csodisha.com/community/report-correction',

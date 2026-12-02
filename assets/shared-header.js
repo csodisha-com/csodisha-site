@@ -2168,38 +2168,33 @@
     } catch (e) {}
   }
 
+  function createCompassShieldSvg() {
+    const svg = svgEl('svg', {
+      'class': 'cso-brand-mark',
+      xmlns: 'http://www.w3.org/2000/svg',
+      viewBox: '0 0 64 64',
+      width: '32',
+      height: '32',
+      fill: 'none',
+      'aria-hidden': 'true',
+      focusable: 'false'
+    });
+    svg.appendChild(svgEl('path', { 'class': 'cso-brand-stroke', d: 'M14 10H50V31C50 44 32 54 32 54C32 54 14 44 14 31Z', 'stroke-width': '4.2', 'stroke-linejoin': 'round' }));
+    svg.appendChild(svgEl('path', { 'class': 'cso-brand-stroke', d: 'M32 10V13.5M32 47.5V52M14 30.5H17.5M46.5 30.5H50', 'stroke-width': '2.4', 'stroke-linecap': 'round' }));
+    svg.appendChild(svgEl('path', { 'class': 'cso-brand-stroke', d: 'M36 18.5A11 11 0 0 0 25 29.5', 'stroke-width': '4', 'stroke-linecap': 'round' }));
+    svg.appendChild(svgEl('path', { 'class': 'cso-brand-stroke', d: 'M28 42.5A11 11 0 0 0 39 31.5', 'stroke-width': '4', 'stroke-linecap': 'round' }));
+    svg.appendChild(svgEl('circle', { 'class': 'cso-brand-beacon', cx: '32', cy: '30.5', r: '3.2' }));
+    return svg;
+  }
+
   function syncBrandLogoMarks() {
     const imgs = document.querySelectorAll('.cso-brand-logo, .cso-footer-logo, #cso-brand-logo, img.cso-brand-emblem');
     imgs.forEach(node => {
-      const isFooterLogo = node.classList.contains('cso-footer-logo') || Boolean(node.closest('.cso-footer-brand-header'));
+      if (node.tagName === 'svg' || node.classList.contains('cso-brand-mark')) return;
       if (node.tagName === 'IMG') {
-        node.src = '/assets/img/cso-logo-96.webp?v=20261126v330';
-        if (isFooterLogo) {
-          node.alt = '';
-          node.setAttribute('aria-hidden', 'true');
-        } else {
-          node.alt = 'Common Sense Odisha Logo';
-        }
-        node.width = 54;
-        node.height = 38;
-        node.classList.add('cso-brand-emblem');
-        if (!node.dataset.emblemBound) {
-          node.dataset.emblemBound = '1';
-          node.addEventListener('error', () => {
-            if (node.dataset.fallbackApplied === '1') return;
-            node.dataset.fallbackApplied = '1';
-            node.src = '/assets/img/cso-logo-96.png?v=20261126v330';
-          });
-        }
+        node.replaceWith(createCompassShieldSvg());
       } else {
-        const img = document.createElement('img');
-        img.src = '/assets/img/cso-logo-96.webp?v=20261126v330';
-        img.alt = isFooterLogo ? '' : 'Common Sense Odisha Logo';
-        if (isFooterLogo) img.setAttribute('aria-hidden', 'true');
-        img.width = 54;
-        img.height = 38;
-        img.className = 'cso-brand-emblem';
-        node.replaceChildren(img);
+        node.replaceChildren(createCompassShieldSvg());
       }
     });
     dedupeFooterBrand();
@@ -2265,12 +2260,7 @@
     const brand = el('a', 'cso-brand-link');
     brand.href = '/';
     brand.setAttribute('aria-label', 'Common Sense Odisha Home');
-    const logo = document.createElement('img');
-    logo.src = '/assets/img/cso-logo-96.webp?v=20261126v330';
-    logo.alt = 'Common Sense Odisha Logo';
-    logo.className = 'cso-brand-logo cso-brand-emblem';
-    logo.width = 54; logo.height = 38;
-    brand.appendChild(logo);
+    brand.append(createCompassShieldSvg(), el('span', 'cso-brand-name', 'Common Sense Odisha'));
     const adm = el('a', 'adm cso-adm-icon-only cso-adm-stealth');
     adm.href = '/admin/';
     adm.setAttribute('role', 'button');
@@ -2331,13 +2321,7 @@
     const grid = el('div', 'w cso-footer-grid');
     const z1 = el('div', 'cso-footer-zone1');
     const bh = el('div', 'cso-footer-brand-header');
-    const logo = document.createElement('img');
-    logo.src = '/assets/img/cso-logo-96.webp?v=20261126v330';
-    logo.alt = '';
-    logo.setAttribute('aria-hidden', 'true');
-    logo.className = 'cso-footer-logo cso-brand-emblem';
-    logo.width = 54; logo.height = 38;
-    bh.append(logo, el('div', 'cso-footer-title', 'Common Sense Odisha'));
+    bh.append(createCompassShieldSvg(), el('div', 'cso-footer-title', 'Common Sense Odisha'));
     const contact = el('p', 'cso-footer-contact', 'Contact: ');
     const mail = el('a', 'cso-footer-contact-link', 'contact@csodisha.com');
     mail.href = 'mailto:contact@csodisha.com';

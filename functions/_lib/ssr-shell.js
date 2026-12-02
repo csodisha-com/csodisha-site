@@ -4,25 +4,26 @@ import { hydrateJobsFeedResponse, renderSchemeCard } from './ssr-feeds.js';
 import { buildPublicHomeFeed } from '../api/public/home-feed.js';
 
 export const CSO_SHELL_HEAD_LINKS = [
+  '<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261202v569">',
   '<link rel="alternate" type="application/rss+xml" title="Common Sense Odisha — Bilingual Alerts (RSS)" href="https://csodisha.com/feed.xml">',
   '<link rel="alternate" type="application/feed+json" title="Common Sense Odisha — Bilingual Alerts (JSON Feed)" href="https://csodisha.com/feed.json">',
-  '<link rel="stylesheet" href="/assets/css/cso-themes.css?v=20261130v502">',
-  '<link rel="stylesheet" href="/assets/style.css?v=20261130v502">',
-  '<link rel="stylesheet" href="/assets/css/portal-shell.css?v=20261130v502">',
-  '<link rel="stylesheet" href="/assets/css/semantic-search.css?v=20261130v502">',
-  '<link rel="stylesheet" href="/assets/css/cso-v466.css?v=20261130v502">',
+  '<link rel="stylesheet" href="/assets/css/cso-themes.css?v=20261202v569">',
+  '<link rel="stylesheet" href="/assets/style.css?v=20261202v569">',
+  '<link rel="stylesheet" href="/assets/css/portal-shell.css?v=20261202v569">',
+  '<link rel="stylesheet" href="/assets/css/semantic-search.css?v=20261202v569">',
+  '<link rel="stylesheet" href="/assets/css/cso-v466.css?v=20261202v569">',
   '<link rel="stylesheet" href="/assets/css/pages/cso-dir-topbar.css?v=20261125v304">',
   '<link rel="stylesheet" href="/assets/css/pages/cso-detail-page.css?v=20261125v304">',
-  '<script src="/assets/js/semantic-search.js?v=20261130v502" defer></script>',
-  '<script src="/assets/shared-header.js?v=20261130v502" defer></script>',
-  '<script src="/assets/js/cso-nav-v466.js?v=20261130v502" defer></script>',
+  '<script src="/assets/js/semantic-search.js?v=20261202v569" defer></script>',
+  '<script src="/assets/shared-header.js?v=20261202v569" defer></script>',
+  '<script src="/assets/js/cso-nav-v466.js?v=20261202v569" defer></script>',
   '<script src="/assets/js/voice-search.js?v=20261125v304" defer></script>'
 ].join('\n  ');
 
 export const CSO_SHELL_HEADER = `<a class="cso-skip-link" href="#main-content">Skip to main content</a>
 <header class="top site-header__top" id="header-top" role="banner">
 <a href="/" class="cso-brand-link" aria-label="Common Sense Odisha Home">
-  <img src="/assets/img/cso-logo-96.webp?v=20261126v330" alt="Common Sense Odisha Logo" class="cso-brand-logo cso-brand-emblem" width="46" height="34" fetchpriority="high" decoding="async">
+  <svg class="cso-brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="32" height="32" fill="none" aria-hidden="true" focusable="false"><path class="cso-brand-stroke" d="M14 10H50V31C50 44 32 54 32 54C32 54 14 44 14 31Z" stroke-width="4.2" stroke-linejoin="round"/><path class="cso-brand-stroke" d="M32 10V13.5M32 47.5V52M14 30.5H17.5M46.5 30.5H50" stroke-width="2.4" stroke-linecap="round"/><path class="cso-brand-stroke" d="M36 18.5A11 11 0 0 0 25 29.5" stroke-width="4" stroke-linecap="round"/><path class="cso-brand-stroke" d="M28 42.5A11 11 0 0 0 39 31.5" stroke-width="4" stroke-linecap="round"/><circle class="cso-brand-beacon" cx="32" cy="30.5" r="3.2"/></svg>
   <span class="cso-brand-name">Common Sense Odisha</span>
 </a>
 <span id="ctl" class="cso-contents"></span>
@@ -38,7 +39,7 @@ export const CSO_SHELL_HEADER = `<a class="cso-skip-link" href="#main-content">S
 export const CSO_SHELL_FOOTER = `<footer><div class="w cso-footer-grid">
   <div class="cso-footer-zone1">
     <div class="cso-footer-brand-header">
-      <img src="/assets/img/cso-logo-96.webp?v=20261126v330" alt="" aria-hidden="true" class="cso-footer-logo cso-brand-emblem" width="54" height="38" loading="lazy" decoding="async">
+      <svg class="cso-brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="32" height="32" fill="none" aria-hidden="true" focusable="false"><path class="cso-brand-stroke" d="M14 10H50V31C50 44 32 54 32 54C32 54 14 44 14 31Z" stroke-width="4.2" stroke-linejoin="round"/><path class="cso-brand-stroke" d="M32 10V13.5M32 47.5V52M14 30.5H17.5M46.5 30.5H50" stroke-width="2.4" stroke-linecap="round"/><path class="cso-brand-stroke" d="M36 18.5A11 11 0 0 0 25 29.5" stroke-width="4" stroke-linecap="round"/><path class="cso-brand-stroke" d="M28 42.5A11 11 0 0 0 39 31.5" stroke-width="4" stroke-linecap="round"/><circle class="cso-brand-beacon" cx="32" cy="30.5" r="3.2"/></svg>
       <div class="cso-footer-title">Common Sense Odisha</div>
     </div>
     <p class="cso-footer-desc">Independent, open-access public resource platform.</p>

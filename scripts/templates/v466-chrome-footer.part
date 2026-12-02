@@ -1,7 +1,7 @@
   <footer><div class="w cso-footer-grid">
     <div class="cso-footer-zone1">
       <div class="cso-footer-brand-header">
-        <img src="/assets/img/cso-logo-96.webp?v=20261126v330" alt="" aria-hidden="true" class="cso-footer-logo cso-brand-emblem" width="54" height="38" loading="lazy" decoding="async">
+        <svg class="cso-brand-mark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="32" height="32" fill="none" aria-hidden="true" focusable="false"><path class="cso-brand-stroke" d="M14 10H50V31C50 44 32 54 32 54C32 54 14 44 14 31Z" stroke-width="4.2" stroke-linejoin="round"/><path class="cso-brand-stroke" d="M32 10V13.5M32 47.5V52M14 30.5H17.5M46.5 30.5H50" stroke-width="2.4" stroke-linecap="round"/><path class="cso-brand-stroke" d="M36 18.5A11 11 0 0 0 25 29.5" stroke-width="4" stroke-linecap="round"/><path class="cso-brand-stroke" d="M28 42.5A11 11 0 0 0 39 31.5" stroke-width="4" stroke-linecap="round"/><circle class="cso-brand-beacon" cx="32" cy="30.5" r="3.2"/></svg>
         <div class="cso-footer-title">Common Sense Odisha</div>
       </div>
       <p class="cso-footer-desc">Independent, open-access public resource platform.</p>

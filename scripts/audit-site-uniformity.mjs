@@ -84,7 +84,7 @@ for (const f of files) {
       bad('#cso-main-navbar dropdown structure/links diverged from index.html');
     }
   }
-  if (shell && !auto && !/cso-logo-96\.webp/.test(h)) bad('missing cso-logo-96.webp');
+  if (shell && !auto && !/(cso-brand-mark|cso-logo\.svg|cso-logo-96\.webp)/.test(h)) bad('missing official brand mark (cso-brand-mark / cso-logo.svg)');
   if (/class=["'][^"']*(?<![\w-])(brand-mark|logo-square|cs-badge|cso-badge)(?![\w-])/.test(h) || />\s*CSO?\s*</.test(h)) bad('legacy CS/CSO badge');
   if (shell && !autoF && !(/cso-footer-zone1/.test(h) && /cso-footer-zone2/.test(h) && /cso-footer-zone3/.test(h))) bad('missing 3-zone portal footer (or data-cso-auto-footer)');
   if (/\sstyle\s*=\s*["']/i.test(h)) bad('inline style="" attribute');

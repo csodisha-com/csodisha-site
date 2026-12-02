@@ -267,9 +267,9 @@ check('3. Zero unguarded hardcoded hex light/dark collisions across ALL CSS file
   assert.equal(violations.length, 0, `Found ${violations.length} unguarded hex color leaks:\n  ${violations.slice(0, 10).join('\n  ')}`);
 
   const ssr = read('functions/_lib/ssr-shell.js');
-  assert.match(ssr, /\/assets\/style\.css\?v=202611(?:2[5-9]|30)v(?:29[5-9]|3\d\d|[45]\d\d)/, 'ssr-shell.js must link versioned style.css');
-  assert.match(ssr, /\/assets\/css\/portal-shell\.css\?v=202611(?:2[5-9]|30)v(?:29[5-9]|3\d\d|[45]\d\d)/, 'ssr-shell.js must link versioned portal-shell.css');
-  assert.match(ssr, /\/assets\/shared-header\.js\?v=202611(?:2[5-9]|30)v(?:29[5-9]|3\d\d|[45]\d\d)/, 'ssr-shell.js must link versioned shared-header.js');
+  assert.match(ssr, /\/assets\/style\.css\?v=2026(?:11(?:2[5-9]|30)|12\d\d)v(?:29[5-9]|3\d\d|[45]\d\d)/, 'ssr-shell.js must link versioned style.css');
+  assert.match(ssr, /\/assets\/css\/portal-shell\.css\?v=2026(?:11(?:2[5-9]|30)|12\d\d)v(?:29[5-9]|3\d\d|[45]\d\d)/, 'ssr-shell.js must link versioned portal-shell.css');
+  assert.match(ssr, /\/assets\/shared-header\.js\?v=2026(?:11(?:2[5-9]|30)|12\d\d)v(?:29[5-9]|3\d\d|[45]\d\d)/, 'ssr-shell.js must link versioned shared-header.js');
 });
 
 check('4. Elevated overlays enforce opacity: 1 & backdrop-filter: none; JS syncs data-theme + data-cso-theme', () => {
@@ -431,8 +431,8 @@ check('8. v303 Candidate Hub sidebar nav container, items & mobile drawer bind t
   // Verify candidate-hub/index.html & student-dashboard/index.html load v503 LMS assets
   for (const rel of ['candidate-hub/index.html', 'student-dashboard/index.html']) {
     const hubHtml = read(rel);
-    assert.match(hubHtml, /candidate-v503\.css\?v=20261202v568/);
-    assert.match(hubHtml, /candidate-v503\.js\?v=20261202v568/);
+    assert.match(hubHtml, /candidate-v503\.css\?v=20261202v569/);
+    assert.match(hubHtml, /candidate-v503\.js\?v=20261202v569/);
   }
 });
 

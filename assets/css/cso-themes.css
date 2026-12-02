@@ -951,3 +951,63 @@ body[data-cso-theme="odisha"] {
   --cso-bento-backdrop: rgba(2, 6, 23, 0.68);
   --cso-bento-shadow: 0 2px 10px rgba(2, 6, 23, 0.36), 0 8px 24px rgba(2, 6, 23, 0.24);
 }
+
+/* v569 Official 'Compass-Tick Shield' Brand Mark — Palette #02 (Konark Laterite & Sun Gold) */
+:root {
+  --cso-brand-mark-stroke: #7c2d12;
+  --cso-brand-mark-beacon: #d97706;
+}
+
+:root[data-theme="dark"],
+:root[data-cso-theme="dark"],
+:root[data-cso-resolved-mode="dark"],
+#header-top,
+.site-header__top,
+footer,
+.cso-footer-brand-header {
+  --cso-brand-mark-stroke: #fdba74;
+  --cso-brand-mark-beacon: #f59e0b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"]:not([data-cso-resolved-mode="light"]),
+  :root[data-cso-theme="system"]:not([data-cso-resolved-mode="light"]) {
+    --cso-brand-mark-stroke: #fdba74;
+    --cso-brand-mark-beacon: #f59e0b;
+  }
+}
+
+.cso-brand-mark {
+  display: block;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+
+.cso-brand-stroke {
+  stroke: var(--cso-brand-mark-stroke);
+}
+
+.cso-brand-beacon {
+  fill: var(--cso-brand-mark-beacon);
+}
+
+.cso-brand-name,
+.cso-footer-title,
+.lms-brand__name {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+@media print {
+  :root,
+  #header-top,
+  .site-header__top,
+  footer,
+  .cso-footer-brand-header,
+  .lms-v569-print-header {
+    --cso-brand-mark-stroke: #000000 !important;
+    --cso-brand-mark-beacon: #000000 !important;
+  }
+}

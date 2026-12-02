@@ -2647,12 +2647,38 @@ body.cso-lms-page select:focus-visible {
   background: var(--cso-bento-amber, var(--cso-warn-fg));
 }
 
-/* Print-Only Monochrome csodisha.com Reference Footer */
+/* Print-Only Monochrome Brand Header & csodisha.com Reference Footer (2-Page Wall Study Blueprint) */
+.lms-v569-print-header,
 .lms-v566-print-footer {
   display: none;
 }
 
 @media print {
+  .lms-v569-print-header {
+    display: flex !important;
+    align-items: center;
+    gap: 0.7rem;
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.55rem;
+    border-bottom: 1.5px solid var(--cso-ink);
+    color: var(--cso-ink);
+  }
+  .lms-v569-print-header__meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+  }
+  .lms-v569-print-header__title {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--cso-ink);
+  }
+  .lms-v569-print-header__sub {
+    font-size: 0.78rem;
+    color: var(--cso-ink-soft);
+  }
   .lms-v566-print-footer {
     display: block !important;
     margin-top: 1rem;

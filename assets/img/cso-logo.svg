@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <style>
+    .cso-brand-stroke { stroke: #7c2d12; }
+    .cso-brand-beacon { fill: #d97706; }
+    @media (prefers-color-scheme: dark) {
+      .cso-brand-stroke { stroke: #fdba74; }
+      .cso-brand-beacon { fill: #f59e0b; }
+    }
+  </style>
+  <path class="cso-brand-stroke" d="M14 10H50V31C50 44 32 54 32 54C32 54 14 44 14 31Z" stroke="#7c2d12" stroke-width="4.2" stroke-linejoin="round"/>
+  <path class="cso-brand-stroke" d="M32 10V13.5M32 47.5V52M14 30.5H17.5M46.5 30.5H50" stroke="#7c2d12" stroke-width="2.4" stroke-linecap="round"/>
+  <path class="cso-brand-stroke" d="M36 18.5A11 11 0 0 0 25 29.5" stroke="#7c2d12" stroke-width="4" stroke-linecap="round"/>
+  <path class="cso-brand-stroke" d="M28 42.5A11 11 0 0 0 39 31.5" stroke="#7c2d12" stroke-width="4" stroke-linecap="round"/>
+  <circle class="cso-brand-beacon" cx="32" cy="30.5" r="3.2" fill="#d97706"/>
+</svg>
