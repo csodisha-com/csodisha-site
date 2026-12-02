@@ -17,12 +17,12 @@
   <link rel="icon" href="/favicon.ico?v=20261126v330" sizes="any">
   <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png?v=20261126v330">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="stylesheet" href="/assets/css/cso-themes.css?v=20261202v567">
-  <link rel="stylesheet" href="/assets/style.css?v=20261202v567">
-  <link rel="stylesheet" href="/assets/css/cso-v466.css?v=20261202v567">
-  <link rel="stylesheet" href="/assets/css/candidate-v503.css?v=20261202v567">
-  <script src="/assets/js/cso-nav-v466.js?v=20261202v567" defer></script>
-  <script src="/assets/js/candidate-v503.js?v=20261202v567" defer></script>
+  <link rel="stylesheet" href="/assets/css/cso-themes.css?v=20261202v568">
+  <link rel="stylesheet" href="/assets/style.css?v=20261202v568">
+  <link rel="stylesheet" href="/assets/css/cso-v466.css?v=20261202v568">
+  <link rel="stylesheet" href="/assets/css/candidate-v503.css?v=20261202v568">
+  <script src="/assets/js/cso-nav-v466.js?v=20261202v568" defer></script>
+  <script src="/assets/js/candidate-v503.js?v=20261202v568" defer></script>
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Course","name":"OPSC OAS Prelims & Mains Foundation","description":"Complete Odisha Civil Services Prelims GS-I/CSAT and Mains Odisha Geography, History, Polity & Ethics roadmap.","provider":{"@type":"Organization","name":"Common Sense Odisha","sameAs":"https://csodisha.com/"},"inLanguage":["en","or"],"isAccessibleForFree":true,"offers":{"@type":"Offer","category":"Free","price":"0","priceCurrency":"INR"},"url":"https://csodisha.com/candidate-hub/"},{"@type":"Course","name":"OSSC CGL & Departmental Cadres Complete Track","description":"Speed Arithmetic, Data Interpretation, Logical Reasoning & Computer Awareness tailored for OSSC CGLRE multi-shift CBT.","provider":{"@type":"Organization","name":"Common Sense Odisha","sameAs":"https://csodisha.com/"},"inLanguage":["en","or"],"isAccessibleForFree":true,"offers":{"@type":"Offer","category":"Free","price":"0","priceCurrency":"INR"},"url":"https://csodisha.com/candidate-hub/"},{"@type":"Course","name":"OSSSC RI / ARI / Amin / Forest Guard Batch","description":"District-cadre OSSSC CRE syllabus coverage across Odia Grammar, English, Mathematics, Computer & Odisha GK.","provider":{"@type":"Organization","name":"Common Sense Odisha","sameAs":"https://csodisha.com/"},"inLanguage":["en","or"],"isAccessibleForFree":true,"offers":{"@type":"Offer","category":"Free","price":"0","priceCurrency":"INR"},"url":"https://csodisha.com/candidate-hub/"},{"@type":"Course","name":"OTET / OSSTET / CTET & ITEP Pedagogy Foundation","description":"Child Development, School Pedagogy, NEP 2020 and Odia/English language drills for Odisha teaching & ITEP aspirants.","provider":{"@type":"Organization","name":"Common Sense Odisha","sameAs":"https://csodisha.com/"},"inLanguage":["en","or"],"isAccessibleForFree":true,"offers":{"@type":"Offer","category":"Free","price":"0","priceCurrency":"INR"},"url":"https://csodisha.com/candidate-hub/"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://csodisha.com/"},{"@type":"ListItem","position":2,"name":"Student Dashboard","item":"https://csodisha.com/candidate-hub/"}]}]}</script>
 </head>
 <body class="cso-lms-page" data-cso-lms="v503">
@@ -45,9 +45,9 @@
 
     <div class="lms-topbar__right">
       <div class="lms-search-wrap" role="search">
-        <svg class="lms-search-ico" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
-        <input type="search" id="lms-search-input" class="lms-search-input" placeholder="Search tracks, PYQs, drives..." aria-label="Search tracks, PYQs, and drives" autocomplete="off">
-        <kbd class="lms-search-kbd" aria-hidden="true">/</kbd>
+        <svg class="lms-search-ico" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+        <input type="search" id="lms-search-input" class="lms-search-input" placeholder="Search tracks, PYQs, drives..." aria-label="Search tracks, PYQs, and drives or open Command Palette" autocomplete="off">
+        <kbd class="lms-search-kbd" aria-hidden="true">⌘K</kbd>
         <div class="lms-search-dropdown" id="lms-search-dropdown" role="listbox" aria-label="Live search results" hidden></div>
       </div>
 
@@ -89,77 +89,81 @@
   <div class="lms-shell" id="lms-shell">
     <div class="lms-drawer-backdrop" id="lms-drawer-backdrop" hidden></div>
 
-    <!-- Left Clickable Navigation Dock (240px / 64px Compact, Sticky, 3 Clean Clusters) -->
+    <!-- Left Clickable Navigation Dock (232px / 64px Compact, Sticky, 3 Clean Clusters) -->
     <aside class="lms-sidebar" id="lms-sidebar" role="region" aria-label="Guidance Hub Navigation">
       <div class="lms-sidebar__head">
         <span class="lms-sidebar__heading" data-i18n="sidebarTitle">GUIDANCE HUB</span>
         <div class="lms-inline-actions">
-          <button type="button" class="lms-icon-btn lms-rail-collapse-btn" id="lms-rail-collapse" aria-label="Collapse left navigation to icon rail" aria-pressed="false" title="Toggle compact 64px icon rail">⇄</button>
-          <button type="button" class="lms-icon-btn lms-drawer-close" id="lms-drawer-close" aria-label="Close navigation menu">✕</button>
+          <button type="button" class="lms-icon-btn lms-rail-collapse-btn" id="lms-rail-collapse" aria-label="Collapse left navigation to icon rail" aria-pressed="false" title="Toggle compact 64px icon rail">
+            <svg class="lms-svg-ico lms-svg-ico--sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 7l-4 5 4 5M16 7l4 5-4 5"/></svg>
+          </button>
+          <button type="button" class="lms-icon-btn lms-drawer-close" id="lms-drawer-close" aria-label="Close navigation menu">
+            <svg class="lms-svg-ico lms-svg-ico--sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 6L6 18M6 6l12 12"/></svg>
+          </button>
         </div>
       </div>
 
       <nav class="lms-sidebar__nav" id="lms-sidebar-nav" aria-label="Guidance Hub views">
         <div class="lms-nav-cluster-label" data-i18n="clusterCore">Core Prep</div>
         <button type="button" class="lms-nav-item is-active" data-lms-view="overview" data-cluster="core" aria-current="page" title="Overview &amp; Brief (1)">
-          <span class="lms-nav-ico" aria-hidden="true">🏠</span>
+          <span class="lms-nav-ico" aria-hidden="true"><svg class="lms-svg-ico" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z"/></svg></span>
           <span class="lms-nav-label" data-i18n="navOverview">Overview &amp; Brief</span>
         </button>
         <button type="button" class="lms-nav-item" data-lms-view="dossier" data-cluster="core" title="Track Dossier (2)">
-          <span class="lms-nav-ico" aria-hidden="true">🧭</span>
+          <span class="lms-nav-ico" aria-hidden="true"><svg class="lms-svg-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polygon points="16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8"/></svg></span>
           <span class="lms-nav-label" data-i18n="navDossier">Track Dossier</span>
         </button>
         <button type="button" class="lms-nav-item" data-lms-view="syllabus" data-cluster="core" title="Syllabus (3)">
-          <span class="lms-nav-ico" aria-hidden="true">📐</span>
+          <span class="lms-nav-ico" aria-hidden="true"><svg class="lms-svg-ico" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/></svg></span>
           <span class="lms-nav-label" data-i18n="navSyllabus">Syllabus</span>
           <span class="lms-nav-badge" id="lms-badge-courses" hidden>0</span>
         </button>
         <button type="button" class="lms-nav-item" data-lms-view="pyqs" data-cluster="core" title="PYQs &amp; Drills (4)">
-          <span class="lms-nav-ico" aria-hidden="true">⚡</span>
+          <span class="lms-nav-ico" aria-hidden="true"><svg class="lms-svg-ico" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
           <span class="lms-nav-label" data-i18n="navPyqs">PYQs &amp; Drills</span>
           <span class="lms-nav-badge" id="lms-badge-tests" hidden>0</span>
         </button>
         <button type="button" class="lms-nav-item" data-lms-view="references" data-cluster="core" title="Reference Point (5)">
-          <span class="lms-nav-ico" aria-hidden="true">📚</span>
+          <span class="lms-nav-ico" aria-hidden="true"><svg class="lms-svg-ico" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
           <span class="lms-nav-label" data-i18n="navReferences">Reference Point</span>
         </button>
 
         <div class="lms-nav-divider" role="separator"></div>
         <div class="lms-nav-cluster-label" data-i18n="clusterApps">Applications</div>
         <button type="button" class="lms-nav-item" data-lms-view="drives" data-cluster="apps" title="Drives &amp; Tracker (6)">
-          <span class="lms-nav-ico" aria-hidden="true">🎯</span>
+          <span class="lms-nav-ico" aria-hidden="true"><svg class="lms-svg-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg></span>
           <span class="lms-nav-label" data-i18n="navDrives">Drives &amp; Tracker</span>
           <span class="lms-nav-badge" id="lms-badge-notices" hidden>0</span>
         </button>
         <button type="button" class="lms-nav-item" data-lms-view="dv_shield" data-cluster="apps" title="DV Shield &amp; Vault (7)">
-          <span class="lms-nav-ico" aria-hidden="true">🛡️</span>
+          <span class="lms-nav-ico" aria-hidden="true"><svg class="lms-svg-ico" viewBox="0 0 24 24"><path d="M12 2l7 4v6c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-4z"/><path d="M9 12l2 2 4-4"/></svg></span>
           <span class="lms-nav-label" data-i18n="navDvShield">DV Shield &amp; Vault</span>
         </button>
 
         <div class="lms-nav-divider" role="separator"></div>
         <div class="lms-nav-cluster-label" data-i18n="clusterTools">Support &amp; Tools</div>
         <button type="button" class="lms-nav-item" data-lms-view="requests" data-cluster="tools" title="Messages &amp; Requests (8)">
-          <span class="lms-nav-ico" aria-hidden="true">✉️</span>
+          <span class="lms-nav-ico" aria-hidden="true"><svg class="lms-svg-ico" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></span>
           <span class="lms-nav-label" data-i18n="navRequests">Messages &amp; Requests</span>
           <span class="lms-nav-badge" id="lms-badge-requests" hidden>0</span>
         </button>
         <button type="button" class="lms-nav-item" data-lms-view="utilities" data-cluster="tools" title="Prep Utilities (9)">
-          <span class="lms-nav-ico" aria-hidden="true">🛠️</span>
+          <span class="lms-nav-ico" aria-hidden="true"><svg class="lms-svg-ico" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4l-5.6 5.6a2 2 0 1 0 2.8 2.8l5.6-5.6a4 4 0 0 0 5.4-5.4l-2.2 2.2-2.8-2.8 2.2-2.2z"/></svg></span>
           <span class="lms-nav-label" data-i18n="navUtilities">Prep Utilities</span>
         </button>
       </nav>
 
       <div class="lms-sidebar__footer lms-sidebar__footer--compact">
         <button type="button" class="lms-nav-item lms-nav-item--compact" data-lms-view="profile" title="Profile">
-          <span class="lms-nav-ico" aria-hidden="true">👤</span>
+          <span class="lms-nav-ico" aria-hidden="true"><svg class="lms-svg-ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6"/></svg></span>
           <span class="lms-nav-label" data-i18n="navProfile">Profile</span>
         </button>
         <button type="button" class="lms-nav-item lms-nav-item--compact" data-lms-view="settings" title="Settings">
-          <span class="lms-nav-ico" aria-hidden="true">⚙️</span>
+          <span class="lms-nav-ico" aria-hidden="true"><svg class="lms-svg-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span>
           <span class="lms-nav-label" data-i18n="navSettings">Settings</span>
         </button>
         <button type="button" class="lms-nav-item lms-nav-item--compact lms-nav-item--danger" id="lms-sidebar-logout" title="Logout">
-          <span class="lms-nav-ico" aria-hidden="true">🚪</span>
+          <span class="lms-nav-ico" aria-hidden="true"><svg class="lms-svg-ico" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></span>
           <span class="lms-nav-label" data-i18n="navLogout">Logout</span>
         </button>
       </div>
@@ -170,7 +174,7 @@
       <div class="lms-loading" id="lms-loading" role="status">Loading Guidance Hub...</div>
     </main>
 
-    <!-- Right Tactile Utility Dock (300px, Sticky) -->
+    <!-- Right Tactile Utility Dock (308px, Sticky at >= 1180px) -->
     <aside class="lms-right-rail" id="lms-right-rail" role="region" aria-label="Focus Timer, Smart Calendar, Milestones and Active Eligibility">
       <section class="lms-card lms-v563-rail-card" id="lms-pomodoro-card" role="region" aria-label="Pomodoro Focus Timer"></section>
       <section class="lms-card lms-cal-card" id="lms-calendar-card" role="region" aria-label="Smart Exam Calendar"></section>
@@ -179,29 +183,36 @@
     </aside>
   </div>
 
+  <!-- Universal Command Palette (Ctrl+K / Cmd+K / /) -->
+  <div class="lms-v568-cmd-backdrop" id="lms-cmd-palette" role="dialog" aria-modal="true" aria-label="Command Palette" hidden></div>
+
+  <!-- Slide-Over Detail Inspector Drawer (420px Right Slide-Over) -->
+  <div class="lms-v568-inspector-backdrop" id="lms-inspector-backdrop" hidden></div>
+  <aside class="lms-v568-inspector" id="lms-inspector-drawer" role="dialog" aria-modal="true" aria-label="Detail Inspector" hidden></aside>
+
   <!-- Live Toast & Undo Region -->
   <div class="lms-v565-toast-host" id="lms-toast-host" role="status" aria-live="polite" aria-atomic="true"></div>
 
   <!-- Responsive 5-Tab Mobile Bottom Navigation Bar (<768px) -->
   <nav class="lms-v565-mobile-bar" id="lms-mobile-bottom-nav" aria-label="Mobile Guidance Hub Navigation">
     <button type="button" class="lms-v565-mb-tab is-active" data-lms-view="overview" aria-current="page">
-      <span class="lms-v565-mb-ico" aria-hidden="true">🏠</span>
+      <span class="lms-v565-mb-ico" aria-hidden="true"><svg class="lms-svg-ico" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z"/></svg></span>
       <span class="lms-v565-mb-lbl">Overview</span>
     </button>
     <button type="button" class="lms-v565-mb-tab" data-lms-view="syllabus">
-      <span class="lms-v565-mb-ico" aria-hidden="true">📐</span>
+      <span class="lms-v565-mb-ico" aria-hidden="true"><svg class="lms-svg-ico" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/></svg></span>
       <span class="lms-v565-mb-lbl">Syllabus</span>
     </button>
     <button type="button" class="lms-v565-mb-tab" data-lms-view="pyqs">
-      <span class="lms-v565-mb-ico" aria-hidden="true">⚡</span>
+      <span class="lms-v565-mb-ico" aria-hidden="true"><svg class="lms-svg-ico" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></span>
       <span class="lms-v565-mb-lbl">PYQs</span>
     </button>
     <button type="button" class="lms-v565-mb-tab" data-lms-view="drives">
-      <span class="lms-v565-mb-ico" aria-hidden="true">🎯</span>
+      <span class="lms-v565-mb-ico" aria-hidden="true"><svg class="lms-svg-ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg></span>
       <span class="lms-v565-mb-lbl">Drives</span>
     </button>
     <button type="button" class="lms-v565-mb-tab" id="lms-mobile-bar-more" aria-label="Open all 9 views">
-      <span class="lms-v565-mb-ico" aria-hidden="true">☰</span>
+      <span class="lms-v565-mb-ico" aria-hidden="true"><svg class="lms-svg-ico" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></span>
       <span class="lms-v565-mb-lbl">More</span>
     </button>
   </nav>

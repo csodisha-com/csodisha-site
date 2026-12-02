@@ -136,7 +136,7 @@ export async function handleCandidateLmsFeed(request, env) {
           eligibility_summary_or: bpRow.eligibility_summary_or || '',
           ai_provider: bpRow.ai_provider || 'deterministic',
           generated_at: bpRow.generated_at || ''
-        }, prefRow);
+        }, prefRow, liveFeeds);
       } else {
         trackAssignments = fallbackTrackAssigns;
       }

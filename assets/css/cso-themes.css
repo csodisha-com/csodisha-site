@@ -922,15 +922,19 @@ body[data-cso-theme="odisha"] {
   }
 }
 
-/* v564 Living Civic Bento Tokens (Scoped strictly to /candidate-hub/ & /student-dashboard/) */
+/* v564 + v568 'Quiet Chrome' Workspace Tokens (Scoped strictly to /candidate-hub/ & /student-dashboard/) */
 :root body.cso-lms-page {
-  --cso-bento-canvas: #f4f6f4;
+  --cso-bento-canvas: #f7f8f7;
   --cso-bento-card: #ffffff;
   --cso-bento-teal: #0f766e;
   --cso-bento-emerald: #047857;
   --cso-bento-amber: #b45309;
   --cso-bento-indigo: #4338ca;
-  --cso-bento-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+  --cso-bento-coral: #be123c;
+  --cso-bento-hairline: #e5e9e7;
+  --cso-bento-pill-bg: #ecefed;
+  --cso-bento-backdrop: rgba(15, 23, 42, 0.42);
+  --cso-bento-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px rgba(15, 23, 42, 0.03);
 }
 
 :root[data-cso-resolved-mode="dark"] body.cso-lms-page,
@@ -941,5 +945,9 @@ body[data-cso-theme="odisha"] {
   --cso-bento-emerald: #34d399;
   --cso-bento-amber: #fbbf24;
   --cso-bento-indigo: #818cf8;
-  --cso-bento-shadow: 0 6px 24px rgba(2, 6, 23, 0.38);
+  --cso-bento-coral: #fb7185;
+  --cso-bento-hairline: #1f2e34;
+  --cso-bento-pill-bg: #18252b;
+  --cso-bento-backdrop: rgba(2, 6, 23, 0.68);
+  --cso-bento-shadow: 0 2px 10px rgba(2, 6, 23, 0.36), 0 8px 24px rgba(2, 6, 23, 0.24);
 }

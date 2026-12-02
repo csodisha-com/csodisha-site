@@ -9,14 +9,85 @@
   const STORAGE_ASSIGN = 'cso_lms_v503_assignments';
   const STORAGE_READ_NOTICES = 'cso_lms_v503_read_notices';
   const STORAGE_PREFS = 'cso_lms_v503_prefs';
-  const STORAGE_LAYOUT = 'cso_lms_layout_v504';
+  const STORAGE_LAYOUT = 'cso_lms_layout_v568';
   const STORAGE_ACCOUNT = 'cso_lms_account_v504';
   const STORAGE_COURSE_PROGRESS = 'cso_lms_v553_course_progress';
   const STORAGE_TEST_ATTEMPTS = 'cso_lms_v553_attempts';
-  const STORAGE_POCKET = 'cso_pocket_dashboard_v567';
-  const STORAGE_POCKET_LEGACY = 'cso_pocket_dashboard_v566';
+  const STORAGE_POCKET = 'cso_pocket_dashboard_v568';
+  const STORAGE_POCKET_LEGACY = 'cso_pocket_dashboard_v567';
   const SGI_BADGE_TEXT = 'AI-Assisted Study Guidance · Verify with Official .gov.in Notice';
   const BASE_DOC_TITLE = 'Student Dashboard | Common Sense Odisha';
+
+  // v568: Uniform 1.5px Monochrome SVG Icon System (strict CSP: createElementNS only, zero inline styles)
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const SVG_ICON_SHAPES = {
+    home: [['path', { d: 'M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5z' }]],
+    compass: [['circle', { cx: '12', cy: '12', r: '9' }], ['polygon', { points: '16.2 7.8 14.1 14.1 7.8 16.2 9.9 9.9 16.2 7.8' }]],
+    book: [['path', { d: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20' }], ['path', { d: 'M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z' }]],
+    syllabus: [['path', { d: 'M4 6h16M4 12h16M4 18h10' }], ['circle', { cx: '18', cy: '18', r: '2' }]],
+    zap: [['polygon', { points: '13 2 3 14 12 14 11 22 21 10 12 10 13 2' }]],
+    target: [['circle', { cx: '12', cy: '12', r: '9' }], ['circle', { cx: '12', cy: '12', r: '5' }], ['circle', { cx: '12', cy: '12', r: '1.5' }]],
+    shield: [['path', { d: 'M12 2l7 4v6c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-4z' }], ['path', { d: 'M9 12l2 2 4-4' }]],
+    mail: [['rect', { x: '3', y: '5', width: '18', height: '14', rx: '2' }], ['path', { d: 'M3 7l9 6 9-6' }]],
+    wrench: [['path', { d: 'M14.7 6.3a4 4 0 0 0-5.4 5.4l-5.6 5.6a2 2 0 1 0 2.8 2.8l5.6-5.6a4 4 0 0 0 5.4-5.4l-2.2 2.2-2.8-2.8 2.2-2.2z' }]],
+    search: [['circle', { cx: '11', cy: '11', r: '7' }], ['path', { d: 'M20 20l-3.5-3.5' }]],
+    refresh: [['path', { d: 'M21 12a9 9 0 1 1-2.64-6.36L21 8' }], ['path', { d: 'M21 3v5h-5' }]],
+    edit: [['path', { d: 'M12 20h9' }], ['path', { d: 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z' }]],
+    copy: [['rect', { x: '9', y: '9', width: '13', height: '13', rx: '2' }], ['path', { d: 'M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1' }]],
+    chevronDown: [['path', { d: 'M6 9l6 6 6-6' }]],
+    clock: [['circle', { cx: '12', cy: '12', r: '9' }], ['path', { d: 'M12 7v5l3 2' }]],
+    flame: [['path', { d: 'M12 2c.5 3.5-2 5.5-2 8.5a4 4 0 0 0 8 0c0-3-2-5.5-2-8.5' }], ['path', { d: 'M12 18a2 2 0 0 1-2-2c0-1.2 1-2.2 2-3.5 1 1.3 2 2.3 2 3.5a2 2 0 0 1-2 2z' }]],
+    check: [['path', { d: 'M20 6L9 17l-5-5' }]],
+    checkCircle: [['circle', { cx: '12', cy: '12', r: '9' }], ['path', { d: 'M9 12l2 2 4-4' }]],
+    play: [['polygon', { points: '6 4 20 12 6 20 6 4' }]],
+    pause: [['rect', { x: '6', y: '4', width: '4', height: '16', rx: '1' }], ['rect', { x: '14', y: '4', width: '4', height: '16', rx: '1' }]],
+    skipForward: [['polygon', { points: '5 4 15 12 5 20 5 4' }], ['path', { d: 'M19 5v14' }]],
+    sparkles: [['path', { d: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z' }]],
+    pin: [['path', { d: 'M12 17v5' }], ['path', { d: 'M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16h14v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6a1 1 0 0 1 1-1V3H8v2a1 1 0 0 1 1 1z' }]],
+    calendar: [['rect', { x: '3', y: '5', width: '18', height: '16', rx: '2' }], ['path', { d: 'M16 3v4M8 3v4M3 10h18' }]],
+    mapPin: [['path', { d: 'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0z' }], ['circle', { cx: '12', cy: '10', r: '2.5' }]],
+    creditCard: [['rect', { x: '2', y: '5', width: '20', height: '14', rx: '2' }], ['path', { d: 'M2 10h20' }]],
+    coffee: [['path', { d: 'M17 8h1a4 4 0 1 1 0 8h-1' }], ['path', { d: 'M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z' }], ['path', { d: 'M6 2v3M10 2v3M14 2v3' }]],
+    volumeOn: [['polygon', { points: '11 5 6 9 2 9 2 15 6 15 11 19 11 5' }], ['path', { d: 'M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14' }]],
+    volumeOff: [['polygon', { points: '11 5 6 9 2 9 2 15 6 15 11 19 11 5' }], ['path', { d: 'M22 9l-6 6M16 9l6 6' }]],
+    clipboard: [['rect', { x: '5', y: '4', width: '14', height: '17', rx: '2' }], ['path', { d: 'M9 2h6v4H9z' }]],
+    building: [['path', { d: 'M3 21h18M5 21V7l7-4 7 4v14M9 21v-4h6v4' }]],
+    layers: [['polygon', { points: '12 2 2 7 12 12 22 7 12 2' }], ['path', { d: 'M2 17l10 5 10-5M2 12l10 5 10-5' }]],
+    sliders: [['path', { d: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4' }]],
+    x: [['path', { d: 'M18 6L6 18M6 6l12 12' }]],
+    plus: [['path', { d: 'M12 5v14M5 12h14' }]],
+    external: [['path', { d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3' }]],
+    globe: [['circle', { cx: '12', cy: '12', r: '9' }], ['path', { d: 'M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18' }]],
+    sun: [['circle', { cx: '12', cy: '12', r: '4' }], ['path', { d: 'M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41' }]],
+    trash: [['path', { d: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6' }]]
+  };
+
+  function svgIcon(name, extraCls) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    svg.setAttribute('class', extraCls ? `lms-svg-ico ${extraCls}` : 'lms-svg-ico');
+    const shapes = SVG_ICON_SHAPES[name] || SVG_ICON_SHAPES.target;
+    shapes.forEach(([tag, attrs]) => {
+      const node = document.createElementNS(SVG_NS, tag);
+      Object.keys(attrs).forEach((k) => node.setAttribute(k, attrs[k]));
+      svg.appendChild(node);
+    });
+    return svg;
+  }
+
+  function icoLabel(iconName, text, iconCls) {
+    const wrap = el('span', 'lms-inline-ico-lbl');
+    wrap.appendChild(svgIcon(iconName, iconCls));
+    wrap.appendChild(document.createTextNode(String(text || '')));
+    return wrap;
+  }
+
+  function setBtnIcoText(btn, iconName, text, iconCls) {
+    btn.replaceChildren(svgIcon(iconName, iconCls), document.createTextNode(' ' + String(text || '')));
+    return btn;
+  }
 
   const FALLBACK_CBT_QUESTIONS = [
     { q_en: 'Which river is known as the longest river flowing through Odisha?', q_or: 'ଓଡ଼ିଶା ଦେଇ ପ୍ରବାହିତ ହେଉଥିବା ଦୀର୍ଘତମ ନଦୀ କିଏ?', opts: ['Mahanadi', 'Brahmani', 'Baitarani', 'Subarnarekha'], ans: 0, exp: 'Mahanadi flows ~494 km through Odisha and feeds Hirakud Dam.' },
@@ -314,13 +385,17 @@
     return out.slice(0, 4).join(' / ');
   }
 
-  function cleanDisplayBlueprintText(raw) {
+  function cleanDisplayBlueprintText(raw, activeMatchedCount) {
     let s = String(raw || '').trim();
     if (!s) return '';
     s = s.replace(/Level:\s*([a-z]+)/g, (_, w) => `Level: ${titleCaseWord(w)}`);
     s = s.replace(/\((morning|afternoon|night)\)/gi, (_, w) => `(${titleCaseWord(w)})`);
     s = s.replace(/Age:\s*(\d+)\s*yrs\s*\(([^()]+?)\s*\(([^()]+?)\)\)/gi, 'Age: $1 yrs · $2 ($3)');
     s = s.replace(/\(\s*\(/g, '(').replace(/\)\s*\)/g, ')');
+    // v568: Remove repeated "SEBC relaxation active" phrase and normalize copy
+    s = s.replace(/Odisha State SEBC relaxation active;\s*/gi, '');
+    s = s.replace(/(\+\d+\s*yrs)\s+relaxation active/gi, '$1 age relaxation');
+    s = s.replace(/SEBC\s+relaxation\s+active\.?\s*/gi, '');
     const dashParts = s.split(' — ');
     if (dashParts.length === 2 && /Command Workspace|ପ୍ରସ୍ତୁତି ଡ୍ୟାସବୋର୍ଡ/.test(dashParts[0])) {
       const suffix = dashParts[0].includes('Command Workspace') ? 'Command Workspace' : 'ପ୍ରସ୍ତୁତି ଡ୍ୟାସବୋର୍ଡ';
@@ -333,6 +408,14 @@
       const d = dedupeTrackLabel(inner);
       return d ? `(${d})` : m;
     });
+    if (typeof activeMatchedCount === 'number' && Number.isFinite(activeMatchedCount) && activeMatchedCount >= 0) {
+      const dw = activeMatchedCount === 1 ? 'drive' : 'drives';
+      if (/\d+\s+active\s+(openings\s+matched|matched\s+drives?)\.?/i.test(s)) {
+        s = s.replace(/\d+\s+active\s+(openings\s+matched|matched\s+drives?)\.?/gi, `${activeMatchedCount} active matched ${dw}.`);
+      }
+    } else {
+      s = s.replace(/\b1\s+active\s+matched\s+drives\b/gi, '1 active matched drive');
+    }
     if (state.languageMode === 'en') {
       s = s.replace(/\bBilingual\s+/gi, 'Daily ');
     } else if (state.languageMode === 'hi') {
@@ -340,7 +423,7 @@
     } else if (state.languageMode === 'or') {
       s = s.replace(/\bRead Bilingual Current Affairs\b/i, 'Read Odia Current Affairs');
     }
-    return s;
+    return s.replace(/\s{2,}/g, ' ').trim();
   }
 
   function isDriveActiveToday(j) {
@@ -566,7 +649,7 @@
 
   async function clearLocalCacheAndSync() {
     try {
-      ['cso_pocket_dashboard_v566', 'cso_pocket_dashboard_v565', 'cso_pocket_dashboard_v564', 'cso_pocket_dashboard_v563', 'cso_pocket_dashboard_v562'].forEach((k) => {
+      ['cso_pocket_dashboard_v568', 'cso_pocket_dashboard_v567', 'cso_pocket_dashboard_v566', 'cso_pocket_dashboard_v565', 'cso_pocket_dashboard_v564', 'cso_pocket_dashboard_v563', 'cso_pocket_dashboard_v562'].forEach((k) => {
         try { localStorage.removeItem(k); } catch {}
       });
       if ('caches' in window) {
@@ -939,6 +1022,12 @@
     completedRoadmapOpen: false,
     roadmapRegeneratedDate: '',
     inlineDecodeState: {},
+    activeFocusSession: null,
+    focusScratchpadNotes: {},
+    cmdPaletteOpen: false,
+    cmdQuery: '',
+    cmdIndex: 0,
+    inspectorState: null,
     customRoadmapGoals: [],
     readinessBreakdownOpen: false,
     undoTimerId: null,
@@ -1755,8 +1844,11 @@
 
     const eligFrag = document.createDocumentFragment();
     const eHead = el('div', 'lms-sec-head');
-    eHead.appendChild(el('h2', 'lms-sec-title', isOr ? '🛡️ ସକ୍ରିୟ ଯୋଗ୍ୟତା' : (isHi ? '🛡️ सक्रिय पात्रता' : '🛡️ Active Eligibility Window')));
-    const drillBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', '⚡ 5-MCQ Daily Drill');
+    const eTitle = el('h2', 'lms-sec-title');
+    eTitle.appendChild(icoLabel('shield', isOr ? 'ସକ୍ରିୟ ଯୋଗ୍ୟତା' : (isHi ? 'सक्रिय पात्रता' : 'Active Eligibility Window'), 'lms-svg-ico--emerald'));
+    eHead.appendChild(eTitle);
+    const drillBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm');
+    setBtnIcoText(drillBtn, 'zap', '5-MCQ Drill', 'lms-svg-ico--sm');
     drillBtn.type = 'button';
     drillBtn.addEventListener('click', () => openDailyMicroQuizModal());
     eHead.appendChild(drillBtn);
@@ -1871,6 +1963,8 @@
       syncDocumentTitleWithPomo();
       const rd = document.getElementById('lms-pomo-readout');
       if (rd) rd.textContent = fmtMmSs(state.pomoRemainingSec);
+      const stripTimer = document.getElementById('lms-focus-strip-timer');
+      if (stripTimer) stripTimer.textContent = fmtMmSs(state.pomoRemainingSec);
       const ringEl = document.getElementById('lms-pomo-ring-fill');
       if (ringEl) {
         const totalSec = Math.max(60, state.pomoMinutes * 60);
@@ -1881,7 +1975,7 @@
     }, 1000);
     renderPomodoro();
     const pomoCard = document.getElementById('lms-pomodoro-card');
-    if (pomoCard && taskLabel && window.innerWidth < 1100) {
+    if (pomoCard && taskLabel && window.innerWidth < 1180) {
       pomoCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
   }
@@ -1894,11 +1988,13 @@
     const frag = document.createDocumentFragment();
     const head = el('div', 'lms-sec-head');
     const titleStr = state.pomoIsBreak
-      ? '☕ Short Break (5m)'
-      : (isOr ? '⏱️ ଫୋକସ୍ ଟାଇମର୍' : (isHi ? '⏱️ फोकस टाइमर' : '⏱️ Pomodoro Focus Timer'));
-    head.appendChild(el('h2', 'lms-sec-title', titleStr));
+      ? 'Short Break (5m)'
+      : (isOr ? 'ଫୋକସ୍ ଟାଇମର୍' : (isHi ? 'फोकस टाइमर' : 'Pomodoro Focus Timer'));
+    const h2 = el('h2', 'lms-sec-title');
+    h2.appendChild(icoLabel(state.pomoIsBreak ? 'coffee' : 'clock', titleStr, state.pomoIsBreak ? 'lms-svg-ico--amber' : 'lms-svg-ico--emerald'));
+    head.appendChild(h2);
     const todayMins = Number(state.focusMinutesByDate[formatIsoDate(new Date())] || 0);
-    head.appendChild(el('span', 'lms-tag lms-tag--ok', `${todayMins}m today`));
+    head.appendChild(el('span', 'lms-tag lms-tag--ok lms-v564-tabular', `${todayMins}m today`));
     frag.appendChild(head);
 
     const box = el('div', 'lms-v564-pomo-box');
@@ -1907,15 +2003,14 @@
     }
     const totalSec = Math.max(60, state.pomoMinutes * 60);
     const ratio = Math.max(0, Math.min(1, state.pomoRemainingSec / totalSec));
-    const svgNs = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(svgNs, 'svg');
+    const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('viewBox', '0 0 80 80');
     svg.setAttribute('class', 'lms-v564-svg-ring');
     svg.setAttribute('aria-hidden', 'true');
-    const cTrack = document.createElementNS(svgNs, 'circle');
+    const cTrack = document.createElementNS(SVG_NS, 'circle');
     cTrack.setAttribute('cx', '40'); cTrack.setAttribute('cy', '40'); cTrack.setAttribute('r', '32');
     cTrack.setAttribute('class', 'lms-v564-ring-track');
-    const cFill = document.createElementNS(svgNs, 'circle');
+    const cFill = document.createElementNS(SVG_NS, 'circle');
     cFill.id = 'lms-pomo-ring-fill';
     cFill.setAttribute('cx', '40'); cFill.setAttribute('cy', '40'); cFill.setAttribute('r', '32');
     cFill.setAttribute('class', state.pomoIsBreak ? 'lms-v564-ring-fill lms-v564-ring-fill--break' : 'lms-v564-ring-fill');
@@ -1944,7 +2039,8 @@
       });
       presetsRow.appendChild(b);
     });
-    const breakBtn = el('button', 'lms-strip-pill' + (state.pomoIsBreak ? ' is-active' : ''), '☕ 5m Break');
+    const breakBtn = el('button', 'lms-strip-pill' + (state.pomoIsBreak ? ' is-active' : ''));
+    setBtnIcoText(breakBtn, 'coffee', '5m Break', 'lms-svg-ico--sm');
     breakBtn.type = 'button';
     breakBtn.addEventListener('click', () => {
       if (state.pomoTimerId) { clearInterval(state.pomoTimerId); state.pomoTimerId = null; }
@@ -1959,7 +2055,8 @@
     box.appendChild(presetsRow);
 
     const ctrlRow = el('div', 'lms-inline-actions');
-    const startBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', state.pomoRunning ? '⏸ Pause' : '▶ Start');
+    const startBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm');
+    setBtnIcoText(startBtn, state.pomoRunning ? 'pause' : 'play', state.pomoRunning ? 'Pause' : 'Start', 'lms-svg-ico--sm');
     startBtn.type = 'button';
     startBtn.addEventListener('click', () => {
       if (state.pomoRunning) {
@@ -1971,17 +2068,21 @@
       }
       startPomodoroSprint(state.pomoMinutes, state.pomoTaskLabel, state.pomoIsBreak);
     });
-    const resetBtn = el('button', 'lms-btn lms-btn--sm', '↻ Reset');
+    const resetBtn = el('button', 'lms-btn lms-btn--sm');
+    setBtnIcoText(resetBtn, 'refresh', 'Reset', 'lms-svg-ico--sm');
     resetBtn.type = 'button';
     resetBtn.addEventListener('click', () => {
       if (state.pomoTimerId) { clearInterval(state.pomoTimerId); state.pomoTimerId = null; }
       state.pomoRunning = false;
       state.pomoTaskLabel = '';
+      state.activeFocusSession = null;
       state.pomoRemainingSec = state.pomoMinutes * 60;
       syncDocumentTitleWithPomo();
       renderPomodoro();
+      renderCenter();
     });
-    const soundBtn = el('button', 'lms-btn lms-btn--sm', state.pomoSoundEnabled ? '🔊 Sound On' : '🔇 Sound Off');
+    const soundBtn = el('button', 'lms-btn lms-btn--sm');
+    setBtnIcoText(soundBtn, state.pomoSoundEnabled ? 'volumeOn' : 'volumeOff', state.pomoSoundEnabled ? 'Sound' : 'Muted', 'lms-svg-ico--sm');
     soundBtn.type = 'button';
     soundBtn.setAttribute('aria-pressed', state.pomoSoundEnabled ? 'true' : 'false');
     soundBtn.title = 'Toggle gentle Web Audio completion chime (muted by default)';
@@ -2195,6 +2296,7 @@
       customRoadmapGoals: state.customRoadmapGoals,
       deferredRoadmapByDate: state.deferredRoadmapByDate,
       roadmapRegeneratedDate: state.roadmapRegeneratedDate,
+      focusScratchpadNotes: state.focusScratchpadNotes,
       readinessScore: state.readinessScore,
       decodedCache: state.decodedCache,
       offlineQueue: state.offlineQueue
@@ -2202,7 +2304,7 @@
   }
 
   function hydratePocketDashboard() {
-    const pocket = safeGetJson(STORAGE_POCKET, null) || safeGetJson(STORAGE_POCKET_LEGACY, null) || safeGetJson('cso_pocket_dashboard_v565', null) || safeGetJson('cso_pocket_dashboard_v564', null) || safeGetJson('cso_pocket_dashboard_v563', null);
+    const pocket = safeGetJson(STORAGE_POCKET, null) || safeGetJson(STORAGE_POCKET_LEGACY, null) || safeGetJson('cso_pocket_dashboard_v566', null) || safeGetJson('cso_pocket_dashboard_v565', null) || safeGetJson('cso_pocket_dashboard_v564', null);
     if (!pocket || typeof pocket !== 'object') return;
     if (pocket.languageMode) state.languageMode = pocket.languageMode;
     if (pocket.workspaceMode && ['study', 'balanced', 'application', 'career_discovery'].includes(pocket.workspaceMode)) {
@@ -2237,6 +2339,7 @@
     if (Array.isArray(pocket.customRoadmapGoals)) state.customRoadmapGoals = pocket.customRoadmapGoals;
     if (pocket.deferredRoadmapByDate && typeof pocket.deferredRoadmapByDate === 'object') state.deferredRoadmapByDate = pocket.deferredRoadmapByDate;
     if (typeof pocket.roadmapRegeneratedDate === 'string') state.roadmapRegeneratedDate = pocket.roadmapRegeneratedDate;
+    if (pocket.focusScratchpadNotes && typeof pocket.focusScratchpadNotes === 'object') state.focusScratchpadNotes = pocket.focusScratchpadNotes;
     if (pocket.readinessScore !== undefined) state.readinessScore = Number(pocket.readinessScore || 0);
     if (pocket.decodedCache && typeof pocket.decodedCache === 'object') state.decodedCache = pocket.decodedCache;
     if (Array.isArray(pocket.offlineQueue)) state.offlineQueue = pocket.offlineQueue;
@@ -3905,8 +4008,6 @@
     const isOr = state.lang === 'or' || state.languageMode === 'or';
     const isHi = state.lang === 'hi' || state.languageMode === 'hi';
     const prefs = state.studentPreferences || {};
-    const welcome = el('section', 'lms-card lms-welcome');
-    const wCopy = el('div', 'lms-v566-hero-wrap');
     const name = resolveGreetingName();
     const examsArr = safeJsonArray(prefs.target_exams_json, []);
     const activePresetObj = (state.presets || []).find((p) => p.id === prefs.active_preset_id);
@@ -3914,40 +4015,27 @@
       || dedupeTrackLabel([prefs.exact_track, ...examsArr, prefs.exam_track].filter(Boolean))
       || 'Select Track';
 
-    // ROW 1: IST Greeting + Concise 1-Line Actionable Daily Brief + Compact Top-Right Utility Cluster (Lang + Quiet Sync Dot)
-    const heroTop = el('div', 'lms-v566-hero-top');
-    const heroLeft = el('div', 'lms-v566-hero-left');
-    heroLeft.appendChild(el('h1', 'lms-welcome__title', buildLocalizedIstGreeting(name)));
+    // v568 Light, Airy 'Quiet Chrome' Workspace Header (borderless on warm stone canvas)
+    const header = el('header', 'lms-v568-header');
+    const hRow = el('div', 'lms-v568-header__row');
 
-    // Concise 1-line Actionable Daily Brief
-    const pendingRoadmap = (bp && Array.isArray(bp.daily_roadmap) ? bp.daily_roadmap : []).filter((t) => !t.done).length;
-    const activeMatchedNow = getActiveMatchedJobs().strict.length;
-    const briefLine = isOr
-      ? `${activeTrackName} · ${pendingRoadmap} ଦୈନିକ ଲକ୍ଷ୍ୟ ବାକି · ${activeMatchedNow} ସକ୍ରିୟ ନିଯୁକ୍ତି`
-      : (isHi
-        ? `${activeTrackName} · ${pendingRoadmap} दैनिक लक्ष्य शेष · ${activeMatchedNow} सक्रिय भर्तियाँ`
-        : `${activeTrackName} · ${pendingRoadmap} roadmap step${pendingRoadmap === 1 ? '' : 's'} remaining · ${activeMatchedNow} active matched drive${activeMatchedNow === 1 ? '' : 's'}`);
-    heroLeft.appendChild(el('p', 'lms-welcome__sub', cleanDisplayBlueprintText(briefLine)));
+    // Left: 2-line IST Greeting + Quiet Metadata Line (Age · Category · District + Edit Pencil + Updated X ago + Refresh icon)
+    const hLeft = el('div', 'lms-v568-header__left');
+    hLeft.appendChild(el('h1', 'lms-v568-greeting', buildLocalizedIstGreeting(name)));
 
-    // Last AI Blueprint sync timestamp + Refresh Plan + Quick Profile Pill & Inline Edit Pencil
-    const syncMetaRow = el('div', 'lms-v566-hero-sync-row');
-    syncMetaRow.appendChild(el('span', 'lms-v566-sync-stamp', formatTimeAgoShort(bp && bp.generated_at)));
-    const refreshPlanBtn = el('button', 'lms-v566-ghost-btn', '↻ Refresh Plan');
-    refreshPlanBtn.type = 'button';
-    refreshPlanBtn.addEventListener('click', refreshAiBlueprintNow);
-    syncMetaRow.appendChild(refreshPlanBtn);
-
-    // v567: Compact Age / Category / District summary + Inline Quick-Edit Pencil Popover
     const quickAge = prefs.age_years || (state.ageProfile && state.ageProfile.ageYears) || '';
     const quickCat = prefs.category || (state.ageProfile && state.ageProfile.category) || 'UR';
     const quickDist = state.homeDistrict || prefs.home_district || 'Khordha';
+
+    const metaLine = el('div', 'lms-v568-meta-line');
     const qeWrap = el('div', 'lms-v567-qe-wrap');
-    const qeSummary = el('span', 'lms-v566-sync-stamp', `${quickAge ? quickAge + ' yrs · ' : ''}${quickCat} · ${quickDist}`);
-    const qeBtn = el('button', 'lms-v566-ghost-btn lms-v567-qe-btn', '✎');
+    const qeSummary = el('span', '', `${quickAge ? quickAge + ' yrs · ' : ''}${quickCat} · ${quickDist}`);
+    const qeBtn = el('button', 'lms-v568-icon-mini lms-v567-qe-btn');
     qeBtn.type = 'button';
     qeBtn.title = 'Quick-edit Age, District, or Category';
     qeBtn.setAttribute('aria-label', 'Quick-edit Age, District, or Category');
     qeBtn.setAttribute('aria-expanded', state.quickEditOpen ? 'true' : 'false');
+    qeBtn.appendChild(svgIcon('edit', 'lms-svg-ico--sm'));
     const qePop = el('div', 'lms-v567-quick-edit-pop');
     qePop.setAttribute('role', 'dialog');
     qePop.setAttribute('aria-label', 'Quick edit profile field');
@@ -3960,7 +4048,9 @@
     });
     const qeForm = el('form', 'lms-form');
     qeForm.addEventListener('click', (ev) => ev.stopPropagation());
-    qeForm.appendChild(el('strong', '', '✎ Quick-Edit Profile'));
+    const qeTitle = el('strong', '');
+    qeTitle.appendChild(icoLabel('edit', 'Quick-Edit Profile', 'lms-svg-ico--sm'));
+    qeForm.appendChild(qeTitle);
     const qAgeIn = el('input', 'lms-input');
     qAgeIn.type = 'number'; qAgeIn.min = '14'; qAgeIn.max = '65';
     qAgeIn.value = String(quickAge || 23);
@@ -3985,96 +4075,38 @@
     });
     qePop.appendChild(qeForm);
     qeWrap.append(qeSummary, qeBtn, qePop);
-    syncMetaRow.appendChild(qeWrap);
-    heroLeft.appendChild(syncMetaRow);
 
-    // Compact Top-Right Utility Cluster: 1-Click Copy Profile + Language switcher + quiet green Pocket Synced dot
-    const heroUtil = el('div', 'lms-v566-hero-util');
-    const copyProfBtn = el('button', 'lms-v566-ghost-btn', '📋 Copy Profile');
-    copyProfBtn.type = 'button';
-    copyProfBtn.title = 'Copy clean plain-text profile summary for mentor or counseling reference';
-    copyProfBtn.addEventListener('click', copyProfileSummaryToClipboard);
-    heroUtil.appendChild(copyProfBtn);
-    const langSel = el('select', 'lms-v562-select-sm');
-    langSel.setAttribute('aria-label', 'Workspace language mode');
-    V562_LANG_MODES.forEach(([v, l]) => {
-      const o = el('option', '', l);
-      o.value = v;
-      if (state.languageMode === v) o.selected = true;
-      langSel.appendChild(o);
-    });
-    langSel.addEventListener('change', () => switchLanguageMode(langSel.value));
-    heroUtil.appendChild(langSel);
+    const refreshPlanBtn = el('button', 'lms-v568-icon-mini');
+    refreshPlanBtn.type = 'button';
+    refreshPlanBtn.title = 'Refresh AI Study Plan from D1';
+    refreshPlanBtn.setAttribute('aria-label', 'Refresh Plan');
+    refreshPlanBtn.appendChild(svgIcon('refresh', 'lms-svg-ico--sm'));
+    refreshPlanBtn.addEventListener('click', refreshAiBlueprintNow);
 
-    const needsSyncBanner = Boolean(state.isOffline || (state.offlineQueue && state.offlineQueue.length > 0));
-    if (!needsSyncBanner) {
-      const quietDot = el('span', 'lms-v566-quiet-dot');
-      quietDot.title = 'Pocket Dashboard Synced with D1';
-      quietDot.setAttribute('aria-label', 'Pocket Dashboard Synced');
-      quietDot.appendChild(el('span', 'lms-v566-dot-green'));
-      quietDot.appendChild(el('span', 'lms-v566-dot-lbl', 'Synced'));
-      heroUtil.appendChild(quietDot);
-    } else {
-      const offPill = el('span', 'lms-v562-offline-pill is-offline', state.isOffline ? `⚡ Offline (${state.offlineQueue.length})` : `↻ ${state.offlineQueue.length} queued`);
-      heroUtil.appendChild(offPill);
-    }
-    heroTop.append(heroLeft, heroUtil);
-    wCopy.appendChild(heroTop);
+    metaLine.append(
+      qeWrap,
+      el('span', 'lms-v568-meta-dot', '·'),
+      el('span', '', formatTimeAgoShort(bp && bp.generated_at)),
+      refreshPlanBtn
+    );
+    hLeft.appendChild(metaLine);
 
-    // Expandable Offline / Queued Writes Banner ONLY when offline or syncing, with manual Sync Now button
-    if (needsSyncBanner) {
-      const syncBanner = el('div', 'lms-v566-sync-banner');
-      syncBanner.appendChild(el('span', '', state.isOffline
-        ? `Offline Pocket Mode active — ${state.offlineQueue.length} change(s) stored locally.`
-        : `${state.offlineQueue.length} offline change(s) ready to sync with Cloudflare D1.`));
-      const syncNowBtn = el('button', 'lms-btn lms-btn--sm', '↻ Sync Now');
-      syncNowBtn.type = 'button';
-      syncNowBtn.addEventListener('click', async () => {
-        await flushOfflineQueue();
-        await hydrateLiveD1();
-        renderAllSurfaces();
-        showUndoToast('Pocket Dashboard synced!');
-      });
-      syncBanner.appendChild(syncNowBtn);
-      wCopy.appendChild(syncBanner);
-    }
+    // Right: Active Track Dropdown Switcher + Compact Utility Cluster (⌘K, Language, Copy Profile icon, Quiet Sync Dot)
+    const hRight = el('div', 'lms-v568-header__right');
 
-    if (prefs.mentor_banner) {
-      wCopy.appendChild(el('div', 'lms-dpdp-notice', `🎓 Mentor Note (${prefs.exam_track || 'CSOdisha'}): ${prefs.mentor_banner}`));
-    }
-
-    // ROW 2: Workspace Mode Pills + Sleek 'Active Track: [Track Name] ▾' Presets Dropdown Popover
-    const toolbar = el('div', 'lms-v561-toolbar');
-    const modeGrp = el('div', 'lms-v561-mode-group');
-    modeGrp.setAttribute('role', 'group');
-    modeGrp.setAttribute('aria-label', 'Workspace Mode Switch');
-    [
-      ['study', '📚 Study Mode', 'Prioritizes Daily Study Roadmap, Syllabus & PYQ Drills at the top.'],
-      ['balanced', '⚖️ Balanced', 'Balances Daily Roadmap, Active Matched Drives & Career Unlocks.'],
-      ['application', '📝 Application Mode', 'Brings Active Matched Drives, Apply links & 72h Deadlines to the top.'],
-      ['career_discovery', '🧭 Career Discovery', 'Highlights What Unlocks Next career paths & eligibility bridges first.']
-    ].forEach(([mKey, mLbl, mTip]) => {
-      const mBtn = el('button', 'lms-strip-pill lms-v567-tip-pill' + (state.workspaceMode === mKey ? ' is-active' : ''), mLbl);
-      mBtn.type = 'button';
-      mBtn.title = mTip;
-      mBtn.setAttribute('data-tooltip', mTip);
-      mBtn.setAttribute('aria-label', `${mLbl} — ${mTip}`);
-      mBtn.disabled = Boolean(state.minorSafeMode && mKey !== 'study');
-      mBtn.setAttribute('aria-pressed', state.workspaceMode === mKey ? 'true' : 'false');
-      mBtn.addEventListener('click', () => switchWorkspaceMode(mKey));
-      modeGrp.appendChild(mBtn);
-    });
-
-    // Sleek Active Track & Presets Dropdown Popover
     const trackWrap = el('div', 'lms-v566-track-dd-wrap');
-    const trackBtn = el('button', 'lms-btn lms-btn--sm lms-v566-track-btn', `Active Track: ${activeTrackName.slice(0, 26)} ▾`);
+    const trackBtn = el('button', 'lms-v568-track-trigger lms-v566-track-btn');
     trackBtn.type = 'button';
     trackBtn.setAttribute('aria-haspopup', 'menu');
     trackBtn.setAttribute('aria-expanded', state.presetMenuOpen ? 'true' : 'false');
+    trackBtn.append(
+      svgIcon('compass', 'lms-svg-ico--sm lms-svg-ico--emerald'),
+      el('span', 'lms-v568-track-trigger-lbl', `Active Track: ${activeTrackName.slice(0, 26)}`),
+      svgIcon('chevronDown', 'lms-svg-ico--sm')
+    );
     const trackMenu = el('div', 'lms-v566-track-menu');
     trackMenu.setAttribute('role', 'menu');
     trackMenu.hidden = !state.presetMenuOpen;
-
     trackBtn.addEventListener('click', (ev) => {
       ev.stopPropagation();
       state.presetMenuOpen = !state.presetMenuOpen;
@@ -4111,18 +4143,106 @@
       savePrBtn.addEventListener('click', () => { state.presetMenuOpen = false; saveCurrentAsPreset(); });
       trackMenu.appendChild(savePrBtn);
     }
-    const manageBtn = el('button', 'lms-pop-item', '✦ Re-Customize with AI · Manage Presets');
+    const manageBtn = el('button', 'lms-pop-item', 'Calibrate Profile · Re-Customize with AI');
     manageBtn.type = 'button';
     manageBtn.setAttribute('role', 'menuitem');
     manageBtn.addEventListener('click', () => { state.presetMenuOpen = false; openPreferenceWizardModal(); });
     trackMenu.appendChild(manageBtn);
 
     trackWrap.append(trackBtn, trackMenu);
-    toolbar.append(modeGrp, trackWrap);
-    wCopy.appendChild(toolbar);
 
-    welcome.appendChild(wCopy);
-    frag.appendChild(welcome);
+    const utilCluster = el('div', 'lms-v568-util-cluster');
+    const cmdBtn = el('button', 'lms-v568-cmd-btn');
+    cmdBtn.type = 'button';
+    cmdBtn.title = 'Open Universal Command Palette (Ctrl+K / Cmd+K)';
+    cmdBtn.setAttribute('aria-label', 'Open Command Palette');
+    cmdBtn.append(svgIcon('search', 'lms-svg-ico--sm'), el('kbd', 'lms-v568-kbd', '⌘K'));
+    cmdBtn.addEventListener('click', () => openCommandPalette(''));
+
+    const langSel = el('select', 'lms-v562-select-sm');
+    langSel.setAttribute('aria-label', 'Workspace language mode');
+    V562_LANG_MODES.forEach(([v, l]) => {
+      const o = el('option', '', l);
+      o.value = v;
+      if (state.languageMode === v) o.selected = true;
+      langSel.appendChild(o);
+    });
+    langSel.addEventListener('change', () => switchLanguageMode(langSel.value));
+
+    const copyProfBtn = el('button', 'lms-v568-icon-mini');
+    copyProfBtn.type = 'button';
+    copyProfBtn.title = 'Copy Profile Summary';
+    copyProfBtn.setAttribute('aria-label', 'Copy Profile Summary');
+    copyProfBtn.appendChild(svgIcon('copy', 'lms-svg-ico--sm'));
+    copyProfBtn.addEventListener('click', copyProfileSummaryToClipboard);
+
+    utilCluster.append(cmdBtn, langSel, copyProfBtn);
+
+    const needsSyncBanner = Boolean(state.isOffline || (state.offlineQueue && state.offlineQueue.length > 0));
+    if (!needsSyncBanner) {
+      const quietDot = el('span', 'lms-v568-sync-dot-btn lms-v566-quiet-dot');
+      quietDot.title = 'Pocket Dashboard Synced with D1';
+      quietDot.setAttribute('aria-label', 'Pocket Dashboard Synced');
+      quietDot.appendChild(el('span', 'lms-v566-dot-green'));
+      utilCluster.appendChild(quietDot);
+    } else {
+      const offPill = el('span', 'lms-v562-offline-pill is-offline', state.isOffline ? `Offline (${state.offlineQueue.length})` : `${state.offlineQueue.length} queued`);
+      utilCluster.appendChild(offPill);
+    }
+
+    hRight.append(trackWrap, utilCluster);
+    hRow.append(hLeft, hRight);
+    header.appendChild(hRow);
+
+    // Expandable Offline / Queued Writes Banner ONLY when offline or syncing
+    if (needsSyncBanner) {
+      const syncBanner = el('div', 'lms-v566-sync-banner');
+      syncBanner.appendChild(el('span', '', state.isOffline
+        ? `Offline Pocket Mode active — ${state.offlineQueue.length} change(s) stored locally.`
+        : `${state.offlineQueue.length} offline change(s) ready to sync with Cloudflare D1.`));
+      const syncNowBtn = el('button', 'lms-btn lms-btn--sm');
+      setBtnIcoText(syncNowBtn, 'refresh', 'Sync Now', 'lms-svg-ico--sm');
+      syncNowBtn.type = 'button';
+      syncNowBtn.addEventListener('click', async () => {
+        await flushOfflineQueue();
+        await hydrateLiveD1();
+        renderAllSurfaces();
+        showUndoToast('Pocket Dashboard synced!');
+      });
+      syncBanner.appendChild(syncNowBtn);
+      header.appendChild(syncBanner);
+    }
+
+    if (prefs.mentor_banner) {
+      header.appendChild(el('div', 'lms-dpdp-notice', `Mentor Note (${prefs.exam_track || 'CSOdisha'}): ${prefs.mentor_banner}`));
+    }
+
+    // Quiet, Low-Contrast Segmented Mode Tab Strip right beneath header
+    const modeBar = el('div', 'lms-v568-mode-bar');
+    const modeGrp = el('div', 'lms-v568-mode-strip');
+    modeGrp.setAttribute('role', 'tablist');
+    modeGrp.setAttribute('aria-label', 'Workspace Mode Switch');
+    [
+      ['study', 'book', 'Study Mode', 'Prioritizes Daily Study Roadmap, Syllabus & PYQ Drills at the top.'],
+      ['balanced', 'layers', 'Balanced', 'Balances Daily Roadmap, Active Matched Drives & Career Unlocks.'],
+      ['application', 'target', 'Application Mode', 'Brings Active Matched Drives, Apply links & 72h Deadlines to the top.'],
+      ['career_discovery', 'compass', 'Career Discovery', 'Highlights What Unlocks Next career paths & eligibility bridges first.']
+    ].forEach(([mKey, mIco, mLbl, mTip]) => {
+      const mBtn = el('button', 'lms-v568-mode-tab lms-v567-tip-pill' + (state.workspaceMode === mKey ? ' is-active' : ''));
+      mBtn.type = 'button';
+      mBtn.setAttribute('role', 'tab');
+      mBtn.setAttribute('aria-selected', state.workspaceMode === mKey ? 'true' : 'false');
+      mBtn.title = mTip;
+      mBtn.setAttribute('data-tooltip', mTip);
+      mBtn.setAttribute('aria-label', `${mLbl} — ${mTip}`);
+      mBtn.disabled = Boolean(state.minorSafeMode && mKey !== 'study');
+      mBtn.append(svgIcon(mIco, 'lms-svg-ico--sm'), document.createTextNode(mLbl));
+      mBtn.addEventListener('click', () => switchWorkspaceMode(mKey));
+      modeGrp.appendChild(mBtn);
+    });
+    modeBar.appendChild(modeGrp);
+    header.appendChild(modeBar);
+    frag.appendChild(header);
 
     // v565 Living Civic Bento 3-Tile Strip: Filled Emerald SVG Readiness Ring | 7-Day Proportional Mini-Bars | Live <72h Urgency Card
     const bento = el('section', 'lms-v564-bento-grid');
@@ -4237,13 +4357,14 @@
     }
     bento.appendChild(t2);
 
-    // Tile 3: Live <72h Urgency Card + Confirmed Exam T-XX Days Countdown Chip
+    // Tile 3: Live <72h Urgency Card + Confirmed Exam T-XX Days Countdown Chip (v568 SVG icons + singular/plural fix)
     const t3 = el('div', 'lms-v564-bento-tile lms-v564-bento-tile--amber');
     const t3Head = el('div', 'lms-v565-tile-head');
     t3Head.appendChild(el('div', 'lms-kpi__label', '<72h Urgency & Track Brief'));
     const nextExamCd = getUpcomingTrackExamCountdown();
     if (nextExamCd) {
-      const cdChip = el('span', 'lms-tag lms-tag--info lms-v564-tabular', `⏳ T-${nextExamCd.days} Days`);
+      const cdChip = el('span', 'lms-tag lms-tag--info lms-v564-tabular');
+      cdChip.appendChild(icoLabel('clock', `T-${nextExamCd.days} Days`, 'lms-svg-ico--sm'));
       cdChip.title = `${nextExamCd.label} (${nextExamCd.date})`;
       t3Head.appendChild(cdChip);
     }
@@ -4252,9 +4373,15 @@
       t3.appendChild(el('div', 'lms-skeleton lms-skeleton--tile'));
     } else {
       const urgencyCls = displayClosing72h > 0 ? 'lms-v565-urgency-val lms-v565-urgency--alert' : 'lms-v565-urgency-val lms-v565-urgency--calm';
-      const urgencyTxt = displayClosing72h > 0 ? `🔥 ${displayClosing72h} Closing in 72h` : '✓ 0 Closing in 72h';
-      t3.appendChild(el('div', urgencyCls, urgencyTxt));
-      t3.appendChild(el('div', 'lms-row__meta lms-v564-tabular', `${activeMatchedCount} Active Matched Drives · ${getRecentlyClosedJobsList().length} Recently Closed`));
+      const urgencyBox = el('div', urgencyCls);
+      urgencyBox.appendChild(icoLabel(
+        displayClosing72h > 0 ? 'flame' : 'checkCircle',
+        displayClosing72h > 0 ? `${displayClosing72h} Closing in 72h` : '0 Closing in 72h',
+        displayClosing72h > 0 ? 'lms-svg-ico--amber' : 'lms-svg-ico--emerald'
+      ));
+      t3.appendChild(urgencyBox);
+      const driveNoun = activeMatchedCount === 1 ? 'Drive' : 'Drives';
+      t3.appendChild(el('div', 'lms-row__meta lms-v564-tabular', `${activeMatchedCount} Active Matched ${driveNoun} · ${getRecentlyClosedJobsList().length} Recently Closed`));
       const uActs = el('div', 'lms-inline-actions');
       const goDrives = el('button', 'lms-btn lms-btn--primary lms-btn--sm', 'Drives & Tracker');
       goDrives.type = 'button';
@@ -4327,18 +4454,24 @@
         card.setAttribute('aria-label', 'Personalized Daily Study Roadmap');
         const head = el('div', 'lms-sec-head');
         const hLeft = el('div', 'lms-v565-roadmap-head-left');
-        hLeft.appendChild(el('h2', 'lms-sec-title', isOr ? '🎯 ଦୈନିକ ପ୍ରସ୍ତୁତି ରୋଡମ୍ୟାପ୍' : (isHi ? '🎯 दैनिक अध्ययन रोडमैप' : '🎯 Personalized Daily Study Roadmap')));
+        const rTitle = el('h2', 'lms-sec-title');
+        rTitle.appendChild(icoLabel('target', isOr ? 'ଦୈନିକ ପ୍ରସ୍ତୁତି ରୋଡମ୍ୟାପ୍' : (isHi ? 'दैनिक अध्ययन रोडमैप' : 'Personalized Daily Study Roadmap'), 'lms-svg-ico--emerald'));
+        hLeft.appendChild(rTitle);
         hLeft.appendChild(el('span', `lms-tag ${doneCount === activeTodayTasks.length && activeTodayTasks.length ? 'lms-tag--ok' : 'lms-tag--info'} lms-v564-tabular`, `${doneCount} / ${activeTodayTasks.length} Completed`));
-        hLeft.appendChild(el('span', 'lms-tag lms-v564-tabular', `⏱️ ${totalEstMins} mins · Fits ${goalHoursLbl} goal`));
+        const estPill = el('span', 'lms-tag lms-v564-tabular');
+        estPill.appendChild(icoLabel('clock', `${totalEstMins} mins · Fits ${goalHoursLbl} goal`, 'lms-svg-ico--sm'));
+        hLeft.appendChild(estPill);
 
         const rHeadRight = el('div', 'lms-inline-actions');
         const alreadyRegenToday = state.roadmapRegeneratedDate === todayIst;
-        const regenBtn = el('button', 'lms-btn lms-btn--sm', alreadyRegenToday ? '✓ Refreshed today' : "↻ Regenerate Today's Plan");
+        const regenBtn = el('button', 'lms-btn lms-btn--sm');
+        setBtnIcoText(regenBtn, alreadyRegenToday ? 'check' : 'refresh', alreadyRegenToday ? 'Refreshed today' : "Regenerate Today's Plan", 'lms-svg-ico--sm');
         regenBtn.type = 'button';
         regenBtn.disabled = alreadyRegenToday;
         regenBtn.title = alreadyRegenToday ? 'Daily plan already refreshed today (1x/day IST cap)' : 'Generate a fresh daily focus plan (1x per IST day)';
         regenBtn.addEventListener('click', regenerateTodaysPlanOnce);
-        const qBtn = el('button', 'lms-btn lms-btn--sm', '⚡ 5-MCQ Daily Drill');
+        const qBtn = el('button', 'lms-btn lms-btn--sm');
+        setBtnIcoText(qBtn, 'zap', '5-MCQ Drill', 'lms-svg-ico--sm lms-svg-ico--indigo');
         qBtn.type = 'button';
         qBtn.addEventListener('click', () => openDailyMicroQuizModal());
         rHeadRight.append(regenBtn, qBtn, el('span', 'lms-v561-sgi-badge', SGI_BADGE_TEXT));
@@ -4355,7 +4488,7 @@
         card.appendChild(pBarWrap);
 
         if (bp && (bp.eligibility_summary_en || bp.eligibility_summary_or)) {
-          const sumTxt = cleanDisplayBlueprintText((isOr && bp.eligibility_summary_or) ? bp.eligibility_summary_or : bp.eligibility_summary_en);
+          const sumTxt = cleanDisplayBlueprintText((isOr && bp.eligibility_summary_or) ? bp.eligibility_summary_or : bp.eligibility_summary_en, activeMatchedCount);
           card.appendChild(el('div', 'lms-dpdp-notice', sumTxt));
         }
 
@@ -4422,13 +4555,16 @@
           const rowActs = el('div', 'lms-inline-actions');
           const durMins = parseRoadmapMinutes(task.duration);
           if (!task.done) {
-            const pomoBtn = el('button', 'lms-btn lms-btn--sm', `▶ ${Math.min(45, Math.max(15, durMins))}m`);
+            const sprintMins = Math.min(45, Math.max(15, durMins));
+            const pomoBtn = el('button', 'lms-btn lms-btn--sm');
+            setBtnIcoText(pomoBtn, 'play', `${sprintMins}m`, 'lms-svg-ico--sm lms-svg-ico--emerald');
             pomoBtn.type = 'button';
-            pomoBtn.title = 'Start Pomodoro sprint for this task';
-            pomoBtn.addEventListener('click', () => startPomodoroSprint(Math.min(45, Math.max(15, durMins)), cleanTitle, false));
+            pomoBtn.title = 'Pin Active Focus Session Strip & start Pomodoro sprint';
+            pomoBtn.addEventListener('click', () => startTaskFocusSession(task, sprintMins, cleanTitle));
             rowActs.appendChild(pomoBtn);
 
-            const skipBtn = el('button', 'lms-btn lms-btn--sm lms-v567-defer-btn', '⏭ Tomorrow');
+            const skipBtn = el('button', 'lms-btn lms-btn--sm lms-v567-defer-btn');
+            setBtnIcoText(skipBtn, 'skipForward', 'Tomorrow', 'lms-svg-ico--sm');
             skipBtn.type = 'button';
             skipBtn.title = 'Skip / shift this task to tomorrow (persisted for today)';
             skipBtn.addEventListener('click', () => deferRoadmapTaskToTomorrow(task.id, cleanTitle));
@@ -4549,7 +4685,9 @@
         const head = el('div', 'lms-sec-head');
         const ap = state.ageProfile;
         const catTxt = ap ? ` · ${ap.relaxationLabel}` : '';
-        head.appendChild(el('h2', 'lms-sec-title', `✅ Active Matched Drives${catTxt}`));
+        const jH2 = el('h2', 'lms-sec-title');
+        jH2.appendChild(icoLabel('checkCircle', `Active Matched Drives${catTxt}`, 'lms-svg-ico--emerald'));
+        head.appendChild(jH2);
         const hActs = el('div', 'lms-inline-actions');
         const toggleStrict = el('button', 'lms-strip-pill' + (!state.showRecentlyClosed && state.strictMatchOnly ? ' is-active' : ''), state.strictMatchOnly ? 'Matched Only' : 'Show All');
         toggleStrict.type = 'button';
@@ -4582,8 +4720,11 @@
         displayList.slice(0, state.strictMatchOnly ? 6 : 10).forEach((j) => {
           const isClosedItem = Boolean(state.showRecentlyClosed || j.isClosed || !isDriveActiveToday(j));
           const driveKey = String(j.id || j.slug || j.title_en);
-          const decodeOpen = Boolean(state.inlineDecodeState[driveKey] && state.inlineDecodeState[driveKey].open);
-          const wrap = el('div', 'lms-row lms-v567-drive-card' + (isClosedItem ? ' lms-v565-row-closed' : ''));
+          const wrap = el('div', 'lms-row lms-v567-drive-card lms-v568-row-clickable' + (isClosedItem ? ' lms-v565-row-closed' : ''));
+          wrap.addEventListener('click', (ev) => {
+            if (ev.target && ev.target.closest('a, button')) return;
+            openInspectorDrawer({ kind: 'drive', drive: j, isClosed: isClosedItem });
+          });
           const topLine = el('div', 'lms-v567-drive-top');
           const main = el('div', 'lms-row__main');
           const a = el('a', 'lms-row__title', (isOr && j.title_or) ? j.title_or : j.title_en);
@@ -4591,16 +4732,23 @@
           main.appendChild(a);
           const vDomain = j.verifiedDomain || extractVerifiedGovDomain(j.apply_url || '');
           const cutoffInfo = j.last_date ? `Last Date: ${j.last_date}` : j.location_district;
-          main.appendChild(el('div', 'lms-row__meta', `${j.organisation} · ${cutoffInfo}${vDomain ? ' · 🏛️ ' + vDomain : ''}`));
+          const metaDiv = el('div', 'lms-row__meta', `${j.organisation} · ${cutoffInfo}${vDomain ? ' · ' + vDomain : ''}`);
+          main.appendChild(metaDiv);
 
           // Deterministic 'Why Matched' micro-tags + Statutory Fee-Waiver Hint
           if (!isClosedItem && Array.isArray(j.whyMatched) && j.whyMatched.length) {
             const whyRow = el('div', 'lms-v567-why-row');
-            j.whyMatched.forEach((wt) => whyRow.appendChild(el('span', 'lms-v567-why-pill', `✓ ${wt}`)));
+            j.whyMatched.forEach((wt) => {
+              const wp = el('span', 'lms-v567-why-pill');
+              wp.appendChild(icoLabel('check', wt, 'lms-svg-ico--sm'));
+              whyRow.appendChild(wp);
+            });
             main.appendChild(whyRow);
           }
           if (!isClosedItem && j.feeWaiverHint) {
-            main.appendChild(el('div', 'lms-v567-fee-hint', `💳 ${j.feeWaiverHint}`));
+            const fh = el('div', 'lms-v567-fee-hint');
+            fh.appendChild(icoLabel('creditCard', j.feeWaiverHint, 'lms-svg-ico--sm'));
+            main.appendChild(fh);
           }
 
           const badges = el('div', 'lms-inline-actions');
@@ -4615,21 +4763,19 @@
             if (j.matchTier === 'near') badges.appendChild(el('span', 'lms-tag lms-tag--info', 'Near Match'));
             if (j.districtTag) {
               const dCls = j.districtTag === 'Home District' ? 'lms-tag lms-tag--ok' : 'lms-tag lms-tag--info';
-              badges.appendChild(el('span', dCls, `📍 ${j.districtTag}`));
+              const dBadge = el('span', dCls);
+              dBadge.appendChild(icoLabel('mapPin', j.districtTag, 'lms-svg-ico--sm'));
+              badges.appendChild(dBadge);
             }
           }
-          const decBtn = el('button', 'lms-btn lms-btn--sm' + (decodeOpen ? ' lms-btn--primary' : ''), decodeOpen ? '✦ Hide Decode' : '✦ Decode');
+          const decBtn = el('button', 'lms-btn lms-btn--sm');
+          setBtnIcoText(decBtn, 'sparkles', 'Decode', 'lms-svg-ico--sm lms-svg-ico--indigo');
           decBtn.type = 'button';
-          decBtn.setAttribute('aria-expanded', decodeOpen ? 'true' : 'false');
-          decBtn.addEventListener('click', () => toggleInlineDriveDecode({
-            item_type: 'job',
-            item_id: driveKey,
-            title: j.title_en,
-            organisation: j.organisation,
-            last_date: j.last_date,
-            feeWaiverHint: j.feeWaiverHint || '',
-            meta: `${j.organisation} · ${cutoffInfo} · ${j.location_district}`
-          }));
+          decBtn.title = 'Inspect full bilingual AI decoded notice in Slide-Over Drawer';
+          decBtn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            openInspectorDrawer({ kind: 'drive', drive: j, isClosed: isClosedItem });
+          });
           badges.appendChild(decBtn);
           if (!isClosedItem && j.apply_url && state.workspaceMode === 'application') {
             const apLink = el('a', 'lms-btn lms-btn--primary lms-btn--sm', 'Apply ↗');
@@ -4640,9 +4786,6 @@
           }
           topLine.append(main, badges);
           wrap.appendChild(topLine);
-
-          const drawer = buildInlineDecodeDrawer(driveKey, j);
-          if (drawer) wrap.appendChild(drawer);
           list.appendChild(wrap);
         });
         card.appendChild(list);
@@ -4729,7 +4872,9 @@
         if (!Array.isArray(paths) || !paths.length) return null;
         const card = el('section', 'lms-card');
         const head = el('div', 'lms-sec-head');
-        head.appendChild(el('h2', 'lms-sec-title', '🧭 What Unlocks Next — Careers Studio Bridge'));
+        const cH2 = el('h2', 'lms-sec-title');
+        cH2.appendChild(icoLabel('compass', 'What Unlocks Next — Careers Studio Bridge', 'lms-svg-ico--indigo'));
+        head.appendChild(cH2);
         const cBtn = el('a', 'lms-btn lms-btn--sm', 'Explore Careers ↗');
         cBtn.href = '/careers/';
         head.appendChild(cBtn);
@@ -6022,28 +6167,32 @@
     const d = getActiveTrackDossier();
     const card = el('section', 'lms-card');
     const head = el('div', 'lms-sec-head');
-    head.appendChild(el('h1', 'lms-sec-title', `📐 ${tModeLabel('navSyllabus')} — ${d.course_name}`));
+    const sH1 = el('h1', 'lms-sec-title');
+    sH1.appendChild(icoLabel('syllabus', `${tModeLabel('navSyllabus')} — ${d.course_name}`, 'lms-svg-ico--emerald'));
+    head.appendChild(sH1);
     const hActs = el('div', 'lms-inline-actions');
-    const hyBtn = el('button', 'lms-strip-pill' + (state.syllabusHighYieldOnly ? ' is-active' : ''), '🔥 High Yield Only');
+    const hyBtn = el('button', 'lms-strip-pill' + (state.syllabusHighYieldOnly ? ' is-active' : ''));
+    setBtnIcoText(hyBtn, 'flame', 'High Yield Only', 'lms-svg-ico--sm lms-svg-ico--amber');
     hyBtn.type = 'button';
     hyBtn.setAttribute('aria-pressed', state.syllabusHighYieldOnly ? 'true' : 'false');
     hyBtn.addEventListener('click', () => {
       state.syllabusHighYieldOnly = !state.syllabusHighYieldOnly;
       renderCenter();
     });
-    const rebBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm', '🗓️ Sunday Plan Rebalancer');
+    const rebBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm');
+    setBtnIcoText(rebBtn, 'calendar', 'Sunday Plan Rebalancer', 'lms-svg-ico--sm');
     rebBtn.type = 'button';
     rebBtn.addEventListener('click', rebalanceSundayPlan);
     hActs.append(hyBtn, rebBtn);
     head.appendChild(hActs);
     card.appendChild(head);
-    card.appendChild(el('p', 'lms-row__meta', 'Tap any unit status pill to cycle: New → In Progress → Practised → Exam-Ready. Marking a unit Practised auto-plots +2d & +7d spaced-repetition review dots onto your Smart Calendar.'));
+    card.appendChild(el('p', 'lms-row__meta', 'Click any unit row to open its Slide-Over Inspector (notes, status & linked references), or tap the status button to cycle: New → In Progress → Practised → Exam-Ready.'));
 
     const statusMeta = {
       new: { lbl: 'New', cls: 'lms-tag' },
       in_progress: { lbl: 'In Progress', cls: 'lms-tag lms-tag--info' },
       practised: { lbl: 'Practised (+2d/+7d)', cls: 'lms-tag lms-tag--warn' },
-      exam_ready: { lbl: '✓ Exam-Ready', cls: 'lms-tag lms-tag--ok' }
+      exam_ready: { lbl: 'Exam-Ready', cls: 'lms-tag lms-tag--ok' }
     };
 
     (d.syllabus_papers || []).forEach((pp) => {
@@ -6058,16 +6207,25 @@
       units.forEach((u) => {
         const prog = getUnitProgress(d.slug, u.key);
         const stInfo = statusMeta[prog.status] || statusMeta.new;
-        const row = el('div', 'lms-row lms-v566-syl-row');
+        const row = el('div', 'lms-row lms-v566-syl-row lms-v568-row-clickable');
+        row.addEventListener('click', (ev) => {
+          if (ev.target && ev.target.closest('button, input, form, a')) return;
+          openInspectorDrawer({ kind: 'syllabus', trackSlug: d.slug, paper: pp.paper, unit: u });
+        });
         const topLine = el('div', 'lms-v566-syl-top');
         const main = el('div', 'lms-row__main');
         main.appendChild(el('div', 'lms-row__title', u.title));
         const topicTxt = Array.isArray(u.topics) && u.topics.length ? u.topics.join(' · ') : '';
         main.appendChild(el('div', 'lms-row__meta', `${u.weightage || 'Core'}${topicTxt ? ' — ' + topicTxt : ''}${prog.next_review_at ? ' · Next Review: ' + prog.next_review_at : ''}`));
+        const uActs = el('div', 'lms-inline-actions');
         const cycBtn = el('button', 'lms-btn lms-btn--sm', stInfo.lbl);
         cycBtn.type = 'button';
         cycBtn.addEventListener('click', () => cycleSyllabusUnit(d.slug, u.key));
-        topLine.append(main, cycBtn);
+        const inspBtn = el('button', 'lms-btn lms-btn--sm', 'Inspect');
+        inspBtn.type = 'button';
+        inspBtn.addEventListener('click', () => openInspectorDrawer({ kind: 'syllabus', trackSlug: d.slug, paper: pp.paper, unit: u }));
+        uActs.append(cycBtn, inspBtn);
+        topLine.append(main, uActs);
         row.appendChild(topLine);
 
         // Personal Revision / Formula Note per unit (persisted in D1 & Pocket Dashboard)
@@ -6294,7 +6452,11 @@
       const list = el('div', 'lms-list');
       filtered.forEach((it) => {
         const isPinned = (state.pinnedRefs || []).some((p) => (p.url || p.title) === (it.url || it.title));
-        const r = el('div', 'lms-row' + (it.thumbnail_url ? ' lms-v566-yt-row' : ''));
+        const r = el('div', 'lms-row lms-v568-row-clickable' + (it.thumbnail_url ? ' lms-v566-yt-row' : ''));
+        r.addEventListener('click', (ev) => {
+          if (ev.target && ev.target.closest('a, button')) return;
+          openInspectorDrawer({ kind: 'reference', ref: it, shelfTitle: title });
+        });
         if (it.thumbnail_url && /^https:\/\/(i\.ytimg\.com|img\.youtube\.com)\//i.test(it.thumbnail_url)) {
           const thumb = document.createElement('img');
           thumb.className = 'lms-v566-yt-thumb';
@@ -6316,12 +6478,14 @@
         if (it.isSmartSearch) acts.appendChild(el('span', 'lms-tag lms-tag--info', 'Smart YouTube Search'));
         else if (it.isVerifiedYt) acts.appendChild(el('span', 'lms-tag lms-tag--ok', 'Verified Video'));
         if (it.isFreeGovt) acts.appendChild(el('span', 'lms-tag lms-tag--ok', 'Free Govt'));
-        const pinB = el('button', 'lms-btn lms-btn--sm', isPinned ? '★ Pinned' : '☆ Pin');
+        const pinB = el('button', 'lms-btn lms-btn--sm');
+        setBtnIcoText(pinB, 'pin', isPinned ? 'Pinned' : 'Pin', 'lms-svg-ico--sm');
         pinB.type = 'button';
         pinB.addEventListener('click', () => togglePinReference({ title: it.title, author: it.author || '', url: it.url || '/study-library/', status: 'Queued' }));
-        const decB = el('button', 'lms-btn lms-btn--sm', '✦ Decode');
+        const decB = el('button', 'lms-btn lms-btn--sm');
+        setBtnIcoText(decB, 'sparkles', 'Inspect', 'lms-svg-ico--sm lms-svg-ico--indigo');
         decB.type = 'button';
-        decB.addEventListener('click', () => openDecodeNoticeModal({ item_type: 'study', item_id: '', title: it.title, meta: it.author || title, href: it.url || '/study-library/' }));
+        decB.addEventListener('click', () => openInspectorDrawer({ kind: 'reference', ref: it, shelfTitle: title }));
         acts.append(pinB, decB);
         r.append(m, acts);
         list.appendChild(r);
@@ -6560,23 +6724,32 @@
       displayList.filter((j) => matchesSearch(`${j.title_en} ${j.organisation}`)).forEach((j) => {
         const isClosedItem = Boolean(state.showRecentlyClosed || j.isClosed || !isDriveActiveToday(j));
         const keyId = String(j.id || j.slug || j.title_en);
-        const decodeOpen = Boolean(state.inlineDecodeState[keyId] && state.inlineDecodeState[keyId].open);
         const tracked = appMap.get(keyId);
-        const row = el('div', 'lms-row lms-v567-drive-card' + (isClosedItem ? ' lms-v565-row-closed' : ''));
+        const row = el('div', 'lms-row lms-v567-drive-card lms-v568-row-clickable' + (isClosedItem ? ' lms-v565-row-closed' : ''));
+        row.addEventListener('click', (ev) => {
+          if (ev.target && ev.target.closest('a, button')) return;
+          openInspectorDrawer({ kind: 'drive', drive: j, isClosed: isClosedItem });
+        });
         const topLine = el('div', 'lms-v567-drive-top');
         const main = el('div', 'lms-row__main');
         const a = el('a', 'lms-row__title', (isOr && j.title_or) ? j.title_or : j.title_en);
         a.href = j.href || '/jobs/';
         main.appendChild(a);
         const vDomain = j.verifiedDomain || extractVerifiedGovDomain(j.apply_url || '');
-        main.appendChild(el('div', 'lms-row__meta', `${j.organisation} · ${j.last_date ? 'Last Date: ' + j.last_date : j.location_district}${vDomain ? ' · 🏛️ ' + vDomain : ''}`));
+        main.appendChild(el('div', 'lms-row__meta', `${j.organisation} · ${j.last_date ? 'Last Date: ' + j.last_date : j.location_district}${vDomain ? ' · ' + vDomain : ''}`));
         if (!isClosedItem && Array.isArray(j.whyMatched) && j.whyMatched.length) {
           const whyRow = el('div', 'lms-v567-why-row');
-          j.whyMatched.forEach((wt) => whyRow.appendChild(el('span', 'lms-v567-why-pill', `✓ ${wt}`)));
+          j.whyMatched.forEach((wt) => {
+            const wp = el('span', 'lms-v567-why-pill');
+            wp.appendChild(icoLabel('check', wt, 'lms-svg-ico--sm'));
+            whyRow.appendChild(wp);
+          });
           main.appendChild(whyRow);
         }
         if (!isClosedItem && j.feeWaiverHint) {
-          main.appendChild(el('div', 'lms-v567-fee-hint', `💳 ${j.feeWaiverHint}`));
+          const fh = el('div', 'lms-v567-fee-hint');
+          fh.appendChild(icoLabel('creditCard', j.feeWaiverHint, 'lms-svg-ico--sm'));
+          main.appendChild(fh);
         }
 
         const pipe = el('div', 'lms-v564-pipeline');
@@ -6597,26 +6770,21 @@
           acts.appendChild(el('span', `lms-tag lms-tag--${(j.eligibility && j.eligibility.tone) || 'ok'}`, (j.eligibility && j.eligibility.tag) || 'Eligible'));
           if (j.districtTag) {
             const dCls = j.districtTag === 'Home District' ? 'lms-tag lms-tag--ok' : 'lms-tag lms-tag--info';
-            acts.appendChild(el('span', dCls, `📍 ${j.districtTag}`));
+            const dBadge = el('span', dCls);
+            dBadge.appendChild(icoLabel('mapPin', j.districtTag, 'lms-svg-ico--sm'));
+            acts.appendChild(dBadge);
           }
         }
-        const decBtn = el('button', 'lms-btn lms-btn--sm' + (decodeOpen ? ' lms-btn--primary' : ''), decodeOpen ? '✦ Hide Decode' : '✦ Decode');
+        const decBtn = el('button', 'lms-btn lms-btn--sm');
+        setBtnIcoText(decBtn, 'sparkles', 'Decode', 'lms-svg-ico--sm lms-svg-ico--indigo');
         decBtn.type = 'button';
-        decBtn.setAttribute('aria-expanded', decodeOpen ? 'true' : 'false');
-        decBtn.addEventListener('click', () => toggleInlineDriveDecode({
-          item_type: 'job',
-          item_id: keyId,
-          title: j.title_en,
-          organisation: j.organisation,
-          last_date: j.last_date,
-          feeWaiverHint: j.feeWaiverHint || '',
-          meta: `${j.organisation} · ${j.last_date || ''}`
-        }));
+        decBtn.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          openInspectorDrawer({ kind: 'drive', drive: j, isClosed: isClosedItem });
+        });
         acts.appendChild(decBtn);
         topLine.append(main, acts);
         row.appendChild(topLine);
-        const drawer = buildInlineDecodeDrawer(keyId, j);
-        if (drawer) row.appendChild(drawer);
         list.appendChild(row);
       });
       card.appendChild(list);
@@ -7002,10 +7170,599 @@
     renderUtilities(frag);
   }
 
+  // -------------------------------------------------------------------------
+  // v568 App-Grade Features: Active Focus Session Strip (#lms-focus-strip),
+  // Universal Command Palette (#lms-cmd-palette) & Slide-Over Inspector (#lms-inspector-drawer)
+  // -------------------------------------------------------------------------
+  function startTaskFocusSession(task, durMins, cleanTitle) {
+    const mins = Math.max(5, Math.min(60, Number(durMins || 25)));
+    const taskId = String((task && task.id) || `focus_${Date.now().toString(36)}`);
+    const title = String(cleanTitle || (task && task.title_en) || 'Focused Study Sprint');
+    state.activeFocusSession = {
+      taskId,
+      title,
+      minutes: mins,
+      isCustom: Boolean(task && task.isCustom)
+    };
+    startPomodoroSprint(mins, title, false);
+    renderCenter();
+  }
+
+  function dismissActiveFocusSession() {
+    state.activeFocusSession = null;
+    renderCenter();
+  }
+
+  function completeActiveFocusSession() {
+    const sess = state.activeFocusSession;
+    if (!sess) return;
+    if (state.pomoTimerId) {
+      clearInterval(state.pomoTimerId);
+      state.pomoTimerId = null;
+    }
+    state.pomoRunning = false;
+    const elapsedMins = Math.max(1, Math.round((sess.minutes * 60 - Math.max(0, state.pomoRemainingSec)) / 60) || sess.minutes);
+    const loggedMins = Math.max(5, Math.min(sess.minutes, elapsedMins));
+    logFocusMinutes(loggedMins);
+    if (sess.isCustom) {
+      state.customRoadmapGoals = (state.customRoadmapGoals || []).map((g) => (g.id === sess.taskId ? Object.assign({}, g, { done: true }) : g));
+      savePocketDashboard();
+    } else if (sess.taskId && !sess.taskId.startsWith('focus_')) {
+      toggleRoadmapTask(sess.taskId, true);
+    }
+    state.activeFocusSession = null;
+    state.pomoTaskLabel = '';
+    state.pomoRemainingSec = state.pomoMinutes * 60;
+    syncDocumentTitleWithPomo();
+    renderPomodoro();
+    renderCenter();
+    showUndoToast(`Completed & logged ${loggedMins}m focus session!`);
+  }
+
+  function buildActiveFocusStrip() {
+    const sess = state.activeFocusSession;
+    if (!sess) return null;
+    const strip = el('section', 'lms-v568-focus-strip');
+    strip.id = 'lms-focus-strip';
+    strip.setAttribute('role', 'region');
+    strip.setAttribute('aria-label', 'Active Focus Session');
+
+    const left = el('div', 'lms-v568-focus-left');
+    left.appendChild(svgIcon('clock', 'lms-svg-ico--emerald'));
+    const timerBadge = el('span', 'lms-v568-focus-timer', fmtMmSs(state.pomoRemainingSec));
+    timerBadge.id = 'lms-focus-strip-timer';
+    const titleEl = el('span', 'lms-v568-focus-title', sess.title);
+    titleEl.title = sess.title;
+    left.append(timerBadge, titleEl);
+
+    const noteIn = el('input', 'lms-v568-focus-note');
+    noteIn.type = 'text';
+    noteIn.maxLength = 240;
+    noteIn.placeholder = 'Quick scratchpad note (saved offline)…';
+    noteIn.setAttribute('aria-label', 'Active focus session scratchpad note');
+    noteIn.value = (state.focusScratchpadNotes && state.focusScratchpadNotes[sess.taskId]) || '';
+    noteIn.addEventListener('input', () => {
+      if (!state.focusScratchpadNotes || typeof state.focusScratchpadNotes !== 'object') state.focusScratchpadNotes = {};
+      state.focusScratchpadNotes[sess.taskId] = noteIn.value;
+      savePocketDashboard();
+    });
+
+    const acts = el('div', 'lms-v568-focus-acts');
+    const doneBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm');
+    setBtnIcoText(doneBtn, 'check', 'Complete & Log', 'lms-svg-ico--sm');
+    doneBtn.type = 'button';
+    doneBtn.addEventListener('click', completeActiveFocusSession);
+
+    const closeBtn = el('button', 'lms-v568-icon-mini');
+    closeBtn.type = 'button';
+    closeBtn.title = 'Dismiss focus bar';
+    closeBtn.setAttribute('aria-label', 'Dismiss active focus strip');
+    closeBtn.appendChild(svgIcon('x', 'lms-svg-ico--sm'));
+    closeBtn.addEventListener('click', dismissActiveFocusSession);
+
+    acts.append(doneBtn, closeBtn);
+    strip.append(left, noteIn, acts);
+    return strip;
+  }
+
+  // Universal Command Palette (#lms-cmd-palette)
+  function fuzzyMatches(query, text) {
+    const q = String(query || '').trim().toLowerCase();
+    if (!q) return true;
+    const h = String(text || '').toLowerCase();
+    if (h.includes(q)) return true;
+    let qi = 0;
+    for (let i = 0; i < h.length && qi < q.length; i++) {
+      if (h[i] === q[qi]) qi += 1;
+    }
+    return qi === q.length;
+  }
+
+  function getCommandPaletteItems(query) {
+    const groups = [];
+    const quickActions = [
+      { id: 'qa_sprint', group: 'Quick Actions', icon: 'play', title: 'Start 25m Focus Sprint', meta: 'Pin Focus Strip & start Pomodoro', run: () => startTaskFocusSession({ id: `focus_${Date.now().toString(36)}`, title_en: 'Deep Focus Sprint (25m)' }, 25, 'Deep Focus Sprint (25m)') },
+      { id: 'qa_others', group: 'Quick Actions', icon: 'plus', title: 'Add Custom Course (+ Others)', meta: 'AI Course Discovery & Dossier Resolver', run: () => openPreferenceWizardModal(2) },
+      { id: 'qa_dv', group: 'Quick Actions', icon: 'shield', title: 'Open DV Shield & Vault', meta: 'Odisha document checklist & NCL helper', run: () => setView('dv_shield') },
+      { id: 'qa_ics', group: 'Quick Actions', icon: 'calendar', title: 'Export .ics Calendar', meta: 'Download exam dates & milestones', run: () => exportSmartCalendarIcs() },
+      { id: 'qa_lang', group: 'Quick Actions', icon: 'globe', title: 'Switch Language (EN / ଓଡ଼ିଆ / हिन्दी)', meta: `Current: ${state.languageMode}`, run: () => {
+        const order = ['bilingual', 'en', 'or', 'bilingual_hi', 'hi'];
+        const next = order[(order.indexOf(state.languageMode) + 1) % order.length];
+        switchLanguageMode(next);
+      } },
+      { id: 'qa_theme', group: 'Quick Actions', icon: 'sun', title: 'Toggle Dark Mode', meta: 'Switch Light / Dark Workspace Theme', run: () => toggleTheme() },
+      { id: 'qa_cache', group: 'Quick Actions', icon: 'trash', title: 'Clear Local Cache & Sync D1', meta: 'Refresh Pocket Dashboard snapshot', run: () => clearLocalCacheAndSync() }
+    ].filter((it) => fuzzyMatches(query, `${it.title} ${it.meta}`));
+    if (quickActions.length) groups.push({ label: 'Quick Actions', items: quickActions });
+
+    const { strict, near } = getActiveMatchedJobs();
+    const drives = strict.concat(near)
+      .filter((j) => fuzzyMatches(query, `${j.title_en} ${j.organisation} ${j.location_district}`))
+      .slice(0, 6)
+      .map((j) => ({
+        id: `drv_${j.id || j.slug}`,
+        group: 'Matched Drives',
+        icon: 'target',
+        title: j.title_en,
+        meta: `${j.organisation}${j.last_date ? ' · Last Date: ' + j.last_date : ''}`,
+        run: () => openInspectorDrawer({ kind: 'drive', drive: j, isClosed: false })
+      }));
+    if (drives.length) groups.push({ label: 'Matched Drives', items: drives });
+
+    const dossier = getActiveTrackDossier();
+    const sylItems = [];
+    (dossier.syllabus_papers || []).forEach((pp) => {
+      (pp.units || []).forEach((u) => {
+        if (fuzzyMatches(query, `${u.title} ${pp.paper} ${(u.topics || []).join(' ')}`)) {
+          sylItems.push({
+            id: `syl_${u.key}`,
+            group: 'Syllabus Units',
+            icon: 'syllabus',
+            title: u.title,
+            meta: `${pp.paper} · ${u.weightage || 'Core'}`,
+            run: () => openInspectorDrawer({ kind: 'syllabus', trackSlug: dossier.slug, paper: pp.paper, unit: u })
+          });
+        }
+      });
+    });
+    if (sylItems.length) groups.push({ label: 'Syllabus Units', items: sylItems.slice(0, 6) });
+
+    const refItems = [];
+    (dossier.reference_books || []).forEach((b) => refItems.push({ title: b.title, author: b.author || 'Book', url: b.url || '/study-library/' }));
+    (dossier.reference_websites || []).forEach((s) => refItems.push({ title: s.title, author: 'Official Portal', url: s.url || '/study-library/' }));
+    (state.curatedReferences || []).forEach((r) => refItems.push({ title: r.title, author: r.author_or_channel || r.ref_type, url: r.url || '/study-library/' }));
+    const filteredRefs = refItems
+      .filter((r) => fuzzyMatches(query, `${r.title} ${r.author}`))
+      .slice(0, 6)
+      .map((r, idx) => ({
+        id: `ref_${idx}_${r.title}`,
+        group: 'Reference Point',
+        icon: 'book',
+        title: r.title,
+        meta: r.author || r.url,
+        run: () => openInspectorDrawer({ kind: 'reference', ref: r, shelfTitle: 'Reference Point' })
+      }));
+    if (filteredRefs.length) groups.push({ label: 'Reference Point', items: filteredRefs });
+
+    return groups;
+  }
+
+  function closeCommandPalette() {
+    state.cmdPaletteOpen = false;
+    const host = document.getElementById('lms-cmd-palette');
+    if (host) {
+      host.hidden = true;
+      host.replaceChildren();
+    }
+  }
+
+  function renderCommandPalette() {
+    const host = document.getElementById('lms-cmd-palette');
+    if (!host) return;
+    if (!state.cmdPaletteOpen) {
+      host.hidden = true;
+      return;
+    }
+    host.hidden = false;
+    const groups = getCommandPaletteItems(state.cmdQuery);
+    const flat = [];
+    groups.forEach((g) => g.items.forEach((it) => flat.push(it)));
+    if (state.cmdIndex >= flat.length) state.cmdIndex = Math.max(0, flat.length - 1);
+
+    let dialog = host.querySelector('.lms-v568-cmd-dialog');
+    let input = host.querySelector('.lms-v568-cmd-input');
+    let listBox = host.querySelector('.lms-v568-cmd-list');
+
+    if (!dialog) {
+      dialog = el('div', 'lms-v568-cmd-dialog');
+      const head = el('div', 'lms-v568-cmd-head');
+      head.appendChild(svgIcon('search', 'lms-svg-ico--sm'));
+      input = el('input', 'lms-v568-cmd-input');
+      input.type = 'search';
+      input.placeholder = 'Jump to action, matched drive, syllabus unit, or reference…';
+      input.setAttribute('aria-label', 'Filter commands and workspace items');
+      input.value = state.cmdQuery || '';
+      input.addEventListener('input', () => {
+        state.cmdQuery = input.value;
+        state.cmdIndex = 0;
+        renderCommandPalette();
+      });
+      input.addEventListener('keydown', (ev) => {
+        const curGroups = getCommandPaletteItems(state.cmdQuery);
+        const curFlat = [];
+        curGroups.forEach((g) => g.items.forEach((it) => curFlat.push(it)));
+        if (ev.key === 'ArrowDown') {
+          ev.preventDefault();
+          if (curFlat.length) {
+            state.cmdIndex = (state.cmdIndex + 1) % curFlat.length;
+            renderCommandPalette();
+          }
+        } else if (ev.key === 'ArrowUp') {
+          ev.preventDefault();
+          if (curFlat.length) {
+            state.cmdIndex = (state.cmdIndex - 1 + curFlat.length) % curFlat.length;
+            renderCommandPalette();
+          }
+        } else if (ev.key === 'Enter') {
+          ev.preventDefault();
+          const chosen = curFlat[state.cmdIndex];
+          if (chosen) {
+            closeCommandPalette();
+            chosen.run();
+          }
+        } else if (ev.key === 'Escape') {
+          ev.preventDefault();
+          closeCommandPalette();
+        }
+      });
+      const escBtn = el('button', 'lms-v568-kbd', 'ESC');
+      escBtn.type = 'button';
+      escBtn.addEventListener('click', closeCommandPalette);
+      head.append(input, escBtn);
+
+      listBox = el('div', 'lms-v568-cmd-list');
+      listBox.setAttribute('role', 'listbox');
+
+      const foot = el('div', 'lms-v568-cmd-foot');
+      foot.append(el('span', '', '↑↓ Navigate · ↵ Open · Esc Close'), el('span', '', 'CSOdisha Guidance Hub'));
+      dialog.append(head, listBox, foot);
+      host.replaceChildren(dialog);
+      if (!host.dataset.cmdBound) {
+        host.dataset.cmdBound = '1';
+        host.addEventListener('click', (ev) => {
+          if (ev.target === host) closeCommandPalette();
+        });
+      }
+      setTimeout(() => { try { input.focus(); input.select(); } catch {} }, 0);
+    }
+
+    const frag = document.createDocumentFragment();
+    if (!flat.length) {
+      frag.appendChild(el('div', 'lms-empty', 'No matching actions, drives, syllabus units, or references.'));
+    } else {
+      let runIdx = 0;
+      groups.forEach((g) => {
+        frag.appendChild(el('div', 'lms-v568-cmd-group', g.label));
+        g.items.forEach((it) => {
+          const myIdx = runIdx;
+          runIdx += 1;
+          const btn = el('button', 'lms-v568-cmd-item' + (myIdx === state.cmdIndex ? ' is-selected' : ''));
+          btn.type = 'button';
+          btn.setAttribute('role', 'option');
+          btn.setAttribute('aria-selected', myIdx === state.cmdIndex ? 'true' : 'false');
+          const lWrap = el('span', 'lms-v568-cmd-item-left');
+          lWrap.append(svgIcon(it.icon, 'lms-svg-ico--sm'), el('span', 'lms-v568-cmd-item-title', it.title));
+          btn.append(lWrap, el('span', 'lms-row__meta', it.meta || ''));
+          btn.addEventListener('mouseenter', () => { state.cmdIndex = myIdx; });
+          btn.addEventListener('click', () => {
+            closeCommandPalette();
+            it.run();
+          });
+          frag.appendChild(btn);
+        });
+      });
+    }
+    listBox.replaceChildren(frag);
+  }
+
+  function openCommandPalette(initialQuery) {
+    closeInspectorDrawer();
+    state.cmdPaletteOpen = true;
+    state.cmdQuery = String(initialQuery || '');
+    state.cmdIndex = 0;
+    renderCommandPalette();
+  }
+
+  // Slide-Over Detail Inspector Drawer (#lms-inspector-drawer, 420px right slide-over, Esc + focus trap)
+  function closeInspectorDrawer() {
+    state.inspectorState = null;
+    const drawer = document.getElementById('lms-inspector-drawer');
+    const bd = document.getElementById('lms-inspector-backdrop');
+    if (drawer) {
+      drawer.hidden = true;
+      drawer.replaceChildren();
+    }
+    if (bd) bd.hidden = true;
+  }
+
+  async function fetchInspectorDecode(cacheKey, payload) {
+    if (!state.inspectorState || state.inspectorState.cacheKey !== cacheKey) return;
+    if (state.decodedCache && state.decodedCache[cacheKey]) {
+      state.inspectorState.decoded = state.decodedCache[cacheKey];
+      state.inspectorState.loading = false;
+      renderInspectorDrawer();
+      return;
+    }
+    try {
+      const r = await fetch('/api/candidate/ai-coach', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({ action: 'decode_notice', language_mode: state.languageMode }, payload))
+      });
+      const d = await r.json().catch(() => null);
+      if (r.ok && d && d.ok && d.decoded) {
+        state.decodedCache[cacheKey] = d.decoded;
+        savePocketDashboard();
+        if (state.inspectorState && state.inspectorState.cacheKey === cacheKey) {
+          state.inspectorState.decoded = d.decoded;
+          state.inspectorState.loading = false;
+          renderInspectorDrawer();
+          return;
+        }
+      }
+    } catch {}
+    const fallbackDec = {
+      summary_en: `${payload.title || 'Selected Item'} — Verify official eligibility, age cut-offs, syllabus & closing date on the linked .gov.in portal.`,
+      summary_or: `${payload.title || 'ସୂଚନା'} — ଦୟାକରି ଅଫିସିଆଲ୍ .gov.in ପୋର୍ଟାଲ୍ ରେ ସମ୍ପୂର୍ଣ୍ଣ ବିଜ୍ଞପ୍ତି ଯାଞ୍ଚ କରନ୍ତୁ।`,
+      checklist: [
+        'Verify Odisha/Central OTR profile & category certificate validity.',
+        payload.feeWaiverHint || 'Check category fee exemption rules in official PDF.',
+        'Save key exam & last dates to your Smart Calendar.'
+      ]
+    };
+    if (state.inspectorState && state.inspectorState.cacheKey === cacheKey) {
+      state.inspectorState.decoded = fallbackDec;
+      state.inspectorState.loading = false;
+      renderInspectorDrawer();
+    }
+  }
+
+  function renderInspectorDrawer() {
+    const drawer = document.getElementById('lms-inspector-drawer');
+    const bd = document.getElementById('lms-inspector-backdrop');
+    if (!drawer || !bd) return;
+    const st = state.inspectorState;
+    if (!st) {
+      drawer.hidden = true;
+      bd.hidden = true;
+      return;
+    }
+    drawer.hidden = false;
+    bd.hidden = false;
+    if (!bd.dataset.inspBound) {
+      bd.dataset.inspBound = '1';
+      bd.addEventListener('click', closeInspectorDrawer);
+    }
+
+    const frag = document.createDocumentFragment();
+    const head = el('div', 'lms-v568-inspector__head');
+    const hLeft = el('div', 'lms-row__main');
+    const kindLbl = st.kind === 'drive' ? 'Matched Drive Inspector' : (st.kind === 'syllabus' ? 'Syllabus Unit Inspector' : 'Reference Point Inspector');
+    hLeft.appendChild(el('div', 'lms-row__meta', kindLbl));
+    const titleStr = st.kind === 'drive'
+      ? (st.drive && st.drive.title_en)
+      : (st.kind === 'syllabus' ? (st.unit && st.unit.title) : (st.ref && st.ref.title));
+    hLeft.appendChild(el('h2', 'lms-sec-title', titleStr || 'Details'));
+
+    const closeBtn = el('button', 'lms-v568-icon-mini');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Close Detail Inspector');
+    closeBtn.appendChild(svgIcon('x', 'lms-svg-ico--sm'));
+    closeBtn.addEventListener('click', closeInspectorDrawer);
+    head.append(hLeft, closeBtn);
+    frag.appendChild(head);
+
+    const body = el('div', 'lms-v568-inspector__body');
+
+    if (st.kind === 'drive' && st.drive) {
+      const j = st.drive;
+      const metaSec = el('div', 'lms-v568-inspector__section');
+      const vDomain = j.verifiedDomain || extractVerifiedGovDomain(j.apply_url || '');
+      metaSec.appendChild(el('div', 'lms-row__meta', `${j.organisation || 'Odisha Govt'} · ${j.location_district || 'All Odisha'}`));
+      if (j.last_date) metaSec.appendChild(el('div', 'lms-row__title lms-v564-tabular', `Last Date: ${j.last_date}`));
+      const badgeRow = el('div', 'lms-inline-actions');
+      if (st.isClosed) {
+        badgeRow.appendChild(el('span', 'lms-tag lms-tag--muted', 'Closed'));
+      } else {
+        const rel = relativeDeadlineBadge(j.last_date);
+        if (rel) badgeRow.appendChild(el('span', `lms-tag lms-tag--${rel.tone}`, rel.text));
+        if (j.eligibility && j.eligibility.tag) badgeRow.appendChild(el('span', `lms-tag lms-tag--${j.eligibility.tone || 'ok'}`, j.eligibility.tag));
+        if (j.districtTag) badgeRow.appendChild(el('span', 'lms-tag lms-tag--info', j.districtTag));
+      }
+      metaSec.appendChild(badgeRow);
+      if (Array.isArray(j.whyMatched) && j.whyMatched.length) {
+        const whyRow = el('div', 'lms-v567-why-row');
+        j.whyMatched.forEach((w) => whyRow.appendChild(el('span', 'lms-v567-why-pill', w)));
+        metaSec.appendChild(whyRow);
+      }
+      if (j.feeWaiverHint) {
+        const fh = el('div', 'lms-v567-fee-hint');
+        fh.appendChild(icoLabel('creditCard', j.feeWaiverHint, 'lms-svg-ico--sm'));
+        metaSec.appendChild(fh);
+      }
+      const linkRow = el('div', 'lms-inline-actions');
+      if (j.href) {
+        const detA = el('a', 'lms-btn lms-btn--sm', 'Full Notice ↗');
+        detA.href = j.href;
+        linkRow.appendChild(detA);
+      }
+      if (!st.isClosed && j.apply_url) {
+        const apA = el('a', 'lms-btn lms-btn--primary lms-btn--sm', vDomain ? `Official Portal (${vDomain}) ↗` : 'Official Apply ↗');
+        apA.href = j.apply_url;
+        apA.target = '_blank';
+        apA.rel = 'noopener noreferrer';
+        linkRow.appendChild(apA);
+      }
+      metaSec.appendChild(linkRow);
+      body.appendChild(metaSec);
+
+      // Bilingual AI Decoded Notice Section
+      const decSec = el('div', 'lms-v568-inspector__section');
+      const dHead = el('div', 'lms-sec-head');
+      const dH3 = el('strong', 'lms-row__title');
+      dH3.appendChild(icoLabel('sparkles', 'Bilingual AI Decoded Notice', 'lms-svg-ico--sm lms-svg-ico--indigo'));
+      dHead.append(dH3, el('span', 'lms-v561-sgi-badge', SGI_BADGE_TEXT));
+      decSec.appendChild(dHead);
+      if (st.loading) {
+        decSec.append(el('div', 'lms-skeleton lms-skeleton--line'), el('div', 'lms-skeleton lms-skeleton--line-sm'));
+      } else if (st.decoded) {
+        if (st.decoded.summary_en) decSec.appendChild(el('div', 'lms-v567-decode-p', st.decoded.summary_en));
+        if (st.decoded.summary_or) decSec.appendChild(el('div', 'lms-v567-decode-alt', st.decoded.summary_or));
+        const checks = Array.isArray(st.decoded.checklist) ? st.decoded.checklist : (Array.isArray(st.decoded.action_steps) ? st.decoded.action_steps : []);
+        if (checks.length) {
+          const ul = el('ul', 'lms-v567-decode-list');
+          checks.slice(0, 5).forEach((c) => ul.appendChild(el('li', '', String(c))));
+          decSec.appendChild(ul);
+        }
+      }
+      body.appendChild(decSec);
+    } else if (st.kind === 'syllabus' && st.unit) {
+      const u = st.unit;
+      const prog = getUnitProgress(st.trackSlug, u.key);
+      const infoSec = el('div', 'lms-v568-inspector__section');
+      infoSec.appendChild(el('div', 'lms-row__meta', `${st.paper || 'Syllabus Paper'} · ${u.weightage || 'Core Unit'}`));
+      if (Array.isArray(u.topics) && u.topics.length) {
+        const ul = el('ul', 'lms-v567-decode-list');
+        u.topics.forEach((tp) => ul.appendChild(el('li', '', tp)));
+        infoSec.appendChild(ul);
+      }
+      const stRow = el('div', 'lms-inline-actions');
+      [['new', 'New'], ['in_progress', 'In Progress'], ['practised', 'Practised'], ['exam_ready', 'Exam-Ready']].forEach(([sk, sl]) => {
+        const b = el('button', 'lms-strip-pill' + ((prog.status || 'new') === sk ? ' is-active' : ''), sl);
+        b.type = 'button';
+        b.addEventListener('click', () => {
+          saveSyllabusPersonalNote(st.trackSlug, u.key, prog.personal_note || '');
+          const rest = (state.syllabusProgress || []).filter((r) => !(r.unit_key === u.key && (!r.track_slug || r.track_slug === st.trackSlug)));
+          state.syllabusProgress = [Object.assign({}, prog, { track_slug: st.trackSlug, unit_key: u.key, status: sk, next_review_at: sk === 'practised' ? addDaysIso(2) : (prog.next_review_at || ''), updated_at: new Date().toISOString() })].concat(rest);
+          savePocketDashboard();
+          renderCenter();
+          renderInspectorDrawer();
+        });
+        stRow.appendChild(b);
+      });
+      infoSec.appendChild(stRow);
+      body.appendChild(infoSec);
+
+      const noteSec = el('div', 'lms-v568-inspector__section');
+      noteSec.appendChild(el('strong', 'lms-row__title', 'Personal Revision & Formula Note'));
+      const nForm = el('form', 'lms-form');
+      const nArea = el('textarea', 'lms-input');
+      nArea.rows = 4;
+      nArea.maxLength = 500;
+      nArea.value = prog.personal_note || '';
+      nArea.placeholder = 'Jot key formulas, mnemonics, or mistake reminders for this unit…';
+      const nSave = el('button', 'lms-btn lms-btn--primary lms-btn--sm', 'Save Unit Note');
+      nSave.type = 'submit';
+      nForm.append(nArea, nSave);
+      nForm.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        saveSyllabusPersonalNote(st.trackSlug, u.key, nArea.value);
+        renderCenter();
+      });
+      noteSec.appendChild(nForm);
+      body.appendChild(noteSec);
+
+      const d = getActiveTrackDossier();
+      const linked = (d.reference_books || []).slice(0, 3);
+      if (linked.length) {
+        const refSec = el('div', 'lms-v568-inspector__section');
+        refSec.appendChild(el('strong', 'lms-row__title', 'Linked Track References'));
+        linked.forEach((b) => {
+          const a = el('a', 'lms-row__meta', `${b.title}${b.author ? ' — ' + b.author : ''} ↗`);
+          a.href = b.url || '/study-library/';
+          if (/^https?:\/\//.test(a.href)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+          refSec.appendChild(a);
+        });
+        body.appendChild(refSec);
+      }
+    } else if (st.kind === 'reference' && st.ref) {
+      const it = st.ref;
+      const isPinned = (state.pinnedRefs || []).some((p) => (p.url || p.title) === (it.url || it.title));
+      const rSec = el('div', 'lms-v568-inspector__section');
+      rSec.appendChild(el('div', 'lms-row__meta', `${st.shelfTitle || 'Reference Point'} · ${it.author || 'Curated Source'}`));
+      const rActs = el('div', 'lms-inline-actions');
+      const openA = el('a', 'lms-btn lms-btn--primary lms-btn--sm', 'Open Resource ↗');
+      openA.href = it.url || '/study-library/';
+      if (/^https?:\/\//.test(openA.href)) { openA.target = '_blank'; openA.rel = 'noopener noreferrer'; }
+      const pinB = el('button', 'lms-btn lms-btn--sm');
+      setBtnIcoText(pinB, 'pin', isPinned ? 'Pinned' : 'Pin to Shelf', 'lms-svg-ico--sm');
+      pinB.type = 'button';
+      pinB.addEventListener('click', () => {
+        togglePinReference({ title: it.title, author: it.author || '', url: it.url || '/study-library/', status: 'Queued' });
+        renderInspectorDrawer();
+      });
+      rActs.append(openA, pinB);
+      rSec.appendChild(rActs);
+      body.appendChild(rSec);
+
+      const decSec = el('div', 'lms-v568-inspector__section');
+      const dH3 = el('strong', 'lms-row__title');
+      dH3.appendChild(icoLabel('sparkles', 'Study Guide Summary', 'lms-svg-ico--sm lms-svg-ico--indigo'));
+      decSec.append(dH3, el('span', 'lms-v561-sgi-badge', SGI_BADGE_TEXT));
+      if (st.loading) {
+        decSec.append(el('div', 'lms-skeleton lms-skeleton--line'), el('div', 'lms-skeleton lms-skeleton--line-sm'));
+      } else if (st.decoded) {
+        if (st.decoded.summary_en) decSec.appendChild(el('div', 'lms-v567-decode-p', st.decoded.summary_en));
+        if (st.decoded.summary_or) decSec.appendChild(el('div', 'lms-v567-decode-alt', st.decoded.summary_or));
+      }
+      body.appendChild(decSec);
+    }
+
+    frag.appendChild(body);
+    drawer.replaceChildren(frag);
+    setTimeout(() => { try { closeBtn.focus(); } catch {} }, 0);
+  }
+
+  function openInspectorDrawer(payload) {
+    closeCommandPalette();
+    if (payload.kind === 'drive' && payload.drive) {
+      const j = payload.drive;
+      const cacheKey = `ins_drv_${j.id || j.slug || j.title_en}_${state.languageMode}`;
+      state.inspectorState = Object.assign({}, payload, { cacheKey, loading: true, decoded: null });
+      renderInspectorDrawer();
+      fetchInspectorDecode(cacheKey, {
+        item_type: 'job',
+        item_id: String(j.id || j.slug || ''),
+        title: j.title_en,
+        organisation: j.organisation,
+        last_date: j.last_date,
+        feeWaiverHint: j.feeWaiverHint || '',
+        meta: `${j.organisation || ''} · ${j.last_date || ''} · ${j.location_district || ''}`
+      });
+    } else if (payload.kind === 'reference' && payload.ref) {
+      const it = payload.ref;
+      const cacheKey = `ins_ref_${it.url || it.title}_${state.languageMode}`;
+      state.inspectorState = Object.assign({}, payload, { cacheKey, loading: true, decoded: null });
+      renderInspectorDrawer();
+      fetchInspectorDecode(cacheKey, {
+        item_type: 'study',
+        item_id: '',
+        title: it.title,
+        meta: it.author || payload.shelfTitle || 'Reference Point'
+      });
+    } else {
+      state.inspectorState = Object.assign({}, payload, { loading: false, decoded: null });
+      renderInspectorDrawer();
+    }
+  }
+
   function renderCenter() {
     const center = document.getElementById('lms-center');
     if (!center) return;
     const frag = document.createDocumentFragment();
+    const focusStrip = buildActiveFocusStrip();
+    if (focusStrip) frag.appendChild(focusStrip);
     if (state.view === 'overview') renderOverview(frag);
     else if (state.view === 'dossier') renderDossier(frag);
     else if (state.view === 'syllabus') renderSyllabus(frag);
@@ -7336,17 +8093,39 @@
     const mbMore = document.getElementById('lms-mobile-bar-more');
     if (mbMore) mbMore.addEventListener('click', openDrawer);
 
-    // Keyboard shortcuts: '/' focuses live search; '1'-'9' switch Left-Dock views
+    // Keyboard shortcuts: Ctrl+K/Cmd+K & '/' open Universal Command Palette; Esc closes overlays; Focus Trap in Inspector; '1'-'9' switch Left-Dock views
     const DOCK_VIEW_KEYS = ['overview', 'dossier', 'syllabus', 'pyqs', 'references', 'drives', 'dv_shield', 'requests', 'utilities'];
     document.addEventListener('keydown', (ev) => {
+      if ((ev.ctrlKey || ev.metaKey) && String(ev.key || '').toLowerCase() === 'k') {
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+        if (state.cmdPaletteOpen) closeCommandPalette();
+        else openCommandPalette('');
+        return;
+      }
+      if (ev.key === 'Escape') {
+        if (state.cmdPaletteOpen) { ev.preventDefault(); closeCommandPalette(); return; }
+        if (state.inspectorState) { ev.preventDefault(); closeInspectorDrawer(); return; }
+      }
+      if (ev.key === 'Tab' && state.inspectorState) {
+        const drawer = document.getElementById('lms-inspector-drawer');
+        if (drawer && !drawer.hidden) {
+          const focusables = drawer.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])');
+          if (focusables.length) {
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (ev.shiftKey && document.activeElement === first) { ev.preventDefault(); last.focus(); return; }
+            if (!ev.shiftKey && document.activeElement === last) { ev.preventDefault(); first.focus(); return; }
+          }
+        }
+      }
       const target = ev.target;
       const isEditable = target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
       if (isEditable || ev.ctrlKey || ev.metaKey || ev.altKey) return;
-      if (ev.key === '/' && searchInput) {
+      if (ev.key === '/') {
         ev.preventDefault();
         ev.stopImmediatePropagation();
-        searchInput.focus();
-        searchInput.select();
+        openCommandPalette('');
         return;
       }
       if (/^[1-9]$/.test(ev.key)) {

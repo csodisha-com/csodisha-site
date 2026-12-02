@@ -347,7 +347,7 @@ export async function requireCandidateSession(request, env) {
 // ---------------------------------------------------------------------------
 export const CATEGORY_RELAXATION_MAP = {
   UR: { years: 0, label: 'UR (Standard)', rule: 'Base upper age limit applies (no relaxation).', feeWaiverHint: 'Standard exam fee applies (OSSC/OSSSC mostly ₹0 exam fee for Odisha residents).' },
-  SEBC: { years: 5, label: 'SEBC (+5 yrs)', rule: 'Odisha statutory +5 years upper age relaxation for SEBC.', feeWaiverHint: 'Odisha State SEBC relaxation active; verify fee rules on official .gov.in notice.' },
+  SEBC: { years: 5, label: 'SEBC (+5 yrs)', rule: 'Odisha statutory +5 years upper age relaxation for SEBC.', feeWaiverHint: 'Verify Odisha SEBC category certificate & fee rules on official .gov.in notice.' },
   OBC: { years: 3, label: 'OBC (+3 yrs Central)', rule: 'Central OBC-NCL +3 years upper age relaxation (+5 yrs in Odisha SEBC drives).', feeWaiverHint: 'Check Central OBC-NCL certificate validity for SSC/RRB/UPSC drives.' },
   SC: { years: 5, label: 'SC (+5 yrs)', rule: 'Statutory +5 years upper age relaxation for SC.', feeWaiverHint: 'Fee exemption typically available across OPSC, SSC, RRB & UPSC drives.' },
   ST: { years: 5, label: 'ST (+5 yrs)', rule: 'Statutory +5 years upper age relaxation for ST.', feeWaiverHint: 'Fee exemption typically available across OPSC, SSC, RRB & UPSC drives.' },
@@ -567,25 +567,47 @@ export function dedupeTrackLabel(input) {
   return uniqueTokens.slice(0, 4).join(' / ');
 }
 
-export function cleanEligibilityBannerText(raw) {
+export function cleanEligibilityBannerText(raw, activeCount = null) {
   let s = String(raw || '').trim();
   if (!s) return '';
   // Fix double parentheses like "Age: 27 yrs (SEBC (+5 yrs relaxation active))."
   s = s.replace(/Age:\s*(\d+)\s*yrs\s*\(([^()]+?)\s*\(([^()]+?)\)\)/gi, 'Age: $1 yrs · $2 ($3)');
   s = s.replace(/\(\s*\(/g, '(').replace(/\)\s*\)/g, ')');
-  return s;
+  // v568: Remove repeated "SEBC relaxation active" phrase and normalize copy
+  s = s.replace(/Odisha State SEBC relaxation active;\s*/gi, '');
+  s = s.replace(/(\+\d+\s*yrs)\s+relaxation active/gi, '$1 age relaxation');
+  s = s.replace(/SEBC\s+relaxation\s+active\.?\s*/gi, '');
+  s = s.replace(/\s{2,}/g, ' ').trim();
+  // v568: Sync live active-only matched drive count & singular/plural grammar
+  if (typeof activeCount === 'number' && Number.isFinite(activeCount) && activeCount >= 0) {
+    const driveWord = activeCount === 1 ? 'drive' : 'drives';
+    const liveClause = `${activeCount} active matched ${driveWord}.`;
+    if (/\d+\s+active\s+(openings\s+matched|matched\s+drives?)\.?/i.test(s)) {
+      s = s.replace(/\d+\s+active\s+(openings\s+matched|matched\s+drives?)\.?/gi, liveClause);
+    } else {
+      s = `${s.replace(/\.$/, '')}. ${liveClause}`;
+    }
+  } else {
+    s = s.replace(/\b1\s+active\s+matched\s+drives\b/gi, '1 active matched drive');
+    s = s.replace(/\b1\s+active\s+openings\s+matched\b/gi, '1 active matched drive');
+  }
+  return s.replace(/\s{2,}/g, ' ').trim();
 }
 
-export function sanitizeBlueprintForDisplay(bp, prefs) {
+export function sanitizeBlueprintForDisplay(bp, prefs, liveFeeds = null) {
   if (!bp || typeof bp !== 'object') return bp;
   const langMode = String((prefs && prefs.language_mode) || 'bilingual').trim();
   const exams = safeParseJson(prefs?.target_exams_json, []);
   const cleanTrack = dedupeTrackLabel([prefs?.exact_track, ...(Array.isArray(exams) ? exams : []), prefs?.exam_track].filter(Boolean)) || 'Selected Track';
+  const activeCount = (liveFeeds && Array.isArray(liveFeeds.eligibleJobs)) ? liveFeeds.eligibleJobs.length : null;
   const fixRepeatedTracks = (str) => {
     const s = String(str || '');
     if (!s) return s;
     let out = s.replace(/Level:\s*([a-z]+)/g, (_, w) => `Level: ${titleCaseWord(w)}`);
     out = out.replace(/\((morning|afternoon|night)\)/gi, (_, w) => `(${titleCaseWord(w)})`);
+    if (typeof activeCount === 'number') {
+      out = out.replace(/\b\d+\s+matched\s+drives?\.?/gi, `${activeCount} active matched ${activeCount === 1 ? 'drive' : 'drives'}.`);
+    }
     // Collapse duplicated "X · X / Y" patterns in titles/tasks
     const dashParts = out.split(' — ');
     if (dashParts.length === 2 && /Command Workspace|ପ୍ରସ୍ତୁତି ଡ୍ୟାସବୋର୍ଡ/.test(dashParts[0])) {
@@ -625,7 +647,7 @@ export function sanitizeBlueprintForDisplay(bp, prefs) {
     hero_title_en: fixRepeatedTracks(bp.hero_title_en),
     hero_title_or: fixRepeatedTracks(bp.hero_title_or),
     subtitle_en: fixRepeatedTracks(bp.subtitle_en),
-    eligibility_summary_en: cleanEligibilityBannerText(bp.eligibility_summary_en),
+    eligibility_summary_en: cleanEligibilityBannerText(bp.eligibility_summary_en, activeCount),
     daily_roadmap: roadmap
   });
 }
@@ -738,6 +760,256 @@ export async function computePreferenceHash(prefs) {
     ai_personalization_consent: Number(prefs?.ai_personalization_consent ?? 1) === 1 ? 1 : 0
   };
   return sha256Hex(JSON.stringify(canon));
+}
+
+// ---------------------------------------------------------------------------
+// Feature C (v568): Strict Positive Domain Allowlist for 'What Unlocks Next'
+// ---------------------------------------------------------------------------
+export function filterCareerPathwaysByDomain({ prefs, qualPathsRaw = [], careersRaw = [], homeDistrict = 'Khordha' }) {
+  const targetExams = safeParseJson(prefs?.target_exams_json, []);
+  const targetExamsLow = (Array.isArray(targetExams) ? targetExams : []).map((x) => String(x || '').toLowerCase());
+  const qualLow = String(prefs?.qualification || '').toLowerCase();
+  const streamLow = String(prefs?.stream || '').toLowerCase();
+  const stageLow = String(prefs?.current_stage || '').toLowerCase();
+  const domainHay = `${prefs?.main_domain || ''} ${prefs?.sub_domain || ''} ${prefs?.exact_track || ''} ${prefs?.exam_track || ''} ${targetExamsLow.join(' ')} ${streamLow} ${qualLow}`.toLowerCase();
+
+  const isTeachingDomain = /teach|otet|osstet|oavs|ltr|b\.?ed|itep|ctet|pedagog|education|lecturer|kvs|nvs/.test(domainHay);
+  const isTechnicalDomain = !isTeachingDomain && /engineer|b\.?tech|b\.?e\b|diploma|iti\b|polytechnic|gate|optcl|ohpc|\bje\b|junior engineer|technical|coding|software/.test(domainHay);
+  const isEntranceDomain = !isTeachingDomain && !isTechnicalDomain && /neet|jee|cuet|clat|cat|cpet|ojee|mbbs|medical|nursing|pharma|law|mba|entrance|pg admission/.test(domainHay);
+  const isMedicalEntrance = isEntranceDomain && /neet|mbbs|medical|nursing|pharma|health|ayush/.test(domainHay);
+  const isCompetitiveDomain = !isTeachingDomain && !isTechnicalDomain && !isEntranceDomain && /opsc|oas|ossc|osssc|upsc|\bssc\b|rrb|rail|bank|ibps|sbi|rbi|civil|police|defence|\bri\b|\bari\b|amin|cgl|forest/.test(domainHay);
+
+  const TEACHING_BLOCK_RE = /pg-medical|medical|mbbs|neet|nursing|pharma|veterinary|agriculture|\bagri\b|diploma-btech|in-service|in_service|optcl|ohpc|\bgate\b|polytechnic|\biti\b|junior engineer|b\.?tech/i;
+  const TEACHING_ALLOW_RE = /teach|oavs|otet|osstet|ltr|ssb|lecturer|b\.?ed|m\.?ed|ugc\s*net|ctet|kvs|nvs|emrs|professor|education|itep|diet|pedagog|school/i;
+
+  const COMPETITIVE_BLOCK_RE = /pg-medical|veterinary|agriculture|diploma-btech|mbbs|neet|nursing|in-service|in_service/i;
+  const COMPETITIVE_ALLOW_RE = /opsc|oas|ossc|osssc|upsc|\bssc\b|rrb|rail|bank|ibps|sbi|rbi|civil|admin|secretariat|police|defence|revenue|cgl|district cadre|govt|public service/i;
+
+  const TECHNICAL_BLOCK_RE = /pg-medical|veterinary|agriculture|mbbs|neet|nursing|in-service|in_service/i;
+  const TECHNICAL_ALLOW_RE = /engineer|b\.?tech|diploma|\biti\b|polytechnic|\bgate\b|optcl|ohpc|\bje\b|junior engineer|technical|software|coding|psu|apprentice|skill|digital/i;
+
+  const ENTRANCE_MEDICAL_ALLOW_RE = /medical|neet|mbbs|bds|ayush|nursing|pharma|paramedical|aiims|health/i;
+  const ENTRANCE_GENERAL_BLOCK_RE = /pg-medical|veterinary|in-service|in_service/i;
+  const ENTRANCE_GENERAL_ALLOW_RE = /cuet|cpet|clat|cat|mba|law|llb|pg|master|university|fellowship|research|higher education|ojee|jee|entrance/i;
+
+  const scoreCareer = (hay) => {
+    const h = String(hay || '').toLowerCase();
+    let sc = 0;
+
+    if (isTeachingDomain) {
+      if (TEACHING_BLOCK_RE.test(h)) return -999;
+      if (!TEACHING_ALLOW_RE.test(h)) return -999;
+      sc += 14;
+    } else if (isTechnicalDomain) {
+      if (TECHNICAL_BLOCK_RE.test(h)) return -999;
+      if (!TECHNICAL_ALLOW_RE.test(h)) return -999;
+      sc += 14;
+    } else if (isEntranceDomain) {
+      if (isMedicalEntrance) {
+        if (!ENTRANCE_MEDICAL_ALLOW_RE.test(h)) return -999;
+        sc += 14;
+      } else {
+        if (ENTRANCE_GENERAL_BLOCK_RE.test(h)) return -999;
+        if (!ENTRANCE_GENERAL_ALLOW_RE.test(h)) return -999;
+        sc += 12;
+      }
+    } else if (isCompetitiveDomain) {
+      if (COMPETITIVE_BLOCK_RE.test(h)) return -999;
+      if (!COMPETITIVE_ALLOW_RE.test(h)) return -999;
+      sc += 12;
+    } else {
+      if (/pg-medical|veterinary|in-service|in_service|diploma-btech/i.test(h)) return -999;
+    }
+
+    if (qualLow) {
+      if (qualLow.includes('10') && /10th|matric|class 10/.test(h)) sc += 4;
+      else if ((qualLow.includes('12') || qualLow.includes('+2')) && /12th|\+2|higher secondary|intermediate/.test(h)) sc += 4;
+      else if (qualLow.includes('grad') && /graduat|degree|\+3|b\.?a|b\.?sc|b\.?com/.test(h)) sc += 3;
+      else if ((qualLow.includes('post') || qualLow.includes('pg') || qualLow.includes('phd')) && /post|pg|master|phd|m\.?a|m\.?sc|mba/.test(h)) sc += 4;
+      else if ((qualLow.includes('b.ed') || qualLow.includes('itep')) && TEACHING_ALLOW_RE.test(h)) sc += 6;
+      else if ((qualLow.includes('iti') || qualLow.includes('diploma')) && TECHNICAL_ALLOW_RE.test(h)) sc += 6;
+    }
+    if (stageLow) {
+      if (stageLow.includes('school') && /10th|\+2|school|itep|scholarship/.test(h)) sc += 2;
+      if (stageLow.includes('working') && /switch|skill|civil|pg|mba|part-time/.test(h)) sc += 2;
+      if (stageLow.includes('switch') && /tech|coding|skill|digital|career/.test(h)) sc += 2;
+    }
+    if (streamLow && !/general|multi/.test(streamLow) && h.includes(streamLow.split('/')[0].trim())) sc += 3;
+    if (targetExamsLow.some((ex) => ex && h.includes(ex.split(' ')[0]))) sc += 5;
+    return sc;
+  };
+
+  const matchedPaths = [];
+  for (const p of (Array.isArray(qualPathsRaw) ? qualPathsRaw : [])) {
+    const hay = `${p.qual_level || ''} ${p.stream_key || ''} ${p.stream_label_en || ''} ${p.pathway_bucket || ''} ${p.title_en || ''} ${p.summary_en || ''}`;
+    const sc = scoreCareer(hay);
+    if (sc < 0) continue;
+    matchedPaths.push({
+      id: p.id,
+      title_en: p.title_en,
+      title_or: p.title_or || '',
+      bucket: p.pathway_bucket || p.stream_label_en || 'Odisha Career Track',
+      summary_en: p.summary_en || '',
+      summary_or: p.summary_or || '',
+      next_steps_en: p.next_steps_en || '',
+      href: '/careers/by-qualification/',
+      _score: sc
+    });
+  }
+  for (const c of (Array.isArray(careersRaw) ? careersRaw : [])) {
+    const hay = `${c.slug || ''} ${c.title_en || ''} ${c.track_slug || ''} ${c.career_stage || ''} ${c.eligibility_summary || ''} ${c.key_exams || ''}`;
+    const sc = scoreCareer(hay);
+    if (sc < 0) continue;
+    matchedPaths.push({
+      id: c.id,
+      title_en: c.title_en,
+      title_or: c.title_or || '',
+      bucket: c.career_stage || c.track_slug || 'Career Roadmap',
+      summary_en: c.summary_en || c.eligibility_summary || '',
+      summary_or: c.summary_or || '',
+      next_steps_en: c.key_exams ? `Key Exams: ${c.key_exams}` : '',
+      href: c.slug ? `/careers/?slug=${encodeURIComponent(c.slug)}` : '/careers/',
+      _score: sc + 1
+    });
+  }
+
+  let curatedDomainUnlocks = [];
+  if (isTeachingDomain) {
+    curatedDomainUnlocks = [
+      {
+        id: 'cb_teach_oavs_pgt',
+        title_en: 'OAVS PGT / TGT & Odisha LTR High School Teacher Cadre',
+        title_or: 'OAVS PGT / TGT ଏବଂ ଓଡ଼ିଶା LTR ହାଇସ୍କୁଲ୍ ଶିକ୍ଷକ କ୍ୟାଡର୍',
+        bucket: 'Teaching · Public Schools',
+        summary_en: 'Progress from OTET/OSSTET eligibility to permanent Odisha Adarsha Vidyalaya (OAVS) & Government High School LTR posts.',
+        summary_or: 'OTET/OSSTET ଯୋଗ୍ୟତାରୁ OAVS ଏବଂ ସରକାରୀ ହାଇସ୍କୁଲ୍ LTR ସ୍ଥାୟୀ ଶିକ୍ଷକ ପଦବୀ ପଥ।',
+        next_steps_en: 'Keep OSSTET/OTET pass certificate, B.Ed marksheets & Odia language proof ready.',
+        href: '/careers/',
+        _score: 18
+      },
+      {
+        id: 'cb_teach_ssb_lecturer',
+        title_en: 'SSB Odisha Lecturer & OPSC Assistant Professor / UGC NET',
+        title_or: 'SSB ଓଡ଼ିଶା ଅଧ୍ୟାପକ ଏବଂ OPSC ଆସିଷ୍ଟାଣ୍ଟ ପ୍ରଫେସର / UGC NET',
+        bucket: 'Higher Education',
+        summary_en: 'Pair your Postgraduate degree with SSB Aided College Lecturer & OPSC Assistant Professor / UGC NET qualifications.',
+        summary_or: 'ସ୍ନାତକୋତ୍ତର ଡିଗ୍ରୀ ସହିତ SSB ଓଡ଼ିଶା ଅଧ୍ୟାପକ ଏବଂ OPSC ଆସିଷ୍ଟାଣ୍ଟ ପ୍ରଫେସର / UGC NET ପଥ।',
+        next_steps_en: 'Target CPET Odisha PG admissions and NTA UGC NET cycles on official .nic.in portals.',
+        href: '/careers/by-qualification/',
+        _score: 17
+      },
+      {
+        id: 'cb_teach_med_bed',
+        title_en: 'M.Ed / State B.Ed Pathways & Central KVS / NVS / EMRS Progression',
+        title_or: 'M.Ed / ରାଜ୍ୟ B.Ed ଏବଂ କେନ୍ଦ୍ରୀୟ KVS / NVS / EMRS ପଥ',
+        bucket: 'Academic & National Track',
+        summary_en: 'Advance into DIET Lecturer roles via M.Ed / State B.Ed Pathways or pair CTET with KVS, NVS & EMRS teaching drives.',
+        summary_or: 'M.Ed / ରାଜ୍ୟ B.Ed ପଥ କିମ୍ବା CTET ସହିତ KVS, NVS ଏବଂ EMRS ଶିକ୍ଷକ ପଦବୀ।',
+        next_steps_en: 'Verify SAMS Odisha B.Ed/M.Ed dates and CBSE CTET notification windows.',
+        href: '/careers/',
+        _score: 16
+      }
+    ];
+  } else if (isTechnicalDomain) {
+    curatedDomainUnlocks = [
+      {
+        id: 'cb_tech_psu_je',
+        title_en: 'OPTCL / OHPC / OSSC Junior Engineer & State PSU Cadre',
+        title_or: 'OPTCL / OHPC / OSSC ଜୁନିଅର ଇଞ୍ଜିନିୟର ଏବଂ PSU କ୍ୟାଡର୍',
+        bucket: 'Engineering & PSU',
+        summary_en: 'Target Odisha power utilities (OPTCL/OHPC), OSSC JE (Civil/Mech/Elec) and Central SSC JE technical recruitments.',
+        summary_or: 'OPTCL, OHPC, OSSC JE ଏବଂ SSC JE ବୈଷୟିକ ନିଯୁକ୍ତି ପଥ।',
+        next_steps_en: 'Complete branch-core PYQ drills and keep Diploma/B.Tech & OTR profile ready.',
+        href: '/careers/',
+        _score: 17
+      },
+      {
+        id: 'cb_tech_gate_mtech',
+        title_en: 'GATE / M.Tech & National Technical Services Progression',
+        title_or: 'GATE / M.Tech ଏବଂ ଜାତୀୟ ବୈଷୟିକ ସେବା ପଥ',
+        bucket: 'Higher Technical Track',
+        summary_en: 'Unlock NIT/IIT M.Tech fellowships and Maharatna PSU recruitments through structured GATE subject mastery.',
+        summary_or: 'GATE ମାଧ୍ୟମରେ M.Tech ଏବଂ PSU ବୈଷୟିକ ନିଯୁକ୍ତି ପଥ।',
+        next_steps_en: 'Verify GATE paper syllabus & PSU cutoff trends on official portals.',
+        href: '/careers/by-qualification/',
+        _score: 15
+      }
+    ];
+  } else if (isCompetitiveDomain) {
+    curatedDomainUnlocks = [
+      {
+        id: 'cb_comp_opsc_ossc',
+        title_en: 'OPSC OAS Civil Services & OSSC CGLRE State Cadres',
+        title_or: 'OPSC OAS ସିଭିଲ୍ ସର୍ଭିସ୍ ଏବଂ OSSC CGLRE ରାଜ୍ୟ କ୍ୟାଡର୍',
+        bucket: 'State Civil & Admin',
+        summary_en: 'Build from OSSC/OSSSC foundation into Group-A/B Odisha Civil Services (OAS/OFS/OPS) & Secretariat roles.',
+        summary_or: 'OPSC OAS ଏବଂ OSSC CGLRE ମାଧ୍ୟମରେ ରାଜ୍ୟ ପ୍ରଶାସନିକ କ୍ୟାରିୟର ପଥ।',
+        next_steps_en: 'Keep OPSC/OSSC OTR verified and pair daily Odisha GK with Prelims/Mains PYQs.',
+        href: '/careers/',
+        _score: 16
+      },
+      {
+        id: 'cb_comp_central_ssc',
+        title_en: 'Central SSC CGL / RRB & Public Sector Banking Progression',
+        title_or: 'କେନ୍ଦ୍ରୀୟ SSC CGL / RRB ଏବଂ ବ୍ୟାଙ୍କିଂ କ୍ୟାରିୟର ପଥ',
+        bucket: 'Central Govt Track',
+        summary_en: 'Leverage overlapping Quantitative Aptitude, Reasoning & English drills across SSC, Railways (RRB) & IBPS/SBI.',
+        summary_or: 'SSC, ରେଳବାଇ ଏବଂ IBPS/SBI ପରୀକ୍ଷା ପାଇଁ ସମନ୍ୱିତ ପ୍ରସ୍ତୁତି ପଥ।',
+        next_steps_en: 'Verify Central OBC-NCL / EWS / SC / ST certificate formats before applying.',
+        href: '/careers/by-qualification/',
+        _score: 15
+      }
+    ];
+  }
+
+  const combinedPaths = curatedDomainUnlocks.concat(matchedPaths);
+  combinedPaths.sort((a, b) => b._score - a._score);
+  const seenBridgeTitles = new Set();
+  const careerBridge = [];
+  for (const item of combinedPaths) {
+    const tk = String(item.title_en || '').toLowerCase();
+    if (!tk || seenBridgeTitles.has(tk)) continue;
+    seenBridgeTitles.add(tk);
+    const { _score, ...rest } = item;
+    careerBridge.push(rest);
+    if (careerBridge.length >= 3) break;
+  }
+
+  if (!careerBridge.length) {
+    return [
+      {
+        id: 'cb_odisha_civil',
+        title_en: 'Odisha Civil Services & Combined Graduate Cadre (OPSC / OSSC)',
+        title_or: 'ଓଡ଼ିଶା ସିଭିଲ୍ ସର୍ଭିସ୍ ଏବଂ କମ୍ବାଇନ୍ଡ ଗ୍ରାଜୁଏଟ୍ କ୍ୟାଡର୍ (OPSC / OSSC)',
+        bucket: prefs?.qualification || 'Graduate Track',
+        summary_en: 'Structured pathway into OAS, OFS, OSSC CGLRE & State Secretariat roles via verified Odisha syllabi.',
+        summary_or: 'OPSC OAS, OSSC CGLRE ଏବଂ ରାଜ୍ୟ ସଚିବାଳୟ ପଦବୀ ପାଇଁ ସୁବ୍ୟବସ୍ଥିତ କ୍ୟାରିୟର ମାର୍ଗଦର୍ଶିକା।',
+        next_steps_en: 'Complete OTR registration on opsc.gov.in / ossc.gov.in and lock daily Odisha GK + Aptitude drills.',
+        href: '/careers/'
+      },
+      {
+        id: 'cb_district_cadre',
+        title_en: 'OSSSC District Cadre & Teaching Pathways (RI / ARI / OTET / OAVS)',
+        title_or: 'OSSSC ଜିଲ୍ଲା କ୍ୟାଡର୍ ଏବଂ ଶିକ୍ଷକ ନିଯୁକ୍ତି ପଥ (RI / ARI / OTET / OAVS)',
+        bucket: `${homeDistrict} Focus`,
+        summary_en: 'High-vacancy district-level administrative, revenue, forest & school teaching careers across Odisha.',
+        summary_or: 'ଓଡ଼ିଶାର ଜିଲ୍ଲା ସ୍ତରୀୟ ରାଜସ୍ୱ, ବନ ବିଭାଗ ଏବଂ ଶିକ୍ଷକ ନିଯୁକ୍ତି ସୁଯୋଗ।',
+        next_steps_en: 'Practice Odia Grammar, Computer Awareness & previous-year OSSSC CRE papers.',
+        href: '/careers/by-qualification/'
+      },
+      {
+        id: 'cb_skill_msme',
+        title_en: 'Odisha Skill, Digital Craft & State Scholarship Bridge',
+        title_or: 'ଓଡ଼ିଶା ଦକ୍ଷତା ବିକାଶ ଏବଂ ରାଜ୍ୟ ଛାତ୍ରବୃତ୍ତି ପଥ',
+        bucket: prefs?.current_stage || prefs?.stream || 'Multi-Stream',
+        summary_en: 'Pair competitive preparation with Odisha State Scholarships, APAAR/ABC credits & employability skills.',
+        summary_or: 'ପ୍ରତିଯୋଗିତାମୂଳକ ପ୍ରସ୍ତୁତି ସହିତ ଓଡ଼ିଶା ଛାତ୍ରବୃତ୍ତି ଏବଂ ଦକ୍ଷତା ବିକାଶ ଯୋଜନା।',
+        next_steps_en: 'Check eligibility on /schemes/scholarship-finder/ and explore role roadmaps on /careers/.',
+        href: '/careers/'
+      }
+    ];
+  }
+  return careerBridge;
 }
 
 // ---------------------------------------------------------------------------
@@ -979,171 +1251,8 @@ export async function computeLivePersonalizedFeeds(db, prefs, candidateId = '') 
     if (districtRadar.length >= 8) break;
   }
 
-  // Feature C: 'What Unlocks Next' AI Career Pathway Bridge (v565 Strict Domain & Stream Matching)
-  const domainHay = `${prefs?.main_domain || ''} ${prefs?.sub_domain || ''} ${prefs?.exact_track || ''} ${prefs?.exam_track || ''} ${targetExamsLow.join(' ')} ${streamLow} ${qualLow}`.toLowerCase();
-  const isTeachingDomain = /teach|otet|osstet|oavs|ltr|b\.?ed|itep|ctet|pedagog|education|lecturer/.test(domainHay);
-  const isEngineeringDomain = /engineer|b\.?tech|b\.?e\b|diploma|iti\b|polytechnic|gate|optcl|ohpc|je\b|junior engineer|technical|coding|software/.test(domainHay);
-  const isMedicalDomain = /medical|neet|mbbs|nursing|anm|gnm|pharma|health/.test(domainHay);
-  const isCivilDomain = /opsc|oas|upsc|civil service|ias|ofs|ops/.test(domainHay);
-  const isBankingCentralDomain = /\bssc\b|rrb|rail|bank|ibps|sbi|rbi/.test(domainHay) && !/ossc|osssc/.test(domainHay);
-
-  const isEngineeringCareerItem = (h) => /optcl|ohpc|\bgate\b|diploma-btech|b\.?tech|polytechnic|\biti\b|junior engineer|mechanical|electrical|civil engineer/.test(h);
-  const isMedicalCareerItem = (h) => /neet|mbbs|nursing|pharmacy|paramedical/.test(h);
-
-  const matchedPaths = [];
-  const scoreCareer = (hay) => {
-    let sc = 0;
-    const h = String(hay || '').toLowerCase();
-    // Hard domain-mismatch exclusion so Teaching/Arts/General students NEVER see Engineering/GATE paths
-    if (!isEngineeringDomain && isEngineeringCareerItem(h)) return -999;
-    if (!isMedicalDomain && isMedicalCareerItem(h)) return -999;
-
-    if (isTeachingDomain) {
-      if (/teach|oavs|otet|osstet|ltr|ssb|lecturer|b\.?ed|m\.?ed|ugc net|ctet|kvs|nvs|professor|education/.test(h)) sc += 12;
-      else sc -= 2;
-    }
-    if (isEngineeringDomain && isEngineeringCareerItem(h)) sc += 12;
-    if (isCivilDomain && /opsc|oas|upsc|civil|admin|secretariat|policy/.test(h)) sc += 10;
-    if (isBankingCentralDomain && /ssc|rrb|bank|ibps|sbi|rbi|finance|central/.test(h)) sc += 10;
-
-    if (qualLow) {
-      if (qualLow.includes('10') && /10th|matric|class 10/.test(h)) sc += 5;
-      else if ((qualLow.includes('12') || qualLow.includes('+2')) && /12th|\+2|higher secondary|intermediate/.test(h)) sc += 5;
-      else if (qualLow.includes('grad') && /graduat|degree|\+3|b\.?a|b\.?sc|b\.?com/.test(h)) sc += 4;
-      else if ((qualLow.includes('post') || qualLow.includes('pg') || qualLow.includes('phd')) && /post|pg|master|phd|m\.?a|m\.?sc|mba/.test(h)) sc += 5;
-      else if (qualLow.includes('b.ed') || qualLow.includes('itep')) {
-        if (/b\.?ed|itep|teach|otet|osstet|oavs|ltr|ssb/.test(h)) sc += 8;
-      } else if (qualLow.includes('iti') || qualLow.includes('diploma')) {
-        if (/iti|diploma|polytechnic|technical/.test(h)) sc += 8;
-      }
-    }
-    if (stageLow) {
-      if (stageLow.includes('school') && /10th|\+2|school|itep|scholarship/.test(h)) sc += 3;
-      if (stageLow.includes('working') && /switch|skill|civil|pg|mba|part-time/.test(h)) sc += 3;
-      if (stageLow.includes('switch') && /tech|coding|skill|digital|career/.test(h)) sc += 3;
-    }
-    if (streamLow && !/general|multi/.test(streamLow) && h.includes(streamLow.split('/')[0].trim())) sc += 4;
-    if (targetExamsLow.some((ex) => ex && h.includes(ex.split(' ')[0]))) sc += 5;
-    return sc;
-  };
-
-  for (const p of qualPathsRaw) {
-    const hay = `${p.qual_level} ${p.stream_key} ${p.stream_label_en} ${p.title_en} ${p.summary_en}`;
-    const sc = scoreCareer(hay);
-    if (sc < 0) continue;
-    matchedPaths.push({
-      id: p.id,
-      title_en: p.title_en,
-      title_or: p.title_or || '',
-      bucket: p.pathway_bucket || p.stream_label_en || 'Odisha Career Track',
-      summary_en: p.summary_en || '',
-      summary_or: p.summary_or || '',
-      next_steps_en: p.next_steps_en || '',
-      href: '/careers/by-qualification/',
-      _score: sc
-    });
-  }
-  for (const c of careersRaw) {
-    const hay = `${c.title_en} ${c.track_slug} ${c.career_stage} ${c.eligibility_summary} ${c.key_exams}`;
-    const sc = scoreCareer(hay);
-    if (sc < 0) continue;
-    matchedPaths.push({
-      id: c.id,
-      title_en: c.title_en,
-      title_or: c.title_or || '',
-      bucket: c.career_stage || c.track_slug || 'Career Roadmap',
-      summary_en: c.summary_en || c.eligibility_summary || '',
-      summary_or: c.summary_or || '',
-      next_steps_en: c.key_exams ? `Key Exams: ${c.key_exams}` : '',
-      href: c.slug ? `/careers/?slug=${encodeURIComponent(c.slug)}` : '/careers/',
-      _score: sc + 1
-    });
-  }
-
-  // Domain-curated authoritative unlocks to guarantee high-relevance matches (especially Teaching, Civil, State)
-  const curatedDomainUnlocks = isTeachingDomain ? [
-    {
-      id: 'cb_teach_oavs_pgt',
-      title_en: 'OAVS PGT / TGT & Odisha LTR High School Teacher Cadre',
-      title_or: 'OAVS PGT / TGT ଏବଂ ଓଡ଼ିଶା LTR ହାଇସ୍କୁଲ୍ ଶିକ୍ଷକ କ୍ୟାଡର୍',
-      bucket: 'Teaching · Public Schools',
-      summary_en: 'Progress from OTET/OSSTET eligibility to permanent Odisha Adarsha Vidyalaya (OAVS) & Government High School LTR posts.',
-      summary_or: 'OTET/OSSTET ଯୋଗ୍ୟତାରୁ OAVS ଏବଂ ସରକାରୀ ହାଇସ୍କୁଲ୍ LTR ସ୍ଥାୟୀ ଶିକ୍ଷକ ପଦବୀ ପଥ।',
-      next_steps_en: 'Keep OSSTET/OTET pass certificate, B.Ed marksheets & Odia language proof ready.',
-      href: '/careers/',
-      _score: 14
-    },
-    {
-      id: 'cb_teach_ssb_lecturer',
-      title_en: 'SSB Odisha Lecturer & OPSC Assistant Professor Track',
-      title_or: 'SSB ଓଡ଼ିଶା ଅଧ୍ୟାପକ ଏବଂ OPSC ଆସିଷ୍ଟାଣ୍ଟ ପ୍ରଫେସର ପଥ',
-      bucket: 'Higher Education',
-      summary_en: 'Upgrade with a Postgraduate degree (M.A./M.Sc./M.Com) to unlock State Selection Board (SSB) Aided College Lecturer recruitments.',
-      summary_or: 'ସ୍ନାତକୋତ୍ତର ଡିଗ୍ରୀ ସହିତ SSB ଓଡ଼ିଶା କଲେଜ୍ ଅଧ୍ୟାପକ ନିଯୁକ୍ତି ପଥ।',
-      next_steps_en: 'Target CPET Odisha PG admissions and prepare subject-specific honours syllabus.',
-      href: '/careers/by-qualification/',
-      _score: 13
-    },
-    {
-      id: 'cb_teach_med_ugcnet',
-      title_en: 'M.Ed / UGC NET & Central KVS / NVS / EMRS Progression',
-      title_or: 'M.Ed / UGC NET ଏବଂ କେନ୍ଦ୍ରୀୟ KVS / NVS / EMRS ପଥ',
-      bucket: 'National Academic Track',
-      summary_en: 'Pair CTET qualification with KVS/NVS/EMRS teaching drives or pursue M.Ed & UGC NET for DIET Lecturer & University roles.',
-      summary_or: 'CTET ସହିତ KVS/NVS/EMRS କିମ୍ବା M.Ed ଓ UGC NET ମାଧ୍ୟମରେ DIET ଅଧ୍ୟାପକ ପଥ।',
-      next_steps_en: 'Check NTA UGC NET and CBSE CTET exam calendars on official .nic.in portals.',
-      href: '/careers/',
-      _score: 12
-    }
-  ] : [];
-
-  const combinedPaths = curatedDomainUnlocks.concat(matchedPaths);
-  combinedPaths.sort((a, b) => b._score - a._score);
-  const seenBridgeTitles = new Set();
-  let careerBridge = [];
-  for (const item of combinedPaths) {
-    const tk = String(item.title_en || '').toLowerCase();
-    if (!tk || seenBridgeTitles.has(tk)) continue;
-    seenBridgeTitles.add(tk);
-    const { _score, ...rest } = item;
-    careerBridge.push(rest);
-    if (careerBridge.length >= 3) break;
-  }
-
-  if (!careerBridge.length) {
-    careerBridge = [
-      {
-        id: 'cb_odisha_civil',
-        title_en: 'Odisha Civil Services & Combined Graduate Cadre (OPSC / OSSC)',
-        title_or: 'ଓଡ଼ିଶା ସିଭିଲ୍ ସର୍ଭିସ୍ ଏବଂ କମ୍ବାଇନ୍ଡ ଗ୍ରାଜୁଏଟ୍ କ୍ୟାଡର୍ (OPSC / OSSC)',
-        bucket: prefs?.qualification || 'Graduate Track',
-        summary_en: 'Structured pathway into OAS, OFS, OSSC CGLRE & State Secretariat roles via verified Odisha syllabi.',
-        summary_or: 'OPSC OAS, OSSC CGLRE ଏବଂ ରାଜ୍ୟ ସଚିବାଳୟ ପଦବୀ ପାଇଁ ସୁବ୍ୟବସ୍ଥିତ କ୍ୟାରିୟର ମାର୍ଗଦର୍ଶିକା।',
-        next_steps_en: 'Complete OTR registration on opsc.gov.in / ossc.gov.in and lock daily Odisha GK + Aptitude drills.',
-        href: '/careers/'
-      },
-      {
-        id: 'cb_district_cadre',
-        title_en: 'OSSSC District Cadre & Teaching Pathways (RI / ARI / OTET / OAVS)',
-        title_or: 'OSSSC ଜିଲ୍ଲା କ୍ୟାଡର୍ ଏବଂ ଶିକ୍ଷକ ନିଯୁକ୍ତି ପଥ (RI / ARI / OTET / OAVS)',
-        bucket: homeDistrict + ' Focus',
-        summary_en: 'High-vacancy district-level administrative, revenue, forest & school teaching careers across Odisha.',
-        summary_or: 'ଓଡ଼ିଶାର ଜିଲ୍ଲା ସ୍ତରୀୟ ରାଜସ୍ୱ, ବନ ବିଭାଗ ଏବଂ ଶିକ୍ଷକ ନିଯୁକ୍ତି ସୁଯୋଗ।',
-        next_steps_en: 'Practice Odia Grammar, Computer Awareness & previous-year OSSSC CRE papers.',
-        href: '/careers/by-qualification/'
-      },
-      {
-        id: 'cb_skill_msme',
-        title_en: 'Odisha Skill, Digital Craft & State Scholarship Bridge',
-        title_or: 'ଓଡ଼ିଶା ଦକ୍ଷତା ବିକାଶ ଏବଂ ରାଜ୍ୟ ଛାତ୍ରବୃତ୍ତି ପଥ',
-        bucket: prefs?.current_stage || prefs?.stream || 'Multi-Stream',
-        summary_en: 'Pair competitive preparation with Odisha State Scholarships, APAAR/ABC credits & employability skills.',
-        summary_or: 'ପ୍ରତିଯୋଗିତାମୂଳକ ପ୍ରସ୍ତୁତି ସହିତ ଓଡ଼ିଶା ଛାତ୍ରବୃତ୍ତି ଏବଂ ଦକ୍ଷତା ବିକାଶ ଯୋଜନା।',
-        next_steps_en: 'Check eligibility on /schemes/scholarship-finder/ and explore role roadmaps on /careers/.',
-        href: '/careers/'
-      }
-    ];
-  }
+  // Feature C: 'What Unlocks Next' AI Career Pathway Bridge (v568 Strict Positive Domain Allowlist)
+  const careerBridge = filterCareerPathwaysByDomain({ prefs, qualPathsRaw, careersRaw, homeDistrict });
 
   const presets = presetsRows.map((p) => ({
     id: p.id,
@@ -1508,11 +1617,13 @@ export function buildDeterministicBlueprint({ prefs, liveFeeds }) {
   const langMode = String(prefs?.language_mode || 'bilingual').trim();
   const isMinor = Boolean(liveFeeds.ageProfile.isMinor);
   const relaxTxt = liveFeeds.ageProfile.relaxationYears > 0
-    ? `${cat} (+${liveFeeds.ageProfile.relaxationYears} yrs relaxation active)`
+    ? `${cat} (+${liveFeeds.ageProfile.relaxationYears} yrs age relaxation)`
     : `${cat} standard age limit`;
   const ageSnippet = liveFeeds.ageProfile.configured && liveFeeds.ageProfile.ageYears
     ? `Age: ${liveFeeds.ageProfile.ageYears} yrs · ${relaxTxt}.`
     : `Category: ${relaxTxt}. Set numeric age (14–65) in preferences for instant cutoff verification.`;
+  const activeMatchedCount = Array.isArray(liveFeeds.eligibleJobs) ? liveFeeds.eligibleJobs.length : 0;
+  const activeDriveWord = activeMatchedCount === 1 ? 'drive' : 'drives';
 
   const caTitleEn = langMode === 'en'
     ? 'Read Daily Current Affairs & State Scholarship Digest'
@@ -1531,11 +1642,11 @@ export function buildDeterministicBlueprint({ prefs, liveFeeds }) {
   return {
     hero_title_en: `${examLabel} Command Workspace — ${dist}${stateUt !== 'Odisha' ? ', ' + stateUt : ''}`,
     hero_title_or: `${examLabel} ପ୍ରସ୍ତୁତି ଡ୍ୟାସବୋର୍ଡ — ${dist}`,
-    subtitle_en: `${prefs?.qualification || 'Aspirant'}${prefs?.current_stage ? ' · ' + prefs.current_stage : ''} · ${prefs?.daily_study_hours || '2-4 hrs'} (${slotLabel}) · Level: ${calLabel} · ${liveFeeds.eligibleJobs.length} matched drives.`,
-    subtitle_or: `${prefs?.qualification || 'ପରୀକ୍ଷାର୍ଥୀ'} · ଦୈନିକ ${prefs?.daily_study_hours || '2-4 hrs'} · ${liveFeeds.eligibleJobs.length} ଉପଯୁକ୍ତ ନିଯୁକ୍ତି ଏବଂ ${dist} ସୁଯୋଗ।`,
+    subtitle_en: `${prefs?.qualification || 'Aspirant'}${prefs?.current_stage ? ' · ' + prefs.current_stage : ''} · ${prefs?.daily_study_hours || '2-4 hrs'} (${slotLabel}) · Level: ${calLabel} · ${activeMatchedCount} active matched ${activeDriveWord}.`,
+    subtitle_or: `${prefs?.qualification || 'ପରୀକ୍ଷାର୍ଥୀ'} · ଦୈନିକ ${prefs?.daily_study_hours || '2-4 hrs'} · ${activeMatchedCount} ସକ୍ରିୟ ନିଯୁକ୍ତି ଏବଂ ${dist} ସୁଯୋଗ।`,
     widget_order: getWidgetOrderForMode(mode),
     priority_tags: [examLabel, stateUt === 'Odisha' ? `${dist} + ${liveFeeds.neighboringDistricts.length} Borders` : `${dist}, ${stateUt}`, liveFeeds.ageProfile.relaxationLabel, `Level: ${calLabel}`],
-    eligibility_summary_en: `${ageSnippet} ${liveFeeds.ageProfile.feeWaiverHint || ''} ${liveFeeds.eligibleJobs.filter((j) => j.eligibility.tag.startsWith('Eligible')).length} active openings matched.`,
+    eligibility_summary_en: cleanEligibilityBannerText(`${ageSnippet} ${liveFeeds.ageProfile.feeWaiverHint || ''} ${activeMatchedCount} active matched ${activeDriveWord}.`, activeMatchedCount),
     eligibility_summary_or: `${cat} ବର୍ଗ ପାଇଁ ବୟସ ସୀମା ଯାଞ୍ଚ ସମ୍ପୂର୍ଣ୍ଣ ହୋଇଛି (${dist}, ${stateUt})।`,
     daily_roadmap: [
       {
@@ -2056,14 +2167,14 @@ export async function handleCandidateOnboardingDesign(request, env) {
             eligibility_summary_en: String(p.eligibility_summary_en || fallbackBlueprint.eligibility_summary_en).slice(0, 320),
             eligibility_summary_or: String(p.eligibility_summary_or || fallbackBlueprint.eligibility_summary_or).slice(0, 340),
             ai_provider: aiRes.provider
-          }, savedPrefs);
+          }, savedPrefs, liveFeeds);
         }
       } else {
         blueprint.ai_provider = 'deterministic_rate_limited';
       }
     }
 
-    blueprint = sanitizeBlueprintForDisplay(blueprint, savedPrefs);
+    blueprint = sanitizeBlueprintForDisplay(blueprint, savedPrefs, liveFeeds);
 
     await env.DB.prepare(`
       INSERT INTO candidate_dashboard_blueprints (
@@ -2103,7 +2214,7 @@ export async function handleCandidateOnboardingDesign(request, env) {
     ).run();
   }
 
-  blueprint = sanitizeBlueprintForDisplay(blueprint, savedPrefs);
+  blueprint = sanitizeBlueprintForDisplay(blueprint, savedPrefs, liveFeeds);
 
   const readinessScore = computeReadinessScore({
     prefs: savedPrefs,
