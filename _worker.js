@@ -2722,12 +2722,15 @@ export default {
         res = await hydrateExplorerIndexHtml(res, pathname, env, url);
         res = await applySiteSnippetsToResponse(res, env, pathname);
       }
-      const isPrimaryPortal = pathname === '/' || pathname === '/index.html' || /^\/(jobs-careers|jobs|careers|guides|updates|tools|schemes|schemes-benefits|study-library|community|current-affairs|mock-tests|resources|student-dashboard|about)(\/|$)/.test(pathname);
+      const isPrimaryPortal = pathname === '/' || pathname === '/index.html' || /^\/(jobs-careers|jobs|careers|guides|updates|tools|schemes|schemes-benefits|study-library|community|current-affairs|mock-tests|resources|student-dashboard|candidate-hub|about)(\/|$)/.test(pathname);
       if (isHtmlResponse || isPrimaryPortal) {
         const headers = new Headers(res.headers);
+        const isCandidateHubCsp = pathname.startsWith('/candidate-hub') || pathname.startsWith('/student-dashboard');
         headers.set(
           'Content-Security-Policy',
-          "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; form-action 'self'; base-uri 'self'; frame-ancestors 'self'; object-src 'none'"
+          isCandidateHubCsp
+            ? "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; frame-src 'self' blob:; connect-src 'self'; font-src 'self'; form-action 'self'; base-uri 'self'; frame-ancestors 'self'; object-src 'none'"
+            : "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; form-action 'self'; base-uri 'self'; frame-ancestors 'self'; object-src 'none'"
         );
         headers.set('X-Content-Type-Options', 'nosniff');
         headers.set('X-Frame-Options', 'SAMEORIGIN');
