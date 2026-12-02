@@ -1011,3 +1011,71 @@ footer,
     --cso-brand-mark-beacon: #000000 !important;
   }
 }
+
+/* v570: Dark Top Navbar (#0f172a) Icon Contrast, Auth-Aware Admin Stealth & Subtle Search Pill */
+.top .adm.cso-adm-stealth:not(.is-admin-visible),
+#header-top .adm.cso-adm-stealth:not(.is-admin-visible) {
+  display: none !important;
+}
+
+#header-top .pill,
+#header-top .pill svg,
+#header-top .cso-ctl-search,
+#header-top .cso-ctl-search-icon,
+#header-top .cso-ctl-search-icon svg,
+#header-top .cso-ctl-a11y,
+#header-top .cso-ctl-a11y svg,
+#header-top .cso-ctl-theme,
+#header-top .cso-ctl-theme svg,
+#header-top .cso-ctl-lang,
+#header-top .cso-ctl-lang svg,
+#header-top .cso-ctl-zoom .fz,
+#header-top .cso-mob-icon-btn,
+#header-top .cso-mob-icon-btn svg {
+  color: #f1f5f9 !important;
+  opacity: 1 !important;
+}
+
+#header-top .cso-ctl-search-icon,
+#header-top .cso-ctl-a11y-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+#header-top .cso-ctl-a11y,
+#header-top .cso-ctl-search,
+#header-top .cso-ks-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#header-top .cso-ctl-search-kbd,
+#header-top .cso-ks-kbd {
+  color: #e2e8f0 !important;
+  border-color: rgba(241, 245, 249, 0.28) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  opacity: 1 !important;
+}
+
+/* Subtle compact Search pill in navbar while Hero 'Ask CSOdisha' command bar is visible */
+body.cso-home-v483.cso-hero-search-visible #header-top .cso-ctl-search,
+body.cso-home-v483.cso-hero-search-visible #header-top .cso-ks-trigger {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(241, 245, 249, 0.16) !important;
+  padding-inline: 8px !important;
+  gap: 5px;
+}
+
+body.cso-home-v483.cso-hero-search-visible #header-top .cso-ctl-search .cso-ctl-search-label,
+body.cso-home-v483.cso-hero-search-visible #header-top .cso-ks-trigger .cso-ks-trigger__lbl {
+  display: none;
+}
+
+body.cso-home-v483.cso-hero-search-visible #header-top .cso-ctl-search:hover,
+body.cso-home-v483.cso-hero-search-visible #header-top .cso-ks-trigger:hover {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border-color: rgba(241, 245, 249, 0.32) !important;
+}

@@ -168,8 +168,9 @@ function csoSyncThemeUi(key){
 function csoMobSvgIcon(kind){
   const ns='http://www.w3.org/2000/svg';
   const s=document.createElementNS(ns,'svg');
-  s.setAttribute('width','18');s.setAttribute('height','18');s.setAttribute('viewBox','0 0 24 24');
-  s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','2');
+  const isCompact=kind==='search'||kind==='a11y';
+  s.setAttribute('width',isCompact?'15':'18');s.setAttribute('height',isCompact?'15':'18');s.setAttribute('viewBox','0 0 24 24');
+  s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','1.5');
   s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');
   s.setAttribute('aria-hidden','true');s.setAttribute('focusable','false');
   const add=(tag,attrs)=>{const n=document.createElementNS(ns,tag);Object.keys(attrs).forEach(k=>n.setAttribute(k,attrs[k]));s.appendChild(n);};
@@ -182,6 +183,14 @@ function csoMobSvgIcon(kind){
     add('path',{d:'M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41'});
   }else if(kind==='moon'){
     add('path',{d:'M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'});
+  }else if(kind==='search'){
+    add('circle',{cx:'11',cy:'11',r:'7'});
+    add('line',{x1:'21',y1:'21',x2:'16.65',y2:'16.65'});
+  }else if(kind==='a11y'){
+    add('circle',{cx:'12',cy:'4.5',r:'2'});
+    add('path',{d:'M5 9.5h14'});
+    add('path',{d:'M12 9.5v5.5'});
+    add('path',{d:'M9 21l3-6 3 6'});
   }else if(kind==='user'){
     add('path',{d:'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'});
     add('circle',{cx:'12',cy:'7',r:'4'});
@@ -322,9 +331,11 @@ function ctl(){
  themeWrap.appendChild(bt);
 
  const a11yWrap=mk('span','cso-popup-anchor');
- const ba=mk('button','pill cso-ctl-a11y','♿ A11y ⌄');ba.id='ba';ba.type='button';
+ const ba=mk('button','pill cso-ctl-a11y');ba.id='ba';ba.type='button';
  ba.setAttribute('aria-label','Accessibility options');
  ba.setAttribute('aria-haspopup','menu');ba.setAttribute('aria-expanded','false');
+ const baIco=mk('span','cso-ctl-a11y-ico');baIco.setAttribute('aria-hidden','true');baIco.appendChild(csoMobSvgIcon('a11y'));
+ ba.append(baIco,mk('span','cso-ctl-a11y-lbl','A11y ⌄'));
  a11yWrap.appendChild(ba);
 
  const zoomWrap=mk('span','pill cso-ctl-zoom');
@@ -1343,7 +1354,9 @@ function authUI() {
       }
     };
 
-    const isAdminUser = csoAuthUser.role === 'admin' || csoAuthUser.role === 'superadmin';
+    let adminSessionFlag = false;
+    try { adminSessionFlag = localStorage.getItem('cso_admin_active') === '1'; } catch (_) {}
+    const isAdminUser = adminSessionFlag && (csoAuthUser.role === 'admin' || csoAuthUser.role === 'superadmin');
     const targetDashUrl = isAdminUser ? '/admin/' : '/student-dashboard/';
     const dashboardLink = document.createElement('a');
     dashboardLink.className = isAdminUser
@@ -3474,7 +3487,7 @@ document.addEventListener('click', function(event) {
     if(!flag||window.__csoAdminChecked)return;
     window.__csoAdminChecked=true;
     fetch('/api/admin/session',{credentials:'same-origin'}).then(function(r){
-      if(r.status===401||r.status===403){try{localStorage.removeItem('cso_admin_active')}catch(_){}links.forEach(function(a){a.classList.remove('is-admin-visible')})}
+      if(r.status===401||r.status===403){try{localStorage.removeItem('cso_admin_active')}catch(_){}links.forEach(function(a){a.classList.remove('is-admin-visible')});if(typeof authUI==='function')authUI();}
     }).catch(function(){});
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply);else apply();

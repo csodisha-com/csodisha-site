@@ -50,7 +50,7 @@
   }
 
   function svgIcon(name, size) {
-    var s = String(size || 15);
+    var s = String(size || 16);
     var svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('class', 'h483-svg');
     svg.setAttribute('width', s);
@@ -58,7 +58,7 @@
     svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('fill', 'none');
     svg.setAttribute('stroke', 'currentColor');
-    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-width', '1.5');
     svg.setAttribute('stroke-linecap', 'round');
     svg.setAttribute('stroke-linejoin', 'round');
     svg.setAttribute('aria-hidden', 'true');
@@ -72,23 +72,29 @@
     if (name === 'job') {
       add('rect', { x: 2, y: 7, width: 20, height: 14, rx: 2 });
       add('path', { d: 'M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2' });
+      add('path', { d: 'M2 12h20' });
     } else if (name === 'exam' || name === 'admit') {
-      add('rect', { x: 3, y: 4, width: 18, height: 16, rx: 2 });
-      add('path', { d: 'M7 9h10M7 13h6' });
+      // Crisp ID / Ticket Badge icon for Admit Cards & Exam Schedules
+      add('path', { d: 'M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z' });
+      add('path', { d: 'M9 9h6M9 13h4' });
     } else if (name === 'key') {
       add('circle', { cx: 7.5, cy: 15.5, r: 5.5 });
       add('path', { d: 'm21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3' });
     } else if (name === 'result') {
       add('path', { d: 'M6 9H4a2 2 0 0 1 0-4h2M18 9h2a2 2 0 0 0 0-4h-2M6 4h12v6a6 6 0 0 1-12 0V4zM9 21h6M12 16v5' });
-    } else if (name === 'scheme') {
-      add('path', { d: 'M3 21h18M5 21V10M10 21V10M14 21V10M19 21V10M2 10l10-7 10 7' });
+    } else if (name === 'study') {
+      // Crisp Open Book / Study Library icon
+      add('path', { d: 'M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2z' });
+      add('path', { d: 'M22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8z' });
+    } else if (name === 'scheme' || name === 'shield') {
+      // Crisp Shield-Check icon for Schemes & Trust
+      add('path', { d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' });
+      add('path', { d: 'm9 12 2 2 4-4' });
     } else if (name === 'hourglass') {
       add('path', { d: 'M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.41L12 12l-4.41 4.42A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.41L12 12l4.41-4.42A2 2 0 0 0 17 6.17V2' });
     } else if (name === 'qa') {
       add('path', { d: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z' });
-    } else if (name === 'shield') {
-      add('path', { d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' });
-      add('path', { d: 'm9 12 2 2 4-4' });
+      add('path', { d: 'M8 10h8M8 14h5' });
     } else if (name === 'bookmark') {
       add('path', { d: 'M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z' });
     } else if (name === 'ticket') {
@@ -146,18 +152,82 @@
     return el('span', 'h483-pill h483-pill--open', 'Open');
   }
 
+  function formatShortDate(raw) {
+    var s = String(raw || '').trim();
+    var m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return s.length <= 24 ? s : '';
+    var months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var mo = Number(m[2]) - 1;
+    return Number(m[3]) + ' ' + (months[mo] || m[2]) + ' ' + m[1];
+  }
+
+  function normalizeExamAuthorityBadge(ex, fallbackLabel) {
+    var raw = String((ex && (ex.org_badge || ex.conducting_body)) || '').trim();
+    var hay = (String((ex && (ex.title_en || ex.title)) || '') + ' ' + String((ex && ex.slug) || '')).toLowerCase();
+    var isGeneric = !raw || /^odisha\s*\/\s*national\s*board$/i.test(raw) || /^odisha\s+exam\s+authority$/i.test(raw);
+    if (/\bugc[\s-]?net\b|\bug-net\b/.test(hay)) return 'NTA / UGC NET';
+    if (isGeneric) {
+      if (/\bctet\b|\bcbse\b/.test(hay)) return 'CBSE';
+      if (/\bosstet\b|\botet\b|\bbse\s*odisha\b/.test(hay)) return 'BSE Odisha';
+      if (/\bopsc\b/.test(hay)) return 'OPSC';
+      if (/\bosssc\b/.test(hay)) return 'OSSSC';
+      if (/\bossc\b/.test(hay)) return 'OSSC';
+      if (/\bnta\b|\bncet\b|\bcuet\b/.test(hay)) return 'NTA';
+    }
+    return raw || fallbackLabel || 'Notice';
+  }
+
+  function buildRowMeta(it, kind) {
+    if (!it) return '';
+    if (kind === 'job') {
+      var parts = [];
+      var dt = formatShortDate(it.last_date || it.exam_date);
+      var isWalk = /walk[\s-]?in/i.test(String(it.title_en || '') + ' ' + String(it.meta_en || ''));
+      if (dt) parts.push((isWalk ? 'Walk-in: ' : 'Last Date: ') + dt);
+      var auth = String(it.organisation_en || it.org_badge || '').trim();
+      var dist = String(it.district || it.location_district || '').trim();
+      if (dist) parts.push(dist);
+      if (auth && auth.length <= 42 && parts.join(' ').toLowerCase().indexOf(auth.toLowerCase()) === -1) parts.push(auth);
+      return parts.join(' · ') || pickBi(it.meta_en, it.meta_or, 'Verified Recruitment Notice');
+    }
+    if (kind === 'exam' || kind === 'admit' || kind === 'key' || kind === 'result') {
+      var eParts = [];
+      var edt = formatShortDate(it.exam_event_date || it.exam_date || it.last_date);
+      if (edt) eParts.push((kind === 'result' ? 'Declared: ' : 'Exam Date: ') + edt);
+      var board = normalizeExamAuthorityBadge(it, '');
+      if (board) eParts.push(board);
+      if (!eParts.length) {
+        var metaFallback = pickBi(it.meta_en, it.meta_or, '');
+        if (metaFallback) return metaFallback;
+      }
+      return eParts.join(' · ') || 'Official Exam Portal Notice';
+    }
+    if (kind === 'scheme') {
+      var sMeta = pickBi(it.meta_en, it.meta_or, '');
+      if (sMeta) return sMeta;
+      var dept = String(it.department_en || it.org_badge || 'Govt. of Odisha').trim();
+      return dept + ' · Verified Scheme';
+    }
+    return pickBi(it.meta_en, it.meta_or, '');
+  }
+
   function buildSymbolRow(opts) {
-    var a = el('a', 'h483-sym-row');
+    var a = el('a', 'h483-sym-row' + (opts.meta ? ' h483-sym-row--meta' : ''));
     a.setAttribute('href', safeHref(opts.href, '/'));
     if (opts.kind) a.setAttribute('data-lu-kind', opts.kind);
 
-    var icoTone = opts.kind === 'scheme' ? 'scheme' : (opts.kind === 'result' ? 'result' : (opts.kind === 'exam' || opts.kind === 'admit' || opts.kind === 'key' ? 'exam' : 'job'));
+    var icoTone = opts.kind === 'scheme' ? 'scheme' : (opts.kind === 'result' ? 'result' : (opts.kind === 'study' ? 'study' : (opts.kind === 'exam' || opts.kind === 'admit' || opts.kind === 'key' ? 'exam' : 'job')));
     var icoBox = el('span', 'h483-row-ico h483-row-ico--' + icoTone);
     icoBox.setAttribute('aria-hidden', 'true');
-    icoBox.appendChild(svgIcon(opts.icon || opts.kind || 'job', 15));
+    icoBox.appendChild(svgIcon(opts.icon || opts.kind || 'job', 16));
     a.appendChild(icoBox);
 
-    a.appendChild(el('span', 'h483-row-title', opts.title || 'Update'));
+    var body = el('span', 'h483-row-body');
+    body.appendChild(el('span', 'h483-row-title', opts.title || 'Update'));
+    if (opts.meta) {
+      body.appendChild(el('span', 'h483-row-meta', opts.meta));
+    }
+    a.appendChild(body);
 
     if (opts.extraPill) {
       a.appendChild(el('span', 'h483-pill h483-pill--neutral', opts.extraPill));
@@ -258,7 +328,9 @@
     var listEl = document.getElementById('cso-lu-list');
     if (!listEl || !state.feed) return;
 
-    var jobs = (Array.isArray(state.feed.jobs) ? state.feed.jobs : []).filter(function (x) { return matchesDistrict(x, state.district); });
+    var jobs = (Array.isArray(state.feed.jobs) ? state.feed.jobs : []).filter(function (x) {
+      return matchesDistrict(x, state.district) && isGenuineJobItem(x);
+    });
     var admits = getExamBucket('admit');
     var schemes = Array.isArray(state.feed.schemes) ? state.feed.schemes : [];
 
@@ -305,6 +377,7 @@
         kind: k,
         icon: k,
         title: pickBi(it.title_en || it.title, it.title_or, 'Verified Update'),
+        meta: buildRowMeta(it, k),
         href: href,
         statusPill: makeStatusPill(it, k)
       }));
@@ -376,8 +449,18 @@
     bar.replaceChildren(frag);
   }
 
-  /* 5. Zone 3 — Live Jobs & Exam Board (2-Column Compact Symbol Rows, 4 rows/column) */
-  var NON_JOB_RE = /\b(history\s+milestone|capsule|study\s+notes|syllabus|previous\s+year|pyq|editorial|essay|quiz\s+bank)\b/i;
+  /* 5. Zone 3 — Live Jobs & Exam Board (2-Column Compact Symbol Rows with Subtitle Metadata) */
+  var NON_JOB_RE = /\b(revision\s+guide|odia\s+grammar|sahitya|paika\s+rebellion|history\s+milestone|odisha\s+history|odisha\s+geography|geography\s+gk|master\s+notes|study\s+notes|study\s+library|capsule|syllabus|exam\s+pattern|previous\s+year|pyq|editorial|essay|quiz\s+bank|counselling\s+guide|freedom\s+struggle|class\s+10|class\s+12)\b/i;
+  var GENUINE_JOB_SIGNAL_RE = /\b(recruitment|vacanc(?:y|ies)|posts?|walk[\s-]?in|guest\s+faculty|contractual\s+teacher|hiring|job\s+alert|apply\s+online|apprentice(?:ship)?)\b/i;
+
+  function isGenuineJobItem(x) {
+    if (!x) return false;
+    var txt = String(x.title_en || x.title || '') + ' ' + String(x.category || '') + ' ' + String(x.slug || '');
+    if (NON_JOB_RE.test(txt)) return false;
+    var href = String(x.href || x.url || '');
+    if (href.indexOf('/guides/') === 0 && !GENUINE_JOB_SIGNAL_RE.test(txt)) return false;
+    return true;
+  }
 
   function renderJobsBoard() {
     var host = document.getElementById('cso-home-jobs-list');
@@ -388,10 +471,7 @@
     var jobs = (Array.isArray(state.feed.jobs) ? state.feed.jobs : [])
       .filter(function (x) {
         if (!matchesDistrict(x, state.district)) return false;
-        if (jobsOnly) {
-          var txt = String(x.title_en || '') + ' ' + String(x.category || '') + ' ' + String(x.slug || '') + ' ' + String(x.href || x.url || '');
-          if (NON_JOB_RE.test(txt)) return false;
-        }
+        if (jobsOnly && !isGenuineJobItem(x)) return false;
         return true;
       })
       .slice(0, maxItems);
@@ -408,6 +488,7 @@
         kind: 'job',
         icon: 'job',
         title: pickBi(j.title_en, j.title_or, 'Recruitment Notice'),
+        meta: buildRowMeta(j, 'job'),
         href: j.href || j.url || '/jobs/',
         extraPill: extra,
         statusPill: makeStatusPill(j, 'job')
@@ -431,13 +512,15 @@
     }
     var iconKey = state.examTab === 'keys' ? 'key' : (state.examTab === 'results' ? 'result' : 'admit');
     var kindKey = state.examTab === 'results' ? 'result' : (state.examTab === 'keys' ? 'key' : 'exam');
+    var fallbackLbl = state.examTab === 'results' ? 'Result' : (state.examTab === 'keys' ? 'Key' : 'Admit');
     list.slice(0, 4).forEach(function (ex) {
       var href = ex.href || ex.url || (ex.slug ? '/exam-updates/' + encodeURIComponent(ex.slug) : '/exam-updates/');
-      var orgBadge = String(ex.org_badge || ex.conducting_body || (state.examTab === 'results' ? 'Result' : (state.examTab === 'keys' ? 'Key' : 'Admit')));
+      var orgBadge = normalizeExamAuthorityBadge(ex, fallbackLbl);
       frag.appendChild(buildSymbolRow({
         kind: kindKey,
         icon: iconKey,
         title: pickBi(ex.title_en, ex.title_or, 'Exam Update'),
+        meta: buildRowMeta(ex, kindKey),
         href: href,
         statusPill: el('span', 'h483-pill ' + (state.examTab === 'results' ? 'h483-pill--closing' : 'h483-pill--today'), orgBadge)
       }));
@@ -469,9 +552,9 @@
       var row = el('a', 'h483-qa-row');
       row.setAttribute('href', href);
 
-      var ico = el('span', 'h483-row-ico h483-row-ico--exam');
+      var ico = el('span', 'h483-row-ico h483-row-ico--qa');
       ico.setAttribute('aria-hidden', 'true');
-      ico.appendChild(svgIcon('qa', 15));
+      ico.appendChild(svgIcon('qa', 16));
       row.appendChild(ico);
 
       row.appendChild(el('span', 'h483-row-title', String(p.title || 'Aspirant Question')));
@@ -771,6 +854,17 @@
         }
       })
       .catch(function () {});
+
+    // v570: Keep navbar Search compact while the hero 'Ask CSOdisha' command bar is visible
+    var heroForm = document.getElementById('sf');
+    if (heroForm && typeof window.IntersectionObserver === 'function') {
+      document.body.classList.add('cso-hero-search-visible');
+      var heroSearchObs = new window.IntersectionObserver(function (entries) {
+        if (!entries || !entries.length) return;
+        document.body.classList.toggle('cso-hero-search-visible', !!entries[0].isIntersecting);
+      }, { threshold: 0.15 });
+      heroSearchObs.observe(heroForm);
+    }
   }
 
   if (document.readyState === 'loading') {

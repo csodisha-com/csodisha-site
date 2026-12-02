@@ -85,12 +85,13 @@
   function headerSvgIcon(kind) {
     const ns = 'http://www.w3.org/2000/svg';
     const s = document.createElementNS(ns, 'svg');
-    s.setAttribute('width', '18');
-    s.setAttribute('height', '18');
+    const isCompact = kind === 'search' || kind === 'a11y';
+    s.setAttribute('width', isCompact ? '15' : '18');
+    s.setAttribute('height', isCompact ? '15' : '18');
     s.setAttribute('viewBox', '0 0 24 24');
     s.setAttribute('fill', 'none');
     s.setAttribute('stroke', 'currentColor');
-    s.setAttribute('stroke-width', '2');
+    s.setAttribute('stroke-width', '1.5');
     s.setAttribute('stroke-linecap', 'round');
     s.setAttribute('stroke-linejoin', 'round');
     s.setAttribute('aria-hidden', 'true');
@@ -109,6 +110,14 @@
       add('path', { d: 'M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41' });
     } else if (kind === 'moon') {
       add('path', { d: 'M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z' });
+    } else if (kind === 'search') {
+      add('circle', { cx: '11', cy: '11', r: '7' });
+      add('line', { x1: '21', y1: '21', x2: '16.65', y2: '16.65' });
+    } else if (kind === 'a11y') {
+      add('circle', { cx: '12', cy: '4.5', r: '2' });
+      add('path', { d: 'M5 9.5h14' });
+      add('path', { d: 'M12 9.5v5.5' });
+      add('path', { d: 'M9 21l3-6 3 6' });
     } else if (kind === 'user') {
       add('path', { d: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2' });
       add('circle', { cx: '12', cy: '7', r: '4' });
@@ -530,9 +539,14 @@
     themeWrap.appendChild(bt);
 
     const a11yWrap = el('span', 'cso-popup-anchor');
-    const a11yBtn = el('button', 'pill cso-ctl-a11y', '♿ Accessibility ⌄');
+    const a11yBtn = el('button', 'pill cso-ctl-a11y');
     a11yBtn.id = 'cso-ctl-a11y';
     a11yBtn.type = 'button';
+    a11yBtn.setAttribute('aria-label', 'Accessibility options');
+    const a11yIco = el('span', 'cso-ctl-a11y-ico');
+    a11yIco.setAttribute('aria-hidden', 'true');
+    a11yIco.appendChild(headerSvgIcon('a11y'));
+    a11yBtn.append(a11yIco, el('span', 'cso-ctl-a11y-lbl', 'Accessibility ⌄'));
     a11yBtn.addEventListener('click', e => {
       e.stopPropagation();
       const hasG = Boolean(window.CSOGlobal);
@@ -552,8 +566,11 @@
     searchBtn.id = 'cso-ctl-global-search';
     searchBtn.setAttribute('data-cso-search-trigger', '1');
     searchBtn.setAttribute('aria-label', 'Open instant search (Ctrl+K)');
-    searchBtn.appendChild(el('span', 'cso-ctl-search-icon', '🔍'));
-    searchBtn.appendChild(el('span', 'cso-ctl-search-label', 'Search'));
+    const searchIco = el('span', 'cso-ctl-search-icon');
+    searchIco.setAttribute('aria-hidden', 'true');
+    searchIco.appendChild(headerSvgIcon('search'));
+    searchBtn.appendChild(searchIco);
+    searchBtn.appendChild(el('span', 'cso-ctl-search-label cso-ks-trigger__lbl', 'Search'));
     searchBtn.appendChild(el('kbd', 'cso-ctl-search-kbd cso-ks-kbd', 'Ctrl K'));
     searchBtn.addEventListener('click', () => {
       if (window.CSOInstantSearch && typeof window.CSOInstantSearch.openOverlay === 'function') {
@@ -675,6 +692,7 @@
           localStorage.removeItem('cso_candidate_session_v1');
           localStorage.removeItem('cso_candidate_profile');
           localStorage.removeItem('cso_auth_token');
+          localStorage.removeItem('cso_admin_active');
         } catch (e) {}
         if (typeof caches !== 'undefined') {
           try {
@@ -2484,6 +2502,9 @@
   } else {
     init();
   }
+  window.addEventListener('cso:admin-session-cleared', () => {
+    try { renderAuth(); } catch (_) {}
+  });
 })();
 
 /* v26: reveal the stealth Admin Portal link only when a staff session flag exists (validated once against the server). */
@@ -2497,7 +2518,7 @@
     if(!flag||window.__csoAdminChecked)return;
     window.__csoAdminChecked=true;
     fetch('/api/admin/session',{credentials:'same-origin'}).then(function(r){
-      if(r.status===401||r.status===403){try{localStorage.removeItem('cso_admin_active')}catch(_){}links.forEach(function(a){a.classList.remove('is-admin-visible')})}
+      if(r.status===401||r.status===403){try{localStorage.removeItem('cso_admin_active')}catch(_){}links.forEach(function(a){a.classList.remove('is-admin-visible')});try{window.dispatchEvent(new Event('cso:admin-session-cleared'))}catch(_){}}
     }).catch(function(){});
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply);else apply();

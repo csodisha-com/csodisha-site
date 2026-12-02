@@ -154,6 +154,23 @@ async function fetchPublishedGuidesForFeed(db) {
   }
 }
 
+const NON_JOB_STUDY_GUIDE_RE = /\b(revision\s+guide|odia\s+grammar|sahitya|paika\s+rebellion|history\s+milestone|odisha\s+history|odisha\s+geography|geography\s+gk|master\s+notes|study\s+notes|study\s+library|capsule|syllabus|exam\s+pattern|previous\s+year|pyq|editorial|essay|quiz\s+bank|counselling\s+guide|freedom\s+struggle|class\s+10|class\s+12)\b/i;
+const GENUINE_RECRUITMENT_RE = /\b(recruitment|vacanc(?:y|ies)|posts?|walk[\s-]?in|guest\s+faculty|contractual\s+teacher|hiring|job\s+alert|apply\s+online|apprentice(?:ship)?)\b/i;
+
+export function isGenuineRecruitmentItem(item) {
+  if (!item || typeof item !== 'object') return false;
+  const blob = `${item.title_en || item.title || ''} ${item.slug || ''} ${item.category || ''} ${item.tags || ''} ${item.summary_en || ''}`;
+  if (NON_JOB_STUDY_GUIDE_RE.test(blob)) return false;
+  if (/\b(result|scorecard|omr|admit\s+card|city\s+slip|city\s+intimation|exam\s+schedule)\b/i.test(blob) && !GENUINE_RECRUITMENT_RE.test(blob)) {
+    return false;
+  }
+  const href = String(item.href || item.url || '');
+  if (item.is_guide || href.startsWith('/guides/')) {
+    return GENUINE_RECRUITMENT_RE.test(blob);
+  }
+  return true;
+}
+
 async function fetchLatestJobs(db, publishedGuides = []) {
   const merged = [];
   const seenSlugs = new Set();
@@ -263,13 +280,12 @@ async function fetchLatestJobs(db, publishedGuides = []) {
     } catch { /* legacy posts table optional */ }
   }
 
-  // Merge published recruitment informative_guides (excluding exam-only schedules & result notices)
+  // Merge ONLY genuine recruitment informative_guides (strictly excluding study/revision/GK guides & exam-only schedules)
   for (const g of (publishedGuides || [])) {
     if (merged.length >= 6) break;
     if (String(g.category || '').toLowerCase() === 'citizen-scheme') continue;
     if (!matchGuideToTopic(g, 'recruitment')) continue;
-    const gBlob = `${g.title_en || ''} ${g.tags || ''}`.toLowerCase();
-    if (/\b(result|scorecard|omr|admit card|city slip|exam schedule)\b/.test(gBlob) && !/\b(posts?|vacancies|recruitment)\b/.test(gBlob)) continue;
+    if (!isGenuineRecruitmentItem({ ...g, is_guide: true })) continue;
     const slug = String(g.slug || g.id || '').trim();
     if (!slug || seenSlugs.has(slug) || seenSlugs.has(`guide_${slug}`)) continue;
     seenSlugs.add(`guide_${slug}`);
@@ -288,10 +304,10 @@ async function fetchLatestJobs(db, publishedGuides = []) {
       category: org.organization,
       org_badge: org.organization,
       badge_tone: orgBadgeTone(org.org_group),
-      meta_en: vacancies > 0 ? `${vacancies.toLocaleString('en-IN')} Posts · All Odisha` : 'Admit Card / Recruitment Guide',
-      meta_or: vacancies > 0 ? `${vacancies.toLocaleString('en-IN')} ପଦବୀ · ସମଗ୍ର ଓଡ଼ିଶା` : 'ନିଯୁକ୍ତି ଓ ଆଡମିଟ୍ କାର୍ଡ ଗାଇଡ୍',
-      action_label_en: 'Guide →',
-      action_label_or: 'ଗାଇଡ୍ →',
+      meta_en: vacancies > 0 ? `${vacancies.toLocaleString('en-IN')} Posts · All Odisha` : 'Recruitment Notification',
+      meta_or: vacancies > 0 ? `${vacancies.toLocaleString('en-IN')} ପଦବୀ · ସମଗ୍ର ଓଡ଼ିଶା` : 'ନିଯୁକ୍ତି ବିଜ୍ଞପ୍ତି',
+      action_label_en: 'Notice →',
+      action_label_or: 'ବିଜ୍ଞପ୍ତି →',
       organisation_en: org.organization,
       organisation_or: '',
       lifecycle_stage: 'notification',
@@ -304,6 +320,7 @@ async function fetchLatestJobs(db, publishedGuides = []) {
   }
 
   const out = merged
+    .filter((item) => isGenuineRecruitmentItem(item))
     .sort((a, b) => {
       if (Boolean(a.is_guide) !== Boolean(b.is_guide)) return a.is_guide ? 1 : -1;
       return String(b.sort_ts).localeCompare(String(a.sort_ts));
@@ -311,14 +328,13 @@ async function fetchLatestJobs(db, publishedGuides = []) {
     .slice(0, 6)
     .map(({ sort_ts, is_guide, ...item }) => item);
 
-  const hubPads = [
-    { id: 'hub_opsc', slug: 'opsc', title_en: 'Odisha State Government & PSU Recruitments (OPSC / OSSC)', title_or: 'ଓଡ଼ିଶା ସରକାରୀ ନିଯୁକ୍ତି (OPSC / OSSC)', category: 'OPSC / OSSC', org_badge: 'OPSC', badge_tone: 'brand', meta_en: 'All Odisha · Active Notices', meta_or: 'ସମଗ୍ର ଓଡ଼ିଶା · ସକ୍ରିୟ ବିଜ୍ଞପ୍ତି', action_label_en: 'Notice →', action_label_or: 'ବିଜ୍ଞପ୍ତି →', href: '/jobs/?org=opsc', url: '/jobs/?org=opsc', district: 'All Odisha', vacancies: 0, last_date: '' },
-    { id: 'hub_osssc', slug: 'osssc', title_en: 'OSSSC District Vacancies, Admit Cards & Exam Schedules', title_or: 'OSSSC ଜିଲ୍ଲା ପଦବୀ ଓ ଆଡମିଟ୍ କାର୍ଡ', category: 'OSSSC', org_badge: 'OSSSC', badge_tone: 'info', meta_en: '30 Districts · Admit Cards', meta_or: '୩୦ ଜିଲ୍ଲା · ଆଡମିଟ୍ କାର୍ଡ', action_label_en: 'Notice →', action_label_or: 'ବିଜ୍ଞପ୍ତି →', href: '/jobs/?org=osssc', url: '/jobs/?org=osssc', district: '30 Districts', vacancies: 0, last_date: '' },
-    { id: 'hub_central', slug: 'central', title_en: 'SSC, RRB, IBPS & Central Government Job Deadlines', title_or: 'SSC, RRB, IBPS ଓ କେନ୍ଦ୍ରୀୟ ଚାକିରି', category: 'Central', org_badge: 'Central', badge_tone: 'warning', meta_en: 'Closing Soon · Official Portals', meta_or: 'ଶୀଘ୍ର ଶେଷ · ଅଫିସିଆଲ୍ ପୋର୍ଟାଲ୍', action_label_en: 'Notice →', action_label_or: 'ବିଜ୍ଞପ୍ତି →', href: '/jobs/?org=central', url: '/jobs/?org=central', district: 'All India', vacancies: 0, last_date: '' }
-  ];
-  for (const pad of hubPads) {
-    if (out.length >= 3) break;
-    out.push(pad);
+  if (!out.length) {
+    const hubPads = [
+      { id: 'hub_opsc', slug: 'opsc', title_en: 'Odisha State Government & PSU Recruitments (OPSC / OSSC)', title_or: 'ଓଡ଼ିଶା ସରକାରୀ ନିଯୁକ୍ତି (OPSC / OSSC)', category: 'OPSC / OSSC', org_badge: 'OPSC', badge_tone: 'brand', meta_en: 'All Odisha · Active Notices', meta_or: 'ସମଗ୍ର ଓଡ଼ିଶା · ସକ୍ରିୟ ବିଜ୍ଞପ୍ତି', action_label_en: 'Notice →', action_label_or: 'ବିଜ୍ଞପ୍ତି →', href: '/jobs/?org=opsc', url: '/jobs/?org=opsc', district: 'All Odisha', vacancies: 0, last_date: '' },
+      { id: 'hub_osssc', slug: 'osssc', title_en: 'OSSSC District Vacancies, Admit Cards & Exam Schedules', title_or: 'OSSSC ଜିଲ୍ଲା ପଦବୀ ଓ ଆଡମିଟ୍ କାର୍ଡ', category: 'OSSSC', org_badge: 'OSSSC', badge_tone: 'info', meta_en: '30 Districts · Admit Cards', meta_or: '୩୦ ଜିଲ୍ଲା · ଆଡମିଟ୍ କାର୍ଡ', action_label_en: 'Notice →', action_label_or: 'ବିଜ୍ଞପ୍ତି →', href: '/jobs/?org=osssc', url: '/jobs/?org=osssc', district: '30 Districts', vacancies: 0, last_date: '' },
+      { id: 'hub_central', slug: 'central', title_en: 'SSC, RRB, IBPS & Central Government Job Deadlines', title_or: 'SSC, RRB, IBPS ଓ କେନ୍ଦ୍ରୀୟ ଚାକିରି', category: 'Central', org_badge: 'Central', badge_tone: 'warning', meta_en: 'Closing Soon · Official Portals', meta_or: 'ଶୀଘ୍ର ଶେଷ · ଅଫିସିଆଲ୍ ପୋର୍ଟାଲ୍', action_label_en: 'Notice →', action_label_or: 'ବିଜ୍ଞପ୍ତି →', href: '/jobs/?org=central', url: '/jobs/?org=central', district: 'All India', vacancies: 0, last_date: '' }
+    ];
+    return hubPads;
   }
   return out;
 }

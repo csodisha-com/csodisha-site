@@ -149,6 +149,22 @@ async function purgeExamCaches(request, slug = '', ctx = null) {
 // ============================================================================
 // PUBLIC API
 // ============================================================================
+export function normalizeExamConductingBody(rawBody, title, slug) {
+  const raw = String(rawBody || '').trim();
+  const hay = `${title || ''} ${slug || ''}`.toLowerCase();
+  const isGeneric = !raw || /^odisha\s*\/\s*national\s*board$/i.test(raw) || /^odisha\s+exam\s+authority$/i.test(raw);
+  if (/\bugc[\s-]?net\b|\bug-net\b/.test(hay)) return 'NTA / UGC NET';
+  if (isGeneric) {
+    if (/\bctet\b|\bcbse\b/.test(hay)) return 'CBSE';
+    if (/\bosstet\b|\botet\b|\bbse\s*odisha\b/.test(hay)) return 'BSE Odisha';
+    if (/\bopsc\b/.test(hay)) return 'OPSC';
+    if (/\bosssc\b/.test(hay)) return 'OSSSC';
+    if (/\bossc\b/.test(hay)) return 'OSSC';
+    if (/\bnta\b|\bncet\b|\bcuet\b|\bneet\b|\bjee\b/.test(hay)) return 'NTA';
+  }
+  return raw || 'Official Board';
+}
+
 export async function handlePublicExamUpdatesApi(request, env, subPath = '') {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return json({ ok: false, error: 'Method not allowed' }, 405);
@@ -173,6 +189,7 @@ export async function handlePublicExamUpdatesApi(request, env, subPath = '') {
       ok: true,
       article: {
         ...item,
+        conducting_body: normalizeExamConductingBody(item.conducting_body, item.title_en, item.slug),
         update_type: meta.update_type || '',
         exam_date: meta.exam_date || item.exam_event_date || '',
         city_slip_date: meta.city_slip_date || '',
@@ -216,6 +233,7 @@ export async function handlePublicExamUpdatesApi(request, env, subPath = '') {
     const m = metaMap.get(String(it.id)) || {};
     return {
       ...it,
+      conducting_body: normalizeExamConductingBody(it.conducting_body, it.title_en, it.slug),
       update_type: m.update_type || '',
       exam_event_date: m.exam_date || it.exam_event_date || '',
       objection_end: m.objection_end || '',
@@ -580,7 +598,7 @@ export async function renderExamUpdateDetailPage(request, env, slug) {
   <meta name="description" content="${escHtml(item.summary_en || item.title_en)}">
   <link rel="canonical" href="${canonical}">
   ${CSO_SHELL_HEAD_LINKS}
-  <script src="/assets/js/exam-updates-v474.js?v=20261202v569" defer></script>
+  <script src="/assets/js/exam-updates-v474.js?v=20261202v570" defer></script>
   ${jsonLdHtml}
 </head>
 <body class="cso-portal-page" data-cso-portal="exam-updates" data-cso-exam-cat="${escHtml(item.category)}">
