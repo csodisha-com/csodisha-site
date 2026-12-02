@@ -13,8 +13,8 @@
   const STORAGE_ACCOUNT = 'cso_lms_account_v504';
   const STORAGE_COURSE_PROGRESS = 'cso_lms_v553_course_progress';
   const STORAGE_TEST_ATTEMPTS = 'cso_lms_v553_attempts';
-  const STORAGE_POCKET = 'cso_pocket_dashboard_v566';
-  const STORAGE_POCKET_LEGACY = 'cso_pocket_dashboard_v565';
+  const STORAGE_POCKET = 'cso_pocket_dashboard_v567';
+  const STORAGE_POCKET_LEGACY = 'cso_pocket_dashboard_v566';
   const SGI_BADGE_TEXT = 'AI-Assisted Study Guidance · Verify with Official .gov.in Notice';
   const BASE_DOC_TITLE = 'Student Dashboard | Common Sense Odisha';
 
@@ -620,6 +620,261 @@
     }
   }
 
+  function getFirstMissingWizardStep() {
+    const p = state.studentPreferences || {};
+    if (!p.age_years && !(state.ageProfile && state.ageProfile.ageYears)) return 1;
+    if (!p.qualification || !p.category || !(p.home_district || p.district)) return 1;
+    if (!safeJsonArray(p.target_exams_json, []).length || !safeJsonArray(p.weak_subjects_json, []).length) return 2;
+    if (!p.learning_style || !p.study_slot) return 3;
+    return 1;
+  }
+
+  function copyProfileSummaryToClipboard() {
+    const p = state.studentPreferences || {};
+    const exams = safeJsonArray(p.target_exams_json, []);
+    const track = dedupeTrackLabel([p.exact_track, ...exams, p.exam_track].filter(Boolean)) || 'Not set';
+    const age = p.age_years || (state.ageProfile && state.ageProfile.ageYears) || 'Not set';
+    const cat = p.category || (state.ageProfile && state.ageProfile.category) || 'UR';
+    const qual = p.qualification || 'Not set';
+    const loc = `${state.homeDistrict || p.home_district || 'Khordha'}, ${state.stateUt || p.state_ut || 'Odisha'}`;
+    const summary = [
+      `CSOdisha Candidate Profile Summary`,
+      `Track: ${track}`,
+      `Qualification: ${qual}`,
+      `Age & Category: ${age} yrs · ${cat}`,
+      `Location: ${loc}`,
+      `Readiness: ${Math.max(0, Math.min(100, Number(state.readinessScore || computeProfileAccuracyPct())))}%`
+    ].join('\n');
+
+    const notifyCopied = () => {
+      const host = document.getElementById('lms-toast-host');
+      if (!host) return;
+      if (state.undoTimerId) { clearTimeout(state.undoTimerId); state.undoTimerId = null; }
+      const bar = el('div', 'lms-v565-toast');
+      bar.appendChild(el('span', 'lms-v565-toast__msg', '✓ Profile summary copied to clipboard!'));
+      host.replaceChildren(bar);
+      state.undoTimerId = setTimeout(() => { host.replaceChildren(); state.undoTimerId = null; }, 3000);
+    };
+
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(summary).then(notifyCopied).catch(() => notifyCopied());
+    } else {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = summary;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      } catch {}
+      notifyCopied();
+    }
+  }
+
+  async function saveQuickInlineProfileField(patch) {
+    const p = Object.assign({}, state.studentPreferences || {});
+    if (patch.age_years !== undefined) p.age_years = Math.max(14, Math.min(65, Math.floor(Number(patch.age_years || 23))));
+    if (patch.home_district !== undefined) { p.home_district = String(patch.home_district || 'Khordha').trim(); state.homeDistrict = p.home_district; }
+    if (patch.category !== undefined) p.category = String(patch.category || 'UR').trim();
+    state.studentPreferences = p;
+    state.quickEditOpen = false;
+    savePocketDashboard();
+    renderAllSurfaces();
+    showUndoToast('Profile updated — syncing with D1…');
+    if (!state.user) return;
+    try {
+      const r = await fetch('/api/candidate/onboarding-design', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          age_years: p.age_years,
+          state_ut: p.state_ut || state.stateUt || 'Odisha',
+          home_district: p.home_district || state.homeDistrict || 'Khordha',
+          qualification: p.qualification || 'Graduation',
+          category: p.category || 'UR',
+          current_stage: p.current_stage || 'Full-Time Aspirant',
+          target_exams: safeJsonArray(p.target_exams_json, []),
+          weak_subjects: safeJsonArray(p.weak_subjects_json, []),
+          language_mode: state.languageMode,
+          workspace_mode: state.workspaceMode,
+          exact_track: p.exact_track || p.exam_track || ''
+        })
+      });
+      const d = await r.json().catch(() => null);
+      if (r.ok && d && d.ok) {
+        applyPersonalizedFeedPayload(d);
+        renderAllSurfaces();
+        showUndoToast('✓ Profile saved & eligibility refreshed!');
+      }
+    } catch {}
+  }
+
+  function getUpcomingTrackExamCountdown() {
+    const todayIst = state.todayIst || getTodayIstIso();
+    const candidates = [];
+    // 1. Tracked applications with confirmed exam_date
+    (state.applications || []).forEach((ap) => {
+      const d = daysUntilIst(ap.exam_date, todayIst);
+      if (d !== null && d >= 0) candidates.push({ days: d, label: ap.title || 'Tracked Exam', date: ap.exam_date });
+    });
+    // 2. Track dossier official dates if present
+    const dos = getActiveTrackDossier();
+    if (dos && dos.exam_date) {
+      const d = daysUntilIst(dos.exam_date, todayIst);
+      if (d !== null && d >= 0) candidates.push({ days: d, label: dos.course_name || 'Track Exam', date: dos.exam_date });
+    }
+    // 3. Matched eligible exams from live D1 feed
+    (state.eligibleExams || []).forEach((ex) => {
+      const d = daysUntilIst(ex.exam_event_date, todayIst);
+      if (d !== null && d >= 0) candidates.push({ days: d, label: ex.title_en || 'Exam', date: ex.exam_event_date });
+    });
+    if (!candidates.length) return null;
+    candidates.sort((a, b) => a.days - b.days);
+    return candidates[0];
+  }
+
+  function parseRoadmapMinutes(durStr) {
+    const m = String(durStr || '').match(/\d+/);
+    return m ? Math.max(5, Math.min(240, Number(m[0]))) : 25;
+  }
+
+  function isRoadmapTaskDeferredToday(taskId) {
+    const todayIst = state.todayIst || getTodayIstIso();
+    const list = (state.deferredRoadmapByDate && state.deferredRoadmapByDate[todayIst]) || [];
+    return list.includes(String(taskId));
+  }
+
+  function deferRoadmapTaskToTomorrow(taskId, taskTitle) {
+    const todayIst = state.todayIst || getTodayIstIso();
+    const prev = Array.isArray(state.deferredRoadmapByDate[todayIst]) ? state.deferredRoadmapByDate[todayIst].slice() : [];
+    if (!prev.includes(String(taskId))) {
+      state.deferredRoadmapByDate[todayIst] = prev.concat([String(taskId)]);
+    }
+    savePocketDashboard();
+    renderCenter();
+    showUndoToast(`Shifted "${String(taskTitle || 'Task').slice(0, 36)}" to tomorrow`, () => {
+      state.deferredRoadmapByDate[todayIst] = (state.deferredRoadmapByDate[todayIst] || []).filter((id) => id !== String(taskId));
+      savePocketDashboard();
+      renderCenter();
+    });
+  }
+
+  async function regenerateTodaysPlanOnce() {
+    const todayIst = state.todayIst || getTodayIstIso();
+    if (state.roadmapRegeneratedDate === todayIst) return;
+    state.roadmapRegeneratedDate = todayIst;
+    // Clear today's deferred skips so the regenerated plan starts clean
+    if (state.deferredRoadmapByDate && state.deferredRoadmapByDate[todayIst]) {
+      delete state.deferredRoadmapByDate[todayIst];
+    }
+    savePocketDashboard();
+    renderCenter();
+    await refreshAiBlueprintNow();
+  }
+
+  async function toggleInlineDriveDecode(item) {
+    const key = String(item.item_id || item.id || item.slug || item.title || '').trim();
+    if (!key) return;
+    const cur = state.inlineDecodeState[key];
+    if (cur && cur.open) {
+      state.inlineDecodeState[key] = Object.assign({}, cur, { open: false });
+      renderCenter();
+      return;
+    }
+    const cacheKey = `${item.item_type || 'job'}|${key}|${state.languageMode}`;
+    if (state.decodedCache && state.decodedCache[cacheKey]) {
+      state.inlineDecodeState[key] = { open: true, loading: false, decoded: state.decodedCache[cacheKey], provider: 'pocket_cache', cached: true };
+      renderCenter();
+      return;
+    }
+    state.inlineDecodeState[key] = { open: true, loading: true, decoded: null, provider: '', cached: false };
+    renderCenter();
+
+    let decoded = null;
+    let provider = 'deterministic';
+    let cached = false;
+    if (state.user && !state.isOffline) {
+      try {
+        const res = await fetch('/api/candidate/ai-coach', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'decode_notice',
+            item_type: item.item_type || 'job',
+            item_id: item.item_id || item.id || item.slug || '',
+            title: item.title || item.title_en || '',
+            organisation: item.organisation || '',
+            meta: item.meta || '',
+            language_mode: state.languageMode
+          })
+        });
+        const d = await res.json().catch(() => null);
+        if (res.ok && d && d.ok && d.decoded) {
+          decoded = d.decoded;
+          provider = d.ai_provider || 'ai';
+          cached = Boolean(d.cached);
+        }
+      } catch {}
+    }
+    if (!decoded) {
+      const qual = (state.studentPreferences && state.studentPreferences.qualification) || 'Graduation';
+      const cat = (state.ageProfile && state.ageProfile.relaxationLabel) || (state.studentPreferences && state.studentPreferences.category) || 'UR';
+      decoded = {
+        title: item.title || item.title_en || 'Official Notification',
+        summary_en: item.meta || `${item.title || item.title_en} — verify eligibility, qualification & dates on official .gov.in portal.`,
+        summary_alt: state.languageMode === 'hi' || state.languageMode === 'bilingual_hi'
+          ? `सारांश: ${item.title || item.title_en}। अपनी योग्यता (${qual}) और श्रेणी (${cat}) की आधिकारिक .gov.in सूचना से पुष्टि करें।`
+          : `ସାରାଂଶ: ${item.title || item.title_en}। ନିଜ ଯୋଗ୍ୟତା (${qual}) ଏବଂ ବର୍ଗ (${cat}) ସରକାରୀ .gov.in ବିଜ୍ଞପ୍ତିରେ ଯାଞ୍ଚ କରନ୍ତୁ।`,
+        eligibility_fit: `Matched for ${qual} · ${cat}. ${item.feeWaiverHint || ''}`.trim(),
+        key_dates_and_fees: item.last_date ? `Application Deadline: ${item.last_date}. Check corrigenda on official .gov.in portal.` : 'Check official portal for final dates & fee.',
+        prep_checklist: ['Verify official .gov.in PDF & qualification clause', 'Keep OTR, 20–50 KB photo/signature & valid category certificate ready', 'Start daily syllabus & PYQ sprint'],
+        official_verify_note: SGI_BADGE_TEXT
+      };
+    }
+    state.decodedCache[cacheKey] = decoded;
+    state.inlineDecodeState[key] = { open: true, loading: false, decoded, provider, cached };
+    savePocketDashboard();
+    renderCenter();
+  }
+
+  function buildInlineDecodeDrawer(driveKey, driveObj) {
+    const st = state.inlineDecodeState[driveKey];
+    if (!st || !st.open) return null;
+    const box = el('div', 'lms-v567-inline-decode');
+    box.setAttribute('role', 'region');
+    box.setAttribute('aria-label', `Bilingual decode summary for ${driveObj.title_en || 'drive'}`);
+    if (st.loading) {
+      box.appendChild(el('div', 'lms-skeleton lms-skeleton--line'));
+      box.appendChild(el('div', 'lms-skeleton lms-skeleton--line-sm'));
+      return box;
+    }
+    const dec = st.decoded || {};
+    const dHead = el('div', 'lms-v565-tile-head');
+    dHead.appendChild(el('strong', '', '✦ Bilingual Decode Summary'));
+    const closeB = el('button', 'lms-btn lms-btn--sm', 'Hide ▴');
+    closeB.type = 'button';
+    closeB.addEventListener('click', () => {
+      state.inlineDecodeState[driveKey] = Object.assign({}, st, { open: false });
+      renderCenter();
+    });
+    dHead.appendChild(closeB);
+    box.appendChild(dHead);
+
+    if (dec.summary_en) box.appendChild(el('div', 'lms-v567-decode-p', dec.summary_en));
+    if (dec.summary_alt && state.languageMode !== 'en') box.appendChild(el('div', 'lms-v567-decode-alt', dec.summary_alt));
+    if (dec.eligibility_fit) box.appendChild(el('div', 'lms-row__meta', `Eligibility: ${dec.eligibility_fit}`));
+    if (dec.key_dates_and_fees) box.appendChild(el('div', 'lms-row__meta', `Dates & Fees: ${dec.key_dates_and_fees}`));
+    if (Array.isArray(dec.prep_checklist) && dec.prep_checklist.length) {
+      const ul = el('ul', 'lms-v567-decode-list');
+      dec.prep_checklist.slice(0, 3).forEach((step) => ul.appendChild(el('li', '', step)));
+      box.appendChild(ul);
+    }
+    box.appendChild(el('span', 'lms-v561-sgi-badge', dec.official_verify_note || SGI_BADGE_TEXT));
+    return box;
+  }
+
   const state = {
     lang: (function () {
       try {
@@ -678,6 +933,12 @@
     refLangFilter: 'all',
     refFreeGovtOnly: false,
     presetMenuOpen: false,
+    d1Hydrated: false,
+    quickEditOpen: false,
+    deferredRoadmapByDate: {},
+    completedRoadmapOpen: false,
+    roadmapRegeneratedDate: '',
+    inlineDecodeState: {},
     customRoadmapGoals: [],
     readinessBreakdownOpen: false,
     undoTimerId: null,
@@ -926,7 +1187,10 @@
       pill.id = 'lms-sidebar-profile-pill';
       pill.type = 'button';
       pill.setAttribute('aria-label', 'Edit active student preferences');
-      pill.addEventListener('click', openPreferenceWizardModal);
+      pill.addEventListener('click', () => {
+        const pct = computeProfileAccuracyPct();
+        openPreferenceWizardModal(pct < 100 ? getFirstMissingWizardStep() : 1);
+      });
       if (head && head.nextSibling) sidebar.insertBefore(pill, head.nextSibling);
       else sidebar.insertBefore(pill, sidebar.firstChild);
     }
@@ -1929,6 +2193,8 @@
       trackDossier: state.trackDossier,
       focusMinutesByDate: state.focusMinutesByDate,
       customRoadmapGoals: state.customRoadmapGoals,
+      deferredRoadmapByDate: state.deferredRoadmapByDate,
+      roadmapRegeneratedDate: state.roadmapRegeneratedDate,
       readinessScore: state.readinessScore,
       decodedCache: state.decodedCache,
       offlineQueue: state.offlineQueue
@@ -1936,7 +2202,7 @@
   }
 
   function hydratePocketDashboard() {
-    const pocket = safeGetJson(STORAGE_POCKET, null) || safeGetJson(STORAGE_POCKET_LEGACY, null) || safeGetJson('cso_pocket_dashboard_v563', null) || safeGetJson('cso_pocket_dashboard_v562', null);
+    const pocket = safeGetJson(STORAGE_POCKET, null) || safeGetJson(STORAGE_POCKET_LEGACY, null) || safeGetJson('cso_pocket_dashboard_v565', null) || safeGetJson('cso_pocket_dashboard_v564', null) || safeGetJson('cso_pocket_dashboard_v563', null);
     if (!pocket || typeof pocket !== 'object') return;
     if (pocket.languageMode) state.languageMode = pocket.languageMode;
     if (pocket.workspaceMode && ['study', 'balanced', 'application', 'career_discovery'].includes(pocket.workspaceMode)) {
@@ -1969,6 +2235,8 @@
     if (pocket.trackDossier) state.trackDossier = pocket.trackDossier;
     if (pocket.focusMinutesByDate && typeof pocket.focusMinutesByDate === 'object') state.focusMinutesByDate = pocket.focusMinutesByDate;
     if (Array.isArray(pocket.customRoadmapGoals)) state.customRoadmapGoals = pocket.customRoadmapGoals;
+    if (pocket.deferredRoadmapByDate && typeof pocket.deferredRoadmapByDate === 'object') state.deferredRoadmapByDate = pocket.deferredRoadmapByDate;
+    if (typeof pocket.roadmapRegeneratedDate === 'string') state.roadmapRegeneratedDate = pocket.roadmapRegeneratedDate;
     if (pocket.readinessScore !== undefined) state.readinessScore = Number(pocket.readinessScore || 0);
     if (pocket.decodedCache && typeof pocket.decodedCache === 'object') state.decodedCache = pocket.decodedCache;
     if (Array.isArray(pocket.offlineQueue)) state.offlineQueue = pocket.offlineQueue;
@@ -2813,11 +3081,12 @@
     paintQuiz();
   }
 
-  function openPreferenceWizardModal() {
+  function openPreferenceWizardModal(initialStep) {
     if (document.getElementById('lms-v561-wizard-backdrop')) return;
     const prefs = state.studentPreferences || {};
+    const startStep = [1, 2, 3, 4].includes(Number(initialStep)) ? Number(initialStep) : 1;
     const draft = {
-      step: 1,
+      step: startStep,
       age_years: prefs.age_years || (state.ageProfile && state.ageProfile.ageYears) || 23,
       state_ut: prefs.state_ut || state.stateUt || 'Odisha',
       home_district: prefs.home_district || prefs.district || state.homeDistrict || 'Khordha',
@@ -3660,17 +3929,72 @@
         : `${activeTrackName} · ${pendingRoadmap} roadmap step${pendingRoadmap === 1 ? '' : 's'} remaining · ${activeMatchedNow} active matched drive${activeMatchedNow === 1 ? '' : 's'}`);
     heroLeft.appendChild(el('p', 'lms-welcome__sub', cleanDisplayBlueprintText(briefLine)));
 
-    // Last AI Blueprint sync timestamp + Refresh Plan action
+    // Last AI Blueprint sync timestamp + Refresh Plan + Quick Profile Pill & Inline Edit Pencil
     const syncMetaRow = el('div', 'lms-v566-hero-sync-row');
     syncMetaRow.appendChild(el('span', 'lms-v566-sync-stamp', formatTimeAgoShort(bp && bp.generated_at)));
     const refreshPlanBtn = el('button', 'lms-v566-ghost-btn', '↻ Refresh Plan');
     refreshPlanBtn.type = 'button';
     refreshPlanBtn.addEventListener('click', refreshAiBlueprintNow);
     syncMetaRow.appendChild(refreshPlanBtn);
+
+    // v567: Compact Age / Category / District summary + Inline Quick-Edit Pencil Popover
+    const quickAge = prefs.age_years || (state.ageProfile && state.ageProfile.ageYears) || '';
+    const quickCat = prefs.category || (state.ageProfile && state.ageProfile.category) || 'UR';
+    const quickDist = state.homeDistrict || prefs.home_district || 'Khordha';
+    const qeWrap = el('div', 'lms-v567-qe-wrap');
+    const qeSummary = el('span', 'lms-v566-sync-stamp', `${quickAge ? quickAge + ' yrs · ' : ''}${quickCat} · ${quickDist}`);
+    const qeBtn = el('button', 'lms-v566-ghost-btn lms-v567-qe-btn', '✎');
+    qeBtn.type = 'button';
+    qeBtn.title = 'Quick-edit Age, District, or Category';
+    qeBtn.setAttribute('aria-label', 'Quick-edit Age, District, or Category');
+    qeBtn.setAttribute('aria-expanded', state.quickEditOpen ? 'true' : 'false');
+    const qePop = el('div', 'lms-v567-quick-edit-pop');
+    qePop.setAttribute('role', 'dialog');
+    qePop.setAttribute('aria-label', 'Quick edit profile field');
+    qePop.hidden = !state.quickEditOpen;
+    qeBtn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      state.quickEditOpen = !state.quickEditOpen;
+      qePop.hidden = !state.quickEditOpen;
+      qeBtn.setAttribute('aria-expanded', state.quickEditOpen ? 'true' : 'false');
+    });
+    const qeForm = el('form', 'lms-form');
+    qeForm.addEventListener('click', (ev) => ev.stopPropagation());
+    qeForm.appendChild(el('strong', '', '✎ Quick-Edit Profile'));
+    const qAgeIn = el('input', 'lms-input');
+    qAgeIn.type = 'number'; qAgeIn.min = '14'; qAgeIn.max = '65';
+    qAgeIn.value = String(quickAge || 23);
+    qAgeIn.setAttribute('aria-label', 'Quick edit numeric age');
+    const qCatSel = el('select', 'lms-input');
+    qCatSel.setAttribute('aria-label', 'Quick edit category');
+    V562_CATEGORIES.forEach((c) => { const o = el('option', '', c); o.value = c; if (c === quickCat) o.selected = true; qCatSel.appendChild(o); });
+    const qDistSel = el('select', 'lms-input');
+    qDistSel.setAttribute('aria-label', 'Quick edit Odisha district');
+    V561_DISTRICTS.forEach((d) => { const o = el('option', '', d); o.value = d; if (d === quickDist) o.selected = true; qDistSel.appendChild(o); });
+    const qActs = el('div', 'lms-inline-actions');
+    const qSave = el('button', 'lms-btn lms-btn--primary lms-btn--sm', 'Save');
+    qSave.type = 'submit';
+    const qCancel = el('button', 'lms-btn lms-btn--sm', 'Cancel');
+    qCancel.type = 'button';
+    qCancel.addEventListener('click', () => { state.quickEditOpen = false; qePop.hidden = true; });
+    qActs.append(qSave, qCancel);
+    qeForm.append(el('label', '', 'Age (14–65)'), qAgeIn, el('label', '', 'Category'), qCatSel, el('label', '', 'District'), qDistSel, qActs);
+    qeForm.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      saveQuickInlineProfileField({ age_years: qAgeIn.value, category: qCatSel.value, home_district: qDistSel.value });
+    });
+    qePop.appendChild(qeForm);
+    qeWrap.append(qeSummary, qeBtn, qePop);
+    syncMetaRow.appendChild(qeWrap);
     heroLeft.appendChild(syncMetaRow);
 
-    // Compact Top-Right Utility Cluster: Language switcher + quiet green Pocket Synced dot
+    // Compact Top-Right Utility Cluster: 1-Click Copy Profile + Language switcher + quiet green Pocket Synced dot
     const heroUtil = el('div', 'lms-v566-hero-util');
+    const copyProfBtn = el('button', 'lms-v566-ghost-btn', '📋 Copy Profile');
+    copyProfBtn.type = 'button';
+    copyProfBtn.title = 'Copy clean plain-text profile summary for mentor or counseling reference';
+    copyProfBtn.addEventListener('click', copyProfileSummaryToClipboard);
+    heroUtil.appendChild(copyProfBtn);
     const langSel = el('select', 'lms-v562-select-sm');
     langSel.setAttribute('aria-label', 'Workspace language mode');
     V562_LANG_MODES.forEach(([v, l]) => {
@@ -3725,13 +4049,16 @@
     modeGrp.setAttribute('role', 'group');
     modeGrp.setAttribute('aria-label', 'Workspace Mode Switch');
     [
-      ['study', '📚 Study Mode'],
-      ['balanced', '⚖️ Balanced'],
-      ['application', '📝 Application Mode'],
-      ['career_discovery', '🧭 Career Discovery']
-    ].forEach(([mKey, mLbl]) => {
-      const mBtn = el('button', 'lms-strip-pill' + (state.workspaceMode === mKey ? ' is-active' : ''), mLbl);
+      ['study', '📚 Study Mode', 'Prioritizes Daily Study Roadmap, Syllabus & PYQ Drills at the top.'],
+      ['balanced', '⚖️ Balanced', 'Balances Daily Roadmap, Active Matched Drives & Career Unlocks.'],
+      ['application', '📝 Application Mode', 'Brings Active Matched Drives, Apply links & 72h Deadlines to the top.'],
+      ['career_discovery', '🧭 Career Discovery', 'Highlights What Unlocks Next career paths & eligibility bridges first.']
+    ].forEach(([mKey, mLbl, mTip]) => {
+      const mBtn = el('button', 'lms-strip-pill lms-v567-tip-pill' + (state.workspaceMode === mKey ? ' is-active' : ''), mLbl);
       mBtn.type = 'button';
+      mBtn.title = mTip;
+      mBtn.setAttribute('data-tooltip', mTip);
+      mBtn.setAttribute('aria-label', `${mLbl} — ${mTip}`);
       mBtn.disabled = Boolean(state.minorSafeMode && mKey !== 'study');
       mBtn.setAttribute('aria-pressed', state.workspaceMode === mKey ? 'true' : 'false');
       mBtn.addEventListener('click', () => switchWorkspaceMode(mKey));
@@ -3815,8 +4142,11 @@
     }).length;
     const displayClosing72h = Math.max(liveClosing72h, Number(state.closingSoon72hCount || 0));
 
-    // Tile 1: Filled Emerald Exam Readiness SVG Ring + Formula Breakdown + Clickable Docs/Syllabus Shortcuts
-    const t1 = el('div', 'lms-v564-bento-tile lms-v564-bento-tile--teal');
+    // Tile 1: Filled Emerald Exam Readiness SVG Ring + Formula Breakdown + Clickable Docs/Syllabus Shortcuts + Milestone Shimmer (50/75/100%)
+    const isInitialSkel = !state.d1Hydrated && !state.studentPreferences && !state.blueprint;
+    const milestoneTier = readinessVal >= 100 ? '100' : (readinessVal >= 75 ? '75' : (readinessVal >= 50 ? '50' : ''));
+    const t1 = el('div', 'lms-v564-bento-tile lms-v564-bento-tile--teal' + (milestoneTier ? ' lms-v567-milestone-shimmer' : ''));
+    if (milestoneTier) t1.setAttribute('data-milestone', milestoneTier);
     const t1Head = el('div', 'lms-v565-tile-head');
     t1Head.appendChild(el('div', 'lms-kpi__label', isOr ? 'ପ୍ରସ୍ତୁତି ରିଙ୍ଗ୍' : (isHi ? 'तैयारी रिंग' : 'Exam Readiness Ring')));
     const formulaBtn = el('button', 'lms-v565-info-pill', state.readinessBreakdownOpen ? 'Hide ▾' : 'Formula ⓘ');
@@ -3830,38 +4160,42 @@
     t1Head.appendChild(formulaBtn);
     t1.appendChild(t1Head);
 
-    const ringRow = el('div', 'lms-v564-ring-wrap');
-    const svgNs = 'http://www.w3.org/2000/svg';
-    const svgR = document.createElementNS(svgNs, 'svg');
-    svgR.setAttribute('viewBox', '0 0 80 80');
-    svgR.setAttribute('class', 'lms-v564-svg-ring');
-    svgR.setAttribute('role', 'img');
-    svgR.setAttribute('aria-label', `Exam readiness ${readinessVal} percent`);
-    const rTrk = document.createElementNS(svgNs, 'circle');
-    rTrk.setAttribute('cx', '40'); rTrk.setAttribute('cy', '40'); rTrk.setAttribute('r', '32');
-    rTrk.setAttribute('class', 'lms-v564-ring-track');
-    const rFil = document.createElementNS(svgNs, 'circle');
-    rFil.setAttribute('cx', '40'); rFil.setAttribute('cy', '40'); rFil.setAttribute('r', '32');
-    rFil.setAttribute('class', 'lms-v564-ring-fill lms-v565-ring-emerald');
-    const rCirc = 2 * Math.PI * 32;
-    rFil.setAttribute('stroke-dasharray', rCirc.toFixed(1));
-    rFil.setAttribute('stroke-dashoffset', (rCirc * (1 - readinessVal / 100)).toFixed(1));
-    svgR.append(rTrk, rFil);
-    const rMeta = el('div', 'lms-v565-ring-meta');
-    rMeta.appendChild(el('div', 'lms-v564-ring-num', `${readinessVal}%`));
-    const scRow = el('div', 'lms-v565-shortcut-row');
-    const docsBtn = el('button', 'lms-v565-shortcut-link', `Docs ${docsDone}/${docsList.length} →`);
-    docsBtn.type = 'button';
-    docsBtn.addEventListener('click', () => setView('dv_shield'));
-    const sylBtn = el('button', 'lms-v565-shortcut-link', `Syllabus ${sylReady}/${Math.max(1, sylUnits.length)} →`);
-    sylBtn.type = 'button';
-    sylBtn.addEventListener('click', () => setView('syllabus'));
-    scRow.append(docsBtn, sylBtn);
-    rMeta.appendChild(scRow);
-    ringRow.append(svgR, rMeta);
-    t1.appendChild(ringRow);
-    if (state.readinessBreakdownOpen) {
-      t1.appendChild(el('div', 'lms-v565-formula-box', 'Score Formula: Profile Calibration (20%) · DV Docs Vault (35%) · Daily Roadmap (25%) · Drills & Quiz (20%)'));
+    if (isInitialSkel) {
+      t1.appendChild(el('div', 'lms-skeleton lms-skeleton--tile'));
+    } else {
+      const ringRow = el('div', 'lms-v564-ring-wrap');
+      const svgNs = 'http://www.w3.org/2000/svg';
+      const svgR = document.createElementNS(svgNs, 'svg');
+      svgR.setAttribute('viewBox', '0 0 80 80');
+      svgR.setAttribute('class', 'lms-v564-svg-ring');
+      svgR.setAttribute('role', 'img');
+      svgR.setAttribute('aria-label', `Exam readiness ${readinessVal} percent`);
+      const rTrk = document.createElementNS(svgNs, 'circle');
+      rTrk.setAttribute('cx', '40'); rTrk.setAttribute('cy', '40'); rTrk.setAttribute('r', '32');
+      rTrk.setAttribute('class', 'lms-v564-ring-track');
+      const rFil = document.createElementNS(svgNs, 'circle');
+      rFil.setAttribute('cx', '40'); rFil.setAttribute('cy', '40'); rFil.setAttribute('r', '32');
+      rFil.setAttribute('class', 'lms-v564-ring-fill lms-v565-ring-emerald');
+      const rCirc = 2 * Math.PI * 32;
+      rFil.setAttribute('stroke-dasharray', rCirc.toFixed(1));
+      rFil.setAttribute('stroke-dashoffset', (rCirc * (1 - readinessVal / 100)).toFixed(1));
+      svgR.append(rTrk, rFil);
+      const rMeta = el('div', 'lms-v565-ring-meta');
+      rMeta.appendChild(el('div', 'lms-v564-ring-num', `${readinessVal}%${milestoneTier ? ' ★' : ''}`));
+      const scRow = el('div', 'lms-v565-shortcut-row');
+      const docsBtn = el('button', 'lms-v565-shortcut-link', `Docs ${docsDone}/${docsList.length} →`);
+      docsBtn.type = 'button';
+      docsBtn.addEventListener('click', () => setView('dv_shield'));
+      const sylBtn = el('button', 'lms-v565-shortcut-link', `Syllabus ${sylReady}/${Math.max(1, sylUnits.length)} →`);
+      sylBtn.type = 'button';
+      sylBtn.addEventListener('click', () => setView('syllabus'));
+      scRow.append(docsBtn, sylBtn);
+      rMeta.appendChild(scRow);
+      ringRow.append(svgR, rMeta);
+      t1.appendChild(ringRow);
+      if (state.readinessBreakdownOpen) {
+        t1.appendChild(el('div', 'lms-v565-formula-box', 'Score Formula: Profile Calibration (20%) · DV Docs Vault (35%) · Daily Roadmap (25%) · Drills & Quiz (20%)'));
+      }
     }
     bento.appendChild(t1);
 
@@ -3884,37 +4218,53 @@
     t2Head.appendChild(el('div', 'lms-kpi__label', '7-Day Study Momentum'));
     t2Head.appendChild(el('span', 'lms-tag lms-tag--ok lms-v564-tabular', `${weekMins}m / ${weeklyGoal}m`));
     t2.appendChild(t2Head);
-    const mRow = el('div', 'lms-v564-momentum-row');
-    days7.forEach((d) => {
-      const col = el('div', 'lms-v564-day-col' + (d.isToday ? ' is-today-col' : ''));
-      const barShell = el('div', 'lms-v565-bar-shell');
-      const pctH = d.mins > 0 ? Math.max(20, Math.round((d.mins / maxDayMin) * 100)) : 10;
-      const bar = el('div', `lms-v565-bar-fill ${pctToHeightClass(pctH)}${d.mins > 0 ? ' is-logged' : ''}${d.isToday ? ' is-today' : ''}`);
-      bar.title = `${d.iso}: ${d.mins} min logged`;
-      barShell.appendChild(bar);
-      col.append(barShell, el('span', 'lms-v564-day-lbl', d.isToday ? 'Today' : d.lbl));
-      mRow.appendChild(col);
-    });
-    t2.appendChild(mRow);
-    t2.appendChild(el('div', 'lms-row__meta', `Pending Focus Milestones: ${pendingAssign}/${activeAssignList.length}`));
+    if (isInitialSkel) {
+      t2.appendChild(el('div', 'lms-skeleton lms-skeleton--tile'));
+    } else {
+      const mRow = el('div', 'lms-v564-momentum-row');
+      days7.forEach((d) => {
+        const col = el('div', 'lms-v564-day-col' + (d.isToday ? ' is-today-col' : ''));
+        const barShell = el('div', 'lms-v565-bar-shell');
+        const pctH = d.mins > 0 ? Math.max(20, Math.round((d.mins / maxDayMin) * 100)) : 10;
+        const bar = el('div', `lms-v565-bar-fill ${pctToHeightClass(pctH)}${d.mins > 0 ? ' is-logged' : ''}${d.isToday ? ' is-today' : ''}`);
+        bar.title = `${d.iso}: ${d.mins} min logged`;
+        barShell.appendChild(bar);
+        col.append(barShell, el('span', 'lms-v564-day-lbl', d.isToday ? 'Today' : d.lbl));
+        mRow.appendChild(col);
+      });
+      t2.appendChild(mRow);
+      t2.appendChild(el('div', 'lms-row__meta', `Pending Focus Milestones: ${pendingAssign}/${activeAssignList.length}`));
+    }
     bento.appendChild(t2);
 
-    // Tile 3: Live <72h Urgency Card
+    // Tile 3: Live <72h Urgency Card + Confirmed Exam T-XX Days Countdown Chip
     const t3 = el('div', 'lms-v564-bento-tile lms-v564-bento-tile--amber');
-    t3.appendChild(el('div', 'lms-kpi__label', '<72h Urgency & Track Brief'));
-    const urgencyCls = displayClosing72h > 0 ? 'lms-v565-urgency-val lms-v565-urgency--alert' : 'lms-v565-urgency-val lms-v565-urgency--calm';
-    const urgencyTxt = displayClosing72h > 0 ? `🔥 ${displayClosing72h} Closing in 72h` : '✓ 0 Closing in 72h';
-    t3.appendChild(el('div', urgencyCls, urgencyTxt));
-    t3.appendChild(el('div', 'lms-row__meta lms-v564-tabular', `${activeMatchedCount} Active Matched Drives · ${getRecentlyClosedJobsList().length} Recently Closed`));
-    const uActs = el('div', 'lms-inline-actions');
-    const goDrives = el('button', 'lms-btn lms-btn--primary lms-btn--sm', 'Drives & Tracker');
-    goDrives.type = 'button';
-    goDrives.addEventListener('click', () => setView('drives'));
-    const goDossier = el('button', 'lms-btn lms-btn--sm', 'Track Dossier');
-    goDossier.type = 'button';
-    goDossier.addEventListener('click', () => setView('dossier'));
-    uActs.append(goDrives, goDossier);
-    t3.appendChild(uActs);
+    const t3Head = el('div', 'lms-v565-tile-head');
+    t3Head.appendChild(el('div', 'lms-kpi__label', '<72h Urgency & Track Brief'));
+    const nextExamCd = getUpcomingTrackExamCountdown();
+    if (nextExamCd) {
+      const cdChip = el('span', 'lms-tag lms-tag--info lms-v564-tabular', `⏳ T-${nextExamCd.days} Days`);
+      cdChip.title = `${nextExamCd.label} (${nextExamCd.date})`;
+      t3Head.appendChild(cdChip);
+    }
+    t3.appendChild(t3Head);
+    if (isInitialSkel) {
+      t3.appendChild(el('div', 'lms-skeleton lms-skeleton--tile'));
+    } else {
+      const urgencyCls = displayClosing72h > 0 ? 'lms-v565-urgency-val lms-v565-urgency--alert' : 'lms-v565-urgency-val lms-v565-urgency--calm';
+      const urgencyTxt = displayClosing72h > 0 ? `🔥 ${displayClosing72h} Closing in 72h` : '✓ 0 Closing in 72h';
+      t3.appendChild(el('div', urgencyCls, urgencyTxt));
+      t3.appendChild(el('div', 'lms-row__meta lms-v564-tabular', `${activeMatchedCount} Active Matched Drives · ${getRecentlyClosedJobsList().length} Recently Closed`));
+      const uActs = el('div', 'lms-inline-actions');
+      const goDrives = el('button', 'lms-btn lms-btn--primary lms-btn--sm', 'Drives & Tracker');
+      goDrives.type = 'button';
+      goDrives.addEventListener('click', () => setView('drives'));
+      const goDossier = el('button', 'lms-btn lms-btn--sm', 'Track Dossier');
+      goDossier.type = 'button';
+      goDossier.addEventListener('click', () => setView('dossier'));
+      uActs.append(goDrives, goDossier);
+      t3.appendChild(uActs);
+    }
     bento.appendChild(t3);
     frag.appendChild(bento);
 
@@ -3957,23 +4307,41 @@
       roadmap: () => {
         const baseTasks = (bp && Array.isArray(bp.daily_roadmap)) ? bp.daily_roadmap : [];
         const customTasks = Array.isArray(state.customRoadmapGoals) ? state.customRoadmapGoals : [];
-        const allTasks = baseTasks.concat(customTasks);
-        if (!allTasks.length && !bp) return null;
-        const doneCount = allTasks.filter((tk) => Boolean(tk.done)).length;
-        const totalCount = Math.max(1, allTasks.length);
+        const allRawTasks = baseTasks.concat(customTasks);
+        if (!allRawTasks.length && !bp) return null;
+
+        const todayIst = state.todayIst || getTodayIstIso();
+        const activeTodayTasks = allRawTasks.filter((tk) => !isRoadmapTaskDeferredToday(tk.id));
+        const deferredCount = allRawTasks.length - activeTodayTasks.length;
+        const pendingTasks = activeTodayTasks.filter((tk) => !tk.done);
+        const completedTasks = activeTodayTasks.filter((tk) => Boolean(tk.done));
+        const doneCount = completedTasks.length;
+        const totalCount = Math.max(1, activeTodayTasks.length);
         const pctDone = Math.round((doneCount / totalCount) * 100);
+
+        // Total Estimated Study Time (sum of today's tasks)
+        const totalEstMins = activeTodayTasks.reduce((acc, tk) => acc + parseRoadmapMinutes(tk.duration), 0);
+        const goalHoursLbl = (state.studentPreferences && state.studentPreferences.daily_study_hours) || '2–4 hrs';
 
         const card = el('section', 'lms-card');
         card.setAttribute('aria-label', 'Personalized Daily Study Roadmap');
         const head = el('div', 'lms-sec-head');
         const hLeft = el('div', 'lms-v565-roadmap-head-left');
         hLeft.appendChild(el('h2', 'lms-sec-title', isOr ? '🎯 ଦୈନିକ ପ୍ରସ୍ତୁତି ରୋଡମ୍ୟାପ୍' : (isHi ? '🎯 दैनिक अध्ययन रोडमैप' : '🎯 Personalized Daily Study Roadmap')));
-        hLeft.appendChild(el('span', `lms-tag ${doneCount === allTasks.length && allTasks.length ? 'lms-tag--ok' : 'lms-tag--info'} lms-v564-tabular`, `${doneCount} / ${allTasks.length} Completed`));
+        hLeft.appendChild(el('span', `lms-tag ${doneCount === activeTodayTasks.length && activeTodayTasks.length ? 'lms-tag--ok' : 'lms-tag--info'} lms-v564-tabular`, `${doneCount} / ${activeTodayTasks.length} Completed`));
+        hLeft.appendChild(el('span', 'lms-tag lms-v564-tabular', `⏱️ ${totalEstMins} mins · Fits ${goalHoursLbl} goal`));
+
         const rHeadRight = el('div', 'lms-inline-actions');
+        const alreadyRegenToday = state.roadmapRegeneratedDate === todayIst;
+        const regenBtn = el('button', 'lms-btn lms-btn--sm', alreadyRegenToday ? '✓ Refreshed today' : "↻ Regenerate Today's Plan");
+        regenBtn.type = 'button';
+        regenBtn.disabled = alreadyRegenToday;
+        regenBtn.title = alreadyRegenToday ? 'Daily plan already refreshed today (1x/day IST cap)' : 'Generate a fresh daily focus plan (1x per IST day)';
+        regenBtn.addEventListener('click', regenerateTodaysPlanOnce);
         const qBtn = el('button', 'lms-btn lms-btn--sm', '⚡ 5-MCQ Daily Drill');
         qBtn.type = 'button';
         qBtn.addEventListener('click', () => openDailyMicroQuizModal());
-        rHeadRight.append(qBtn, el('span', 'lms-v561-sgi-badge', SGI_BADGE_TEXT));
+        rHeadRight.append(regenBtn, qBtn, el('span', 'lms-v561-sgi-badge', SGI_BADGE_TEXT));
         head.append(hLeft, rHeadRight);
         card.appendChild(head);
 
@@ -4017,12 +4385,11 @@
           return s;
         };
 
-        const list = el('div', 'lms-list');
-        allTasks.forEach((task) => {
+        const renderTaskRow = (task) => {
           const isCustom = Boolean(task.isCustom);
           const rawTitle = (isOr && task.title_or) ? task.title_or : task.title_en;
           const cleanTitle = cleanDisplayBlueprintText(rawTitle);
-          const row = el('div', 'lms-row lms-v565-roadmap-row');
+          const row = el('div', 'lms-row lms-v565-roadmap-row' + (task.done ? ' lms-v567-row-completed' : ''));
           const lbl = el('label', 'lms-check-row lms-row__main');
           const chk = document.createElement('input');
           chk.type = 'checkbox';
@@ -4053,12 +4420,20 @@
           row.appendChild(lbl);
 
           const rowActs = el('div', 'lms-inline-actions');
-          const durMins = parseInt(String(task.duration || '25'), 10) || 25;
-          const pomoBtn = el('button', 'lms-btn lms-btn--sm', `▶ ${Math.min(45, Math.max(15, durMins))}m`);
-          pomoBtn.type = 'button';
-          pomoBtn.title = 'Start Pomodoro sprint for this task';
-          pomoBtn.addEventListener('click', () => startPomodoroSprint(Math.min(45, Math.max(15, durMins)), cleanTitle, false));
-          rowActs.appendChild(pomoBtn);
+          const durMins = parseRoadmapMinutes(task.duration);
+          if (!task.done) {
+            const pomoBtn = el('button', 'lms-btn lms-btn--sm', `▶ ${Math.min(45, Math.max(15, durMins))}m`);
+            pomoBtn.type = 'button';
+            pomoBtn.title = 'Start Pomodoro sprint for this task';
+            pomoBtn.addEventListener('click', () => startPomodoroSprint(Math.min(45, Math.max(15, durMins)), cleanTitle, false));
+            rowActs.appendChild(pomoBtn);
+
+            const skipBtn = el('button', 'lms-btn lms-btn--sm lms-v567-defer-btn', '⏭ Tomorrow');
+            skipBtn.type = 'button';
+            skipBtn.title = 'Skip / shift this task to tomorrow (persisted for today)';
+            skipBtn.addEventListener('click', () => deferRoadmapTaskToTomorrow(task.id, cleanTitle));
+            rowActs.appendChild(skipBtn);
+          }
 
           if (!isCustom) {
             const openHref = task.href || '/study-library/';
@@ -4083,9 +4458,50 @@
             rowActs.appendChild(rmBtn);
           }
           row.appendChild(rowActs);
-          list.appendChild(row);
-        });
+          return row;
+        };
+
+        // Pin unchecked tasks at the top of the Roadmap card
+        const list = el('div', 'lms-list');
+        if (!pendingTasks.length && completedTasks.length) {
+          list.appendChild(el('div', 'lms-toast', '🎉 All active roadmap steps completed for today!'));
+        } else {
+          pendingTasks.forEach((task) => list.appendChild(renderTaskRow(task)));
+        }
         card.appendChild(list);
+
+        // Auto-Collapsed 'Completed Today (N)' muted subgroup at bottom
+        if (completedTasks.length) {
+          const compWrap = el('div', 'lms-v567-completed-group');
+          const compToggle = el('button', 'lms-v567-completed-toggle', `${state.completedRoadmapOpen ? '▾' : '▸'} Completed Today (${completedTasks.length})`);
+          compToggle.type = 'button';
+          compToggle.setAttribute('aria-expanded', state.completedRoadmapOpen ? 'true' : 'false');
+          compToggle.addEventListener('click', () => {
+            state.completedRoadmapOpen = !state.completedRoadmapOpen;
+            renderCenter();
+          });
+          compWrap.appendChild(compToggle);
+          if (state.completedRoadmapOpen) {
+            const cList = el('div', 'lms-list');
+            completedTasks.forEach((task) => cList.appendChild(renderTaskRow(task)));
+            compWrap.appendChild(cList);
+          }
+          card.appendChild(compWrap);
+        }
+
+        if (deferredCount > 0) {
+          const defRow = el('div', 'lms-v567-deferred-note');
+          defRow.appendChild(el('span', 'lms-row__meta', `${deferredCount} task(s) shifted to tomorrow.`));
+          const resBtn = el('button', 'lms-btn lms-btn--sm', 'Restore Today');
+          resBtn.type = 'button';
+          resBtn.addEventListener('click', () => {
+            delete state.deferredRoadmapByDate[todayIst];
+            savePocketDashboard();
+            renderCenter();
+          });
+          defRow.appendChild(resBtn);
+          card.appendChild(defRow);
+        }
 
         // + Add Custom Study Goal inline input (persisted in Pocket Dashboard)
         const addForm = el('form', 'lms-v565-add-goal');
@@ -4165,7 +4581,10 @@
         const list = el('div', 'lms-list');
         displayList.slice(0, state.strictMatchOnly ? 6 : 10).forEach((j) => {
           const isClosedItem = Boolean(state.showRecentlyClosed || j.isClosed || !isDriveActiveToday(j));
-          const row = el('div', 'lms-row' + (isClosedItem ? ' lms-v565-row-closed' : ''));
+          const driveKey = String(j.id || j.slug || j.title_en);
+          const decodeOpen = Boolean(state.inlineDecodeState[driveKey] && state.inlineDecodeState[driveKey].open);
+          const wrap = el('div', 'lms-row lms-v567-drive-card' + (isClosedItem ? ' lms-v565-row-closed' : ''));
+          const topLine = el('div', 'lms-v567-drive-top');
           const main = el('div', 'lms-row__main');
           const a = el('a', 'lms-row__title', (isOr && j.title_or) ? j.title_or : j.title_en);
           a.href = j.href || '/jobs/';
@@ -4173,7 +4592,17 @@
           const vDomain = j.verifiedDomain || extractVerifiedGovDomain(j.apply_url || '');
           const cutoffInfo = j.last_date ? `Last Date: ${j.last_date}` : j.location_district;
           main.appendChild(el('div', 'lms-row__meta', `${j.organisation} · ${cutoffInfo}${vDomain ? ' · 🏛️ ' + vDomain : ''}`));
-          row.appendChild(main);
+
+          // Deterministic 'Why Matched' micro-tags + Statutory Fee-Waiver Hint
+          if (!isClosedItem && Array.isArray(j.whyMatched) && j.whyMatched.length) {
+            const whyRow = el('div', 'lms-v567-why-row');
+            j.whyMatched.forEach((wt) => whyRow.appendChild(el('span', 'lms-v567-why-pill', `✓ ${wt}`)));
+            main.appendChild(whyRow);
+          }
+          if (!isClosedItem && j.feeWaiverHint) {
+            main.appendChild(el('div', 'lms-v567-fee-hint', `💳 ${j.feeWaiverHint}`));
+          }
+
           const badges = el('div', 'lms-inline-actions');
           if (isClosedItem) {
             badges.appendChild(el('span', 'lms-tag lms-tag--muted', 'Closed'));
@@ -4184,17 +4613,22 @@
             const eTone = (j.eligibility && j.eligibility.tone) || 'ok';
             badges.appendChild(el('span', `lms-tag lms-tag--${eTone}`, eTag));
             if (j.matchTier === 'near') badges.appendChild(el('span', 'lms-tag lms-tag--info', 'Near Match'));
-            if (j.districtTag) badges.appendChild(el('span', 'lms-tag lms-tag--info', j.districtTag));
+            if (j.districtTag) {
+              const dCls = j.districtTag === 'Home District' ? 'lms-tag lms-tag--ok' : 'lms-tag lms-tag--info';
+              badges.appendChild(el('span', dCls, `📍 ${j.districtTag}`));
+            }
           }
-          const decBtn = el('button', 'lms-btn lms-btn--sm', '✦ Decode');
+          const decBtn = el('button', 'lms-btn lms-btn--sm' + (decodeOpen ? ' lms-btn--primary' : ''), decodeOpen ? '✦ Hide Decode' : '✦ Decode');
           decBtn.type = 'button';
-          decBtn.addEventListener('click', () => openDecodeNoticeModal({
+          decBtn.setAttribute('aria-expanded', decodeOpen ? 'true' : 'false');
+          decBtn.addEventListener('click', () => toggleInlineDriveDecode({
             item_type: 'job',
-            item_id: j.id || j.slug,
+            item_id: driveKey,
             title: j.title_en,
             organisation: j.organisation,
-            meta: `${j.organisation} · ${cutoffInfo} · ${j.location_district}`,
-            href: j.href
+            last_date: j.last_date,
+            feeWaiverHint: j.feeWaiverHint || '',
+            meta: `${j.organisation} · ${cutoffInfo} · ${j.location_district}`
           }));
           badges.appendChild(decBtn);
           if (!isClosedItem && j.apply_url && state.workspaceMode === 'application') {
@@ -4204,8 +4638,12 @@
             apLink.rel = 'noopener noreferrer';
             badges.appendChild(apLink);
           }
-          row.appendChild(badges);
-          list.appendChild(row);
+          topLine.append(main, badges);
+          wrap.appendChild(topLine);
+
+          const drawer = buildInlineDecodeDrawer(driveKey, j);
+          if (drawer) wrap.appendChild(drawer);
+          list.appendChild(wrap);
         });
         card.appendChild(list);
 
@@ -6122,14 +6560,24 @@
       displayList.filter((j) => matchesSearch(`${j.title_en} ${j.organisation}`)).forEach((j) => {
         const isClosedItem = Boolean(state.showRecentlyClosed || j.isClosed || !isDriveActiveToday(j));
         const keyId = String(j.id || j.slug || j.title_en);
+        const decodeOpen = Boolean(state.inlineDecodeState[keyId] && state.inlineDecodeState[keyId].open);
         const tracked = appMap.get(keyId);
-        const row = el('div', 'lms-row' + (isClosedItem ? ' lms-v565-row-closed' : ''));
+        const row = el('div', 'lms-row lms-v567-drive-card' + (isClosedItem ? ' lms-v565-row-closed' : ''));
+        const topLine = el('div', 'lms-v567-drive-top');
         const main = el('div', 'lms-row__main');
         const a = el('a', 'lms-row__title', (isOr && j.title_or) ? j.title_or : j.title_en);
         a.href = j.href || '/jobs/';
         main.appendChild(a);
         const vDomain = j.verifiedDomain || extractVerifiedGovDomain(j.apply_url || '');
         main.appendChild(el('div', 'lms-row__meta', `${j.organisation} · ${j.last_date ? 'Last Date: ' + j.last_date : j.location_district}${vDomain ? ' · 🏛️ ' + vDomain : ''}`));
+        if (!isClosedItem && Array.isArray(j.whyMatched) && j.whyMatched.length) {
+          const whyRow = el('div', 'lms-v567-why-row');
+          j.whyMatched.forEach((wt) => whyRow.appendChild(el('span', 'lms-v567-why-pill', `✓ ${wt}`)));
+          main.appendChild(whyRow);
+        }
+        if (!isClosedItem && j.feeWaiverHint) {
+          main.appendChild(el('div', 'lms-v567-fee-hint', `💳 ${j.feeWaiverHint}`));
+        }
 
         const pipe = el('div', 'lms-v564-pipeline');
         STAGES.forEach(([sk, sl]) => {
@@ -6139,7 +6587,6 @@
           pipe.appendChild(b);
         });
         main.appendChild(pipe);
-        row.appendChild(main);
 
         const acts = el('div', 'lms-inline-actions');
         if (isClosedItem) {
@@ -6148,12 +6595,28 @@
           const relBadge = relativeDeadlineBadge(j.last_date);
           if (relBadge) acts.appendChild(el('span', `lms-tag lms-tag--${relBadge.tone}`, relBadge.text));
           acts.appendChild(el('span', `lms-tag lms-tag--${(j.eligibility && j.eligibility.tone) || 'ok'}`, (j.eligibility && j.eligibility.tag) || 'Eligible'));
+          if (j.districtTag) {
+            const dCls = j.districtTag === 'Home District' ? 'lms-tag lms-tag--ok' : 'lms-tag lms-tag--info';
+            acts.appendChild(el('span', dCls, `📍 ${j.districtTag}`));
+          }
         }
-        const decBtn = el('button', 'lms-btn lms-btn--sm', '✦ Decode');
+        const decBtn = el('button', 'lms-btn lms-btn--sm' + (decodeOpen ? ' lms-btn--primary' : ''), decodeOpen ? '✦ Hide Decode' : '✦ Decode');
         decBtn.type = 'button';
-        decBtn.addEventListener('click', () => openDecodeNoticeModal({ item_type: 'job', item_id: keyId, title: j.title_en, organisation: j.organisation, meta: `${j.organisation} · ${j.last_date || ''}`, href: j.href }));
+        decBtn.setAttribute('aria-expanded', decodeOpen ? 'true' : 'false');
+        decBtn.addEventListener('click', () => toggleInlineDriveDecode({
+          item_type: 'job',
+          item_id: keyId,
+          title: j.title_en,
+          organisation: j.organisation,
+          last_date: j.last_date,
+          feeWaiverHint: j.feeWaiverHint || '',
+          meta: `${j.organisation} · ${j.last_date || ''}`
+        }));
         acts.appendChild(decBtn);
-        row.appendChild(acts);
+        topLine.append(main, acts);
+        row.appendChild(topLine);
+        const drawer = buildInlineDecodeDrawer(keyId, j);
+        if (drawer) row.appendChild(drawer);
         list.appendChild(row);
       });
       card.appendChild(list);
@@ -6781,10 +7244,15 @@
               }));
             }
           }
+          state.d1Hydrated = true;
           renderAllSurfaces();
         }
       }
     } catch {}
+    if (!state.d1Hydrated) {
+      state.d1Hydrated = true;
+      renderAllSurfaces();
+    }
   }
 
   function bindEvents() {
@@ -6911,11 +7379,15 @@
     if (railCollapseBtn) railCollapseBtn.addEventListener('click', () => { layout.railCompact = !layout.railCompact; applyLayout(); });
     applyLayout();
 
-    // Close Active Track preset dropdown on outside click
+    // Close Active Track preset dropdown & Quick-Edit popover on outside click
     document.addEventListener('click', () => {
       if (state.presetMenuOpen) {
         state.presetMenuOpen = false;
         document.querySelectorAll('.lms-v566-track-menu').forEach((m) => { m.hidden = true; });
+      }
+      if (state.quickEditOpen) {
+        state.quickEditOpen = false;
+        document.querySelectorAll('.lms-v567-quick-edit-pop').forEach((m) => { m.hidden = true; });
       }
     });
 

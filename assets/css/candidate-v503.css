@@ -2664,6 +2664,259 @@ body.cso-lms-page select:focus-visible {
   }
 }
 
+/* ---------- v567 Micro-UX, Skeletons, Shimmer, Roadmap Flow & Inline Drive Decode (100% var(--cso-*)) ---------- */
+.lms-v567-qe-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.lms-v567-qe-btn {
+  padding: 0.1rem 0.42rem;
+  line-height: 1.2;
+}
+
+.lms-v567-quick-edit-pop {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 240px;
+  padding: 0.75rem;
+  border-radius: 12px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-elevated);
+  color: var(--cso-ink);
+  box-shadow: var(--cso-card-shadow);
+  z-index: 98;
+  opacity: 1;
+}
+
+.lms-v567-quick-edit-pop[hidden] {
+  display: none;
+}
+
+.lms-v567-quick-edit-pop label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--cso-ink-muted);
+}
+
+.lms-v567-quick-edit-pop .lms-input {
+  height: 32px;
+  font-size: 0.8rem;
+}
+
+/* Mode Pill Accessible Hover / Focus Tooltips */
+.lms-v567-tip-pill {
+  position: relative;
+}
+
+.lms-v567-tip-pill:hover::after,
+.lms-v567-tip-pill:focus-visible::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 230px;
+  white-space: normal;
+  padding: 0.35rem 0.55rem;
+  border-radius: 8px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-elevated);
+  color: var(--cso-ink);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  box-shadow: var(--cso-card-shadow);
+  z-index: 96;
+  pointer-events: none;
+  opacity: 1;
+}
+
+/* Lightweight CSS-Only Skeleton Loaders & Milestone Shimmer */
+.lms-skeleton {
+  border-radius: 10px;
+  background: linear-gradient(90deg, var(--cso-surface-alt) 25%, var(--cso-border) 50%, var(--cso-surface-alt) 75%);
+  background-size: 200% 100%;
+  animation: lmsV567Skeleton 1.4s ease-in-out infinite;
+}
+
+.lms-skeleton--tile {
+  height: 76px;
+  width: 100%;
+}
+
+.lms-skeleton--line {
+  height: 14px;
+  width: 92%;
+}
+
+.lms-skeleton--line-sm {
+  height: 12px;
+  width: 64%;
+}
+
+@keyframes lmsV567Skeleton {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.lms-v567-milestone-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.lms-v567-milestone-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, var(--cso-ok-bg) 50%, transparent 65%);
+  opacity: 0.35;
+  transform: translateX(-120%);
+  animation: lmsV567Shimmer 3.2s ease-in-out 1;
+  pointer-events: none;
+}
+
+@keyframes lmsV567Shimmer {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lms-skeleton,
+  .lms-v567-milestone-shimmer::after {
+    animation: none !important;
+  }
+}
+
+/* Roadmap Ergonomics: Defer, Completed Today Subgroup & Deferred Note */
+.lms-v567-defer-btn {
+  color: var(--cso-ink-muted);
+}
+
+.lms-v567-completed-group {
+  margin-top: 0.7rem;
+  padding-top: 0.55rem;
+  border-top: 1px dashed var(--cso-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.lms-v567-completed-toggle {
+  align-self: flex-start;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--cso-border);
+  background: var(--cso-surface-alt);
+  color: var(--cso-ink-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lms-v567-completed-toggle:hover {
+  color: var(--cso-ink);
+  border-color: var(--cso-accent);
+}
+
+.lms-v567-row-completed {
+  opacity: 0.75;
+}
+
+.lms-v567-deferred-note {
+  margin-top: 0.55rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.4rem 0.65rem;
+  border-radius: 10px;
+  background: var(--cso-surface-alt);
+  border: 1px solid var(--cso-border);
+}
+
+/* Drive Cards: Inline Decode Drawer, Why Matched Micro-Tags & Fee Hints */
+.lms-v567-drive-card {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.55rem;
+}
+
+.lms-v567-drive-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.lms-v567-why-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.3rem;
+}
+
+.lms-v567-why-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  border: 1px solid var(--cso-ok-border);
+  background: var(--cso-ok-bg);
+  color: var(--cso-ok-fg);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.lms-v567-fee-hint {
+  margin-top: 0.25rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--cso-ink-soft);
+}
+
+.lms-v567-inline-decode {
+  padding: 0.75rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid var(--cso-info-border);
+  background: var(--cso-bento-card, var(--cso-surface));
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.lms-v567-decode-p {
+  font-size: 0.82rem;
+  color: var(--cso-ink);
+  line-height: 1.45;
+}
+
+.lms-v567-decode-alt {
+  font-size: 0.8rem;
+  color: var(--cso-ink-soft);
+  padding: 0.4rem 0.55rem;
+  border-radius: 8px;
+  background: var(--cso-surface-alt);
+  line-height: 1.45;
+}
+
+.lms-v567-decode-list {
+  margin: 0.15rem 0 0.25rem 1.1rem;
+  padding: 0;
+  font-size: 0.78rem;
+  color: var(--cso-ink-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
 /* ---------- Responsive Breakpoints ---------- */
 @media (max-width: 1099px) {
   .lms-shell {

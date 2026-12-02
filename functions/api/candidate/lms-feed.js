@@ -17,6 +17,7 @@ import {
   getWidgetOrderForMode,
   getTodayIstIso,
   sanitizeBlueprintForDisplay,
+  ODISHA_DISTRICT_ADJACENCY,
   SGI_BADGE
 } from './onboarding-design.js';
 import { ensureGuidanceHubV564Schema } from './requests.js';
@@ -196,6 +197,7 @@ export async function handleCandidateLmsFeed(request, env) {
     return new Response(JSON.stringify({
       ok: true,
       todayIst,
+      odishaDistrictAdjacencyCount: Object.keys(ODISHA_DISTRICT_ADJACENCY).length,
       sgi_badge: SGI_BADGE,
       courses: (courses.results || []).filter(validRow),
       notices: (notices.results || []).filter(validRow),

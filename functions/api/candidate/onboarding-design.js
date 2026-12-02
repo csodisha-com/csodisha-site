@@ -630,6 +630,37 @@ export function sanitizeBlueprintForDisplay(bp, prefs) {
   });
 }
 
+export function computeDriveFeeWaiverHint(organisation, title, category) {
+  const hay = `${organisation || ''} ${title || ''}`.toLowerCase();
+  const cat = String(category || 'UR').trim();
+  const isZeroFeeCat = ['SC', 'ST', 'PwBD', 'PwD'].includes(cat);
+  const isWomen = cat === 'Women';
+
+  if (/ossc|osssc/.test(hay)) {
+    if (isZeroFeeCat) return 'OSSC/OSSSC: Zero exam fee for SC/ST/PwBD; verify final fee in official notice.';
+    return 'OSSC/OSSSC: Odisha Govt generally exempts exam fee for all state commission posts; verify in official notice.';
+  }
+  if (/opsc/.test(hay)) {
+    if (isZeroFeeCat) return 'OPSC: Zero exam fee for SC/ST/PwBD candidates; verify in official notice.';
+    return 'OPSC: Odisha state recruitment fee generally waived/exempted; verify final fee in official notice.';
+  }
+  if (/oavs|otet|osstet|ltr|ssb/.test(hay)) {
+    if (isZeroFeeCat) return 'Odisha Teaching Drive: Reduced/exempted fee for SC/ST/PwBD; verify in official .gov.in notice.';
+    return 'Odisha Teaching Drive: Verify category-specific fee slab on official .gov.in/.nic.in notice.';
+  }
+  if (/upsc|\bssc\b|rrb|rail/.test(hay)) {
+    if (isZeroFeeCat || isWomen) return `Central Drive (${cat}): Statutory exam fee exemption/refund usually applies for SC/ST/PwBD/Women; verify official notice.`;
+    return 'Central Drive: Standard UR/OBC/EWS exam fee applies; verify exact fee in official notification.';
+  }
+  if (/bank|ibps|sbi|rbi/.test(hay)) {
+    if (isZeroFeeCat) return 'Banking Drive: Reduced intimation-only fee for SC/ST/PwBD; verify official notification.';
+    return 'Banking Drive: Standard application fee applies; check official portal notice.';
+  }
+  if (isZeroFeeCat) return `Statutory Fee Hint (${cat}): Fee exemption or concession typically applies for SC/ST/PwBD; verify in official notice.`;
+  if (isWomen) return 'Statutory Fee Hint (Women): Check fee waiver & 33% reservation clauses in official notice.';
+  return '';
+}
+
 function isClosingWithin72Hours(dateStr, todayIst = getTodayIstIso()) {
   const days = daysUntilIst(dateStr, todayIst);
   return days !== null && days >= 0 && days <= 3;
@@ -790,12 +821,16 @@ export async function computeLivePersonalizedFeeds(db, prefs, candidateId = '') 
 
     const loc = String(j.location_district || '').toLowerCase();
     let distTag = '';
+    let localRadarType = '';
     if (isOdisha) {
-      if (loc.includes(homeLow)) distTag = 'Home District';
-      else {
+      if (loc.includes(homeLow)) {
+        distTag = 'Home District';
+        localRadarType = 'home';
+      } else {
         for (const nd of neighbors) {
           if (loc.includes(nd.toLowerCase())) {
-            distTag = `Neighboring District (${nd})`;
+            distTag = `Neighboring District · Local Radar (${nd})`;
+            localRadarType = 'neighbor';
             break;
           }
         }
@@ -807,7 +842,8 @@ export async function computeLivePersonalizedFeeds(db, prefs, candidateId = '') 
     const hay = `${j.title_en || ''} ${j.organisation_en || ''} ${j.qualification_level || ''} ${j.qualification_summary || ''}`.toLowerCase();
     let score = 0;
     const isAgeStrictOk = !isClosed && (elig.tag === 'Eligible' || elig.tag === 'Eligible (+Relaxation)' || elig.tag === 'Approaching Cutoff' || elig.tag === 'Set Age to Verify');
-    if (!isClosed && (elig.tag === 'Eligible' || elig.tag === 'Eligible (+Relaxation)')) score += 4;
+    const ageOkFlag = !isClosed && (elig.tag === 'Eligible' || elig.tag === 'Eligible (+Relaxation)');
+    if (ageOkFlag) score += 4;
     if (!isClosed && elig.tag === 'Approaching Cutoff') score += 3;
     if (distTag === 'Home District' || distTag === `${stateUt} Match`) score += 4;
     else if (distTag) score += 2;
@@ -824,6 +860,13 @@ export async function computeLivePersonalizedFeeds(db, prefs, candidateId = '') 
     );
     if (qualHit) score += 3;
     if (closing72h) score += 2;
+
+    // v567: Deterministic 'Why Matched' micro-tags & statutory fee-waiver hint
+    const whyMatched = [];
+    if (ageOkFlag) whyMatched.push('Age OK');
+    if (qualHit) whyMatched.push('Qualification OK');
+    if (trackHit) whyMatched.push('Track Match');
+    const feeWaiverHint = !isClosed ? computeDriveFeeWaiverHint(j.organisation_en, j.title_en, ageProfile.category) : '';
 
     const matchTier = (isAgeStrictOk && (score >= 5 || trackHit || qualHit || distTag === 'Home District')) ? 'strict' : 'near';
     const applyUrl = j.official_apply_url || j.apply_url || j.official_website_url || '';
@@ -845,6 +888,9 @@ export async function computeLivePersonalizedFeeds(db, prefs, candidateId = '') 
       apply_url: applyUrl,
       eligibility: elig,
       districtTag: distTag,
+      localRadarType,
+      whyMatched,
+      feeWaiverHint,
       matchTier,
       _score: score
     };
