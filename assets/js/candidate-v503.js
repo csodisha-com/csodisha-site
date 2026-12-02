@@ -60,7 +60,10 @@
     globe: [['circle', { cx: '12', cy: '12', r: '9' }], ['path', { d: 'M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18' }]],
     sun: [['circle', { cx: '12', cy: '12', r: '4' }], ['path', { d: 'M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41' }]],
     trash: [['path', { d: 'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6' }]],
-    barChart: [['path', { d: 'M18 20V10M12 20V4M6 20v-6' }]]
+    barChart: [['path', { d: 'M18 20V10M12 20V4M6 20v-6' }]],
+    upload: [['path', { d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' }], ['polyline', { points: '17 8 12 3 7 8' }], ['line', { x1: '12', y1: '3', x2: '12', y2: '15' }]],
+    maximize: [['path', { d: 'M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3' }]],
+    fileText: [['path', { d: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z' }], ['polyline', { points: '14 2 14 8 20 8' }], ['line', { x1: '16', y1: '13', x2: '8', y2: '13' }], ['line', { x1: '16', y1: '17', x2: '8', y2: '17' }]]
   };
 
   function svgIcon(name, extraCls) {
@@ -1099,6 +1102,17 @@
     aiSyllabusLoading: false,
     openNoteUnits: {},
     dossierExamsFilter: 'track',
+    syllabusViewMode: 'compact',
+    expandedSyllabusUnits: {},
+    microTopicChecks: safeGetJson('cso_syllabus_microtopics_v574', {}) || {},
+    uploadedSyllabiMeta: safeGetJson('cso_uploaded_syllabi_meta_v574', {}) || {},
+    fsViewerOpen: false,
+    fsViewerPaneMode: 'split',
+    fsViewerZoom: 'fit',
+    fsViewerBlobUrl: '',
+    fsViewerTextContent: '',
+    fsViewerLoading: false,
+    fsViewerFocusUnitKey: '',
     pomoMinutes: 25,
     pomoRemainingSec: 25 * 60,
     pomoRunning: false,
@@ -1345,10 +1359,9 @@
     }
     const bCourses = document.getElementById('lms-badge-courses');
     if (bCourses) {
-      const sylDone = (state.syllabusProgress || []).filter((u) => u.status === 'exam_ready' || u.status === 'practised').length;
-      const sylTotal = getActiveSyllabusUnits().length;
-      bCourses.textContent = sylDone > 0 ? `${sylDone}/${sylTotal}` : String(sylTotal);
-      bCourses.hidden = sylTotal === 0;
+      const sylSum = getSyllabusReadinessSummary();
+      bCourses.textContent = sylSum.readyCount > 0 ? `${sylSum.readyCount}/${sylSum.totalCount}` : String(sylSum.totalCount);
+      bCourses.hidden = sylSum.totalCount === 0;
     }
     const bReqs = document.getElementById('lms-badge-requests');
     if (bReqs) {
@@ -1650,6 +1663,24 @@
     return { firstDow, daysInMonth };
   }
 
+  function buildMonthCalendarCells(year, month) {
+    const { firstDow, daysInMonth } = getCalendarMonthSpec(year, month);
+    const cells = [];
+    for (let i = 0; i < firstDow; i++) cells.push({ empty: true });
+    const renderedDays = new Set();
+    for (let day = 1; day <= daysInMonth; day++) {
+      if (renderedDays.has(day)) continue;
+      renderedDays.add(day);
+      const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      cells.push({ empty: false, day, iso });
+    }
+    const rem = cells.length % 7;
+    if (rem !== 0) {
+      for (let t = 0; t < 7 - rem; t++) cells.push({ empty: true });
+    }
+    return cells;
+  }
+
   function renderCalendar() {
     const card = document.getElementById('lms-calendar-card');
     if (!card) return;
@@ -1697,17 +1728,14 @@
     const grid = el('div', 'lms-cal-grid');
     ['S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach((d) => grid.appendChild(el('div', 'lms-cal-dow', d)));
 
-    const { firstDow, daysInMonth } = getCalendarMonthSpec(year, month);
-    for (let i = 0; i < firstDow; i++) {
-      grid.appendChild(el('div', 'lms-cal-day is-empty', ''));
-    }
-
-    const renderedDays = new Set();
-    for (let day = 1; day <= daysInMonth; day++) {
-      if (renderedDays.has(day)) continue;
-      renderedDays.add(day);
-      const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-      const btn = el('button', 'lms-cal-day', String(day));
+    const calCells = buildMonthCalendarCells(year, month);
+    calCells.forEach((cell) => {
+      if (cell.empty) {
+        grid.appendChild(el('div', 'lms-cal-day is-empty', ''));
+        return;
+      }
+      const iso = cell.iso;
+      const btn = el('button', 'lms-cal-day', String(cell.day));
       btn.type = 'button';
       if (iso === todayIso) btn.classList.add('is-today');
       if (state.selectedDate === iso) btn.classList.add('is-selected');
@@ -1735,7 +1763,7 @@
         renderAssignments();
       });
       grid.appendChild(btn);
-    }
+    });
     frag.appendChild(grid);
 
     // Default Today Agenda / Selected Date Preview (renders immediately without needing a click)
@@ -2995,15 +3023,245 @@
     return state.aiSyllabus;
   }
 
+  const STORAGE_MICRO_TOPICS = 'cso_syllabus_microtopics_v574';
+  const STORAGE_UPLOADED_META = 'cso_uploaded_syllabi_meta_v574';
+  const IDB_SYLLABI_DB = 'cso_uploaded_syllabi_v574';
+
+  function openSyllabusIdb() {
+    return new Promise((resolve, reject) => {
+      if (typeof window === 'undefined' || !window.indexedDB) {
+        reject(new Error('IndexedDB unavailable'));
+        return;
+      }
+      const req = window.indexedDB.open(IDB_SYLLABI_DB, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('files')) {
+          db.createObjectStore('files', { keyPath: 'trackSlug' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+    });
+  }
+
+  async function saveUploadedSyllabusFile(trackSlug, file) {
+    if (!file || !trackSlug) return false;
+    const maxBytes = 25 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      showUndoToast('File too large (max 25 MB on-device).');
+      return false;
+    }
+    const mime = file.type || (/\.pdf$/i.test(file.name) ? 'application/pdf' : (/\.(png|jpe?g|webp)$/i.test(file.name) ? 'image/png' : 'text/plain'));
+    const record = {
+      trackSlug: String(trackSlug),
+      name: String(file.name || 'official-syllabus').slice(0, 120),
+      type: mime,
+      size: Number(file.size || 0),
+      uploadedAt: new Date().toISOString(),
+      blob: file
+    };
+    try {
+      const db = await openSyllabusIdb();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('files', 'readwrite');
+        tx.objectStore('files').put(record);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error || new Error('IDB write failed'));
+      });
+      db.close();
+      state.uploadedSyllabiMeta = Object.assign({}, state.uploadedSyllabiMeta, {
+        [trackSlug]: { name: record.name, type: record.type, size: record.size, uploadedAt: record.uploadedAt }
+      });
+      safeSetJson(STORAGE_UPLOADED_META, state.uploadedSyllabiMeta);
+      showUndoToast(`Saved "${record.name}" locally on-device (DPDP private).`);
+      return true;
+    } catch {
+      showUndoToast('Could not save syllabus locally in browser storage.');
+      return false;
+    }
+  }
+
+  async function loadUploadedSyllabusFile(trackSlug) {
+    if (!trackSlug) return null;
+    try {
+      const db = await openSyllabusIdb();
+      const rec = await new Promise((resolve, reject) => {
+        const tx = db.transaction('files', 'readonly');
+        const req = tx.objectStore('files').get(String(trackSlug));
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+      db.close();
+      return rec;
+    } catch {
+      return null;
+    }
+  }
+
+  async function deleteUploadedSyllabusFile(trackSlug) {
+    if (!trackSlug) return;
+    try {
+      const db = await openSyllabusIdb();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('files', 'readwrite');
+        tx.objectStore('files').delete(String(trackSlug));
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    } catch {}
+    const nextMeta = Object.assign({}, state.uploadedSyllabiMeta);
+    delete nextMeta[trackSlug];
+    state.uploadedSyllabiMeta = nextMeta;
+    safeSetJson(STORAGE_UPLOADED_META, nextMeta);
+    if (state.fsViewerBlobUrl) {
+      try { URL.revokeObjectURL(state.fsViewerBlobUrl); } catch {}
+      state.fsViewerBlobUrl = '';
+    }
+    state.fsViewerTextContent = '';
+    showUndoToast('Removed local syllabus file from this device.');
+    renderCenter();
+    if (state.fsViewerOpen) renderSyllabusFullScreenModal();
+  }
+
+  function triggerOfficialSyllabusUpload(trackSlug, openViewerAfter = true) {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = '.pdf,.png,.jpg,.jpeg,.webp,.txt,.md,application/pdf,image/png,image/jpeg,image/webp,text/plain';
+    inp.addEventListener('change', async () => {
+      const f = inp.files && inp.files[0];
+      if (!f) return;
+      const ok = await saveUploadedSyllabusFile(trackSlug, f);
+      if (ok) {
+        renderCenter();
+        if (openViewerAfter) openSyllabusFullScreenViewer({ paneMode: 'split' });
+      }
+    });
+    inp.click();
+  }
+
+  function formatFileSizeKb(bytes) {
+    const b = Number(bytes || 0);
+    if (b >= 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+    return `${Math.max(1, Math.round(b / 1024))} KB`;
+  }
+
+  function ensureDetailedSectionsOnUnit(unit) {
+    if (!unit || typeof unit !== 'object') return unit;
+    if (Array.isArray(unit.detailed_sections) && unit.detailed_sections.length) return unit;
+    const topics = Array.isArray(unit.topics) && unit.topics.length
+      ? unit.topics
+      : ['Core Conceptual Foundations', 'Applied Problem Solving & Drills', 'Previous Year Official Questions'];
+    return Object.assign({}, unit, {
+      detailed_sections: [
+        { heading: `1. Core Official Syllabus Topics — ${unit.title}`, marks_hint: unit.weightage || 'Core Weightage', subtopics: topics },
+        { heading: '2. Official PYQ Pattern & Revision Calibration', marks_hint: 'High-Yield Practice', subtopics: ['Cross-check exact chapter depth with official .gov.in notification PDF', 'Solve last 5 years official shift MCQs for this unit', 'Log recurring mistakes and review on +2d / +7d spaced intervals'] }
+      ]
+    });
+  }
+
+  function getUnitMicroTopics(unit) {
+    const enriched = ensureDetailedSectionsOnUnit(unit);
+    const list = [];
+    const seen = new Set();
+    (enriched.detailed_sections || []).forEach((sec) => {
+      (sec.subtopics || []).forEach((st) => {
+        const clean = String(st || '').trim();
+        const k = clean.toLowerCase();
+        if (clean && !seen.has(k)) {
+          seen.add(k);
+          list.push(clean);
+        }
+      });
+    });
+    if (!list.length && Array.isArray(unit.topics)) {
+      unit.topics.forEach((t) => {
+        const clean = String(t || '').trim();
+        if (clean) list.push(clean);
+      });
+    }
+    return list;
+  }
+
+  function getMicroTopicKey(trackSlug, unitKey, idx) {
+    return `${String(trackSlug || 'track')}::${String(unitKey || 'u')}::${idx}`;
+  }
+
+  function getUnitMicroTopicProgress(trackSlug, unit) {
+    const items = getUnitMicroTopics(unit);
+    const total = items.length;
+    let checked = 0;
+    items.forEach((_, idx) => {
+      if (state.microTopicChecks && state.microTopicChecks[getMicroTopicKey(trackSlug, unit.key, idx)]) checked++;
+    });
+    return { items, checked, total, pct: total ? Math.round((checked / total) * 100) : 0 };
+  }
+
+  function toggleUnitMicroTopic(trackSlug, unit, topicIdx, nextChecked) {
+    const k = getMicroTopicKey(trackSlug, unit.key, topicIdx);
+    const nextMap = Object.assign({}, state.microTopicChecks || {});
+    if (nextChecked) nextMap[k] = true;
+    else delete nextMap[k];
+    state.microTopicChecks = nextMap;
+    safeSetJson(STORAGE_MICRO_TOPICS, nextMap);
+
+    // Automatically synchronize unit status & Ready counters from micro-topic completion
+    const prog = getUnitMicroTopicProgress(trackSlug, unit);
+    const cur = getUnitProgress(trackSlug, unit.key);
+    let nextStatus = cur.status || 'new';
+    if (prog.total > 0) {
+      if (prog.checked === prog.total) nextStatus = 'exam_ready';
+      else if (prog.checked >= Math.ceil(prog.total / 2)) nextStatus = 'practised';
+      else if (prog.checked > 0) nextStatus = 'in_progress';
+      else nextStatus = 'new';
+    }
+    const rest = (state.syllabusProgress || []).filter((r) => !(r.unit_key === unit.key && (!r.track_slug || r.track_slug === trackSlug)));
+    state.syllabusProgress = [{
+      track_slug: trackSlug,
+      unit_key: unit.key,
+      status: nextStatus,
+      next_review_at: nextStatus === 'practised' ? addDaysIso(2) : (nextStatus === 'exam_ready' ? addDaysIso(14) : (cur.next_review_at || '')),
+      personal_note: cur.personal_note || '',
+      updated_at: new Date().toISOString()
+    }].concat(rest);
+    savePocketDashboard();
+    renderAllSurfaces();
+    if (state.fsViewerOpen) renderSyllabusFullScreenModal();
+  }
+
   function getEffectiveSyllabusPapers() {
     const dossier = getActiveTrackDossier();
     const rawPapers = (state.aiSyllabus && Array.isArray(state.aiSyllabus.papers) && state.aiSyllabus.papers.length)
       ? state.aiSyllabus.papers
       : (dossier.syllabus_papers || []);
-    return rawPapers.map((pp) => ({
-      paper: pp.paper,
-      units: (pp.units || []).map(sanitizeUnitTopics)
-    }));
+    const seenTitles = new Set();
+    const seenKeys = new Set();
+    const out = [];
+    rawPapers.forEach((pp, pIdx) => {
+      const units = [];
+      (pp.units || []).forEach((rawU) => {
+        const u = ensureDetailedSectionsOnUnit(sanitizeUnitTopics(rawU));
+        if (!u || !u.title) return;
+        const tNorm = String(u.title).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        const kNorm = String(u.key || '').toLowerCase().trim();
+        if (!tNorm || seenTitles.has(tNorm) || (kNorm && seenKeys.has(kNorm))) return;
+        seenTitles.add(tNorm);
+        if (kNorm) seenKeys.add(kNorm);
+        units.push(u);
+      });
+      if (units.length) {
+        out.push({
+          paper: pp.paper || `Paper ${pIdx + 1}`,
+          paper_marks: pp.paper_marks || (pIdx === 0 ? '100 Marks' : '150 Marks'),
+          paper_questions: pp.paper_questions || (pIdx === 0 ? '100 MCQs' : '150 MCQs'),
+          paper_duration: pp.paper_duration || '120–150 Mins',
+          negative_marking: pp.negative_marking || (dossier && dossier.negative_marking) || 'Verify Official .gov.in PDF',
+          units
+        });
+      }
+    });
+    return out;
   }
 
   function getActiveSyllabusUnits() {
@@ -3014,6 +3272,260 @@
       (pp.units || []).forEach((u) => out.push(Object.assign({}, u, { paper: pp.paper, track_slug: activeSlug })));
     });
     return out;
+  }
+
+  function getSyllabusReadinessSummary() {
+    const units = getActiveSyllabusUnits();
+    const readyCount = units.filter((u) => {
+      const st = getUnitProgress(u.track_slug, u.key).status;
+      return st === 'exam_ready' || st === 'practised';
+    }).length;
+    return { units, readyCount, totalCount: units.length };
+  }
+
+  function closeSyllabusFullScreenViewer() {
+    state.fsViewerOpen = false;
+    if (state.fsViewerBlobUrl) {
+      try { URL.revokeObjectURL(state.fsViewerBlobUrl); } catch {}
+      state.fsViewerBlobUrl = '';
+    }
+    state.fsViewerTextContent = '';
+    const modal = document.getElementById('lms-syllabus-fullscreen-modal');
+    if (modal) {
+      modal.hidden = true;
+      modal.replaceChildren();
+    }
+    document.body.classList.remove('lms-v574-fs-open');
+  }
+
+  async function openSyllabusFullScreenViewer(opts = {}) {
+    const d = getActiveTrackDossier();
+    const activeSlug = (state.aiSyllabus && state.aiSyllabus.slug) || d.slug;
+    const hasUpload = Boolean(state.uploadedSyllabiMeta && state.uploadedSyllabiMeta[activeSlug]);
+    state.fsViewerOpen = true;
+    state.fsViewerFocusUnitKey = opts.unitKey || '';
+    state.fsViewerPaneMode = opts.paneMode || (hasUpload ? 'split' : 'syllabus');
+    state.fsViewerZoom = 'fit';
+    state.fsViewerLoading = hasUpload;
+    document.body.classList.add('lms-v574-fs-open');
+    renderSyllabusFullScreenModal();
+
+    if (hasUpload) {
+      const rec = await loadUploadedSyllabusFile(activeSlug);
+      state.fsViewerLoading = false;
+      if (state.fsViewerBlobUrl) {
+        try { URL.revokeObjectURL(state.fsViewerBlobUrl); } catch {}
+        state.fsViewerBlobUrl = '';
+      }
+      state.fsViewerTextContent = '';
+      if (rec && rec.blob) {
+        if (/text|markdown|plain/i.test(rec.type) || /\.(txt|md)$/i.test(rec.name)) {
+          try { state.fsViewerTextContent = await rec.blob.text(); } catch { state.fsViewerTextContent = 'Could not read text file.'; }
+        } else {
+          state.fsViewerBlobUrl = URL.createObjectURL(rec.blob);
+        }
+      }
+      if (state.fsViewerOpen) renderSyllabusFullScreenModal();
+    }
+  }
+
+  function renderSyllabusFullScreenModal() {
+    const host = document.getElementById('lms-syllabus-fullscreen-modal');
+    if (!host) return;
+    if (!state.fsViewerOpen) {
+      host.hidden = true;
+      host.replaceChildren();
+      return;
+    }
+    host.hidden = false;
+
+    const d = getActiveTrackDossier();
+    const activeSlug = (state.aiSyllabus && state.aiSyllabus.slug) || d.slug;
+    const activeName = getCanonicalActiveTrackName();
+    const uploadMeta = (state.uploadedSyllabiMeta && state.uploadedSyllabiMeta[activeSlug]) || null;
+    const papers = getEffectiveSyllabusPapers();
+    const sylSum = getSyllabusReadinessSummary();
+
+    const shell = el('div', 'lms-v574-fs-shell');
+
+    // Top Toolbar
+    const bar = el('header', 'lms-v574-fs-bar');
+    const bLeft = el('div', 'lms-v574-fs-bar__left');
+    const titleEl = el('strong', 'lms-v574-fs-title');
+    titleEl.appendChild(icoLabel('fileText', `${activeName} — Full-Screen Syllabus Reader`, 'lms-svg-ico--emerald'));
+    bLeft.append(titleEl, el('span', 'lms-tag lms-tag--ok lms-v564-tabular', `${sylSum.readyCount}/${Math.max(1, sylSum.totalCount)} Ready`));
+
+    const bRight = el('div', 'lms-v574-fs-bar__right');
+    const modeGrp = el('div', 'lms-v574-fs-modes');
+    modeGrp.setAttribute('role', 'group');
+    modeGrp.setAttribute('aria-label', 'Full-screen layout mode');
+    [
+      ['split', 'Split Pane'],
+      ['doc', 'Full Document'],
+      ['syllabus', 'Detailed Syllabus']
+    ].forEach(([mk, ml]) => {
+      const mb = el('button', 'lms-strip-pill' + (state.fsViewerPaneMode === mk ? ' is-active' : ''), ml);
+      mb.type = 'button';
+      mb.setAttribute('aria-pressed', state.fsViewerPaneMode === mk ? 'true' : 'false');
+      mb.addEventListener('click', () => {
+        state.fsViewerPaneMode = mk;
+        renderSyllabusFullScreenModal();
+      });
+      modeGrp.appendChild(mb);
+    });
+    bRight.appendChild(modeGrp);
+
+    if (uploadMeta && /^image\//i.test(uploadMeta.type) && state.fsViewerPaneMode !== 'syllabus') {
+      const zoomGrp = el('div', 'lms-v574-fs-modes');
+      [['fit', 'Fit'], ['125', '125%'], ['150', '150%']].forEach(([zk, zl]) => {
+        const zb = el('button', 'lms-strip-pill' + (state.fsViewerZoom === zk ? ' is-active' : ''), zl);
+        zb.type = 'button';
+        zb.addEventListener('click', () => { state.fsViewerZoom = zk; renderSyllabusFullScreenModal(); });
+        zoomGrp.appendChild(zb);
+      });
+      bRight.appendChild(zoomGrp);
+    }
+
+    const upBtn = el('button', 'lms-btn lms-btn--primary lms-btn--sm');
+    setBtnIcoText(upBtn, 'upload', uploadMeta ? 'Replace Official File' : '+ Upload Official Syllabus', 'lms-svg-ico--sm');
+    upBtn.type = 'button';
+    upBtn.addEventListener('click', () => triggerOfficialSyllabusUpload(activeSlug, true));
+    bRight.appendChild(upBtn);
+
+    const closeBtn = el('button', 'lms-btn lms-btn--sm');
+    setBtnIcoText(closeBtn, 'x', 'Close (Esc)', 'lms-svg-ico--sm');
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Close Full-Screen Syllabus Viewer');
+    closeBtn.addEventListener('click', closeSyllabusFullScreenViewer);
+    bRight.appendChild(closeBtn);
+
+    bar.append(bLeft, bRight);
+    shell.appendChild(bar);
+
+    // Body Panes
+    const body = el('div', `lms-v574-fs-body is-mode-${state.fsViewerPaneMode}`);
+
+    if (state.fsViewerPaneMode === 'split' || state.fsViewerPaneMode === 'doc') {
+      const docPane = el('section', 'lms-v574-fs-doc-pane');
+      docPane.setAttribute('aria-label', 'Uploaded Official Syllabus Document');
+      if (state.fsViewerLoading) {
+        docPane.appendChild(el('div', 'lms-empty', 'Loading local on-device syllabus file…'));
+      } else if (uploadMeta && (/pdf/i.test(uploadMeta.type) || /\.pdf$/i.test(uploadMeta.name)) && state.fsViewerBlobUrl) {
+        const dHead = el('div', 'lms-v574-doc-meta-bar');
+        dHead.append(el('span', 'lms-row__meta', `📄 ${uploadMeta.name} (${formatFileSizeKb(uploadMeta.size)}) · Local On-Device (DPDP Private)`));
+        const rmB = el('button', 'lms-btn lms-btn--sm', 'Remove File');
+        rmB.type = 'button';
+        rmB.addEventListener('click', () => deleteUploadedSyllabusFile(activeSlug));
+        dHead.appendChild(rmB);
+        const ifr = document.createElement('iframe');
+        ifr.className = 'lms-v574-pdf-frame';
+        ifr.setAttribute('type', 'application/pdf');
+        ifr.setAttribute('title', `Official Syllabus PDF: ${uploadMeta.name}`);
+        ifr.src = state.fsViewerBlobUrl;
+        docPane.append(dHead, ifr);
+      } else if (uploadMeta && /^image\//i.test(uploadMeta.type) && state.fsViewerBlobUrl) {
+        const dHead = el('div', 'lms-v574-doc-meta-bar');
+        dHead.append(el('span', 'lms-row__meta', `🖼️ ${uploadMeta.name} (${formatFileSizeKb(uploadMeta.size)}) · Local On-Device`));
+        const rmB = el('button', 'lms-btn lms-btn--sm', 'Remove File');
+        rmB.type = 'button';
+        rmB.addEventListener('click', () => deleteUploadedSyllabusFile(activeSlug));
+        dHead.appendChild(rmB);
+        const imgWrap = el('div', 'lms-v574-img-wrap');
+        const img = document.createElement('img');
+        img.className = `lms-v574-img-doc is-zoom-${state.fsViewerZoom}`;
+        img.src = state.fsViewerBlobUrl;
+        img.alt = `Uploaded Official Syllabus: ${uploadMeta.name}`;
+        imgWrap.appendChild(img);
+        docPane.append(dHead, imgWrap);
+      } else if (uploadMeta && state.fsViewerTextContent) {
+        const dHead = el('div', 'lms-v574-doc-meta-bar');
+        dHead.append(el('span', 'lms-row__meta', `📝 ${uploadMeta.name} (${formatFileSizeKb(uploadMeta.size)}) · Local On-Device`));
+        const rmB = el('button', 'lms-btn lms-btn--sm', 'Remove File');
+        rmB.type = 'button';
+        rmB.addEventListener('click', () => deleteUploadedSyllabusFile(activeSlug));
+        dHead.appendChild(rmB);
+        docPane.append(dHead, el('pre', 'lms-v574-txt-doc', state.fsViewerTextContent));
+      } else {
+        const emptyBox = el('div', 'lms-v574-upload-empty');
+        emptyBox.append(
+          svgIcon('upload', 'lms-svg-ico--emerald'),
+          el('h3', 'lms-sec-title', 'Upload Your Official Notification Syllabus PDF / Image / Notes'),
+          el('p', 'lms-row__meta', 'Stored 100% locally on your device via IndexedDB (zero server upload, DPDP Rules 2025 private). View your official .gov.in PDF side-by-side with the interactive unit checklist.')
+        );
+        const upNow = el('button', 'lms-btn lms-btn--primary', '+ Upload Official Syllabus (PDF / Image / TXT)');
+        upNow.type = 'button';
+        upNow.addEventListener('click', () => triggerOfficialSyllabusUpload(activeSlug, true));
+        emptyBox.appendChild(upNow);
+        docPane.appendChild(emptyBox);
+      }
+      body.appendChild(docPane);
+    }
+
+    if (state.fsViewerPaneMode === 'split' || state.fsViewerPaneMode === 'syllabus') {
+      const sylPane = el('section', 'lms-v574-fs-syl-pane');
+      sylPane.setAttribute('aria-label', 'Interactive Detailed Official Syllabus & Checklist');
+      sylPane.appendChild(el('span', 'lms-v561-sgi-badge', (state.aiSyllabus && state.aiSyllabus.sgi_badge) || V572_SGI_SYLLABUS_BADGE));
+      papers.forEach((pp) => {
+        const pCard = el('div', 'lms-v574-detail-paper');
+        const pHead = el('div', 'lms-v574-detail-paper__head');
+        pHead.appendChild(el('h2', 'lms-sec-title', pp.paper));
+        const pMeta = el('div', 'lms-v574-paper-pills');
+        [pp.paper_marks, pp.paper_questions, pp.paper_duration, pp.negative_marking].filter(Boolean).forEach((m) => {
+          pMeta.appendChild(el('span', 'lms-tag lms-tag--info', m));
+        });
+        pHead.appendChild(pMeta);
+        pCard.appendChild(pHead);
+
+        (pp.units || []).forEach((u) => {
+          const prog = getUnitProgress(activeSlug, u.key);
+          const mProg = getUnitMicroTopicProgress(activeSlug, u);
+          const uCard = el('div', 'lms-v574-detail-unit' + (state.fsViewerFocusUnitKey === u.key ? ' is-focused' : ''));
+          const uHead = el('div', 'lms-v574-detail-unit__head');
+          uHead.append(
+            el('strong', 'lms-row__title', u.title),
+            el('span', 'lms-tag lms-v564-tabular', `${u.weightage || 'Core'} · ${mProg.checked}/${mProg.total}`)
+          );
+          uCard.appendChild(uHead);
+
+          let runningIdx = 0;
+          (u.detailed_sections || []).forEach((sec) => {
+            const secBox = el('div', 'lms-v574-detail-sec');
+            const sh = el('div', 'lms-v574-detail-sec__head');
+            sh.append(el('span', 'lms-v574-detail-sec__title', sec.heading), el('span', 'lms-row__meta', sec.marks_hint || ''));
+            secBox.appendChild(sh);
+            const ul = el('ul', 'lms-v574-micro-list');
+            (sec.subtopics || []).forEach((st) => {
+              const myIdx = runningIdx++;
+              const isChk = Boolean(state.microTopicChecks && state.microTopicChecks[getMicroTopicKey(activeSlug, u.key, myIdx)]);
+              const li = el('li', 'lms-v574-micro-item' + (isChk ? ' is-done' : ''));
+              const lbl = el('label', 'lms-v574-micro-lbl');
+              const chk = document.createElement('input');
+              chk.type = 'checkbox';
+              chk.className = 'lms-assign-check';
+              chk.checked = isChk;
+              chk.addEventListener('change', () => toggleUnitMicroTopic(activeSlug, u, myIdx, chk.checked));
+              lbl.append(chk, el('span', '', st));
+              li.appendChild(lbl);
+              ul.appendChild(li);
+            });
+            secBox.appendChild(ul);
+            uCard.appendChild(secBox);
+          });
+
+          if (prog.personal_note) {
+            const sn = el('div', 'lms-v572-saved-note');
+            sn.appendChild(icoLabel('edit', prog.personal_note, 'lms-svg-ico--sm'));
+            uCard.appendChild(sn);
+          }
+          pCard.appendChild(uCard);
+        });
+        sylPane.appendChild(pCard);
+      });
+      body.appendChild(sylPane);
+    }
+
+    shell.appendChild(body);
+    host.replaceChildren(shell);
   }
 
   function getUnitProgress(trackSlug, unitKey) {
@@ -4729,11 +5241,9 @@
     const pendingAssign = activeAssignList.filter((a) => !a.done).length;
     const docsList = state.docChecklist.length ? state.docChecklist : V562_DEFAULT_DOCS;
     const docsDone = docsList.filter((d) => Boolean(d.checked)).length;
-    const sylUnits = getActiveSyllabusUnits();
-    const sylReady = sylUnits.filter((u) => {
-      const st = getUnitProgress(u.track_slug, u.key).status;
-      return st === 'exam_ready' || st === 'practised';
-    }).length;
+    const sylSum = getSyllabusReadinessSummary();
+    const sylUnits = sylSum.units;
+    const sylReady = sylSum.readyCount;
     const readinessVal = Math.max(0, Math.min(100, Number(state.readinessScore || computeProfileAccuracyPct())));
     const activeMatchedPair = getActiveMatchedJobs();
     const activeMatchedCount = activeMatchedPair.strict.length;
@@ -6999,18 +7509,15 @@
     }
   }
 
-  // View 3: Syllabus & Progress (v572 Preference & Auto-Syllabus Bar + Collapsible Revision Notes + High Yield Filter + Sunday Plan Rebalancer)
+  // View 3: Syllabus & Progress (v574 Official Syllabus Uploader, Full-Screen Viewer, Clickable Micro-Topics & Detailed Official Syllabus Mode)
   function renderSyllabus(frag) {
     const d = getActiveTrackDossier();
     const sylParams = getActiveSyllabusPrefParams();
     const activeSlug = (state.aiSyllabus && state.aiSyllabus.slug) || d.slug;
-    const activeName = (state.aiSyllabus && state.aiSyllabus.exam_name) || d.course_name;
+    const activeName = getCanonicalActiveTrackName();
     const effectivePapers = getEffectiveSyllabusPapers();
-    const allUnits = getActiveSyllabusUnits();
-    const readyUnits = allUnits.filter((u) => {
-      const st = getUnitProgress(activeSlug, u.key).status;
-      return st === 'exam_ready' || st === 'practised';
-    }).length;
+    const sylSum = getSyllabusReadinessSummary();
+    const uploadMeta = (state.uploadedSyllabiMeta && state.uploadedSyllabiMeta[activeSlug]) || null;
 
     const card = el('section', 'lms-card');
     const head = el('div', 'lms-sec-head');
@@ -7018,7 +7525,20 @@
     sH1.appendChild(icoLabel('syllabus', `${tModeLabel('navSyllabus')} — ${activeName}`, 'lms-svg-ico--emerald'));
     head.appendChild(sH1);
     const hActs = el('div', 'lms-inline-actions');
-    hActs.appendChild(el('span', 'lms-tag lms-tag--ok lms-v564-tabular', `${readyUnits}/${Math.max(1, allUnits.length)} Ready`));
+    hActs.appendChild(el('span', 'lms-tag lms-tag--ok lms-v564-tabular', `${sylSum.readyCount}/${Math.max(1, sylSum.totalCount)} Ready`));
+
+    const upSylBtn = el('button', 'lms-btn lms-btn--sm lms-v574-upload-btn');
+    setBtnIcoText(upSylBtn, 'upload', '+ Upload Official Syllabus', 'lms-svg-ico--sm');
+    upSylBtn.type = 'button';
+    upSylBtn.title = 'Store your official .gov.in syllabus PDF, image, or notes locally on this device (IndexedDB)';
+    upSylBtn.addEventListener('click', () => triggerOfficialSyllabusUpload(activeSlug, true));
+
+    const fsBtn = el('button', 'lms-btn lms-btn--sm lms-v574-fs-btn');
+    setBtnIcoText(fsBtn, 'maximize', 'Full-Screen Viewer', 'lms-svg-ico--sm');
+    fsBtn.type = 'button';
+    fsBtn.title = 'Open Full-Screen Official Syllabus & Split-Pane Checklist Reader';
+    fsBtn.addEventListener('click', () => openSyllabusFullScreenViewer({ paneMode: uploadMeta ? 'split' : 'syllabus' }));
+
     const hyBtn = el('button', 'lms-strip-pill' + (state.syllabusHighYieldOnly ? ' is-active' : ''));
     setBtnIcoText(hyBtn, 'flame', 'High Yield Only', 'lms-svg-ico--sm lms-svg-ico--amber');
     hyBtn.type = 'button';
@@ -7031,14 +7551,14 @@
     setBtnIcoText(rebBtn, 'calendar', 'Sunday Plan Rebalancer', 'lms-svg-ico--sm');
     rebBtn.type = 'button';
     rebBtn.addEventListener('click', rebalanceSundayPlan);
-    hActs.append(hyBtn, rebBtn);
+    hActs.append(upSylBtn, fsBtn, hyBtn, rebBtn);
     head.appendChild(hActs);
     card.appendChild(head);
 
-    // v572: Compact Preference & Auto-Syllabus Bar
+    // v572/v574: Compact Preference, View-Mode Toggle & Auto-Syllabus Bar
     const prefBar = el('div', 'lms-v572-syl-pref-bar');
     prefBar.setAttribute('role', 'region');
-    prefBar.setAttribute('aria-label', 'Syllabus Exam Track and Stream Preferences');
+    prefBar.setAttribute('aria-label', 'Syllabus Exam Track, Stream and View Mode Preferences');
 
     const trackField = el('div', 'lms-v572-pref-field');
     trackField.appendChild(el('label', 'lms-v572-pref-lbl', 'Exam Track'));
@@ -7148,9 +7668,44 @@
       prefBar.appendChild(custForm);
     }
 
+    // View Mode Toggle ('Compact View' | 'Detailed Official Syllabus') + On-Device Uploaded File Chip
+    const modeRow = el('div', 'lms-v574-mode-row');
+    const viewToggle = el('div', 'lms-v574-view-toggle');
+    viewToggle.setAttribute('role', 'group');
+    viewToggle.setAttribute('aria-label', 'Syllabus Display Mode');
+    [
+      ['compact', 'Compact View'],
+      ['detailed', 'Detailed Official Syllabus']
+    ].forEach(([vmKey, vmLbl]) => {
+      const vb = el('button', 'lms-strip-pill' + (state.syllabusViewMode === vmKey ? ' is-active' : ''), vmLbl);
+      vb.type = 'button';
+      vb.setAttribute('aria-pressed', state.syllabusViewMode === vmKey ? 'true' : 'false');
+      vb.addEventListener('click', () => {
+        state.syllabusViewMode = vmKey;
+        renderCenter();
+      });
+      viewToggle.appendChild(vb);
+    });
+    modeRow.appendChild(viewToggle);
+
+    if (uploadMeta) {
+      const fileChip = el('div', 'lms-v574-local-file-chip');
+      fileChip.appendChild(icoLabel('fileText', `${uploadMeta.name} (${formatFileSizeKb(uploadMeta.size)}) · Local On-Device`, 'lms-svg-ico--sm lms-svg-ico--emerald'));
+      const openDocB = el('button', 'lms-btn lms-btn--sm', 'Open Split-Pane');
+      openDocB.type = 'button';
+      openDocB.addEventListener('click', () => openSyllabusFullScreenViewer({ paneMode: 'split' }));
+      const delDocB = el('button', 'lms-btn lms-btn--sm', '×');
+      delDocB.type = 'button';
+      delDocB.setAttribute('aria-label', 'Remove local uploaded syllabus file');
+      delDocB.addEventListener('click', () => deleteUploadedSyllabusFile(activeSlug));
+      fileChip.append(openDocB, delDocB);
+      modeRow.appendChild(fileChip);
+    }
+    prefBar.appendChild(modeRow);
+
     const sgiFoot = el('div', 'lms-v572-syl-sgi-row');
     sgiFoot.appendChild(el('span', 'lms-v561-sgi-badge', (state.aiSyllabus && state.aiSyllabus.sgi_badge) || V572_SGI_SYLLABUS_BADGE));
-    sgiFoot.appendChild(el('span', 'lms-row__meta', 'Click any unit row to inspect notes & resources, or tap its status pill to cycle: New → In Progress → Practised → Exam-Ready.'));
+    sgiFoot.appendChild(el('span', 'lms-row__meta', 'Click any unit row to expand its interactive micro-topic checklist, or open Full-Screen Viewer for split-pane PDF study.'));
     prefBar.appendChild(sgiFoot);
     card.appendChild(prefBar);
 
@@ -7168,22 +7723,51 @@
         return true;
       });
       if (!units.length) return;
-      const pBox = el('div', 'lms-list');
-      pBox.appendChild(el('h2', 'lms-sec-title', pp.paper));
+
+      const pBox = el('div', 'lms-list lms-v574-paper-group');
+      const pHead = el('div', 'lms-v574-paper-head');
+      pHead.appendChild(el('h2', 'lms-sec-title', pp.paper));
+      if (state.syllabusViewMode === 'detailed') {
+        const pPills = el('div', 'lms-v574-paper-pills');
+        [pp.paper_marks, pp.paper_questions, pp.paper_duration, pp.negative_marking].filter(Boolean).forEach((m) => {
+          pPills.appendChild(el('span', 'lms-tag lms-tag--info', m));
+        });
+        const fsReaderBtn = el('button', 'lms-btn lms-btn--sm');
+        setBtnIcoText(fsReaderBtn, 'maximize', 'Full-Screen Reader', 'lms-svg-ico--sm');
+        fsReaderBtn.type = 'button';
+        fsReaderBtn.addEventListener('click', () => openSyllabusFullScreenViewer({ paneMode: uploadMeta ? 'split' : 'syllabus' }));
+        pPills.appendChild(fsReaderBtn);
+        pHead.appendChild(pPills);
+      }
+      pBox.appendChild(pHead);
+
       units.forEach((u) => {
         const prog = getUnitProgress(activeSlug, u.key);
         const stInfo = statusMeta[prog.status] || statusMeta.new;
+        const mProg = getUnitMicroTopicProgress(activeSlug, u);
         const hasSavedNote = Boolean(prog.personal_note && String(prog.personal_note).trim());
         const isNoteOpen = Boolean(state.openNoteUnits && state.openNoteUnits[u.key]);
+        const isExpanded = state.syllabusViewMode === 'detailed' || Boolean(state.expandedSyllabusUnits && state.expandedSyllabusUnits[u.key]);
 
-        const row = el('div', 'lms-row lms-v566-syl-row lms-v568-row-clickable');
+        const row = el('div', 'lms-row lms-v566-syl-row lms-v568-row-clickable' + (isExpanded ? ' is-expanded' : ''));
+        row.setAttribute('data-unit-key', u.key);
         row.addEventListener('click', (ev) => {
-          if (ev.target && ev.target.closest('button, input, form, a')) return;
-          openInspectorDrawer({ kind: 'syllabus', trackSlug: activeSlug, paper: pp.paper, unit: u });
+          if (ev.target && ev.target.closest('button, input, label, form, a')) return;
+          if (state.syllabusViewMode === 'detailed') return;
+          state.expandedSyllabusUnits = Object.assign({}, state.expandedSyllabusUnits, { [u.key]: !isExpanded });
+          renderCenter();
         });
+
         const topLine = el('div', 'lms-v566-syl-top');
         const main = el('div', 'lms-row__main');
-        main.appendChild(el('div', 'lms-row__title', u.title));
+        const titleRow = el('div', 'lms-v574-unit-title-row');
+        const expChev = el('span', 'lms-v574-exp-chev', isExpanded ? '▾' : '▸');
+        expChev.setAttribute('aria-hidden', 'true');
+        titleRow.append(expChev, el('span', 'lms-row__title', u.title));
+        if (mProg.total > 0) {
+          titleRow.appendChild(el('span', `lms-tag ${mProg.checked === mProg.total ? 'lms-tag--ok' : ''} lms-v564-tabular`, `${mProg.checked}/${mProg.total} topics`));
+        }
+        main.appendChild(titleRow);
         const topicTxt = Array.isArray(u.topics) && u.topics.length ? u.topics.join(' · ') : '';
         main.appendChild(el('div', 'lms-row__meta', `${u.weightage || 'Core (20%)'}${topicTxt ? ' — ' + topicTxt : ''}${prog.next_review_at ? ' · Next Review: ' + prog.next_review_at : ''}`));
 
@@ -7204,6 +7788,46 @@
         uActs.append(noteToggleBtn, cycBtn, inspBtn);
         topLine.append(main, uActs);
         row.appendChild(topLine);
+
+        // Expandable Inline Micro-Topic Checklist Panel (Compact click-to-expand OR always expanded in Detailed Official Syllabus mode)
+        if (isExpanded) {
+          const panel = el('div', 'lms-v574-micro-panel');
+          const pTop = el('div', 'lms-v574-micro-panel__head');
+          pTop.appendChild(el('span', 'lms-row__meta lms-v564-tabular', `Interactive Micro-Topic Checklist · ${mProg.checked}/${mProg.total} Completed (${mProg.pct}%)`));
+          const detBtn = el('button', 'lms-btn lms-btn--sm lms-v574-detail-btn');
+          setBtnIcoText(detBtn, 'fileText', 'Detailed Syllabus', 'lms-svg-ico--sm');
+          detBtn.type = 'button';
+          detBtn.addEventListener('click', () => openSyllabusFullScreenViewer({ paneMode: uploadMeta ? 'split' : 'syllabus', unitKey: u.key }));
+          pTop.appendChild(detBtn);
+          panel.appendChild(pTop);
+
+          let runningIdx = 0;
+          (u.detailed_sections || []).forEach((sec) => {
+            const secEl = el('div', 'lms-v574-detail-sec');
+            const sh = el('div', 'lms-v574-detail-sec__head');
+            sh.append(el('span', 'lms-v574-detail-sec__title', sec.heading), el('span', 'lms-row__meta', sec.marks_hint || ''));
+            secEl.appendChild(sh);
+            const ul = el('ul', 'lms-v574-micro-list');
+            (sec.subtopics || []).forEach((st) => {
+              const myIdx = runningIdx++;
+              const isChk = Boolean(state.microTopicChecks && state.microTopicChecks[getMicroTopicKey(activeSlug, u.key, myIdx)]);
+              const li = el('li', 'lms-v574-micro-item' + (isChk ? ' is-done' : ''));
+              const lbl = el('label', 'lms-v574-micro-lbl');
+              const chk = document.createElement('input');
+              chk.type = 'checkbox';
+              chk.className = 'lms-assign-check';
+              chk.checked = isChk;
+              chk.setAttribute('aria-label', st);
+              chk.addEventListener('change', () => toggleUnitMicroTopic(activeSlug, u, myIdx, chk.checked));
+              lbl.append(chk, el('span', '', st));
+              li.appendChild(lbl);
+              ul.appendChild(li);
+            });
+            secEl.appendChild(ul);
+            panel.appendChild(secEl);
+          });
+          row.appendChild(panel);
+        }
 
         // Always show saved revision notes inline cleanly; collapse empty inputs behind '+ Note'
         if (hasSavedNote && !isNoteOpen) {
@@ -9131,6 +9755,7 @@
         return;
       }
       if (ev.key === 'Escape') {
+        if (state.fsViewerOpen) { ev.preventDefault(); closeSyllabusFullScreenViewer(); return; }
         if (state.cmdPaletteOpen) { ev.preventDefault(); closeCommandPalette(); return; }
         if (state.inspectorState) { ev.preventDefault(); closeInspectorDrawer(); return; }
       }

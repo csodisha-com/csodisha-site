@@ -110,6 +110,154 @@ function streamSupplementalUnit(streamKey, slug) {
   return null;
 }
 
+export function normalizeUnitDedupKey(raw) {
+  return String(raw || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+export function getExamPaperSpec(examName, paperIdx) {
+  const low = String(examName || '').toLowerCase();
+  if (/ltr|leave\s+training\s+reserve/.test(low)) {
+    return paperIdx === 0
+      ? { paper_marks: '100 Marks', paper_questions: '100 MCQs', paper_duration: '120 Mins', negative_marking: '0.25 per wrong answer' }
+      : { paper_marks: '150 Marks', paper_questions: '150 MCQs', paper_duration: '150 Mins', negative_marking: '0.25 per wrong answer' };
+  }
+  if (/otet|osstet|ctet/.test(low)) {
+    return paperIdx === 0
+      ? { paper_marks: '90 Marks (CDP + Lang I & II)', paper_questions: '90 MCQs', paper_duration: '150 Mins Total', negative_marking: 'No Negative Marking' }
+      : { paper_marks: '60 Marks (Stream Core)', paper_questions: '60 MCQs', paper_duration: 'Combined 150 Mins', negative_marking: 'No Negative Marking' };
+  }
+  if (/oavs|kvs|nvs/.test(low)) {
+    return paperIdx === 0
+      ? { paper_marks: '80 Marks (Language & Pedagogy)', paper_questions: '80 MCQs', paper_duration: '180 Mins Total', negative_marking: '0.25 per wrong answer (OAVS)' }
+      : { paper_marks: '100 Marks (Subject Domain)', paper_questions: '100 MCQs', paper_duration: 'Combined CBT', negative_marking: 'Verify Official Notice' };
+  }
+  if (/opsc|oas|ocs|civil/.test(low)) {
+    return paperIdx === 0
+      ? { paper_marks: '200 Marks (GS Paper I)', paper_questions: '100 MCQs', paper_duration: '120 Mins', negative_marking: '1/3rd (0.33) negative marking' }
+      : { paper_marks: '200 Marks (CSAT Qualifying 33%)', paper_questions: '80 MCQs', paper_duration: '120 Mins', negative_marking: '1/3rd (0.33) negative marking' };
+  }
+  if (/ossc|cgl/.test(low)) {
+    return paperIdx === 0
+      ? { paper_marks: '150 Marks (Prelims CBT)', paper_questions: '150 MCQs', paper_duration: '150 Mins', negative_marking: '0.25 per wrong answer' }
+      : { paper_marks: '200 Marks (Mains Written)', paper_questions: 'Paper I & II', paper_duration: '180 Mins', negative_marking: '0.25 in Objective Mains' };
+  }
+  if (/osssc|ri\b|ari\b|amin|forest|peo|icds/.test(low)) {
+    return paperIdx === 0
+      ? { paper_marks: '100 Marks (Prelims Screening)', paper_questions: '100 MCQs', paper_duration: '90 Mins', negative_marking: '0.33 per wrong answer' }
+      : { paper_marks: '180 Marks (Mains CBT)', paper_questions: '180 MCQs', paper_duration: '180 Mins', negative_marking: '0.33 per wrong answer' };
+  }
+  if (/ssb|lecturer|ugc\s*net|csir\s*net/.test(low)) {
+    return paperIdx === 0
+      ? { paper_marks: '100 Marks (Paper I)', paper_questions: '50 MCQs', paper_duration: '180 Mins Combined', negative_marking: 'No Negative Marking (UGC NET)' }
+      : { paper_marks: '200 Marks (Paper II Core)', paper_questions: '100 MCQs', paper_duration: 'Combined CBT', negative_marking: 'Verify SSB/NTA Scheme' };
+  }
+  return paperIdx === 0
+    ? { paper_marks: '100 Marks', paper_questions: '100 MCQs', paper_duration: '90 Mins', negative_marking: '0.25 per wrong answer' }
+    : { paper_marks: '100 Marks', paper_questions: '100 MCQs', paper_duration: '90 Mins', negative_marking: '0.25 per wrong answer' };
+}
+
+export function enrichUnitDetailedSections(unit, examName) {
+  if (Array.isArray(unit.detailed_sections) && unit.detailed_sections.length >= 2) return unit;
+  const title = String(unit.title || 'Core Unit');
+  const low = title.toLowerCase();
+  let sections = [];
+
+  if (/cdp|child\s+dev/.test(low)) {
+    sections = [
+      { heading: '1. Understanding Child Growth & Developmental Theories', marks_hint: '10–12 Marks', subtopics: ['Principles of Growth & Maturation (Infancy, Childhood, Adolescence)', 'Jean Piaget Cognitive Stages, Lev Vygotsky ZPD & Scaffolding', 'Lawrence Kohlberg Moral Development & Erikson Psychosocial Stages'] },
+      { heading: '2. Learning Process, Motivation & Individual Differences', marks_hint: '10–12 Marks', subtopics: ['Thorndike, Pavlov, Skinner & Bandura Learning Theories', 'Gardner Multiple Intelligences, Creativity & Gifted/Slow Learners', 'Intrinsic vs Extrinsic Motivation, Attention & Memory Retention'] },
+      { heading: '3. Inclusive Education & Continuous Evaluation', marks_hint: '8–10 Marks', subtopics: ['RPwD Act 2016, CWSN Classroom Adaptations & Multilingual Learners', 'Formative vs Summative Evaluation, Rubrics & Diagnostic Remediation', 'Action Research & Teacher as Facilitator under NCF'] }
+    ];
+  } else if (/nep|pedagog/.test(low)) {
+    sections = [
+      { heading: '1. NEP 2020 & Curricular Architecture', marks_hint: '10–12 Marks', subtopics: ['5+3+3+4 Foundational, Preparatory, Middle & Secondary Structure', 'FLN (Foundational Literacy & Numeracy), NIPUN Bharat & PARAKH', 'Mother-Tongue Medium Instruction & Holistic Progress Card (HPC)'] },
+      { heading: '2. Classroom Pedagogy & RTE Act 2009', marks_hint: '8–10 Marks', subtopics: ['Constructivist 5E Lesson Planning & Experiential Learning', 'RTE Act 2009: Pupil-Teacher Ratio, SMC & No-Detention Norms', 'ICT Integration (DIKSHA, SWAYAM) & School Leadership'] }
+    ];
+  } else if (/odia|ଓଡ଼ିଆ/.test(low)) {
+    sections = [
+      { heading: '1. Odia Vyakarana (ଓଡ଼ିଆ ବ୍ୟାକରଣ)', marks_hint: '12–15 Marks', subtopics: ['Swara, Vyanjana & Visarga Sandhi; Samasa (Tatpurusha, Bahubrihi, Dwandwa, Karmadharaya)', 'Karaka, Bibhakti, Krudanta, Taddhita & Upasarga', 'Shuddha Banana (Spelling Correction), Rudhi, Lokabani & Biparita Shabda'] },
+      { heading: '2. Odia Comprehension & Pedagogy / Composition', marks_hint: '10–12 Marks', subtopics: ['Unseen Odia Gadya (Prose) & Padya (Poetry) Inference Questions', 'Precis Writing, Translation (English ↔ Odia) & Sentence Transformation', 'Sarala Das, Panchasakha, Fakir Mohan & Modern Odia Literary Heritage'] }
+    ];
+  } else if (/english/.test(low)) {
+    sections = [
+      { heading: '1. Reading Comprehension & Contextual Vocabulary', marks_hint: '10–12 Marks', subtopics: ['Unseen Factual, Discursive & Literary Passages (Inference & Tone)', 'Synonyms, Antonyms, Idioms, Phrasal Verbs & One-Word Substitutions', 'Cloze Test & Para-Jumble Logical Cohesion'] },
+      { heading: '2. Applied English Grammar & Syntax', marks_hint: '10–12 Marks', subtopics: ['Tenses, Subject-Verb Concord, Modals, Articles & Prepositions', 'Active–Passive Voice & Direct–Indirect Narration Transformation', 'Error Spotting, Clause Analysis & Sentence Improvement'] }
+    ];
+  } else if (/arith|quant|math/.test(low)) {
+    sections = [
+      { heading: '1. Number System & Commercial Arithmetic', marks_hint: '15–18 Marks', subtopics: ['Divisibility, HCF/LCM, Fractions, Surds & Simplification (BODMAS)', 'Percentage, Profit-Loss, Discount, Simple & Compound Interest', 'Ratio-Proportion, Partnership, Mixtures & Alligation'] },
+      { heading: '2. Time, Speed, Algebra & Mensuration', marks_hint: '12–15 Marks', subtopics: ['Time & Work, Pipes & Cisterns, Time-Speed-Distance, Boats & Trains', 'Linear/Quadratic Equations, Averages & Elementary Trigonometry', '2D Area/Perimeter & 3D Volume/Surface Area (Cylinder, Cone, Sphere)'] }
+    ];
+  } else if (/data\s+interp|\bdi\b/.test(low)) {
+    sections = [
+      { heading: '1. Tabular & Graphical Data Interpretation', marks_hint: '15–20 Marks', subtopics: ['Multi-Column Tables, Bar Graphs, Stacked Bars & Line Charts', 'Pie Charts (Degree ↔ Percentage Conversion) & Mixed DI Graphs', 'Fast Approximation, Percentage Change & Ratio Comparison Tricks'] },
+      { heading: '2. Data Sufficiency & Multi-Shift Speed Sets', marks_hint: '8–10 Marks', subtopics: ['Two-Statement Data Sufficiency Logical Checks', 'Caselet Paragraph-to-Table Conversion', 'OSSC CGLRE Past Shift High-Speed DI Drills'] }
+    ];
+  } else if (/reason|intellig|mental\s+ab/.test(low)) {
+    sections = [
+      { heading: '1. Verbal & Analytical Reasoning', marks_hint: '12–15 Marks', subtopics: ['Number/Alphabet Series, Coding-Decoding, Analogy & Classification', 'Blood Relations, Direction Sense, Order & Ranking', 'Syllogisms, Venn Diagrams, Statement–Assumption & Conclusions'] },
+      { heading: '2. Seating, Puzzles & Non-Verbal Reasoning', marks_hint: '8–12 Marks', subtopics: ['Linear & Circular Seating Arrangements, Floor/Box Puzzles', 'Mirror/Water Images, Paper Folding, Embedded Figures & Cube/Dice', 'Calendar, Clock Angles & Mathematical Operations'] }
+    ];
+  } else if (/odisha\s+gk|odisha\s+hist|general\s+stud|polity|geog/.test(low)) {
+    sections = [
+      { heading: '1. Odisha History, Geography & Culture', marks_hint: '14–18 Marks', subtopics: ['Kalinga War, Kharavela, Ganga/Gajapati Dynasties, Paika Rebellion 1817 & Utkal Sammilani', '30 Districts, 314 Blocks, Mahanadi/Brahmani/Baitarani Basins, Chilika & Similipal', 'Kalinga Temple Architecture, Odissi, GI Tags & Odisha Welfare Schemes'] },
+      { heading: '2. Indian Polity, Economy & Everyday Science', marks_hint: '12–15 Marks', subtopics: ['Fundamental Rights, DPSP, Parliament, Governor, High Court & Panchayati Raj (73rd/74th)', 'Union & Odisha Budget, RBI Tools, NITI Aayog & Social Sector Programs', 'Everyday Physics, Chemistry, Human Biology & Environment Ecology'] }
+    ];
+  } else if (/comp|ict/.test(low)) {
+    sections = [
+      { heading: '1. Computer Architecture, OS & Office Productivity', marks_hint: '10–12 Marks', subtopics: ['CPU, Memory Hierarchy (RAM/ROM/Cache), Input-Output & Binary Conversion', 'Windows/Linux OS, File Extensions & Essential Keyboard Shortcuts', 'MS Word Formatting, Excel Formulas (VLOOKUP/IF/SUMIF) & PowerPoint'] },
+      { heading: '2. Networking, Cyber Security & e-Governance', marks_hint: '8–10 Marks', subtopics: ['LAN/WAN, OSI Layers, TCP/IP, HTTP/HTTPS, DNS & Email Protocols', 'Malware, Phishing, Two-Factor Auth, IT Act & DPDP Privacy Hygiene', 'Odisha e-District, OSWAS, DigiLocker & Government Digital Portals'] }
+    ];
+  } else if (/science|pcm|cbz/.test(low)) {
+    sections = [
+      { heading: '1. Physics & Chemistry Core (NCERT Class 9–12)', marks_hint: '20–25 Marks', subtopics: ['Mechanics, Laws of Motion, Gravitation, Light Optics & Current Electricity', 'Atomic Structure, Periodic Classification, Chemical Bonding & Thermodynamics', 'Acids-Bases-Salts, Metals/Non-Metals & Carbon Organic Compounds'] },
+      { heading: '2. Mathematics / Biology Core (PCM or CBZ Track)', marks_hint: '20–25 Marks', subtopics: ['PCM: Sets, Trigonometry, Coordinate Geometry, Matrices & Calculus', 'CBZ: Cell Biology, Plant/Human Physiology, Genetics, Evolution & Ecology', 'Lab Methodology & Previous 5-Year Odisha Science Teacher MCQs'] }
+    ];
+  } else if (/art|social/.test(low)) {
+    sections = [
+      { heading: '1. Indian & Odisha History + World Milestones', marks_hint: '18–20 Marks', subtopics: ['Ancient, Medieval & Modern India (1857 Revolt to 1947 Independence)', 'Odisha Renaissance, Prajamandal Movement & Merger of Princely States', 'World Revolutions, UN Charter & Post-Independence Consolidation'] },
+      { heading: '2. Geography, Polity & Economics', marks_hint: '18–20 Marks', subtopics: ['Geomorphology, Climatology, Indian Monsoon, Soils & Odisha Mineral Belts', 'Constitutional Framework, Election Commission, Federalism & Local Governance', 'National Income, Inflation, Banking, Poverty & Odisha Agrarian Economy'] }
+    ];
+  } else {
+    const baseTopics = Array.isArray(unit.topics) && unit.topics.length
+      ? unit.topics
+      : ['Core Conceptual Foundations', 'Applied Problem Solving', 'Previous Year Questions'];
+    sections = [
+      { heading: `1. Core Official Syllabus Scope (${examName})`, marks_hint: unit.weightage || 'Core Weightage', subtopics: baseTopics },
+      { heading: '2. Applied Drills & Official PYQ Calibration', marks_hint: 'High-Yield Practice', subtopics: ['Chapter-wise NCERT / SCERT Odisha reference cross-check', 'Last 5-year official shift pattern & repeated question analysis', 'Timed sectional practice & mistake-log remediation'] }
+    ];
+  }
+
+  return Object.assign({}, unit, { detailed_sections: sections });
+}
+
+export function dedupeSyllabusPapers(papers, examName) {
+  const seenKeys = new Set();
+  const seenTitles = new Set();
+  const out = [];
+  (Array.isArray(papers) ? papers : []).forEach((pp, pIdx) => {
+    const spec = getExamPaperSpec(examName, pIdx);
+    const cleanUnits = [];
+    (Array.isArray(pp && pp.units) ? pp.units : []).forEach((u) => {
+      if (!u || !u.title) return;
+      const tNorm = normalizeUnitDedupKey(u.title);
+      const kNorm = normalizeUnitDedupKey(u.key);
+      if (!tNorm || seenTitles.has(tNorm) || (kNorm && seenKeys.has(kNorm))) return;
+      seenTitles.add(tNorm);
+      if (kNorm) seenKeys.add(kNorm);
+      cleanUnits.push(enrichUnitDetailedSections(u, examName));
+    });
+    if (cleanUnits.length) {
+      out.push(Object.assign({}, spec, {
+        paper: pp.paper || `Paper ${pIdx + 1}`,
+        units: cleanUnits
+      }));
+    }
+  });
+  return out;
+}
+
+
 /**
  * Deterministic, accurate, Odisha & National exam-aware syllabus builder.
  * Every unit has verified subject-specific sub-topics and explicit weightage %.
@@ -531,8 +679,9 @@ export function buildDeterministicSyllabus({ trackId, customExam, stream, stage,
     ];
   }
 
+  const dedupedPapers = dedupeSyllabusPapers(papers, examName);
   const allUnits = [];
-  papers.forEach((pp) => {
+  dedupedPapers.forEach((pp) => {
     (pp.units || []).forEach((u) => allUnits.push(u));
   });
 
@@ -555,7 +704,7 @@ export function buildDeterministicSyllabus({ trackId, customExam, stream, stage,
     lang: langClean,
     conducting_body: conductingBody,
     official_portal: officialPortal,
-    papers,
+    papers: dedupedPapers,
     unit_count: allUnits.length,
     roadmap_tasks: roadmapTasks,
     sgi_badge: V572_SGI_SYLLABUS_BADGE,
@@ -610,7 +759,8 @@ export function validateSyllabusPayload(candidate, fallback) {
   }
   if (!cleanPapers.length || totalUnits < 3) return null;
 
-  const allUnits = cleanPapers.flatMap((p) => p.units);
+  const dedupedCleanPapers = dedupeSyllabusPapers(cleanPapers, fallback.exam_name);
+  const allUnits = dedupedCleanPapers.flatMap((p) => p.units);
   const roadmapTasks = allUnits.slice(0, 4).map((u, idx) => ({
     id: `ai_syl_rt_${fallback.slug}_${idx + 1}`,
     title_en: `Study ${u.title} (${u.topics[0] || 'Core Unit'})`,
@@ -622,8 +772,8 @@ export function validateSyllabusPayload(candidate, fallback) {
   }));
 
   return Object.assign({}, fallback, {
-    papers: cleanPapers,
-    unit_count: totalUnits,
+    papers: dedupedCleanPapers,
+    unit_count: allUnits.length,
     roadmap_tasks: roadmapTasks,
     sgi_badge: V572_SGI_SYLLABUS_BADGE,
     provider: 'cloudflare-workers-ai',
