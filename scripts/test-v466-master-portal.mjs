@@ -199,8 +199,8 @@ for (const sec of ['id="aim"', 'id="creator"', 'id="editorial-policy"', 'id="pri
 // 7. SW & ops-sentinel v468 parity + zero deleted JS in sw.js + strict CSP on new JS + v468 footer/jobs polish
 const swSrc = read('sw.js');
 const sentinelSrc = read('functions/_lib/ops-sentinel.js');
-assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v591'"), 'sw.js must use cso-candidate-cache-v591');
-assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v591'"), 'ops-sentinel.js must use cso-candidate-cache-v591');
+assert.ok(swSrc.includes("CACHE_NAME = 'cso-candidate-cache-v592'"), 'sw.js must use cso-candidate-cache-v592');
+assert.ok(sentinelSrc.includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'"), 'ops-sentinel.js must use cso-candidate-cache-v592');
 for (const bad of DELETED_WIDGET_PATTERNS) {
   assert.equal(swSrc.includes(bad), false, `sw.js must not precache deleted asset ${bad}`);
 }
@@ -316,9 +316,9 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const rel of ['careers/index.html', 'careers/by-qualification/index.html']) {
     const h = read(rel);
     assert.equal(/\sstyle="|\son[a-z]+="/i.test(h), false, `${rel} must have zero inline style / on* attributes`);
-    assert.ok(h.includes('?v=20261205v591'), `${rel} must use ?v=20261205v591`);
+    assert.ok(h.includes('?v=20261205v592'), `${rel} must use ?v=20261205v592`);
   }
-  assert.ok(read('sw.js').includes('cso-candidate-cache-v591') && read('functions/_lib/ops-sentinel.js').includes('cso-candidate-cache-v591'), 'SW + ops-sentinel must be v483');
+  assert.ok(read('sw.js').includes('cso-candidate-cache-v592') && read('functions/_lib/ops-sentinel.js').includes('cso-candidate-cache-v592'), 'SW + ops-sentinel must be v483');
 }
 
 // v476: Two-section Schemes & Benefits dropdown + Unstacked /schemes/ + Dedicated Finders (/schemes/eligibility-checker/ & /schemes/scholarship-finder/) + SSR Reader
@@ -368,7 +368,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const rel of ['schemes/index.html', 'schemes/eligibility-checker/index.html', 'schemes/scholarship-finder/index.html']) {
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must have zero inline style / on* attributes`);
-    assert.ok(h.includes('?v=20261205v591'), `${rel} must use ?v=20261205v591`);
+    assert.ok(h.includes('?v=20261205v592'), `${rel} must use ?v=20261205v592`);
   }
 
   const schCss = read('assets/css/schemes-v476.css');
@@ -436,7 +436,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const rel of studyRoutes) {
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must comply with strict CSP (zero inline style / on*)`);
-    assert.ok(h.includes('?v=20261205v591') && h.includes('csoAskBarSlot'), `${rel} must use v483 assets and host Ask CSOdisha slot`);
+    assert.ok(h.includes('?v=20261205v592') && h.includes('csoAskBarSlot'), `${rel} must use v483 assets and host Ask CSOdisha slot`);
   }
   assert.ok(read('study-library/share/index.html').includes('study-vidya-daan-v477.js'), '/study-library/share/ must load study-vidya-daan-v477.js');
   assert.ok(read('study-library/school/index.html').includes('CSO School Desk (Nursery–12)'), '/study-library/school/ must render CSO School Desk');
@@ -478,7 +478,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must comply with strict CSP (zero inline style / on*)`);
     assert.ok(h.includes(`https://csodisha.com/utilities/${slug}`), `${rel} must declare canonical extensionless URL`);
-    assert.ok(h.includes('?v=20261205v591') && h.includes('csoAskBarSlot') && h.includes('ut-sibling-strip'), `${rel} must include v483 assets, Ask CSOdisha & sibling pill strip`);
+    assert.ok(h.includes('?v=20261205v592') && h.includes('csoAskBarSlot') && h.includes('ut-sibling-strip'), `${rel} must include v483 assets, Ask CSOdisha & sibling pill strip`);
     assert.ok(/"@type"\s*:\s*"WebApplication"/.test(h) && /"@type"\s*:\s*"HowTo"/.test(h) && /"@type"\s*:\s*"FAQPage"/.test(h) && /"@type"\s*:\s*"BreadcrumbList"/.test(h), `${rel} must emit active v550 WebApplication + HowTo + FAQPage + BreadcrumbList JSON-LD`);
   }
 
@@ -524,11 +524,11 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must comply with strict CSP`);
     assert.ok(h.includes(`https://csodisha.com/community/${slug}`), `${rel} must declare canonical extensionless URL`);
-    assert.ok(h.includes('?v=20261205v591') && h.includes('csoAskBarSlot') && h.includes('cso-comm-v480-host'), `${rel} must include v483 assets, Ask CSOdisha & community host`);
+    assert.ok(h.includes('?v=20261205v592') && h.includes('csoAskBarSlot') && h.includes('cso-comm-v480-host'), `${rel} must include v483 assets, Ask CSOdisha & community host`);
   }
   const commHubHtml = read('community/index.html');
   assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(commHubHtml), false, 'community/index.html must comply with strict CSP');
-  assert.ok(commHubHtml.includes('?v=20261205v591') && commHubHtml.includes('data-comm-page="hub"'), 'community/index.html must render v480 hub');
+  assert.ok(commHubHtml.includes('?v=20261205v592') && commHubHtml.includes('data-comm-page="hub"'), 'community/index.html must render v480 hub');
 
   let checkedCommNav = 0;
   for (const rel of publicHtmlFiles) {
@@ -566,7 +566,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     const rel = `about/${slug}.html`;
     const h = read(rel);
     assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(h), false, `${rel} must comply with strict CSP`);
-    assert.ok(h.includes(`https://csodisha.com/about/${slug}`) && h.includes('?v=20261205v591') && h.includes('csoAskBarSlot'), `${rel} must include canonical extensionless URL, v483 assets & Ask CSOdisha`);
+    assert.ok(h.includes(`https://csodisha.com/about/${slug}`) && h.includes('?v=20261205v592') && h.includes('csoAskBarSlot'), `${rel} must include canonical extensionless URL, v483 assets & Ask CSOdisha`);
   }
   const abHome = read('about/index.html');
   assert.ok(abHome.includes('cso-about-stats-host') && abHome.includes('"Organization"') && abHome.includes('"AboutPage"'), 'about/index.html must include live D1 stats strip and Organization+AboutPage JSON-LD');
@@ -597,7 +597,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
 
   // v483: Simplified High-Contrast Symbol-Driven Homepage Command Center (5 Zones, 4-row Latest Updates, 6 Standalone /utilities/* Tiles, Synced v482 /about/* Footer, SSR Hydration & Strict CSP)
   const homeHtml = read('index.html');
-  assert.ok(homeHtml.includes('cso-home-v483') && homeHtml.includes('/assets/css/home-v483.css?v=20261205v591') && homeHtml.includes('/assets/js/home-v483.js?v=20261205v591'), 'index.html must mount v483 homepage class, CSS & JS');
+  assert.ok(homeHtml.includes('cso-home-v483') && homeHtml.includes('/assets/css/home-v483.css?v=20261205v592') && homeHtml.includes('/assets/js/home-v483.js?v=20261205v592'), 'index.html must mount v483 homepage class, CSS & JS');
   assert.equal(/\sstyle\s*=\s*["']|\son[a-z]+\s*=/i.test(homeHtml), false, 'index.html must comply with strict CSP (zero inline style or on* attributes)');
   assert.equal(homeHtml.includes('cso-hero-subtagline') || homeHtml.includes('Popular Searches:'), false, 'index.html must remove legacy hero sub-tagline & popular search chip wall');
 
@@ -1601,7 +1601,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     /"@type"\s*:\s*"HowTo"/.test(salHtmlV550) &&
     /"@type"\s*:\s*"FAQPage"/.test(salHtmlV550) &&
     /"@type"\s*:\s*"BreadcrumbList"/.test(salHtmlV550) &&
-    salHtmlV550.includes('20261205v591'),
+    salHtmlV550.includes('20261205v592'),
     'generated utility HTML pages must include WebApplication + HowTo + FAQPage + BreadcrumbList JSON-LD and v551 cache bust'
   );
 }
@@ -1742,7 +1742,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   assert.ok(
     /"@type"\s*:\s*"Course"/.test(candHtmlV553) &&
     /"@type"\s*:\s*"BreadcrumbList"/.test(candHtmlV553) &&
-    candHtmlV553.includes('20261205v591'),
+    candHtmlV553.includes('20261205v592'),
     'candidate-hub/index.html must emit Course + BreadcrumbList JSON-LD and v553 cache bust'
   );
   const stuDashHtmlV553 = read('student-dashboard/index.html');
@@ -1823,10 +1823,10 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   );
   const swV554 = read('sw.js');
   assert.ok(
-    swV554.includes('cso-candidate-cache-v591') &&
+    swV554.includes('cso-candidate-cache-v592') &&
     swV554.includes('/admin') &&
     swV554.includes('/api/'),
-    'sw.js must be bumped to cso-candidate-cache-v591 with /admin* and /api/* strictly network-only'
+    'sw.js must be bumped to cso-candidate-cache-v592 with /admin* and /api/* strictly network-only'
   );
 }
 
@@ -2016,8 +2016,8 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   );
 
   assert.ok(
-    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v591'") &&
-    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v591'") &&
+    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v592'") &&
+    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'") &&
     read('admin/index.html').includes('/assets/js/admin-security-v530.js?v=20261202v581'),
     'v556 cache version must be synced across sw.js, ops-sentinel.js & admin/index.html'
   );
@@ -2163,8 +2163,8 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   );
 
   assert.ok(
-    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v591'") &&
-    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v591'"),
+    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v592'") &&
+    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'"),
     'v559 cache version must be synced across sw.js and ops-sentinel.js'
   );
 }
@@ -2198,8 +2198,8 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     wafV560.includes('providerConfigured') &&
     !secV560.includes('Mail provider key unset') &&
     secV560.includes('delivery.providerConfigured') &&
-    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v591'") &&
-    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v591'"),
+    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v592'") &&
+    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'"),
     'v560 must unify Resend email delivery, never claim Mail provider key unset when configured, log real Resend errors & sync v561 cache'
   );
 }
@@ -2355,10 +2355,10 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   );
 
   assert.ok(
-    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v591'") &&
-    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v591'") &&
+    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v592'") &&
+    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'") &&
     read('admin/index.html').includes('?v=20261202v581') &&
-    read('candidate-hub/index.html').includes('?v=20261205v591'),
+    read('candidate-hub/index.html').includes('?v=20261205v592'),
     'v562/v563 cache version must be synced across sw.js, ops-sentinel.js, admin/index.html & candidate-hub/index.html'
   );
 }
@@ -2534,10 +2534,10 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   );
 
   assert.ok(
-    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v591'") &&
-    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v591'") &&
+    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v592'") &&
+    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'") &&
     read('admin/index.html').includes('?v=20261202v581') &&
-    read('candidate-hub/index.html').includes('?v=20261205v591'),
+    read('candidate-hub/index.html').includes('?v=20261205v592'),
     'v564 cache version must be synced across sw.js, ops-sentinel.js, admin/index.html & candidate-hub/index.html'
   );
 }
@@ -2700,10 +2700,10 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   assert.equal(bpTest.daily_roadmap.some((t) => /Bilingual/i.test(t.title_en)), false, 'v565 English Only mode must never emit Bilingual Current Affairs');
 
   assert.ok(
-    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v591'") &&
-    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v591'") &&
+    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v592'") &&
+    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'") &&
     read('admin/index.html').includes('?v=20261202v581') &&
-    read('candidate-hub/index.html').includes('?v=20261205v591'),
+    read('candidate-hub/index.html').includes('?v=20261205v592'),
     'v565 cache version must be synced across sw.js, ops-sentinel.js, admin/index.html & candidate-hub/index.html'
   );
 }
@@ -2768,10 +2768,10 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   );
 
   assert.ok(
-    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v591'") &&
-    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v591'") &&
+    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v592'") &&
+    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'") &&
     read('admin/index.html').includes('?v=20261202v581') &&
-    read('candidate-hub/index.html').includes('?v=20261205v591'),
+    read('candidate-hub/index.html').includes('?v=20261205v592'),
     'v566 cache version must be synced across sw.js, ops-sentinel.js, admin/index.html & candidate-hub/index.html'
   );
 }
@@ -2859,10 +2859,10 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   );
 
   assert.ok(
-    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v591'") &&
-    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v591'") &&
+    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v592'") &&
+    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'") &&
     read('admin/index.html').includes('?v=20261202v581') &&
-    read('candidate-hub/index.html').includes('?v=20261205v591'),
+    read('candidate-hub/index.html').includes('?v=20261205v592'),
     'v567 cache version must be synced across sw.js, ops-sentinel.js, admin/index.html & candidate-hub/index.html'
   );
 }
@@ -2910,7 +2910,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     hubHtml568.includes('class="lms-svg-ico"') &&
     stuHtml568.includes('id="lms-cmd-palette"') &&
     stuHtml568.includes('id="lms-inspector-drawer"') &&
-    stuHtml568.includes('?v=20261205v591'),
+    stuHtml568.includes('?v=20261205v592'),
     'v568 candidate-hub & student-dashboard HTML must mount #lms-cmd-palette, #lms-inspector-drawer, #lms-right-rail & 1.5px monochrome SVG icons'
   );
 
@@ -3011,9 +3011,9 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
 
   const iconSrcs = (manifest569.icons || []).map((i) => i.src);
   assert.ok(
-    iconSrcs.some((s) => s.includes('/assets/img/icon-192.png?v=20261205v591')) &&
-    iconSrcs.some((s) => s.includes('/assets/img/icon-512.png?v=20261205v591')) &&
-    iconSrcs.some((s) => s.includes('/assets/img/icon-512-maskable.png?v=20261205v591')),
+    iconSrcs.some((s) => s.includes('/assets/img/icon-192.png?v=20261205v592')) &&
+    iconSrcs.some((s) => s.includes('/assets/img/icon-512.png?v=20261205v592')) &&
+    iconSrcs.some((s) => s.includes('/assets/img/icon-512-maskable.png?v=20261205v592')),
     'v569 manifest.webmanifest must reference updated v570 PNG icons'
   );
 
@@ -3037,17 +3037,17 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   ];
   for (const rel of brandPages) {
     const html = read(rel);
-    assert.ok(html.includes(rel.startsWith('admin/') ? 'href="/favicon.svg?v=20261202v581"' : 'href="/favicon.svg?v=20261205v591"'), `v569 ${rel} must wire /favicon.svg?v=20261205v591`);
+    assert.ok(html.includes(rel.startsWith('admin/') ? 'href="/favicon.svg?v=20261202v581"' : 'href="/favicon.svg?v=20261205v592"'), `v569 ${rel} must wire /favicon.svg?v=20261205v592`);
     assert.ok(html.includes('class="cso-brand-mark"') && html.includes('M14 10H50V31C50 44 32 54 32 54C32 54 14 44 14 31Z'), `v569 ${rel} must render the Compass-Tick Shield SVG mark`);
     assert.equal(/\sstyle\s*=\s*["']/i.test(html), false, `v569 ${rel} must have zero inline style="" attributes`);
   }
-  assert.ok(read('404.html').includes('href="/favicon.svg?v=20261205v591"'), 'v569 404.html must wire /favicon.svg?v=20261205v591');
+  assert.ok(read('404.html').includes('href="/favicon.svg?v=20261205v592"'), 'v569 404.html must wire /favicon.svg?v=20261205v592');
   assert.ok(read('candidate-hub/index.html').includes('lms-v569-print-header'), 'v569 candidate-hub/index.html must include Compass-Tick Shield print blueprint header');
   assert.ok(
-    sw569.includes("CACHE_NAME = 'cso-candidate-cache-v591'") &&
+    sw569.includes("CACHE_NAME = 'cso-candidate-cache-v592'") &&
     sw569.includes("'/favicon.svg'") &&
     sw569.includes("'/assets/img/cso-logo.svg'") &&
-    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v591'"),
+    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'"),
     'v569 sw.js & ops-sentinel.js must sync cache version and precache /favicon.svg + /assets/img/cso-logo.svg'
   );
 }
@@ -3127,7 +3127,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     idxHtml570.includes('Editorial &amp; Source Verification Status') &&
     idxHtml570.includes('NTA / UGC NET') &&
     idxHtml570.includes('h483-row-meta') &&
-    idxHtml570.includes('?v=20261205v591'),
+    idxHtml570.includes('?v=20261205v592'),
     'v570 index.html must hide Admin shield with cso-adm-stealth, render 4 trust links + Editorial & Source Verification Status footer, NTA / UGC NET tag & v570 assets'
   );
   assert.ok(
@@ -3173,7 +3173,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
       html.includes('id="lms-focus-checklist-card"') &&
       html.includes('id="lms-topbar-cmd-btn"') &&
       html.indexOf('id="lms-calendar-card"') < html.indexOf('id="lms-focus-checklist-card"') &&
-      html.includes('?v=20261205v591') &&
+      html.includes('?v=20261205v592') &&
       html.includes('M14 10H50V31C50 44 32 54 32 54C32 54 14 44 14 31Z') &&
       !/\sstyle\s*=\s*["']/i.test(html),
       `v571 ${label} must mount #lms-focus-checklist-card directly below #lms-calendar-card, wire #lms-topbar-cmd-btn, preserve v569 Compass-Tick Shield, sync v571 assets & have zero inline styles`
@@ -3209,8 +3209,8 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
 
   // 5. v571 Cache Sync
   assert.ok(
-    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v591'") &&
-    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v591'") &&
+    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v592'") &&
+    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'") &&
     read('admin/index.html').includes('?v=20261202v581'),
     'v571 cache & asset version must be synced across sw.js, ops-sentinel.js & admin/index.html'
   );
@@ -3321,7 +3321,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const [label, html] of [['candidate-hub/index.html', hubHtml573], ['student-dashboard/index.html', stuHtml573]]) {
     assert.ok(
       html.includes('id="lms-active-track-pill"') &&
-      html.includes('?v=20261205v591') &&
+      html.includes('?v=20261205v592') &&
       html.includes('M14 10H50V31C50 44 32 54 32 54C32 54 14 44 14 31Z') &&
       !/\sstyle\s*=\s*["']/i.test(html),
       `v573 ${label} must include #lms-active-track-pill, sync v573 assets, preserve v569 Compass-Tick Shield & have zero inline styles`
@@ -3377,8 +3377,8 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   );
 
   assert.ok(
-    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v591'") &&
-    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v591'") &&
+    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v592'") &&
+    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'") &&
     read('admin/index.html').includes('?v=20261202v581'),
     'v573 cache & asset version must be synced across sw.js, ops-sentinel.js & admin/index.html'
   );
@@ -3398,7 +3398,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const [label, html] of [['candidate-hub/index.html', hubHtml574], ['student-dashboard/index.html', stuHtml574]]) {
     assert.ok(
       html.includes('id="lms-syllabus-fullscreen-modal"') &&
-      html.includes('?v=20261205v591') &&
+      html.includes('?v=20261205v592') &&
       html.includes('M14 10H50V31C50 44 32 54 32 54C32 54 14 44 14 31Z') &&
       !/\sstyle\s*=\s*["']/i.test(html),
       `v574 ${label} must mount #lms-syllabus-fullscreen-modal, sync v574 assets, preserve v569 Compass-Tick Shield & have zero inline styles`
@@ -3476,10 +3476,10 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const [label, html] of [['candidate-hub/index.html', candHtml575], ['student-dashboard/index.html', stuHtml575]]) {
     assert.ok(
       html.includes('id="lms-badge-pyq"') &&
-      html.includes('?v=20261205v591') &&
+      html.includes('?v=20261205v592') &&
       html.includes('M14 10H50V31C50 44 32 54 32 54C32 54 14 44 14 31Z') &&
       !/\sstyle\s*=/i.test(html),
-      `v575 ${label} must mount #lms-badge-pyq, sync ?v=20261205v591, preserve v569 Compass-Tick Shield & have zero inline styles`
+      `v575 ${label} must mount #lms-badge-pyq, sync ?v=20261205v592, preserve v569 Compass-Tick Shield & have zero inline styles`
     );
   }
 
@@ -3553,8 +3553,8 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     candCss575.includes('.lms-v575-bucket-bar') &&
     candCss575.includes('.lms-v575-bucket-chip.is-active') &&
     !/#[0-9a-fA-F]{3,8}\b/.test(candCss575) &&
-    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v591'") &&
-    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v591'") &&
+    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v592'") &&
+    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'") &&
     read('admin/index.html').includes('?v=20261202v581'),
     'v575 CSS must use 100% var(--cso-*) semantic tokens and SW/sentinel/admin must be synced to v575'
   );
@@ -3574,7 +3574,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
       html.includes('class="cso-footer lms-v576-footer"') &&
       html.includes('class="lms-v569-print-header lms-print-only" id="lms-print-blueprint-header" aria-hidden="true" hidden') &&
       html.includes('class="lms-v566-print-footer lms-print-only" aria-hidden="true" hidden') &&
-      html.includes('?v=20261205v591') &&
+      html.includes('?v=20261205v592') &&
       html.includes('M14 10H50V31C50 44 32 54 32 54C32 54 14 44 14 31Z') &&
       !/\sstyle\s*=/i.test(html),
       `v576 ${label} must hide print-only blueprint strips on screen, render canonical Palette #02 footer, sync v576 & have zero inline styles`
@@ -3625,8 +3625,8 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     candCss576.includes('.lms-v576-custom-ref-form') &&
     candCss576.includes('.lms-v576-ref-row') &&
     !/#[0-9a-fA-F]{3,8}\b/.test(candCss576) &&
-    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v591'") &&
-    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v591'") &&
+    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v592'") &&
+    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'") &&
     read('admin/index.html').includes('?v=20261202v581'),
     'v576 CSS must fix overflow clipping with 100% var(--cso-*) semantic tokens and SW/sentinel/admin must be synced to v576'
   );
@@ -3643,10 +3643,10 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const [label, html] of [['candidate-hub/index.html', candHtml577], ['student-dashboard/index.html', stuHtml577]]) {
     assert.ok(
       html.includes('id="lms-badge-drives"') &&
-      html.includes('?v=20261205v591') &&
+      html.includes('?v=20261205v592') &&
       html.includes('M14 10H50V31C50 44 32 54 32 54C32 54 14 44 14 31Z') &&
       !/\sstyle\s*=/i.test(html),
-      `v577 ${label} must mount #lms-badge-drives, sync ?v=20261205v591, preserve v569 Compass-Tick Shield & have zero inline styles`
+      `v577 ${label} must mount #lms-badge-drives, sync ?v=20261205v592, preserve v569 Compass-Tick Shield & have zero inline styles`
     );
   }
 
@@ -3698,8 +3698,8 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
 
   // 4. SW, ops-sentinel & admin/index.html v577 sync
   assert.ok(
-    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v591'") &&
-    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v591'") &&
+    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v592'") &&
+    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'") &&
     read('admin/index.html').includes('?v=20261202v581'),
     'v577 SW, ops-sentinel & admin/index.html must be synced to v577'
   );
@@ -3716,10 +3716,10 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   for (const [label, html] of [['candidate-hub/index.html', candHtml578], ['student-dashboard/index.html', stuHtml578]]) {
     assert.ok(
       html.includes('id="lms-badge-dv"') &&
-      html.includes('?v=20261205v591') &&
+      html.includes('?v=20261205v592') &&
       html.includes('M14 10H50V31C50 44 32 54 32 54C32 54 14 44 14 31Z') &&
       !/\sstyle\s*=/i.test(html),
-      `v578 ${label} must mount #lms-badge-dv, sync ?v=20261205v591, preserve v569 Compass-Tick Shield & have zero inline styles`
+      `v578 ${label} must mount #lms-badge-dv, sync ?v=20261205v592, preserve v569 Compass-Tick Shield & have zero inline styles`
     );
   }
 
@@ -3760,8 +3760,8 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     candCss578.includes('.lms-v578-doc-row') &&
     candCss578.includes('.lms-v578-doc-util-link') &&
     !/#[0-9a-fA-F]{3,8}\b/.test(candCss578) &&
-    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v591'") &&
-    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v591'") &&
+    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v592'") &&
+    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'") &&
     read('admin/index.html').includes('?v=20261202v581'),
     'v578 CSS must use 100% var(--cso-*) semantic tokens and SW/sentinel/admin must be synced to v578'
   );
@@ -3806,7 +3806,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
       !railMatch[0].includes('id="lms-right-eligibility-card"') &&
       !railMatch[0].includes('id="lms-right-notices-card"') &&
       html.includes('id="lms-badge-messages"') &&
-      html.includes('?v=20261205v591') &&
+      html.includes('?v=20261205v592') &&
       html.includes('M14 10H50V31C50 44 32 54 32 54C32 54 14 44 14 31Z') &&
       !/\sstyle\s*=/i.test(html),
       `v579 ${label} must keep right rail balanced to 3 core focus widgets, mount #lms-badge-messages, preserve v569 branding & have zero inline styles`
@@ -3847,8 +3847,8 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     candCss579.includes('.lms-v579-thread-filters') &&
     candCss579.includes('.lms-v579-thread-pill.is-active') &&
     !/#[0-9a-fA-F]{3,8}\b/.test(candCss579) &&
-    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v591'") &&
-    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v591'") &&
+    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v592'") &&
+    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'") &&
     read('admin/index.html').includes('?v=20261202v581'),
     'v579 CSS must use 100% var(--cso-*) semantic tokens and SW/sentinel/admin must be synced to v579'
   );
@@ -3865,10 +3865,10 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   // 1. Both portal pages sync v580, preserve v569 Compass-Tick Shield & have zero inline styles
   for (const [label, html] of [['candidate-hub/index.html', candHtml580], ['student-dashboard/index.html', stuHtml580]]) {
     assert.ok(
-      html.includes('?v=20261205v591') &&
+      html.includes('?v=20261205v592') &&
       html.includes('M14 10H50V31C50 44 32 54 32 54C32 54 14 44 14 31Z') &&
       !/\sstyle\s*=/i.test(html),
-      `v580 ${label} must sync ?v=20261205v591, preserve v569 Compass-Tick Shield & have zero inline styles`
+      `v580 ${label} must sync ?v=20261205v592, preserve v569 Compass-Tick Shield & have zero inline styles`
     );
   }
 
@@ -3915,11 +3915,11 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     candCss580.includes('.lms-v580-safe-attempts') &&
     candCss580.includes('.lms-sr-only') &&
     !/#[0-9a-fA-F]{3,8}\b/.test(candCss580) &&
-    sw580.includes("CACHE_NAME = 'cso-candidate-cache-v591'") &&
+    sw580.includes("CACHE_NAME = 'cso-candidate-cache-v592'") &&
     sw580.includes('self.skipWaiting()') &&
     sw580.includes('self.clients.claim()') &&
     sw580.includes("key.startsWith('cso-candidate-cache-v') && key !== CACHE_NAME") &&
-    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v591'") &&
+    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'") &&
     read('admin/index.html').includes('?v=20261202v581'),
     'v580 CSS must use 100% var(--cso-*) semantic tokens and sw.js must enforce immediate skipWaiting, clients.claim, legacy bucket purge & v580 cache sync'
   );
@@ -3936,10 +3936,10 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   // 1. Both portal pages sync v581, preserve v569 Compass-Tick Shield & have zero inline styles
   for (const [label, html] of [['candidate-hub/index.html', candHtml581], ['student-dashboard/index.html', stuHtml581]]) {
     assert.ok(
-      html.includes('?v=20261205v591') &&
+      html.includes('?v=20261205v592') &&
       html.includes('M14 10H50V31C50 44 32 54 32 54C32 54 14 44 14 31Z') &&
       !/\sstyle\s*=/i.test(html),
-      `v581 ${label} must sync ?v=20261205v591, preserve v569 Compass-Tick Shield & have zero inline styles`
+      `v581 ${label} must sync ?v=20261205v592, preserve v569 Compass-Tick Shield & have zero inline styles`
     );
   }
 
@@ -3986,8 +3986,8 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     candCss581.includes('.lms-v581-session-badge') &&
     candCss581.includes('.lms-v581-rights-row') &&
     !/#[0-9a-fA-F]{3,8}\b/.test(candCss581) &&
-    sw581.includes("CACHE_NAME = 'cso-candidate-cache-v591'") &&
-    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v591'") &&
+    sw581.includes("CACHE_NAME = 'cso-candidate-cache-v592'") &&
+    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'") &&
     read('admin/index.html').includes('?v=20261202v581'),
     'v581 CSS must use 100% var(--cso-*) semantic tokens and sw.js / ops-sentinel / admin must sync v581'
   );
@@ -4111,7 +4111,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     if (/Candidate Hub<\/a>/.test(h) && /cso-header-hub-link/.test(h)) assert.ok(/id="cso-header-hub-link"[^>]*data-auth-only="1"[^>]*hidden/.test(h), `${f} Candidate Hub must be hidden by default`);
     assert.ok(!h.includes('20261202v581'), `${f} must not reference pre-v584 assets`);
   }
-  assert.ok(read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v591'"), 'sw.js must use v584');
+  assert.ok(read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v592'"), 'sw.js must use v584');
 }
 // --- v587 + v588 + v590: explicit White Mode (light, default) and Dark Mode (dark) with Royal Indigo & Konark Gold palettes ---
 {
@@ -4169,7 +4169,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     assert.ok(h.includes('<meta name="theme-color" content="#0f172a">'), `${f} must emit <meta name="theme-color" content="#0f172a">`);
     assert.ok(!h.includes('content="#7c2d12"'), `${f} must not keep legacy #7c2d12 theme-color`);
   }
-  assert.ok(read('index.html').includes('?v=20261205v591') && read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v591'") && read('manifest.webmanifest').includes('"theme_color": "#0f172a"'), 'v590 cache bust and manifest theme_color');
+  assert.ok(read('index.html').includes('?v=20261205v592') && read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v592'") && read('manifest.webmanifest').includes('"theme_color": "#0f172a"'), 'v590 cache bust and manifest theme_color');
 }
 // --- v589: text-size / font-zoom controls removed from header and A11y popover ---
 {
@@ -4181,7 +4181,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     assert.ok(!/cso-ctl-textsize|cso-ts-/.test(read(f)), `${f} must not carry text-size button CSS`);
   }
   assert.ok(read('assets/app.js').includes('ctlRoot.append(langToggle,themeWrap,a11yWrap)') && read('assets/shared-header.js').includes('ctl.append(searchBtn, langToggle, themeWrap, a11yWrap)'), 'header order: Search, Language, Theme, A11y');
-  assert.ok(read('index.html').includes('?v=20261205v591') && read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v591'"), 'v589 cache bust');
+  assert.ok(read('index.html').includes('?v=20261205v592') && read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v592'"), 'v589 cache bust');
 }
 // --- v591: high-contrast ink tokens, typographic weight hierarchy, anti-aliasing & 0.75rem minimum text size ---
 {
@@ -4224,10 +4224,38 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     assert.equal(/font-size\s*:\s*0\.(?:6[0-9]|7[0-4])rem/.test(nonCaretLines), false, `v591 ${f} must enforce 0.75rem (12px) minimum text size`);
   }
   assert.ok(
-    read('index.html').includes('?v=20261205v591') &&
-    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v591'") &&
-    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v591'"),
+    read('index.html').includes('?v=20261205v592') &&
+    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v592'") &&
+    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'"),
     'v591 cache bust must be wired across index.html, sw.js & ops-sentinel.js'
+  );
+}
+// --- v592: tri-color COMMON SENSE ODISHA hero headline (Orange / Blue / Green across White & Dark modes) ---
+{
+  const homeHtml592 = read('index.html');
+  const themes592 = read('assets/css/cso-themes.css');
+  const homeCss592 = read('assets/css/home-v483.css');
+  assert.ok(
+    homeHtml592.includes('<h1 class="h483-title"><span class="cso-hero-word-orange">COMMON</span> <span class="cso-hero-word-blue">SENSE</span> <span class="cso-hero-word-green">ODISHA</span></h1>'),
+    'v592 index.html must wrap COMMON, SENSE, ODISHA in CSP-safe tri-color spans'
+  );
+  assert.equal(/\sstyle\s*=\s*["']/i.test(homeHtml592), false, 'v592 index.html must remain strictly CSP-safe with zero inline styles');
+  for (const [label, css] of [['cso-themes.css', themes592], ['home-v483.css', homeCss592]]) {
+    for (const tok of ['--cso-hero-word-orange: #ea580c;', '--cso-hero-word-blue: #1d4ed8;', '--cso-hero-word-green: #15803d;', '--cso-hero-word-orange: #fb923c;', '--cso-hero-word-blue: #60a5fa;', '--cso-hero-word-green: #4ade80;']) {
+      assert.ok(css.toLowerCase().includes(tok), `v592 ${label} must define ${tok}`);
+    }
+  }
+  assert.ok(
+    homeCss592.includes('.cso-hero-word-orange') &&
+    homeCss592.includes('.cso-hero-word-blue') &&
+    homeCss592.includes('.cso-hero-word-green'),
+    'v592 home-v483.css must define .cso-hero-word-orange, .cso-hero-word-blue & .cso-hero-word-green rules'
+  );
+  assert.ok(
+    homeHtml592.includes('?v=20261205v592') &&
+    read('sw.js').includes("CACHE_NAME = 'cso-candidate-cache-v592'") &&
+    read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v592'"),
+    'v592 cache bust must be wired across index.html, sw.js & ops-sentinel.js'
   );
 }
 console.log('✅ test-v466-master-portal.mjs: all assertions passed!');
