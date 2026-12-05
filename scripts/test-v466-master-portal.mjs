@@ -4050,4 +4050,50 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     'v582 mobile footer must reserve safe-area clearance above bottom bar & Install CSO Hub PWA prompt with strict CSP'
   );
 }
+// --- v583: Icon-Only Header Utility Triggers (1.5px SVGs, Consolidated A11y Zoom, Compact EN|ଓଡ଼ିଆ) & Auth-Gated Candidate Hub ---
+{
+  const appJs583 = read('assets/app.js');
+  const headerJs583 = read('assets/shared-header.js');
+  const searchJs583 = read('assets/js/instant-search-overlay.js');
+  const v466Css583 = read('assets/css/cso-v466.css');
+  const homeHtml583 = read('index.html');
+
+  // 1. Icon-only Search, Theme & Accessibility triggers with 1.5px SVGs, consolidated text-size zoom inside A11y popover & preserved EN | ଓଡ଼ିଆ switcher
+  assert.ok(
+    appJs583.includes('pill cso-lang-toggle') &&
+    appJs583.includes('pill cso-ctl-theme cso-hdr-icon-btn cso-mob-icon-btn') &&
+    appJs583.includes('pill cso-ctl-a11y cso-hdr-icon-btn cso-mob-icon-btn') &&
+    appJs583.includes('Text size: Smaller (A–)') &&
+    !appJs583.includes("'A11y ⌄'") &&
+    !appJs583.includes("mk('span','pill cso-ctl-zoom')") &&
+    headerJs583.includes('pill cso-lang-toggle') &&
+    headerJs583.includes('pill cso-ctl-search cso-ks-trigger cso-hdr-icon-btn cso-mob-icon-btn') &&
+    headerJs583.includes('pill cso-ctl-theme cso-hdr-icon-btn cso-mob-icon-btn') &&
+    headerJs583.includes('pill cso-ctl-a11y cso-hdr-icon-btn cso-mob-icon-btn') &&
+    headerJs583.includes('Text size: Smaller (A–)') &&
+    !headerJs583.includes("'Accessibility ⌄'") &&
+    !headerJs583.includes("'Ctrl K'") &&
+    !headerJs583.includes("el('span', 'pill cso-ctl-zoom')") &&
+    searchJs583.includes('pill cso-ctl-search cso-ks-trigger cso-hdr-icon-btn cso-mob-icon-btn') &&
+    !searchJs583.includes("'Ctrl K'") &&
+    v466Css583.includes('#header-top .cso-hdr-icon-btn:focus-visible') &&
+    v466Css583.includes('#header-top .cso-lang-toggle'),
+    'v583 header utility controls must be icon-only 1.5px SVG buttons with focus rings, consolidated A11y zoom & compact EN | ଓଡ଼ିଆ toggle'
+  );
+
+  // 2. Auth-gated Candidate Hub visibility (hidden for guests in HTML/CSS/JS; revealed only after login)
+  const guestPopApp = appJs583.slice(appJs583.indexOf('function csoToggleHomeAccountPopover'), appJs583.indexOf('function authUI'));
+  const guestPopHeader = headerJs583.slice(headerJs583.indexOf('function toggleAccountPopover'), headerJs583.indexOf('function toggleAccountPopover') + 1400);
+  assert.ok(
+    homeHtml583.includes('id="cso-header-hub-link" data-auth-only="1" hidden') &&
+    v466Css583.includes('body:not(.cso-logged-in) #cso-header-hub-link') &&
+    appJs583.includes("document.body.classList.toggle('cso-logged-in', isAuthenticated)") &&
+    appJs583.includes('staticHubBtn.hidden = !isAuthenticated;') &&
+    headerJs583.includes("document.body.classList.toggle('cso-logged-in', isAuthenticated)") &&
+    !guestPopApp.includes("addLink('Candidate Dashboard', '/student-dashboard/'") &&
+    !guestPopHeader.includes("addLink('Candidate Dashboard', '/student-dashboard/'") &&
+    !appJs583.includes("const hubMob=mk('a','btn p cso-btn-candidate-hub cso-drawer-hub-btn'"),
+    'v583 Candidate Hub must remain hidden for logged-out guests across desktop bar, mobile drawer & account popover and reveal only on active session'
+  );
+}
 console.log('✅ test-v466-master-portal.mjs: all assertions passed!');

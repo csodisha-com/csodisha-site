@@ -148,18 +148,17 @@ function csoResolveMode(k){
 }
 function csoSyncThemeUi(key){
   const cur=CSO_PORTAL_THEMES.find(t=>t.key===key)||CSO_PORTAL_THEMES[0];
+  const icoKind=csoResolveMode(cur.key)==='dark'?'sun':'moon';
   const bt=$('#bt');
   if(bt&&cur){
-    bt.textContent='';
-    const sw=document.createElement('span');
-    sw.className='cso-theme-swatch is-'+cur.key;
-    bt.append(sw,document.createTextNode(' '+cur.label+' ⌄'));
+    bt.replaceChildren(csoMobSvgIcon(icoKind));
     bt.title='Theme: '+cur.fullLabel;
+    bt.setAttribute('aria-label','Toggle Theme (active: '+cur.fullLabel+')');
     bt.setAttribute('data-active-theme',cur.key);
   }
   const mbt=$('#cso-mob-theme-btn');
   if(mbt&&cur){
-    mbt.replaceChildren(csoMobSvgIcon(csoResolveMode(cur.key)==='dark'?'sun':'moon'));
+    mbt.replaceChildren(csoMobSvgIcon(icoKind));
     mbt.title='Theme: '+cur.fullLabel;
     mbt.setAttribute('aria-label','Toggle Theme (active: '+cur.fullLabel+')');
     mbt.setAttribute('data-active-theme',cur.key);
@@ -168,8 +167,7 @@ function csoSyncThemeUi(key){
 function csoMobSvgIcon(kind){
   const ns='http://www.w3.org/2000/svg';
   const s=document.createElementNS(ns,'svg');
-  const isCompact=kind==='search'||kind==='a11y';
-  s.setAttribute('width',isCompact?'15':'18');s.setAttribute('height',isCompact?'15':'18');s.setAttribute('viewBox','0 0 24 24');
+  s.setAttribute('width','18');s.setAttribute('height','18');s.setAttribute('viewBox','0 0 24 24');
   s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','1.5');
   s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');
   s.setAttribute('aria-hidden','true');s.setAttribute('focusable','false');
@@ -325,33 +323,28 @@ function ctl(){
  });
 
  const themeWrap=mk('span','cso-popup-anchor');
- const bt=mk('button','pill cso-ctl-theme');bt.id='bt';bt.type='button';
- bt.setAttribute('aria-label','Select portal theme');
+ const bt=mk('button','pill cso-ctl-theme cso-hdr-icon-btn cso-mob-icon-btn');bt.id='bt';bt.type='button';
+ bt.setAttribute('aria-label','Toggle theme');
+ bt.title='Toggle theme';
  bt.setAttribute('aria-haspopup','menu');bt.setAttribute('aria-expanded','false');
  themeWrap.appendChild(bt);
 
  const a11yWrap=mk('span','cso-popup-anchor');
- const ba=mk('button','pill cso-ctl-a11y');ba.id='ba';ba.type='button';
- ba.setAttribute('aria-label','Accessibility options');
+ const ba=mk('button','pill cso-ctl-a11y cso-hdr-icon-btn cso-mob-icon-btn');ba.id='ba';ba.type='button';
+ ba.setAttribute('aria-label','Accessibility and text size options');
+ ba.title='Accessibility & text size';
  ba.setAttribute('aria-haspopup','menu');ba.setAttribute('aria-expanded','false');
  const baIco=mk('span','cso-ctl-a11y-ico');baIco.setAttribute('aria-hidden','true');baIco.appendChild(csoMobSvgIcon('a11y'));
- ba.append(baIco,mk('span','cso-ctl-a11y-lbl','A11y ⌄'));
+ ba.appendChild(baIco);
  a11yWrap.appendChild(ba);
 
- const zoomWrap=mk('span','pill cso-ctl-zoom');
- const fm=mk('button','fz','A–');fm.id='fm';fm.type='button';fm.setAttribute('aria-label','Smaller text');
- const fr=mk('button','fz','A');fr.id='fr';fr.type='button';fr.setAttribute('aria-label','Normal text');
- const fp=mk('button','fz','A+');fp.id='fp';fp.type='button';fp.setAttribute('aria-label','Larger text');
- zoomWrap.append(fm,fr,fp);
-
- ctlRoot.append(langToggle,themeWrap,a11yWrap,zoomWrap);
+ ctlRoot.append(langToggle,themeWrap,a11yWrap);
  ensureMobileTopActions();
  csoSyncThemeUi(window.CSOTheme.getTheme());
  syncHeaderHubText();
- bt.onclick=e=>{e.stopPropagation();pop(bt,CSO_PORTAL_THEMES.map(t=>[t.fullLabel,()=>{window.CSOTheme.setTheme(t.key,true);},window.CSOTheme.getTheme()===t.key]));};
- ba.onclick=e=>{e.stopPropagation();pop(ba,[['High contrast',()=>{S.hc=+!S.hc;save();apply()},S.hc],['Dyslexia-friendly font',()=>{if(window.CSOGlobal)window.CSOGlobal.toggleA11y('dyslexia');},document.documentElement.classList.contains('cso-a11y-dyslexia')],['Lite mode (reduced graphics)',()=>{if(window.CSOGlobal)window.CSOGlobal.toggleA11y('lite');},document.documentElement.classList.contains('cso-a11y-lite')],['Underline links',()=>{S.ul=+!S.ul;save();apply()},S.ul],['Reduce motion',()=>{S.rm=+!S.rm;save();apply()},S.rm],['Reset',()=>{S.hc=S.ul=S.rm=0;S.zoom=1;save();apply();if(window.CSOGlobal)window.CSOGlobal.resetA11y();}]]);};
  const z=d=>{S.zoom=d?Math.max(.85,Math.min(1.3,+(S.zoom+d).toFixed(2))):1;save();apply()};
- fm.onclick=()=>z(-.05);fr.onclick=()=>z(0);fp.onclick=()=>z(.05);
+ bt.onclick=e=>{e.stopPropagation();pop(bt,CSO_PORTAL_THEMES.map(t=>[t.fullLabel,()=>{window.CSOTheme.setTheme(t.key,true);},window.CSOTheme.getTheme()===t.key]));};
+ ba.onclick=e=>{e.stopPropagation();pop(ba,[['High contrast',()=>{S.hc=+!S.hc;save();apply()},S.hc],['Dyslexia-friendly font',()=>{if(window.CSOGlobal)window.CSOGlobal.toggleA11y('dyslexia');},document.documentElement.classList.contains('cso-a11y-dyslexia')],['Lite mode (reduced graphics)',()=>{if(window.CSOGlobal)window.CSOGlobal.toggleA11y('lite');},document.documentElement.classList.contains('cso-a11y-lite')],['Underline links',()=>{S.ul=+!S.ul;save();apply()},S.ul],['Reduce motion',()=>{S.rm=+!S.rm;save();apply()},S.rm],['Text size: Smaller (A–)',()=>z(-.05),S.zoom<1],['Text size: Normal (A)',()=>z(0),S.zoom===1],['Text size: Larger (A+)',()=>z(.05),S.zoom>1],['Reset accessibility',()=>{S.hc=S.ul=S.rm=0;S.zoom=1;save();apply();if(window.CSOGlobal)window.CSOGlobal.resetA11y();}]]);};
 }
 function heroLang(){
  const isMob=typeof window!=='undefined'&&window.innerWidth<768;
@@ -422,13 +415,11 @@ function buildDrawerUtilities(){
   loBtn.type='button';loBtn.id='cso-drawer-logout';
   acctRow.appendChild(loBtn);
  }else{
-  const hubMob=mk('a','btn p cso-btn-candidate-hub cso-drawer-hub-btn',isOr?'👤 ପ୍ରାର୍ଥୀ ହବ୍ →':'👤 Candidate Hub →');
-  hubMob.href='/student-dashboard/';
   const authPair=mk('div','cso-drawer-auth-pair');
   const liBtn=mk('button','cso-drawer-util-btn',isOr?'ଲଗଇନ୍':'Login');liBtn.type='button';liBtn.id='cso-drawer-li';
   const suBtn=mk('button','cso-drawer-util-btn',isOr?'ସାଇନ୍ ଅପ୍':'Sign Up');suBtn.type='button';suBtn.id='cso-drawer-su';
   authPair.append(liBtn,suBtn);
-  acctRow.append(hubMob,authPair);
+  acctRow.append(authPair);
  }
 
  // Accessibility & Font Size row inside drawer
@@ -1253,7 +1244,7 @@ function csoToggleHomeAccountPopover(triggerEl) {
   };
   if (csoAuthUser) {
     const isAdm = csoAuthUser.role === 'admin' || csoAuthUser.role === 'superadmin';
-    addLink('Candidate Dashboard', '/student-dashboard/', '');
+    addLink('Candidate Hub', '/student-dashboard/', '');
     if (isAdm) addLink('Admin Studio', '/admin/', 'cso-account-popover__item--admin');
     const lo = document.createElement('button');
     lo.type = 'button';
@@ -1272,7 +1263,6 @@ function csoToggleHomeAccountPopover(triggerEl) {
   } else {
     addLink('Login', '/login.html', '');
     addLink('Sign Up / Create Account', '/signup.html', '');
-    addLink('Candidate Dashboard', '/student-dashboard/', '');
   }
   document.body.appendChild(pop);
   if (triggerEl) triggerEl.setAttribute('aria-expanded', 'true');
@@ -1297,9 +1287,13 @@ function authUI() {
     acctEl.querySelectorAll('.cso-desktop-auth-icon, .cso-acct-icon').forEach(ic => ic.classList.add('cso-hidden'));
   }
 
+  const isAuthenticated = Boolean(csoAuthUser);
+  if (document.body) document.body.classList.toggle('cso-logged-in', isAuthenticated);
+  document.documentElement.classList.toggle('is-authenticated', isAuthenticated);
+
   const staticHubBtn = $('#cso-header-hub-link');
   if (staticHubBtn) {
-    staticHubBtn.hidden = Boolean(csoAuthUser);
+    staticHubBtn.hidden = !isAuthenticated;
     syncHeaderHubText();
   }
   const mobAcctBtn = $('#cso-mob-acct-btn');
@@ -1378,18 +1372,12 @@ function authUI() {
     deskRow.className = 'cso-desktop-auth-buttons cso-auth-row';
 
     if (isAdminUser) {
-      const candidateLink = document.createElement('a');
-      candidateLink.className = 'btn p cso-dashboard-button btn-dashboard cso-btn-candidate-hub';
-      candidateLink.href = '/student-dashboard/';
-      candidateLink.textContent = 'Candidate Hub';
-      candidateLink.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        window.location.assign('/student-dashboard/');
-      }, true);
-      deskRow.append(dashboardLink, candidateLink, logoutButton);
-    } else {
       deskRow.append(dashboardLink, logoutButton);
+    } else if (!staticHubBtn) {
+      dashboardLink.textContent = S.lang === 'or' ? 'ପ୍ରାର୍ଥୀ ହବ୍' : 'Candidate Hub';
+      deskRow.append(dashboardLink, logoutButton);
+    } else {
+      deskRow.append(logoutButton);
     }
 
     const mobWrap = document.createElement('div');

@@ -993,9 +993,15 @@ footer .w.cso-footer-grid {
   padding-top: 0.65rem !important;
 }
 
-/* v582: Dark-header square action buttons (Language, Theme, User/Menu) — crisp 1.5px SVG contrast in Light & Dark modes, zero white-on-white clipping */
+/* v582 + v583: Dark-header icon-only utility buttons (Search, Theme, Accessibility, User/Account) — crisp 1.5px SVG contrast & focus rings in Light & Dark modes */
+#header-top .cso-hdr-icon-btn,
+#header-top #cso-ctl-search,
+#header-top #cso-ctl-global-search,
+#header-top #bt,
+#header-top #ba,
 #header-top #cso-ctl-lang,
 #header-top #cso-ctl-theme,
+#header-top #cso-ctl-a11y,
 #header-top #cso-auth-trigger,
 #header-top #cso-menu-toggle,
 #header-top #cso-mob-lang-btn,
@@ -1005,15 +1011,37 @@ footer .w.cso-footer-grid {
 body.cso-v342-mobile-hdr #header-top .cso-mobile-top-actions .cso-mob-quick-btn,
 body.cso-v342-mobile-hdr #header-top .cso-mobile-top-actions .cso-header-menu-btn,
 #header-top .cso-mob-icon-btn {
+  width: 2.25rem !important;
+  height: 2.25rem !important;
+  min-width: 2.25rem !important;
+  min-height: 2.25rem !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 0.625rem !important;
+  flex-shrink: 0 !important;
   background: var(--cso-nav-btn-bg, var(--cso-surface-elevated-hover)) !important;
   border: 1px solid var(--cso-nav-btn-border, var(--cso-border)) !important;
   color: var(--cso-nav-btn-ink, var(--cso-nav-top-ink)) !important;
 }
 
+#header-top .cso-hdr-icon-btn:hover,
+#header-top .cso-hdr-icon-btn:focus-visible,
+#header-top #cso-ctl-search:hover,
+#header-top #cso-ctl-search:focus-visible,
+#header-top #cso-ctl-global-search:hover,
+#header-top #cso-ctl-global-search:focus-visible,
+#header-top #bt:hover,
+#header-top #bt:focus-visible,
+#header-top #ba:hover,
+#header-top #ba:focus-visible,
 #header-top #cso-ctl-lang:hover,
 #header-top #cso-ctl-lang:focus-visible,
 #header-top #cso-ctl-theme:hover,
 #header-top #cso-ctl-theme:focus-visible,
+#header-top #cso-ctl-a11y:hover,
+#header-top #cso-ctl-a11y:focus-visible,
 #header-top #cso-auth-trigger:hover,
 #header-top #cso-auth-trigger:focus-visible,
 #header-top #cso-mob-lang-btn:hover,
@@ -1031,8 +1059,21 @@ body.cso-v342-mobile-hdr #header-top .cso-mobile-top-actions .cso-mob-quick-btn:
   color: var(--cso-nav-btn-ink, var(--cso-nav-top-ink)) !important;
 }
 
+#header-top .cso-hdr-icon-btn:focus-visible,
+#header-top .cso-mob-icon-btn:focus-visible,
+#header-top .cso-lang-btn:focus-visible {
+  outline: 2px solid var(--cso-brand-accent, var(--cso-accent)) !important;
+  outline-offset: 2px !important;
+}
+
+#header-top .cso-hdr-icon-btn svg,
+#header-top #cso-ctl-search svg,
+#header-top #cso-ctl-global-search svg,
+#header-top #bt svg,
+#header-top #ba svg,
 #header-top #cso-ctl-lang svg,
 #header-top #cso-ctl-theme svg,
+#header-top #cso-ctl-a11y svg,
 #header-top #cso-auth-trigger svg,
 #header-top #cso-menu-toggle svg,
 #header-top #cso-mob-lang-btn svg,
@@ -1041,10 +1082,56 @@ body.cso-v342-mobile-hdr #header-top .cso-mobile-top-actions .cso-mob-quick-btn:
 #header-top #cso-header-menu-toggle svg,
 #header-top .cso-mob-icon-btn svg,
 #header-top .cso-mob-quick-btn svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+  flex-shrink: 0;
   color: var(--cso-nav-btn-ink, var(--cso-nav-top-ink)) !important;
   stroke: currentColor !important;
   fill: none !important;
   stroke-width: 1.5;
+}
+
+/* v583: Compact segmented EN | ଓଡ଼ିଆ language switcher in dark header */
+#header-top .cso-lang-toggle {
+  display: inline-flex !important;
+  align-items: center !important;
+  width: auto !important;
+  min-height: 2.25rem !important;
+  height: 2.25rem !important;
+  padding: 2px !important;
+  gap: 2px !important;
+  border-radius: 0.625rem !important;
+  background: var(--cso-nav-btn-bg, var(--cso-surface-elevated-hover)) !important;
+  border: 1px solid var(--cso-nav-btn-border, var(--cso-border)) !important;
+}
+
+#header-top .cso-lang-toggle .cso-lang-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-height: 1.85rem !important;
+  padding: 0 8px !important;
+  border: 0 !important;
+  border-radius: 0.45rem !important;
+  background: transparent !important;
+  color: var(--cso-nav-btn-ink, var(--cso-nav-top-ink)) !important;
+  font-size: 0.76rem !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  cursor: pointer;
+}
+
+#header-top .cso-lang-toggle .cso-lang-btn.is-active,
+#header-top .cso-lang-toggle .cso-lang-btn[aria-pressed="true"] {
+  background: var(--cso-cta-bg, var(--cso-accent)) !important;
+  color: var(--cso-cta-fg, var(--cso-accent-ink)) !important;
+}
+
+/* v583: Auth-gated Candidate Hub visibility — hidden for guests until authenticated */
+body:not(.cso-logged-in) #cso-header-hub-link,
+body:not(.cso-logged-in) [data-auth-only="1"] {
+  display: none !important;
 }
 
 /* v582: Mobile footer bottom metadata clearance above fixed bottom bar & floating Install CSO Hub PWA prompt (<768px & <=900px) */

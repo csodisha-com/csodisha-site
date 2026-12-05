@@ -85,9 +85,8 @@
   function headerSvgIcon(kind) {
     const ns = 'http://www.w3.org/2000/svg';
     const s = document.createElementNS(ns, 'svg');
-    const isCompact = kind === 'search' || kind === 'a11y';
-    s.setAttribute('width', isCompact ? '15' : '18');
-    s.setAttribute('height', isCompact ? '15' : '18');
+    s.setAttribute('width', '18');
+    s.setAttribute('height', '18');
     s.setAttribute('viewBox', '0 0 24 24');
     s.setAttribute('fill', 'none');
     s.setAttribute('stroke', 'currentColor');
@@ -491,37 +490,36 @@
     savedBtn.append(starSpan, ' ', savedTxt, ' ', countBadge, urgentDot);
     savedBtn.addEventListener('click', openSavedDrawer);
 
-    const langWrap = el('span', 'cso-popup-anchor');
-    const langBtn = el('button', 'pill cso-ctl-lang cso-mob-icon-btn');
-    langBtn.id = 'cso-ctl-lang';
-    langBtn.type = 'button';
-    langBtn.setAttribute('aria-label', 'Switch Language (Odia / English)');
-    langBtn.setAttribute('data-lang', S.lang || 'en');
-    langBtn.title = `Language: ${LN[S.lang] || 'English'}`;
-    langBtn.appendChild(headerSvgIcon('globe'));
-    langBtn.addEventListener('click', e => {
-      e.stopPropagation();
-      showPopup(langBtn, Object.keys(LN).map(k => [
-        LN[k],
-        () => {
-          S.lang = k;
-          saveSettings();
-          applySettings();
-          renderControls();
-          renderNav();
-          try { window.dispatchEvent(new CustomEvent('cso:lang-change', { detail: { lang: k } })); } catch (_) {}
-        },
-        S.lang === k
-      ]));
+    const langToggle = el('div', 'pill cso-lang-toggle');
+    langToggle.id = 'cso-lang-toggle';
+    langToggle.setAttribute('role', 'group');
+    langToggle.setAttribute('aria-label', 'Language switcher');
+    [['en', 'EN', 'Switch to English'], ['or', 'ଓଡ଼ିଆ', 'Switch to Odia']].forEach(([code, lbl, aria]) => {
+      const b = el('button', 'cso-lang-btn' + ((S.lang || 'en') === code ? ' is-active' : ''), lbl);
+      b.type = 'button';
+      b.setAttribute('data-cso-lang', code);
+      b.setAttribute('aria-pressed', String((S.lang || 'en') === code));
+      b.setAttribute('aria-label', aria);
+      b.title = aria;
+      b.addEventListener('click', () => {
+        S.lang = code;
+        saveSettings();
+        applySettings();
+        renderControls();
+        renderNav();
+        try { window.dispatchEvent(new CustomEvent('cso:lang-change', { detail: { lang: code } })); } catch (_) {}
+      });
+      langToggle.appendChild(b);
     });
-    langWrap.appendChild(langBtn);
 
     const themeWrap = el('span', 'cso-popup-anchor');
     const curPortalTheme = PORTAL_THEMES.find(t => t.key === activePortalTheme) || PORTAL_THEMES[0];
-    const bt = el('button', 'pill cso-ctl-theme cso-mob-icon-btn');
+    const bt = el('button', 'pill cso-ctl-theme cso-hdr-icon-btn cso-mob-icon-btn');
     bt.id = 'cso-ctl-theme';
     bt.type = 'button';
     bt.setAttribute('aria-label', `Toggle Theme (active: ${curPortalTheme.fullLabel})`);
+    bt.setAttribute('aria-haspopup', 'menu');
+    bt.setAttribute('aria-expanded', 'false');
     bt.setAttribute('data-active-theme', curPortalTheme.key);
     bt.title = `Theme: ${curPortalTheme.fullLabel}`;
     bt.appendChild(headerSvgIcon(resolveEffectiveMode(curPortalTheme.key) === 'dark' ? 'sun' : 'moon'));
@@ -538,15 +536,24 @@
     });
     themeWrap.appendChild(bt);
 
+    const setZoom = d => {
+      S.zoom = d ? Math.max(0.85, Math.min(1.3, +(S.zoom + d).toFixed(2))) : 1;
+      saveSettings();
+      applySettings();
+    };
+
     const a11yWrap = el('span', 'cso-popup-anchor');
-    const a11yBtn = el('button', 'pill cso-ctl-a11y');
+    const a11yBtn = el('button', 'pill cso-ctl-a11y cso-hdr-icon-btn cso-mob-icon-btn');
     a11yBtn.id = 'cso-ctl-a11y';
     a11yBtn.type = 'button';
-    a11yBtn.setAttribute('aria-label', 'Accessibility options');
+    a11yBtn.setAttribute('aria-label', 'Accessibility and text size options');
+    a11yBtn.setAttribute('aria-haspopup', 'menu');
+    a11yBtn.setAttribute('aria-expanded', 'false');
+    a11yBtn.title = 'Accessibility & text size';
     const a11yIco = el('span', 'cso-ctl-a11y-ico');
     a11yIco.setAttribute('aria-hidden', 'true');
     a11yIco.appendChild(headerSvgIcon('a11y'));
-    a11yBtn.append(a11yIco, el('span', 'cso-ctl-a11y-lbl', 'Accessibility ⌄'));
+    a11yBtn.appendChild(a11yIco);
     a11yBtn.addEventListener('click', e => {
       e.stopPropagation();
       const hasG = Boolean(window.CSOGlobal);
@@ -556,22 +563,24 @@
         ['Lite mode (low data)', () => { if (hasG) window.CSOGlobal.toggleA11y('lite'); else document.documentElement.classList.toggle('cso-a11y-lite'); }, document.documentElement.classList.contains('cso-a11y-lite')],
         ['Underline links', () => { S.ul = +!S.ul; saveSettings(); applySettings(); }, !!S.ul],
         ['Reduce motion', () => { S.rm = +!S.rm; saveSettings(); applySettings(); }, !!S.rm],
-        ['Reset', () => { S.hc = S.ul = S.rm = 0; S.zoom = 1; saveSettings(); applySettings(); if (hasG) window.CSOGlobal.resetA11y(); }]
+        ['Text size: Smaller (A–)', () => setZoom(-0.05), (S.zoom || 1) < 1],
+        ['Text size: Normal (A)', () => setZoom(0), (S.zoom || 1) === 1],
+        ['Text size: Larger (A+)', () => setZoom(0.05), (S.zoom || 1) > 1],
+        ['Reset accessibility', () => { S.hc = S.ul = S.rm = 0; S.zoom = 1; saveSettings(); applySettings(); if (hasG) window.CSOGlobal.resetA11y(); }]
       ]);
     });
     a11yWrap.appendChild(a11yBtn);
 
-    const searchBtn = el('button', 'pill cso-ctl-search cso-ks-trigger');
+    const searchBtn = el('button', 'pill cso-ctl-search cso-ks-trigger cso-hdr-icon-btn cso-mob-icon-btn');
     searchBtn.type = 'button';
     searchBtn.id = 'cso-ctl-global-search';
     searchBtn.setAttribute('data-cso-search-trigger', '1');
     searchBtn.setAttribute('aria-label', 'Open instant search (Ctrl+K)');
+    searchBtn.title = 'Search (Ctrl+K)';
     const searchIco = el('span', 'cso-ctl-search-icon');
     searchIco.setAttribute('aria-hidden', 'true');
     searchIco.appendChild(headerSvgIcon('search'));
     searchBtn.appendChild(searchIco);
-    searchBtn.appendChild(el('span', 'cso-ctl-search-label cso-ks-trigger__lbl', 'Search'));
-    searchBtn.appendChild(el('kbd', 'cso-ctl-search-kbd cso-ks-kbd', 'Ctrl K'));
     searchBtn.addEventListener('click', () => {
       if (window.CSOInstantSearch && typeof window.CSOInstantSearch.openOverlay === 'function') {
         window.CSOInstantSearch.openOverlay(searchBtn);
@@ -580,33 +589,7 @@
       }
     });
 
-    const setZoom = d => {
-      S.zoom = d ? Math.max(0.85, Math.min(1.3, +(S.zoom + d).toFixed(2))) : 1;
-      saveSettings();
-      applySettings();
-    };
-
-    const zoomSpan = el('span', 'pill cso-ctl-zoom');
-    const fm = el('button', 'fz', 'A–');
-    fm.id = 'cso-ctl-fm';
-    fm.type = 'button';
-    fm.setAttribute('aria-label', 'Smaller text');
-    fm.addEventListener('click', () => setZoom(-0.05));
-
-    const fr = el('button', 'fz', 'A');
-    fr.id = 'cso-ctl-fr';
-    fr.type = 'button';
-    fr.setAttribute('aria-label', 'Normal text');
-    fr.addEventListener('click', () => setZoom(0));
-
-    const fp = el('button', 'fz', 'A+');
-    fp.id = 'cso-ctl-fp';
-    fp.type = 'button';
-    fp.setAttribute('aria-label', 'Larger text');
-    fp.addEventListener('click', () => setZoom(0.05));
-
-    zoomSpan.append(fm, fr, fp);
-    ctl.append(searchBtn, langWrap, themeWrap, a11yWrap, zoomSpan);
+    ctl.append(searchBtn, langToggle, themeWrap, a11yWrap);
     syncMobileControlsVisibility();
   }
 
@@ -667,6 +650,11 @@
     }
 
     const activeUser = getActiveUser();
+    const isAuthenticated = Boolean(activeUser);
+    if (document.body) document.body.classList.toggle('cso-logged-in', isAuthenticated);
+    document.documentElement.classList.toggle('is-authenticated', isAuthenticated);
+    const staticHubBtn = document.getElementById('cso-header-hub-link');
+    if (staticHubBtn) staticHubBtn.hidden = !isAuthenticated;
     syncMobileNavAuth(activeUser);
 
     if (activeUser) {
@@ -675,9 +663,7 @@
       const deskRow = el('div', 'cso-desktop-auth-buttons cso-auth-row');
       const dashLink = el('a', isAdmin ? 'btn-dashboard cso-btn-admin-studio' : 'btn-dashboard cso-btn-candidate-hub');
       dashLink.href = dashHref;
-      const iconSpan = el('span', '', '👤');
-      iconSpan.setAttribute('aria-hidden', 'true');
-      dashLink.append(iconSpan, el('span', '', isAdmin ? 'Admin Studio' : 'My Dashboard'));
+      dashLink.appendChild(el('span', '', isAdmin ? 'Admin Studio' : 'Candidate Hub'));
       dashLink.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -830,7 +816,7 @@
     };
     if (userObj) {
       const isAdm = userObj.role === 'admin' || userObj.role === 'superadmin';
-      addLink('Candidate Dashboard', '/candidate-hub/', '');
+      addLink('Candidate Hub', '/candidate-hub/', '');
       addLink('Account Settings', '/candidate-hub/#account-settings', '');
       if (isAdm) addLink('Admin Studio', '/admin/', 'cso-account-popover__item--admin');
       const lo = el('button', 'cso-account-popover__item cso-account-popover__item--logout', 'Logout');
@@ -844,7 +830,6 @@
     } else {
       addLink('Login', '/login.html', '');
       addLink('Sign Up / Create Account', '/signup.html', '');
-      addLink('Candidate Dashboard', '/student-dashboard/', '');
     }
     document.body.appendChild(pop);
     if (triggerEl) triggerEl.setAttribute('aria-expanded', 'true');

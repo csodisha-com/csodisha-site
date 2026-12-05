@@ -486,17 +486,18 @@
   }
 
   function createTriggerButton() {
-    var b = el('button', 'pill cso-ctl-search cso-ks-trigger');
+    var b = el('button', 'pill cso-ctl-search cso-ks-trigger cso-hdr-icon-btn cso-mob-icon-btn');
     b.id = 'cso-ctl-search';
     b.type = 'button';
     b.setAttribute('data-cso-search-trigger', '1');
     b.setAttribute('aria-label', 'Open instant search (Ctrl+K)');
+    b.title = 'Search (Ctrl+K)';
     var ico = el('span', 'cso-ctl-search-icon');
     ico.setAttribute('aria-hidden', 'true');
     var ns = 'http://www.w3.org/2000/svg';
     var svg = doc.createElementNS(ns, 'svg');
-    svg.setAttribute('width', '15');
-    svg.setAttribute('height', '15');
+    svg.setAttribute('width', '18');
+    svg.setAttribute('height', '18');
     svg.setAttribute('viewBox', '0 0 24 24');
     svg.setAttribute('fill', 'none');
     svg.setAttribute('stroke', 'currentColor');
@@ -510,9 +511,7 @@
     l.setAttribute('x1', '21'); l.setAttribute('y1', '21'); l.setAttribute('x2', '16.65'); l.setAttribute('y2', '16.65');
     svg.append(c, l);
     ico.appendChild(svg);
-    var lbl = el('span', 'cso-ctl-search-label cso-ks-trigger__lbl', 'Search');
-    var kbd = el('kbd', 'cso-ctl-search-kbd cso-ks-kbd', 'Ctrl K');
-    b.append(ico, lbl, kbd);
+    b.appendChild(ico);
     b.addEventListener('click', function () { openOverlay(b); });
     return b;
   }
