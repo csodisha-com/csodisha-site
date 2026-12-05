@@ -4,14 +4,13 @@
 (function () {
   'use strict';
 
-  var VALID_THEMES = ['system', 'dark', 'reading', 'utkal-bharat'];
+  var VALID_THEMES = ['system', 'dark'];
   try {
     var rawTheme = localStorage.getItem('cso_portal_theme') || 'system';
-    if (rawTheme === 'odisha') rawTheme = 'utkal-bharat';
     var themeKey = VALID_THEMES.indexOf(rawTheme) !== -1 ? rawTheme : 'system';
     var root = document.documentElement;
     root.setAttribute('data-cso-theme', themeKey);
-    root.setAttribute('data-theme', themeKey === 'utkal-bharat' ? 'odisha' : themeKey);
+    root.setAttribute('data-theme', themeKey);
     if (themeKey === 'dark') {
       root.setAttribute('data-cso-resolved-mode', 'dark');
     } else if (themeKey === 'system') {

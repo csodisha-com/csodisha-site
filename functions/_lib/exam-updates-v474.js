@@ -598,7 +598,7 @@ export async function renderExamUpdateDetailPage(request, env, slug) {
   <meta name="description" content="${escHtml(item.summary_en || item.title_en)}">
   <link rel="canonical" href="${canonical}">
   ${CSO_SHELL_HEAD_LINKS}
-  <script src="/assets/js/exam-updates-v474.js?v=20261205v586" defer></script>
+  <script src="/assets/js/exam-updates-v474.js?v=20261205v587" defer></script>
   ${jsonLdHtml}
 </head>
 <body class="cso-portal-page" data-cso-portal="exam-updates" data-cso-exam-cat="${escHtml(item.category)}">

@@ -6,7 +6,7 @@
 (function (window) {
   'use strict';
 
-  const THEMES = ['light', 'dark', 'system', 'reading', 'sepia'];
+  const THEMES = ['dark', 'system'];
 
   function syncTheme() {
     let settings = {};

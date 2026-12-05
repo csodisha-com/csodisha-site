@@ -110,11 +110,11 @@ const go=s=>{location.hash=s};
 let lastQ='';
 const getSearchInput=()=>$('#cso-ask-input')||$('#sf input')||$('#sq');
 const save=()=>{ls.s('cso',S);try{localStorage.setItem('cso_lang_pref',S.lang||'en');localStorage.setItem('cso_lang',S.lang||'en');}catch(_){}};
-const THEMES=['light','dark','system','reading','sepia'];
-const THEME_ICONS={light:'☀️',dark:'🌙',system:'💻',reading:'📖',sepia:'☕'};
+const THEMES=['dark','system'];
+const THEME_ICONS={dark:'🌙',system:'💻'};
 const dark=()=>{const t=document.documentElement.dataset.theme;return t==='dark'||((!t||t==='system')&&matchMedia('(prefers-color-scheme:dark)').matches)};
 const ZOOM_CLS=['cso-zoom-85','cso-zoom-90','cso-zoom-95','cso-zoom-100','cso-zoom-105','cso-zoom-110','cso-zoom-115','cso-zoom-120','cso-zoom-125','cso-zoom-130'];
-function csoDataThemeAttr(k){if(k==='utkal-bharat'||k==='odisha')return 'odisha';if(k==='dark'||k==='reading')return k;return 'system';}
+function csoDataThemeAttr(k){return k==='dark'?'dark':'system';}
 function apply(){
  const d=document.documentElement;
  const curT=(window.CSOTheme&&typeof window.CSOTheme.getTheme==='function')?window.CSOTheme.getTheme():(THEMES.includes(S.theme)?S.theme:'system');
@@ -124,31 +124,24 @@ function apply(){
 }
 const LN={en:'English',or:'ଓଡ଼ିଆ',hi:'हिन्दी'};
 const CSO_PORTAL_THEMES=[
-  {key:'system',label:'System Light',fullLabel:'System Light (Auto)'},
-  {key:'dark',label:'Dark Night',fullLabel:'Dark Night'},
-  {key:'reading',label:'Reading Mode',fullLabel:'Reading Mode'},
-  {key:'utkal-bharat',label:'Odisha & Bharat',fullLabel:'Odisha & Bharat'}
+  {key:'system',label:'System',fullLabel:'System (Auto)'},
+  {key:'dark',label:'Dark',fullLabel:'Dark'}
 ];
 const CSO_PORTAL_THEME_KEYS=CSO_PORTAL_THEMES.map(t=>t.key);
 function csoResolvePalette(p){
   const r=String(p||'').toLowerCase();
-  if(CSO_PORTAL_THEME_KEYS.includes(r))return r;
-  if(r.includes('dark')||r.includes('night')||r.includes('obsidian'))return 'dark';
-  if(r.includes('reading')||r.includes('kalinga')||r.includes('paper'))return 'reading';
-  if(r.includes('utkal')||r.includes('bharat')||r.includes('odisha')||r.includes('heritage')||r.includes('sandstone'))return 'utkal-bharat';
-  return 'system';
+  return (r.includes('dark')||r.includes('night')||r.includes('obsidian'))?'dark':'system';
 }
 function csoGetStoredTheme(){
-  try{const k=localStorage.getItem('cso_portal_theme');return CSO_PORTAL_THEME_KEYS.includes(k)?k:'';}catch(_){return '';}
+  try{const k=localStorage.getItem('cso_portal_theme');if(!k)return '';if(k==='dark'||k==='system')return k;localStorage.setItem('cso_portal_theme','system');return 'system';}catch(_){return '';}
 }
 function csoResolveMode(k){
   if(k==='dark')return 'dark';
-  if(k==='reading'||k==='utkal-bharat')return 'light';
   try{return (typeof window.matchMedia==='function'&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}catch(_){return 'light';}
 }
 function csoSyncThemeUi(key){
   const cur=CSO_PORTAL_THEMES.find(t=>t.key===key)||CSO_PORTAL_THEMES[0];
-  const icoKind=csoResolveMode(cur.key)==='dark'?'sun':'moon';
+  const icoKind=cur.key==='dark'?'moon':'monitor';
   const bt=$('#bt');
   if(bt&&cur){
     bt.replaceChildren(csoMobSvgIcon(icoKind));
@@ -179,6 +172,9 @@ function csoMobSvgIcon(kind){
   }else if(kind==='sun'){
     add('circle',{cx:'12',cy:'12',r:'4'});
     add('path',{d:'M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41'});
+  }else if(kind==='monitor'){
+    add('rect',{x:'3',y:'4',width:'18',height:'12',rx:'2'});
+    add('path',{d:'M8 20h8M12 16v4'});
   }else if(kind==='moon'){
     add('path',{d:'M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'});
   }else if(kind==='search'){
@@ -212,8 +208,7 @@ function csoMobSvgIcon(kind){
 if(!window.CSOTheme){
   let _curTheme=csoGetStoredTheme()||'system';
   const setTheme=(key,persist=true)=>{
-    const raw=key==='odisha'?'utkal-bharat':key;
-    const k=CSO_PORTAL_THEME_KEYS.includes(raw)?raw:'system';
+    const k=key==='dark'?'dark':'system';
     _curTheme=k;
     document.documentElement.setAttribute('data-cso-theme',k);
     document.documentElement.setAttribute('data-theme',csoDataThemeAttr(k));

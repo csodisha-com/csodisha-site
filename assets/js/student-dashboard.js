@@ -71,11 +71,11 @@
   }
 
   function applyThemeKey(themeKey) {
-    const valid = ['system', 'dark', 'reading', 'utkal-bharat'];
+    const valid = ['system', 'dark'];
     const key = valid.includes(themeKey) ? themeKey : 'system';
     const root = document.documentElement;
     root.setAttribute('data-cso-theme', key);
-    root.setAttribute('data-theme', key === 'utkal-bharat' ? 'odisha' : key);
+    root.setAttribute('data-theme', key);
     if (key === 'dark') {
       root.setAttribute('data-cso-resolved-mode', 'dark');
     } else if (key === 'system') {
@@ -84,7 +84,7 @@
     } else {
       root.setAttribute('data-cso-resolved-mode', 'light');
     }
-    const labels = { system: 'System', dark: 'Dark Night', reading: 'Reading Mode', 'utkal-bharat': 'Odisha & Bharat' };
+    const labels = { system: 'System', dark: 'Dark' };
     const lbl = document.getElementById('cso-theme-label');
     const sw = document.getElementById('cso-theme-swatch');
     if (lbl) lbl.textContent = labels[key] || 'System';
@@ -94,9 +94,7 @@
   function initThemeSwitcher() {
     const themes = [
       { key: 'system', label: 'System' },
-      { key: 'dark', label: 'Dark Night' },
-      { key: 'reading', label: 'Reading Mode' },
-      { key: 'utkal-bharat', label: 'Odisha & Bharat' }
+      { key: 'dark', label: 'Dark' }
     ];
     let saved = 'system';
     try { saved = localStorage.getItem('cso_portal_theme') || 'system'; } catch {}
