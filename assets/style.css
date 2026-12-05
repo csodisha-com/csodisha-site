@@ -299,14 +299,7 @@ a:focus-visible,button:focus-visible,[tabindex]:focus-visible,input:focus-visibl
 }/* Ensure highlighted buttons retain readable labels. */
 
 
-:root[data-theme=dark] .btn.p,
-:root[data-theme=dark] .tabs .a,
-:root[data-theme=dark] .sub button,
-:root[data-theme=dark] .ask button:last-child,
-:root[data-theme=dark] .sr .sb,
-:root[data-theme=dark] #top,
-:root[data-theme=reading] .btn.p,
-:root[data-theme=sepia] .btn.p {
+:root[data-theme=dark] .btn.p,:root[data-theme=dark] .tabs .a,:root[data-theme=dark] .sub button,:root[data-theme=dark] .ask button:last-child,:root[data-theme=dark] .sr .sb,:root[data-theme=dark] #top{
   color: #ffffff;
 }
 
@@ -3507,11 +3500,6 @@ body.menu-open {
 
 :root[data-theme="dark"] .cso-autocomplete-dropdown {
   box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
-}
-
-:root[data-theme="reading"] .cso-autocomplete-dropdown,
-:root[data-theme="sepia"] .cso-autocomplete-dropdown {
-  box-shadow: var(--cso-shadow);
 }/* Autocomplete Suggestion Items */
 
 
@@ -3655,18 +3643,6 @@ body.menu-open {
   background: rgba(23, 131, 92, 0.2);
   color: #6ee6ac;
   border-color: rgba(23, 131, 92, 0.45);
-}
-
-:root[data-theme="sepia"] .cso-autocomplete-badge {
-  background: var(--cso-bg);
-  color: var(--cso-text);
-  border-color: var(--cso-border);
-}
-
-:root[data-theme="reading"] .cso-autocomplete-badge {
-  background: var(--cso-bg);
-  color: var(--cso-text);
-  border-color: var(--cso-border);
 }/* Query Highlight */
 
 
@@ -3681,16 +3657,6 @@ mark.cso-search-highlight {
 :root[data-theme="dark"] mark.cso-search-highlight {
   background: rgba(255, 198, 93, 0.25);
   color: #ffc65d;
-}
-
-:root[data-theme="sepia"] mark.cso-search-highlight {
-  background: rgba(217, 131, 36, 0.25);
-  color: #5a3411;
-}
-
-:root[data-theme="reading"] mark.cso-search-highlight {
-  background: rgba(44, 143, 62, 0.22);
-  color: #164e32;
 }/* Empty States & Fallback Chips */
 
 
@@ -7458,7 +7424,7 @@ html.cso-a11y-lite .cso-footer-odisha-map {
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="reading"]):not([data-theme="odisha"]):not([data-theme="utkal-bharat"]):not([data-cso-theme="light"]):not([data-cso-theme="reading"]):not([data-cso-theme="utkal-bharat"]):not([data-cso-theme="odisha"]),
+  :root:not([data-theme="light"]):not([data-cso-theme="light"]),
   :root[data-theme="system"],
   :root[data-cso-theme="system"]:not([data-cso-resolved-mode="light"]) {
     color-scheme: dark;
@@ -7539,181 +7505,6 @@ html.cso-a11y-lite .cso-footer-odisha-map {
     --cso-footer-title-ink: #faf5ef;
     --cso-footer-border: #2e231c;
   }
-}
-
-:root[data-theme="reading"],
-:root[data-cso-theme="reading"] {
-  color-scheme: light;
-  --cso-bg: #f4ede1;
-  --cso-surface: #faf5eb;
-  --cso-surface-elevated: #fdf9f1;
-  --cso-surface-alt: #ede3d2;
-  --cso-surface-subtle: #ede3d2;
-  --cso-ink: #241b12;
-  --cso-ink-soft: #4a3b2c;
-  --cso-ink-muted: #63503d;
-  --cso-accent: #854d0e;
-  --cso-accent-ink: #ffffff;
-  --cso-link: #78350f;
-  --cso-border: #d6c8b2;
-  --cso-input-bg: #fffdf8;
-  --cso-input-ink: #241b12;
-  --cso-ok-bg: #e7eedd;
-  --cso-ok-fg: #2b4a1e;
-  --cso-ok-border: #b6c9a2;
-  --cso-warn-bg: #f5e6c8;
-  --cso-warn-fg: #6b3b09;
-  --cso-warn-border: #d8b57c;
-  --cso-err-bg: #f6dfdb;
-  --cso-err-fg: #8c2318;
-  --cso-err-border: #dfa39b;
-  --cso-info-bg: #ebe3d5;
-  --cso-info-fg: #4a3520;
-  --cso-info-border: #cab99e;
-  --cso-hero-gradient: linear-gradient(135deg, #3b2614 0%, #6b421c 100%);
-  --cso-hero-ink: #fdf9f1;
-  --cso-hero-sub-ink: #f3e8d8;
-  --cso-hero-bg: linear-gradient(135deg, #f4ede1 0%, #e7dac5 100%);
-  --cso-hero-title: #241b12;
-  --cso-hero-sub: #4a3b2c;
-  --cso-hero-text: #4a3b2c;
-  --cso-hero-pill-bg: #fffdf8;
-  --cso-hero-pill-fg: #241b12;
-  --cso-hero-pill-border: #d6c8b2;
-  --cso-hero-pill-active-bg: #854d0e;
-  --cso-hero-pill-active-fg: #ffffff;
-  --cso-brand-deep: #3b2614;
-  --cso-brand-gold: #854d0e;
-  --cso-badge-verified-bg: #ede3d2;
-  --cso-badge-verified-fg: #5c3409;
-  --cso-highlight-bg: #efe2cc;
-  --cso-highlight-fg: #78350f;
-  --cso-highlight-ring: rgba(133, 77, 14, 0.24);
-  --cso-card-hover-border: #854d0e;
-  --cso-card-shadow: 0 8px 22px rgba(36, 27, 18, 0.09);
-  --cso-card-hover-shadow: 0 10px 24px rgba(36, 27, 18, 0.12);
-  --cso-selection-bg: #854d0e;
-  --cso-selection-fg: #ffffff;
-  --cso-word-1: #854d0e;
-  --cso-word-2: #241b12;
-  --cso-word-3: #63503d;
-  --cso-tagline: #78350f;
-  --cso-subtext: #63503d;
-  --cso-search-bg: #fffdf8;
-  --cso-search-border: #854d0e;
-  --cso-search-btn: #854d0e;
-  --cso-search-btn-fg: #ffffff;
-  --cso-pill-bg: #fdf9f1;
-  --cso-pill-border: #d6c8b2;
-  --cso-pill-text: #241b12;
-  --cso-pill-hover-bg: #854d0e;
-  --cso-pill-hover-fg: #ffffff;
-  --cso-badge-bg: #ede3d2;
-  --cso-badge-fg: #5c3409;
-  --cso-footer-bg: #2a1d12;
-  --cso-footer-ink: #f0e6d8;
-  --cso-footer-muted: #cbbba6;
-  --cso-footer-title-ink: #fdf9f1;
-  --cso-footer-border: rgba(253, 249, 241, 0.16);
-  --cso-scene-sky: transparent;
-  --cso-scene-wheel: rgba(133, 77, 14, 0.16);
-  --cso-scene-temple: rgba(36, 27, 18, 0.12);
-  --cso-scene-water: rgba(133, 77, 14, 0.12);
-  --cso-scene-boat: rgba(120, 53, 15, 0.20);
-  --cso-hero-overlay-opacity: 0.14;
-}
-
-:root[data-theme="reading"] body,
-:root[data-theme="reading"] .card p,
-:root[data-theme="reading"] .sec p,
-:root[data-cso-theme="reading"] body,
-:root[data-cso-theme="reading"] .card p,
-:root[data-cso-theme="reading"] .sec p {
-  line-height: 1.7;
-}
-
-:root[data-theme="odisha"],
-:root[data-theme="utkal-bharat"],
-:root[data-cso-theme="utkal-bharat"],
-:root[data-cso-theme="odisha"] {
-  color-scheme: light;
-  --cso-bg: #fdf7f0;
-  --cso-surface: #ffffff;
-  --cso-surface-elevated: #fffdf9;
-  --cso-surface-alt: #f7ece0;
-  --cso-surface-subtle: #f7ece0;
-  --cso-ink: #1f140c;
-  --cso-ink-soft: #4a3423;
-  --cso-ink-muted: #694c35;
-  --cso-accent: #c2410c;
-  --cso-accent-ink: #ffffff;
-  --cso-link: #b45309;
-  --cso-border: #e4d1bc;
-  --cso-input-bg: #ffffff;
-  --cso-input-ink: #1f140c;
-  --cso-ok-bg: #dcfce7;
-  --cso-ok-fg: #14532d;
-  --cso-ok-border: #86efac;
-  --cso-warn-bg: #ffedd5;
-  --cso-warn-fg: #9a3412;
-  --cso-warn-border: #fdba74;
-  --cso-err-bg: #fee2e2;
-  --cso-err-fg: #991b1b;
-  --cso-err-border: #fca5a5;
-  --cso-info-bg: #fef3c7;
-  --cso-info-fg: #78350f;
-  --cso-info-border: #fcd34d;
-  --cso-hero-gradient: linear-gradient(135deg, #7c2d12 0%, #c2410c 100%);
-  --cso-hero-ink: #fffdf9;
-  --cso-hero-sub-ink: #ffedd5;
-  --cso-hero-bg: linear-gradient(135deg, #fdf7f0 0%, #f5e2cc 100%);
-  --cso-hero-title: #1f140c;
-  --cso-hero-sub: #4a3423;
-  --cso-hero-text: #4a3423;
-  --cso-hero-pill-bg: #ffffff;
-  --cso-hero-pill-fg: #1f140c;
-  --cso-hero-pill-border: #e4d1bc;
-  --cso-hero-pill-active-bg: #c2410c;
-  --cso-hero-pill-active-fg: #ffffff;
-  --cso-brand-deep: #7c2d12;
-  --cso-brand-gold: #b45309;
-  --cso-badge-verified-bg: #ffedd5;
-  --cso-badge-verified-fg: #9a3412;
-  --cso-highlight-bg: #ffedd5;
-  --cso-highlight-fg: #9a3412;
-  --cso-highlight-ring: rgba(194, 65, 12, 0.24);
-  --cso-card-hover-border: #c2410c;
-  --cso-card-shadow: 0 8px 24px rgba(124, 45, 18, 0.09);
-  --cso-card-hover-shadow: 0 10px 26px rgba(194, 65, 12, 0.14);
-  --cso-selection-bg: #c2410c;
-  --cso-selection-fg: #ffffff;
-  --cso-word-1: #c2410c;
-  --cso-word-2: #7c2d12;
-  --cso-word-3: #b45309;
-  --cso-tagline: #c2410c;
-  --cso-subtext: #694c35;
-  --cso-search-bg: #ffffff;
-  --cso-search-border: #c2410c;
-  --cso-search-btn: #c2410c;
-  --cso-search-btn-fg: #ffffff;
-  --cso-pill-bg: #ffffff;
-  --cso-pill-border: #e4d1bc;
-  --cso-pill-text: #1f140c;
-  --cso-pill-hover-bg: #c2410c;
-  --cso-pill-hover-fg: #ffffff;
-  --cso-badge-bg: #ffedd5;
-  --cso-badge-fg: #9a3412;
-  --cso-footer-bg: #2c150c;
-  --cso-footer-ink: #f7e6d6;
-  --cso-footer-muted: #d6b99f;
-  --cso-footer-title-ink: #fffdf9;
-  --cso-footer-border: rgba(255, 253, 249, 0.16);
-  --cso-scene-sky: transparent;
-  --cso-scene-wheel: rgba(194, 65, 12, 0.18);
-  --cso-scene-temple: rgba(194, 65, 12, 0.14);
-  --cso-scene-water: rgba(180, 83, 9, 0.14);
-  --cso-scene-boat: rgba(194, 65, 12, 0.24);
-  --cso-hero-overlay-opacity: 0.16;
 }
 
 ::selection {
@@ -8516,48 +8307,6 @@ body[data-cso-theme="dark"],
   --cso-nav-saved-bg: #201915;
   --cso-nav-saved-fg: #faf5ef;
   --cso-nav-saved-border: #3a2e26;
-}
-
-:root[data-cso-theme="reading"],
-:root[data-theme="reading"] {
-  --cso-nav-top-bg: #2e1f12;
-  --cso-nav-top-border: 1.5px solid rgba(180, 120, 50, 0.5);
-  --cso-nav-top-ink: #fdf9f1;
-  --cso-nav-btn-bg: rgba(253, 249, 241, 0.12);
-  --cso-nav-btn-hover-bg: rgba(253, 249, 241, 0.22);
-  --cso-nav-btn-border: rgba(253, 186, 116, 0.36);
-  --cso-nav-btn-hover-border: rgba(245, 158, 11, 0.80);
-  --cso-nav-btn-ink: #fdf9f1;
-  --cso-nav-sub-bg: #ede3d2;
-  --cso-nav-sub-border: 1px solid #d6c8b2;
-  --cso-nav-sub-ink: #241b12;
-  --cso-nav-sub-hover: rgba(133, 77, 14, 0.1);
-  --cso-nav-pill-bg: #854d0e;
-  --cso-nav-pill-fg: #ffffff;
-  --cso-nav-saved-bg: #fdf9f1;
-  --cso-nav-saved-fg: #241b12;
-  --cso-nav-saved-border: #d6c8b2;
-}
-
-:root[data-cso-theme="utkal-bharat"],
-:root[data-theme="utkal-bharat"] {
-  --cso-nav-top-bg: #3b190d;
-  --cso-nav-top-border: 1.5px solid rgba(217, 119, 6, 0.65);
-  --cso-nav-top-ink: #fffdf9;
-  --cso-nav-btn-bg: rgba(255, 253, 249, 0.12);
-  --cso-nav-btn-hover-bg: rgba(255, 253, 249, 0.22);
-  --cso-nav-btn-border: rgba(253, 186, 116, 0.40);
-  --cso-nav-btn-hover-border: rgba(245, 158, 11, 0.85);
-  --cso-nav-btn-ink: #fffdf9;
-  --cso-nav-sub-bg: #f7ece0;
-  --cso-nav-sub-border: 1.5px solid #e4d1bc;
-  --cso-nav-sub-ink: #1f140c;
-  --cso-nav-sub-hover: rgba(194, 65, 12, 0.09);
-  --cso-nav-pill-bg: #c2410c;
-  --cso-nav-pill-fg: #ffffff;
-  --cso-nav-saved-bg: #fffdf9;
-  --cso-nav-saved-fg: #1f140c;
-  --cso-nav-saved-border: #e4d1bc;
 }/* 1. Strip Surface & Typography (zero green background, zero gradient) */
 
 
@@ -9384,7 +9133,7 @@ img.cso-brand-emblem {
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-cso-theme="light"]):not([data-cso-theme="reading"]):not([data-cso-theme="utkal-bharat"]):not([data-theme="light"]):not([data-theme="reading"]):not([data-theme="utkal-bharat"]):not([data-theme="odisha"]),
+  :root:not([data-cso-theme="light"]):not([data-theme="light"]),
   :root[data-cso-theme="system"],
   :root[data-theme="system"] {
     --cso-surface-elevated: #161e2e;
@@ -9419,40 +9168,6 @@ body.theme-dark,
   --cso-surface-elevated-hover: rgba(56, 189, 248, 0.14);
   --cso-surface-elevated-hover-ink: #f8fafc;
   --cso-nav-bg: #121824;
-}
-
-:root[data-cso-theme="reading"],
-:root[data-theme="reading"],
-html[data-cso-theme="reading"],
-html[data-theme="reading"],
-body[data-cso-theme="reading"],
-body[data-theme="reading"] {
-  --cso-surface-elevated: #fdf9f1;
-  --cso-surface-elevated-ink: #241b12;
-  --cso-surface-elevated-border: #d6c8b2;
-  --cso-surface-elevated-hover: rgba(15, 23, 42, 0.06);
-  --cso-surface-elevated-hover-ink: #241b12;
-  --cso-nav-bg: #ede3d2;
-}
-
-:root[data-cso-theme="utkal-bharat"],
-:root[data-cso-theme="odisha"],
-:root[data-theme="utkal-bharat"],
-:root[data-theme="odisha"],
-html[data-cso-theme="utkal-bharat"],
-html[data-cso-theme="odisha"],
-html[data-theme="utkal-bharat"],
-html[data-theme="odisha"],
-body[data-cso-theme="utkal-bharat"],
-body[data-cso-theme="odisha"],
-body[data-theme="utkal-bharat"],
-body[data-theme="odisha"] {
-  --cso-surface-elevated: #fffdf9;
-  --cso-surface-elevated-ink: #1f140c;
-  --cso-surface-elevated-border: #e4d1bc;
-  --cso-surface-elevated-hover: rgba(15, 23, 42, 0.06);
-  --cso-surface-elevated-hover-ink: #1f140c;
-  --cso-nav-bg: #f7ece0;
 }
 
 #cso-main-navbar,

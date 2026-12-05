@@ -156,7 +156,7 @@
 
 /* 2. DARK NIGHT (Explicit & OS Dark System Auto) */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="reading"]):not([data-theme="odisha"]):not([data-theme="utkal-bharat"]):not([data-cso-theme="light"]):not([data-cso-theme="reading"]):not([data-cso-theme="utkal-bharat"]):not([data-cso-theme="odisha"]),
+  :root:not([data-theme="light"]):not([data-cso-theme="light"]),
   :root[data-theme="system"],
   :root[data-cso-theme="system"]:not([data-cso-resolved-mode="light"]) {
     color-scheme: dark;

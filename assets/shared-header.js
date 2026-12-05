@@ -140,8 +140,8 @@
     const cur = PORTAL_THEMES.find(t => t.key === activeKey);
     if (bt && cur) {
       bt.replaceChildren(headerSvgIcon(cur.key === 'dark' ? 'moon' : 'monitor'));
-      bt.title = `Theme: ${cur.fullLabel}`;
-      bt.setAttribute('aria-label', `Toggle Theme (active: ${cur.fullLabel})`);
+      bt.title = `Theme: ${cur.label}`;
+      bt.setAttribute('aria-label', `Theme: ${cur.label} (switch to ${cur.key === 'dark' ? 'System' : 'Dark'})`);
       bt.setAttribute('data-active-theme', cur.key);
     }
   }
@@ -519,22 +519,13 @@
     const bt = el('button', 'pill cso-ctl-theme cso-hdr-icon-btn cso-mob-icon-btn');
     bt.id = 'cso-ctl-theme';
     bt.type = 'button';
-    bt.setAttribute('aria-label', `Toggle Theme (active: ${curPortalTheme.fullLabel})`);
-    bt.setAttribute('aria-haspopup', 'menu');
-    bt.setAttribute('aria-expanded', 'false');
+    bt.setAttribute('aria-label', `Theme: ${curPortalTheme.label} (switch to ${curPortalTheme.key === 'dark' ? 'System' : 'Dark'})`);
     bt.setAttribute('data-active-theme', curPortalTheme.key);
-    bt.title = `Theme: ${curPortalTheme.fullLabel}`;
+    bt.title = `Theme: ${curPortalTheme.label}`;
     bt.appendChild(headerSvgIcon(curPortalTheme.key === 'dark' ? 'moon' : 'monitor'));
     bt.addEventListener('click', e => {
       e.stopPropagation();
-      showPopup(bt, PORTAL_THEMES.map(t => [
-        t.fullLabel,
-        () => {
-          setPortalTheme(t.key, true);
-          renderControls();
-        },
-        activePortalTheme === t.key
-      ]));
+      setPortalTheme(activePortalTheme === 'dark' ? 'system' : 'dark', true);
     });
     themeWrap.appendChild(bt);
 

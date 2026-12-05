@@ -2267,21 +2267,6 @@ body.cso-student-dashboard-page {
     --cso-muted: #CBD5E1;
     --cso-text-muted: #CBD5E1;
   }
-}
-:root[data-cso-theme="reading"] body.cso-student-dashboard-page,
-:root[data-theme="reading"] body.cso-student-dashboard-page {
-  --cso-text: #241C14;
-  --cso-ink: #241C14;
-  --cso-muted: #4A3B2C;
-  --cso-text-muted: #4A3B2C;
-}
-:root[data-cso-theme="utkal-bharat"] body.cso-student-dashboard-page,
-:root[data-cso-theme="odisha"] body.cso-student-dashboard-page,
-:root[data-theme="odisha"] body.cso-student-dashboard-page {
-  --cso-text: #1f140c;
-  --cso-ink: #1f140c;
-  --cso-muted: #4a3423;
-  --cso-text-muted: #4a3423;
 }/* Headings: 17-22px, 700 */
 
 
@@ -2446,10 +2431,7 @@ body.cso-student-dashboard-page {
   .bp-topbar-user .bp-user-meta { display: none; }
 }
 @media (max-width: 768px) {
-  html[data-theme="dark"] .bp-topbar,
-  html[data-theme="reading"] .bp-topbar,
-  html[data-theme="utkal-bharat"] .bp-topbar,
-  html[data-theme="system"] .bp-topbar {
+  html[data-theme="dark"] .bp-topbar,html[data-theme="system"] .bp-topbar{
     background: var(--cso-surface);
     color: var(--cso-ink);
     border-bottom-color: var(--cso-border);

@@ -6,7 +6,7 @@
    ========================================================================== */
 
 /* 1. Konark Laterite & Sun Gold (Light Theme — Palette #02) — scoped to v483 homepage body */
-:root:not([data-theme="dark"]):not([data-theme="dark-night"]):not([data-theme="midnight"]):not([data-cso-theme="dark"]):not([data-cso-theme="midnight"]):not([data-cso-resolved-mode="dark"]):not([data-theme="reading"]):not([data-cso-theme="reading"]):not([data-theme="odisha"]):not([data-cso-theme="odisha"]):not([data-cso-theme="utkal-bharat"]) body.cso-home-v483 {
+:root:not([data-theme="dark"]):not([data-theme="dark-night"]):not([data-theme="midnight"]):not([data-cso-theme="dark"]):not([data-cso-theme="midnight"]):not([data-cso-resolved-mode="dark"]) body.cso-home-v483 {
   --cso-bg: #F8F5F1;
   --cso-canvas-bg: #F8F5F1;
   --cso-surface: #FFFFFF;
@@ -62,7 +62,7 @@
 
 /* 2. Deep Konark Night (Dark Theme — Palette #02 — OS dark when System, plus explicit dark modes) */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-theme="civic-daylight"]):not([data-theme="reading"]):not([data-theme="odisha"]):not([data-theme="utkal-bharat"]):not([data-cso-theme="light"]):not([data-cso-theme="civic-daylight"]):not([data-cso-theme="reading"]):not([data-cso-theme="odisha"]):not([data-cso-theme="utkal-bharat"]):not([data-cso-resolved-mode="light"]) body.cso-home-v483 {
+  :root:not([data-theme="light"]):not([data-theme="civic-daylight"]):not([data-cso-theme="light"]):not([data-cso-theme="civic-daylight"]):not([data-cso-resolved-mode="light"]) body.cso-home-v483 {
     --cso-bg: #0E0B09;
     --cso-canvas-bg: #0E0B09;
     --cso-surface: #17120F;

@@ -51,30 +51,6 @@
   }
 }
 
-:root[data-theme="reading"] {
-  --pc-bg: #eaf4ed;
-  --pc-surface: #f8fcf8;
-  --pc-card: #ffffff;
-  --pc-muted-bg: #dfeee4;
-  --pc-text: #213d30;
-  --pc-muted: #476858;
-  --pc-border: #c8dfd0;
-  --pc-accent: #1b6348;
-  --pc-accent-hover: #134e37;
-}
-
-:root[data-theme="sepia"] {
-  --pc-bg: #f4e8cf;
-  --pc-surface: #fff8e9;
-  --pc-card: #fffdf7;
-  --pc-muted-bg: #efe0c1;
-  --pc-text: #513b29;
-  --pc-muted: #796149;
-  --pc-border: #dfcba8;
-  --pc-accent: #79502b;
-  --pc-accent-hover: #5e3d1f;
-}
-
 body.pc-page {
   background: var(--pc-bg);
   color: var(--pc-text);

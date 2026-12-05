@@ -145,15 +145,15 @@ function csoSyncThemeUi(key){
   const bt=$('#bt');
   if(bt&&cur){
     bt.replaceChildren(csoMobSvgIcon(icoKind));
-    bt.title='Theme: '+cur.fullLabel;
-    bt.setAttribute('aria-label','Toggle Theme (active: '+cur.fullLabel+')');
+    bt.title='Theme: '+cur.label;
+    bt.setAttribute('aria-label','Theme: '+cur.label+' (switch to '+(cur.key==='dark'?'System':'Dark')+')');
     bt.setAttribute('data-active-theme',cur.key);
   }
   const mbt=$('#cso-mob-theme-btn');
   if(mbt&&cur){
     mbt.replaceChildren(csoMobSvgIcon(icoKind));
-    mbt.title='Theme: '+cur.fullLabel;
-    mbt.setAttribute('aria-label','Toggle Theme (active: '+cur.fullLabel+')');
+    mbt.title='Theme: '+cur.label;
+    mbt.setAttribute('aria-label','Theme: '+cur.label+' (switch to '+(cur.key==='dark'?'System':'Dark')+')');
     mbt.setAttribute('data-active-theme',cur.key);
   }
 }
@@ -325,9 +325,8 @@ function ctl(){
 
  const themeWrap=mk('span','cso-popup-anchor');
  const bt=mk('button','pill cso-ctl-theme cso-hdr-icon-btn cso-mob-icon-btn');bt.id='bt';bt.type='button';
- bt.setAttribute('aria-label','Toggle theme');
- bt.title='Toggle theme';
- bt.setAttribute('aria-haspopup','menu');bt.setAttribute('aria-expanded','false');
+ bt.setAttribute('aria-label','Theme: System (switch to Dark)');
+ bt.title='Theme: System';
  themeWrap.appendChild(bt);
 
  const a11yWrap=mk('span','cso-popup-anchor');
@@ -353,7 +352,7 @@ function ctl(){
  csoSyncThemeUi(window.CSOTheme.getTheme());
  syncHeaderHubText();
 
- bt.onclick=e=>{e.stopPropagation();pop(bt,CSO_PORTAL_THEMES.map(t=>[t.fullLabel,()=>{window.CSOTheme.setTheme(t.key,true);},window.CSOTheme.getTheme()===t.key]));};
+ bt.onclick=e=>{e.stopPropagation();window.CSOTheme.setTheme(window.CSOTheme.getTheme()==='dark'?'system':'dark',true);};
  ba.onclick=e=>{e.stopPropagation();pop(ba,[['High contrast',()=>{S.hc=+!S.hc;save();apply()},S.hc],['Dyslexia-friendly font',()=>{if(window.CSOGlobal)window.CSOGlobal.toggleA11y('dyslexia');},document.documentElement.classList.contains('cso-a11y-dyslexia')],['Lite mode (reduced graphics)',()=>{if(window.CSOGlobal)window.CSOGlobal.toggleA11y('lite');},document.documentElement.classList.contains('cso-a11y-lite')],['Underline links',()=>{S.ul=+!S.ul;save();apply()},S.ul],['Reduce motion',()=>{S.rm=+!S.rm;save();apply()},S.rm],['Reset accessibility',()=>{S.hc=S.ul=S.rm=0;S.zoom=1;save();apply();if(window.CSOGlobal)window.CSOGlobal.resetA11y();}]]);};
 }
 function heroLang(){
@@ -1072,7 +1071,7 @@ document.addEventListener('click',e=>{
  if(mobThemeBtn){
   e.preventDefault();
   e.stopPropagation();
-  pop(mobThemeBtn,CSO_PORTAL_THEMES.map(t=>[t.fullLabel,()=>{window.CSOTheme.setTheme(t.key,true);},window.CSOTheme.getTheme()===t.key]));
+  window.CSOTheme.setTheme(window.CSOTheme.getTheme()==='dark'?'system':'dark',true);
   return;
  }
  const arrow=e.target.closest('#navw .cso-nav-arrow');

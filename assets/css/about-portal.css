@@ -993,21 +993,6 @@ html[data-theme="dark"] .abt-charter-btn:hover,
   }
 }
 
-html[data-theme="reading"] .abt-card-kicker,
-html[data-theme="sepia"] .abt-card-kicker,
-html[data-theme="reading"] .abt-contact-email,
-html[data-theme="sepia"] .abt-contact-email,
-html[data-theme="reading"] .abt-portal-arrow,
-html[data-theme="sepia"] .abt-portal-arrow {
-  color: #0e4a5c;
-}
-
-html[data-theme="odisha"] .abt-card-kicker,
-html[data-theme="odisha"] .abt-contact-email,
-html[data-theme="odisha"] .abt-portal-arrow {
-  color: #7c2d12;
-}
-
 @media (max-width: 1040px) {
   .abt-portals-strip {
     grid-template-columns: repeat(3, minmax(0, 1fr));
