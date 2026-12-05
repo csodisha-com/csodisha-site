@@ -1156,3 +1156,15 @@ body:not(.cso-logged-in) [data-auth-only="1"] {
     padding-bottom: 0.75rem !important;
   }
 }
+
+/* v585: dedicated icon-only text-size control group (separate from A11y popover) */
+#header-top .cso-ctl-textsize { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+#header-top .cso-ctl-textsize .cso-hdr-icon-btn { width: 2.25rem; height: 2.25rem; min-width: 2.25rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--cso-nav-btn-bg); border: 1px solid var(--cso-nav-btn-border); color: var(--cso-nav-btn-ink); }
+#header-top .cso-ctl-textsize .cso-hdr-icon-btn[aria-pressed="true"] { border-color: var(--cso-nav-btn-hover-border); background: var(--cso-nav-btn-hover-bg); }
+#header-top .cso-ctl-textsize .cso-hdr-icon-btn svg { stroke-width: 1.5; }
+@media (max-width: 767px) {
+  #header-top .cso-ctl-textsize { gap: 0; }
+  #header-top .cso-ctl-textsize .cso-hdr-icon-btn { width: 2rem; height: 2rem; min-width: 2rem; }
+  #header-top .cso-ctl-textsize .cso-ts-reset { display: none; }
+}
+@media (max-width: 480px) { #header-top .cso-ctl-textsize { display: none; } }

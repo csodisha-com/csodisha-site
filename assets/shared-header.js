@@ -104,6 +104,12 @@
       add('circle', { cx: '12', cy: '12', r: '10' });
       add('path', { d: 'M2 12h20' });
       add('path', { d: 'M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z' });
+    } else if (kind === 'text-smaller') {
+      add('path', { d: 'M3 19 8.5 5 14 19M5.2 14h6.6' }); add('path', { d: 'M17 12h5' });
+    } else if (kind === 'text-reset') {
+      add('path', { d: 'M5 19 12 4l7 15M7.8 14h8.4' });
+    } else if (kind === 'text-larger') {
+      add('path', { d: 'M3 19 8.5 5 14 19M5.2 14h6.6' }); add('path', { d: 'M19.5 9.5v5M17 12h5' });
     } else if (kind === 'sun') {
       add('circle', { cx: '12', cy: '12', r: '4' });
       add('path', { d: 'M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41' });
@@ -563,9 +569,6 @@
         ['Lite mode (low data)', () => { if (hasG) window.CSOGlobal.toggleA11y('lite'); else document.documentElement.classList.toggle('cso-a11y-lite'); }, document.documentElement.classList.contains('cso-a11y-lite')],
         ['Underline links', () => { S.ul = +!S.ul; saveSettings(); applySettings(); }, !!S.ul],
         ['Reduce motion', () => { S.rm = +!S.rm; saveSettings(); applySettings(); }, !!S.rm],
-        ['Text size: Smaller (A–)', () => setZoom(-0.05), (S.zoom || 1) < 1],
-        ['Text size: Normal (A)', () => setZoom(0), (S.zoom || 1) === 1],
-        ['Text size: Larger (A+)', () => setZoom(0.05), (S.zoom || 1) > 1],
         ['Reset accessibility', () => { S.hc = S.ul = S.rm = 0; S.zoom = 1; saveSettings(); applySettings(); if (hasG) window.CSOGlobal.resetA11y(); }]
       ]);
     });
@@ -589,7 +592,26 @@
       }
     });
 
-    ctl.append(searchBtn, langToggle, themeWrap, a11yWrap);
+    const tsGroup = el('span', 'cso-ctl-textsize');
+    tsGroup.setAttribute('role', 'group');
+    tsGroup.setAttribute('aria-label', 'Text size');
+    const tsPressed = (d) => d === 0 ? (S.zoom || 1) === 1 : d < 0 ? (S.zoom || 1) < 1 : (S.zoom || 1) > 1;
+    [['text-smaller', 'Decrease text size', -0.05, 'cso-ts-dec'], ['text-reset', 'Reset text size', 0, 'cso-ts-reset'], ['text-larger', 'Increase text size', 0.05, 'cso-ts-inc']].forEach(([ik, lbl, d, cls]) => {
+      const b = el('button', 'pill cso-hdr-icon-btn cso-mob-icon-btn cso-ctl-ts-btn ' + cls);
+      b.type = 'button';
+      b.setAttribute('aria-label', lbl);
+      b.title = lbl;
+      b.setAttribute('aria-pressed', String(tsPressed(d)));
+      b.appendChild(headerSvgIcon(ik));
+      b.addEventListener('click', e => {
+        e.stopPropagation();
+        setZoom(d);
+        tsGroup.querySelectorAll('button').forEach((x, i) => x.setAttribute('aria-pressed', String(tsPressed([-1, 0, 1][i]))));
+      });
+      tsGroup.appendChild(b);
+    });
+
+    ctl.append(searchBtn, langToggle, tsGroup, themeWrap, a11yWrap);
     syncMobileControlsVisibility();
   }
 
