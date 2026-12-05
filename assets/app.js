@@ -353,7 +353,7 @@ function ctl(){
   b.onclick=e=>{e.stopPropagation();z(d);tsGroup.querySelectorAll('button').forEach(x=>{const dd=x.classList.contains('cso-ts-reset')?0:x.classList.contains('cso-ts-dec')?-1:1;x.setAttribute('aria-pressed',String(dd===0?S.zoom===1:dd<0?S.zoom<1:S.zoom>1));});};
   tsGroup.appendChild(b);
  });
- ctlRoot.append(langToggle,tsGroup,themeWrap,a11yWrap);
+ ctlRoot.append(langToggle,themeWrap,a11yWrap,tsGroup);
  ensureMobileTopActions();
  csoSyncThemeUi(window.CSOTheme.getTheme());
  syncHeaderHubText();

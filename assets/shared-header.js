@@ -611,7 +611,7 @@
       tsGroup.appendChild(b);
     });
 
-    ctl.append(searchBtn, langToggle, tsGroup, themeWrap, a11yWrap);
+    ctl.append(searchBtn, langToggle, themeWrap, a11yWrap, tsGroup);
     syncMobileControlsVisibility();
   }
 
