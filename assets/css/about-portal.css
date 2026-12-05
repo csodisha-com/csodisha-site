@@ -47,7 +47,7 @@
   background: rgba(255, 255, 255, 0.14);
   border: 1px solid rgba(255, 255, 255, 0.26);
   color: var(--cso-hero-sub-ink);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -231,7 +231,7 @@
   min-width: 20px;
   padding: 1px 6px;
   border-radius: 999px;
-  font-size: 0.71rem;
+  font-size: 0.75rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   background: rgba(15, 23, 42, 0.08);
@@ -288,7 +288,7 @@
 }
 
 .ap-label {
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.045em;
@@ -416,7 +416,7 @@
   gap: 4px;
   padding: 3px 9px;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 800;
   background: var(--cso-card-subtle, #eef3f7);
   color: var(--cso-brand-primary, #115569);
@@ -532,7 +532,7 @@
   vertical-align: top;
 }
 .ap-table th {
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
   color: var(--cso-muted, #64748b);
   background: var(--cso-bg, #f8fafc);
@@ -674,7 +674,7 @@ html[data-theme="dark"] .ap-badge.is-meta {
 }
 
 .abt-card-kicker {
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   color: var(--cso-brand-primary, #115569);

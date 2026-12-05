@@ -16,14 +16,16 @@
   --cso-card-subtle: #f1f5f9;
   --cso-tile-bg: #f1f5f9;
   --cso-tile-hover: #eff6ff;
-  --cso-border: #e2e8f0;
-  --cso-border-subtle: #e2e8f0;
-  --cso-text: #0f172a;
-  --cso-ink: #0f172a;
-  --cso-ink-primary: #0f172a;
-  --cso-ink-soft: #334155;
-  --cso-ink-muted: #475569;
-  --cso-ink-secondary: #475569;
+  --cso-border: #cbd5e1;
+  --cso-border-subtle: #cbd5e1;
+  --cso-text: #020617;
+  --cso-ink: #020617;
+  --cso-ink-primary: #020617;
+  --cso-ink-soft: #1e293b;
+  --cso-ink-muted: #334155;
+  --cso-ink-secondary: #334155;
+  --cso-ink-subtle: #475569;
+  --cso-caption-ink: #475569;
   --cso-primary: #1e3a8a;
   --cso-brand-deep: #0f172a;
   --cso-brand-primary: #1e3a8a;
@@ -35,7 +37,7 @@
   --cso-cta-fg: #ffffff;
   --cso-link: #1e3a8a;
   --cso-input-bg: #ffffff;
-  --cso-input-ink: #0f172a;
+  --cso-input-ink: #020617;
   --cso-warn-bg: #fef3c7;
   --cso-warn-fg: #92400e;
   --cso-warn-border: #d97706;
@@ -81,12 +83,14 @@ body.cso-home-v483.theme-dark {
   --cso-tile-hover: #263449;
   --cso-border: #1f2937;
   --cso-border-subtle: #1f2937;
-  --cso-text: #f8fafc;
-  --cso-ink: #f8fafc;
-  --cso-ink-primary: #f8fafc;
-  --cso-ink-soft: #cbd5e1;
-  --cso-ink-muted: #94a3b8;
-  --cso-ink-secondary: #94a3b8;
+  --cso-text: #ffffff;
+  --cso-ink: #ffffff;
+  --cso-ink-primary: #ffffff;
+  --cso-ink-soft: #e2e8f0;
+  --cso-ink-muted: #cbd5e1;
+  --cso-ink-secondary: #cbd5e1;
+  --cso-ink-subtle: #94a3b8;
+  --cso-caption-ink: #94a3b8;
   --cso-primary: #f59e0b;
   --cso-brand-deep: #060911;
   --cso-brand-primary: #f59e0b;
@@ -98,7 +102,7 @@ body.cso-home-v483.theme-dark {
   --cso-cta-fg: #090d16;
   --cso-link: #60a5fa;
   --cso-input-bg: #1e293b;
-  --cso-input-ink: #f8fafc;
+  --cso-input-ink: #ffffff;
   --cso-warn-bg: rgba(245, 158, 11, 0.16);
   --cso-warn-fg: #fbbf24;
   --cso-warn-border: rgba(245, 158, 11, 0.45);
@@ -129,6 +133,10 @@ body.cso-home-v483.theme-dark {
 body.cso-home-v483 {
   background-color: var(--cso-bg);
   color: var(--cso-text, var(--cso-ink));
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 body.cso-home-v483 #main-content.h483-main {
@@ -188,7 +196,7 @@ body.cso-home-v483 #main-content.h483-main {
   align-self: flex-start;
   padding: 3px 10px;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -298,7 +306,7 @@ body.cso-home-v483 #main-content.h483-main {
   background: var(--cso-tile-bg, var(--cso-surface-subtle));
   color: var(--cso-ink-muted);
   font-family: var(--cso-font-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   cursor: pointer;
 }
@@ -473,7 +481,8 @@ body.cso-home-v483 #main-content.h483-main {
   align-items: center;
   gap: 8px;
   font-size: 1rem;
-  font-weight: 800;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   color: var(--cso-text, var(--cso-ink));
 }
 
@@ -603,8 +612,8 @@ body.cso-home-v483 #main-content.h483-main {
 .h483-row-title {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 0.86rem;
-  font-weight: 700;
+  font-size: 0.88rem;
+  font-weight: 600;
   color: var(--cso-text, var(--cso-ink));
   white-space: nowrap;
   overflow: hidden;
@@ -711,7 +720,7 @@ body.cso-home-v483 #main-content.h483-main {
 
 .h483-return-code {
   font-family: var(--cso-font-mono);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   color: var(--cso-primary, var(--cso-accent));
 }
 
@@ -930,7 +939,7 @@ body.cso-home-v483 #main-content.h483-main {
   background: var(--cso-surface);
   color: var(--cso-ink-soft);
   font-family: var(--cso-font-mono);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 
@@ -1137,7 +1146,7 @@ body.cso-home-v483 #main-content.h483-main {
   .h483-kpi-tile { gap: 0.4rem; padding: 0.5rem; }
   .h483-kpi-ico { width: 30px; height: 30px; }
   .h483-kpi-val { font-size: 1.05rem; }
-  .h483-kpi-lbl { font-size: 0.72rem; }
+  .h483-kpi-lbl { font-size: 0.75rem; }
 }
 
 /* v489: #sf is the sole visual pill; inner input is borderless/transparent */
@@ -1332,7 +1341,7 @@ body.cso-home-v483 main.h483-main {
 }
 
 .h483-row-meta {
-  font-size: 0.73rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.25;
   color: var(--cso-ink-muted);
@@ -1379,7 +1388,7 @@ body.cso-home-v483 main.h483-main {
 
 .h483-trust-link-sub {
   margin-left: auto;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--cso-ink-muted);
   white-space: nowrap;
@@ -1421,7 +1430,7 @@ body.cso-home-v483 main.h483-main {
   background: var(--cso-ok-bg);
   color: var(--cso-ok-fg);
   border: 1px solid var(--cso-ok-border, var(--cso-border));
-  font-size: 0.69rem;
+  font-size: 0.75rem;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -1449,13 +1458,13 @@ body.cso-home-v483 main.h483-main {
   border: 1px solid var(--cso-border);
   background: var(--cso-tile-bg, var(--cso-surface-subtle));
   color: var(--cso-ink-soft);
-  font-size: 0.71rem;
+  font-size: 0.75rem;
   font-weight: 700;
 }
 
 .h483-trust-status-link {
   margin-left: auto;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   font-weight: 700;
   color: var(--cso-link, var(--cso-primary));
   text-decoration: none;
