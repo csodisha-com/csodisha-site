@@ -2259,15 +2259,7 @@ body.cso-student-dashboard-page {
   --cso-muted: #CBD5E1;
   --cso-text-muted: #CBD5E1;
 }
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="system"] body.cso-student-dashboard-page,
-  :root[data-cso-theme="system"]:not([data-cso-resolved-mode="light"]) body.cso-student-dashboard-page {
-    --cso-text: #F8FAFC;
-    --cso-ink: #F8FAFC;
-    --cso-muted: #CBD5E1;
-    --cso-text-muted: #CBD5E1;
-  }
-}/* Headings: 17-22px, 700 */
+/* Headings: 17-22px, 700 */
 
 
 .bp-page-header h1 { font-size: 22px; }
@@ -2431,7 +2423,7 @@ body.cso-student-dashboard-page {
   .bp-topbar-user .bp-user-meta { display: none; }
 }
 @media (max-width: 768px) {
-  html[data-theme="dark"] .bp-topbar,html[data-theme="system"] .bp-topbar{
+  html[data-theme="dark"] .bp-topbar, html[data-theme="light"] .bp-topbar {
     background: var(--cso-surface);
     color: var(--cso-ink);
     border-bottom-color: var(--cso-border);

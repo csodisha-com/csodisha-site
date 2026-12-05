@@ -1549,19 +1549,25 @@
 
   function applyTheme(mode) {
     const isDark = mode === 'dark';
-    document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'system');
-    document.documentElement.setAttribute('data-cso-theme', isDark ? 'dark' : 'system');
-    document.documentElement.setAttribute('data-cso-resolved-mode', isDark ? 'dark' : 'light');
+    const next = isDark ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', next);
+    document.documentElement.setAttribute('data-cso-theme', next);
+    document.documentElement.setAttribute('data-cso-resolved-mode', next);
     try {
-      localStorage.setItem('cso_portal_theme', isDark ? 'dark' : 'system');
+      localStorage.setItem('cso_portal_theme', next);
     } catch {}
   }
 
   function initTheme() {
-    let saved = 'system';
-    try { saved = localStorage.getItem('cso_portal_theme') || 'system'; } catch {}
-    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const mode = saved === 'dark' || (saved === 'system' && prefersDark) ? 'dark' : 'light';
+    let saved = '';
+    try {
+      saved = localStorage.getItem('cso_portal_theme') || '';
+      if (saved && saved !== 'dark' && saved !== 'light') {
+        localStorage.setItem('cso_portal_theme', 'light');
+        saved = 'light';
+      }
+    } catch {}
+    const mode = saved === 'dark' ? 'dark' : 'light';
     applyTheme(mode);
   }
 

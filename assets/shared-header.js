@@ -43,39 +43,34 @@
     'about': []
   };
 
-  const THEMES = ['dark', 'system'];
-  const THEME_ICONS = { dark: '🌙', system: '💻' };
+  const THEMES = ['light', 'dark'];
+  const THEME_ICONS = { light: '☀️', dark: '🌙' };
   const PORTAL_THEMES = [
-    { key: 'system', label: 'System', fullLabel: 'System (Auto)' },
-    { key: 'dark', label: 'Dark', fullLabel: 'Dark' }
+    { key: 'light', label: 'White Mode', fullLabel: 'White Mode' },
+    { key: 'dark', label: 'Dark Mode', fullLabel: 'Dark Mode' }
   ];
   const PORTAL_THEME_KEYS = PORTAL_THEMES.map(t => t.key);
   const LN = { en: 'English', or: 'ଓଡ଼ିଆ' };
 
   function resolvePaletteToThemeKey(paletteName) {
     const raw = String(paletteName || '').toLowerCase();
-    return (raw.includes('dark') || raw.includes('night') || raw.includes('midnight') || raw.includes('obsidian')) ? 'dark' : 'system';
+    return (raw.includes('dark') || raw.includes('night') || raw.includes('midnight') || raw.includes('obsidian')) ? 'dark' : 'light';
   }
 
   function getStoredPortalTheme() {
     try {
       const k = localStorage.getItem('cso_portal_theme');
       if (!k) return '';
-      if (k === 'dark' || k === 'system') return k;
-      localStorage.setItem('cso_portal_theme', 'system');
-      return 'system';
+      if (k === 'dark' || k === 'light') return k;
+      localStorage.setItem('cso_portal_theme', 'light');
+      return 'light';
     } catch (e) {
       return '';
     }
   }
 
   function resolveEffectiveMode(themeKey) {
-    if (themeKey === 'dark') return 'dark';
-    try {
-      return (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
-    } catch (e) {
-      return 'light';
-    }
+    return themeKey === 'dark' ? 'dark' : 'light';
   }
 
   function headerSvgIcon(kind) {
@@ -131,23 +126,23 @@
 
   function syncHeaderThemeBtn(activeKey) {
     const bt = document.getElementById('cso-ctl-theme');
-    const cur = PORTAL_THEMES.find(t => t.key === activeKey);
+    const cur = PORTAL_THEMES.find(t => t.key === activeKey) || PORTAL_THEMES[0];
     if (bt && cur) {
-      bt.replaceChildren(headerSvgIcon(cur.key === 'dark' ? 'moon' : 'monitor'));
-      bt.title = `Theme: ${cur.label}`;
-      bt.setAttribute('aria-label', `Theme: ${cur.label} (switch to ${cur.key === 'dark' ? 'System' : 'Dark'})`);
+      bt.replaceChildren(headerSvgIcon(cur.key === 'dark' ? 'moon' : 'sun'));
+      bt.title = cur.label;
+      bt.setAttribute('aria-label', `Theme: ${cur.label} (switch to ${cur.key === 'dark' ? 'White Mode' : 'Dark Mode'})`);
       bt.setAttribute('data-active-theme', cur.key);
     }
   }
 
-  let activePortalTheme = getStoredPortalTheme() || 'system';
+  let activePortalTheme = getStoredPortalTheme() || 'light';
 
   function mapToDataThemeAttr(themeKey) {
-    return themeKey === 'dark' ? 'dark' : 'system';
+    return themeKey === 'dark' ? 'dark' : 'light';
   }
 
   function setPortalTheme(themeKey, persist = true) {
-    const key = themeKey === 'dark' ? 'dark' : 'system';
+    const key = themeKey === 'dark' ? 'dark' : 'light';
     activePortalTheme = key;
     document.documentElement.setAttribute('data-cso-theme', key);
     document.documentElement.setAttribute('data-theme', mapToDataThemeAttr(key));
@@ -170,41 +165,18 @@
 
   setPortalTheme(activePortalTheme, false);
 
-  try {
-    if (typeof window.matchMedia === 'function') {
-      const mq = window.matchMedia('(prefers-color-scheme: dark)');
-      const onMqChange = () => {
-        if (activePortalTheme === 'system') {
-          document.documentElement.setAttribute('data-cso-resolved-mode', resolveEffectiveMode('system'));
-        }
-      };
-      if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onMqChange);
-    }
-  } catch (e) {}
-
   window.addEventListener('storage', e => {
     if (e.key === 'cso_portal_theme' && e.newValue && PORTAL_THEME_KEYS.includes(e.newValue)) {
       setPortalTheme(e.newValue, false);
     }
   });
-
-  if (!getStoredPortalTheme() && typeof fetch === 'function') {
-    fetch('/api/config/public', { credentials: 'same-origin' })
-      .then(r => (r.ok ? r.json() : null))
-      .then(cfg => {
-        if (!getStoredPortalTheme() && cfg && cfg.identity && cfg.identity.primary_palette_name) {
-          setPortalTheme(resolvePaletteToThemeKey(cfg.identity.primary_palette_name), false);
-        }
-      })
-      .catch(() => {});
-  }
   const ZOOM_CLASSES = [
     'cso-zoom-85', 'cso-zoom-90', 'cso-zoom-95', 'cso-zoom-100',
     'cso-zoom-105', 'cso-zoom-110', 'cso-zoom-115', 'cso-zoom-120',
     'cso-zoom-125', 'cso-zoom-130'
   ];
 
-  let S = { lang: 'en', theme: 'system', zoom: 1, hc: 0, ul: 0, rm: 0 };
+  let S = { lang: 'en', theme: 'light', zoom: 1, hc: 0, ul: 0, rm: 0 };
   try {
     const saved = JSON.parse(localStorage.getItem('cso') || '{}');
     if (saved && typeof saved === 'object') S = Object.assign(S, saved);
@@ -513,13 +485,13 @@
     const bt = el('button', 'pill cso-ctl-theme cso-hdr-icon-btn cso-mob-icon-btn');
     bt.id = 'cso-ctl-theme';
     bt.type = 'button';
-    bt.setAttribute('aria-label', `Theme: ${curPortalTheme.label} (switch to ${curPortalTheme.key === 'dark' ? 'System' : 'Dark'})`);
+    bt.setAttribute('aria-label', `Theme: ${curPortalTheme.label} (switch to ${curPortalTheme.key === 'dark' ? 'White Mode' : 'Dark Mode'})`);
     bt.setAttribute('data-active-theme', curPortalTheme.key);
-    bt.title = `Theme: ${curPortalTheme.label}`;
-    bt.appendChild(headerSvgIcon(curPortalTheme.key === 'dark' ? 'moon' : 'monitor'));
+    bt.title = curPortalTheme.label;
+    bt.appendChild(headerSvgIcon(curPortalTheme.key === 'dark' ? 'moon' : 'sun'));
     bt.addEventListener('click', e => {
       e.stopPropagation();
-      setPortalTheme(activePortalTheme === 'dark' ? 'system' : 'dark', true);
+      setPortalTheme(activePortalTheme === 'dark' ? 'light' : 'dark', true);
     });
     themeWrap.appendChild(bt);
 

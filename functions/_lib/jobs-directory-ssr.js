@@ -52,7 +52,7 @@ function buildHead({ title, description, canonicalUrl, jsonLdList = [] }) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#7c2d12">
+  <meta name="theme-color" content="#0f172a">
   <title>${escHtml(title)}</title>
   <meta name="description" content="${escHtml(description)}">
   <link rel="canonical" href="${escHtml(canonicalUrl)}">

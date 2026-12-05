@@ -6,25 +6,33 @@
 (function (window) {
   'use strict';
 
-  const THEMES = ['dark', 'system'];
+  const THEMES = ['light', 'dark'];
 
   function syncTheme() {
     let settings = {};
+    let portalTheme = '';
     try {
       settings = JSON.parse(localStorage.getItem('cso') || '{}') || {};
+      portalTheme = localStorage.getItem('cso_portal_theme') || '';
+      if (portalTheme && !THEMES.includes(portalTheme)) {
+        localStorage.setItem('cso_portal_theme', 'light');
+        portalTheme = 'light';
+      }
     } catch (_) {
       settings = {};
     }
-    const theme = THEMES.includes(settings.theme) ? settings.theme : 'system';
+    const theme = portalTheme === 'dark' || (!portalTheme && settings.theme === 'dark') ? 'dark' : 'light';
     if (document.documentElement) {
       document.documentElement.setAttribute('data-theme', theme);
+      document.documentElement.setAttribute('data-cso-theme', theme);
+      document.documentElement.setAttribute('data-cso-resolved-mode', theme);
       if (settings.lang) document.documentElement.lang = settings.lang;
     }
   }
 
   syncTheme();
   window.addEventListener('storage', function (event) {
-    if (event.key === 'cso') syncTheme();
+    if (event.key === 'cso' || event.key === 'cso_portal_theme') syncTheme();
   });
   window.addEventListener('pageshow', syncTheme);
 

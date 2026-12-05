@@ -8,8 +8,8 @@
 .cso-dir-jump{display:flex;gap:6px;flex-wrap:wrap;flex:1 1 auto;min-width:0;background:transparent !important;border:0 !important;box-shadow:none !important;padding:0 !important;min-height:0 !important}
 .cso-dir-topbar--detail .cso-dir-jump-pill{background:var(--cso-surface,#FFFFFF) !important;color:var(--cso-text,#111827) !important;border:1px solid var(--cso-border,#D1D5DB) !important;font-size:13.5px;font-weight:600;padding:6px 14px;border-radius:999px;text-decoration:none;white-space:nowrap}
 .cso-dir-topbar--detail .cso-dir-jump-pill:hover,.cso-dir-topbar--detail .cso-dir-jump-pill:focus-visible{background:var(--cso-surface-alt,#F3F4F6) !important;border-color:var(--cso-accent,#165B33) !important;text-decoration:none;outline:none}
-:root[data-cso-theme="dark"] .cso-dir-topbar--detail .cso-dir-jump-pill,:root[data-cso-theme="system"][data-cso-resolved-mode="dark"] .cso-dir-topbar--detail .cso-dir-jump-pill{background:#1E293B !important;color:#F8FAFC !important;border-color:#334155 !important}
-:root[data-cso-theme="dark"] .cso-dir-topbar--detail .cso-dir-jump-pill:hover,:root[data-cso-theme="dark"] .cso-dir-topbar--detail .cso-dir-jump-pill:focus-visible,:root[data-cso-theme="system"][data-cso-resolved-mode="dark"] .cso-dir-topbar--detail .cso-dir-jump-pill:hover,:root[data-cso-theme="system"][data-cso-resolved-mode="dark"] .cso-dir-topbar--detail .cso-dir-jump-pill:focus-visible{background:#334155 !important;border-color:#34D399 !important}
+:root[data-cso-theme="dark"] .cso-dir-topbar--detail .cso-dir-jump-pill{background:#1E293B !important;color:#F8FAFC !important;border-color:#1F2937 !important}
+:root[data-cso-theme="dark"] .cso-dir-topbar--detail .cso-dir-jump-pill:hover,:root[data-cso-theme="dark"] .cso-dir-topbar--detail .cso-dir-jump-pill:focus-visible{background:#334155 !important;border-color:#F59E0B !important}
 .cso-dir-topbar--detail .cso-dir-context-pill{margin-left:auto;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cso-ssr-wrap [id^="cso-sec-"],.cso-sl-pub-main [id^="cso-sec-"]{scroll-margin-top:84px}/* Kicker: CS ODISHA › SCHEMES & BENEFITS › STATE WELFARE */
 

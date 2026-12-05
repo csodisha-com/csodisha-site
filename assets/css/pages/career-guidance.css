@@ -63,11 +63,7 @@
 .cpf-resources a { color: var(--cso-link); text-decoration: underline; text-underline-offset: 3px; }
 .cpf-disclaimer { margin-top: 24px; padding: 13px; border-left: 3px solid var(--cso-warn-border); font-size: .9rem; line-height: 1.6; }
 @media (max-width: 800px) { .cpf-grid { grid-template-columns: 1fr; } }
-@media (prefers-color-scheme: dark) {
-  #career-path-finder { --cpf-accent: #60a5fa; }
-  .cpf-eyebrow, .cpf-resources a { color: #93c5fd; }
-  .cpf-actions button:not(.cpf-secondary) { background: var(--cso-accent); border-color: var(--cso-accent); color: var(--cso-accent-ink); }
-}/* CSO Career Path Finder results refinement v2 */
+/* CSO Career Path Finder results refinement v2 */
 
 
 #career-path-finder .cpf-results > h3 {

@@ -71,33 +71,31 @@
   }
 
   function applyThemeKey(themeKey) {
-    const valid = ['system', 'dark'];
-    const key = valid.includes(themeKey) ? themeKey : 'system';
+    const key = themeKey === 'dark' ? 'dark' : 'light';
     const root = document.documentElement;
     root.setAttribute('data-cso-theme', key);
     root.setAttribute('data-theme', key);
-    if (key === 'dark') {
-      root.setAttribute('data-cso-resolved-mode', 'dark');
-    } else if (key === 'system') {
-      const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-      root.setAttribute('data-cso-resolved-mode', dark ? 'dark' : 'light');
-    } else {
-      root.setAttribute('data-cso-resolved-mode', 'light');
-    }
-    const labels = { system: 'System', dark: 'Dark' };
+    root.setAttribute('data-cso-resolved-mode', key);
+    const labels = { light: 'White Mode', dark: 'Dark Mode' };
     const lbl = document.getElementById('cso-theme-label');
     const sw = document.getElementById('cso-theme-swatch');
-    if (lbl) lbl.textContent = labels[key] || 'System';
+    if (lbl) lbl.textContent = labels[key] || 'White Mode';
     if (sw) sw.className = 'cso-theme-swatch is-' + key;
   }
 
   function initThemeSwitcher() {
     const themes = [
-      { key: 'system', label: 'System' },
-      { key: 'dark', label: 'Dark' }
+      { key: 'light', label: 'White Mode' },
+      { key: 'dark', label: 'Dark Mode' }
     ];
-    let saved = 'system';
-    try { saved = localStorage.getItem('cso_portal_theme') || 'system'; } catch {}
+    let saved = 'light';
+    try {
+      const raw = localStorage.getItem('cso_portal_theme');
+      if (raw && raw !== 'dark' && raw !== 'light') {
+        localStorage.setItem('cso_portal_theme', 'light');
+      }
+      saved = raw === 'dark' ? 'dark' : 'light';
+    } catch {}
     applyThemeKey(saved);
 
     function closeMenu() {
@@ -112,7 +110,7 @@
         if (document.querySelector('.cso-hub-theme-menu')) { closeMenu(); return; }
         const menu = el('div', 'pp cso-hub-theme-menu');
         menu.setAttribute('role', 'menu');
-        const active = document.documentElement.getAttribute('data-cso-theme') || 'system';
+        const active = document.documentElement.getAttribute('data-cso-theme') === 'dark' ? 'dark' : 'light';
         themes.forEach(t => {
           const item = el('button', t.key === active ? 'is-active' : '', (t.key === active ? '✓ ' : '') + t.label);
           item.type = 'button';

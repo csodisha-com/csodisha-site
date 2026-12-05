@@ -4,21 +4,17 @@
 (function () {
   'use strict';
 
-  var VALID_THEMES = ['system', 'dark'];
+  var VALID_THEMES = ['light', 'dark'];
   try {
-    var rawTheme = localStorage.getItem('cso_portal_theme') || 'system';
-    var themeKey = VALID_THEMES.indexOf(rawTheme) !== -1 ? rawTheme : 'system';
+    var rawTheme = localStorage.getItem('cso_portal_theme');
+    var themeKey = rawTheme === 'dark' ? 'dark' : 'light';
+    if (rawTheme && VALID_THEMES.indexOf(rawTheme) === -1) {
+      localStorage.setItem('cso_portal_theme', 'light');
+    }
     var root = document.documentElement;
     root.setAttribute('data-cso-theme', themeKey);
     root.setAttribute('data-theme', themeKey);
-    if (themeKey === 'dark') {
-      root.setAttribute('data-cso-resolved-mode', 'dark');
-    } else if (themeKey === 'system') {
-      var prefersDark = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
-      root.setAttribute('data-cso-resolved-mode', prefersDark ? 'dark' : 'light');
-    } else {
-      root.setAttribute('data-cso-resolved-mode', 'light');
-    }
+    root.setAttribute('data-cso-resolved-mode', themeKey);
   } catch (e) {}
 
   function hydrateIdentity(session) {

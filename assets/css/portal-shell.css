@@ -8,38 +8,38 @@
 
 
 :root,
-:root[data-theme="system"],
-:root[data-cso-theme="system"],
+:root[data-theme="light"],
+:root[data-cso-theme="light"],
 :root[data-cso-resolved-mode="light"] {
   color-scheme: light;
   --cso-bg: #f8fafc;
   --cso-surface: #ffffff;
   --cso-surface-elevated: #ffffff;
-  --cso-surface-alt: #f7f1ea;
-  --cso-surface-subtle: #f7f1ea;
-  --cso-ink: #1c140f;
-  --cso-ink-soft: #3f2e24;
-  --cso-ink-muted: #5c4738;
-  --cso-accent: #7c2d12;
+  --cso-surface-alt: #f1f5f9;
+  --cso-surface-subtle: #f1f5f9;
+  --cso-ink: #0f172a;
+  --cso-ink-soft: #334155;
+  --cso-ink-muted: #475569;
+  --cso-accent: #1e3a8a;
   --cso-accent-ink: #ffffff;
-  --cso-link: #7c2d12;
-  --cso-border: #d6cbc0;
+  --cso-link: #1e3a8a;
+  --cso-border: #e2e8f0;
   --cso-input-bg: #ffffff;
-  --cso-input-ink: #1c140f;
+  --cso-input-ink: #0f172a;
   --cso-ok-bg: #dcfce7;
   --cso-ok-fg: #14532d;
   --cso-ok-border: #86efac;
   --cso-warn-bg: #fef3c7;
-  --cso-warn-fg: #78350f;
+  --cso-warn-fg: #92400e;
   --cso-warn-border: #d97706;
   --cso-err-bg: #fee2e2;
   --cso-err-fg: #991b1b;
   --cso-err-border: #fca5a5;
-  --cso-info-bg: #ffedd5;
-  --cso-info-fg: #7c2d12;
-  --cso-info-border: #fdba74;
-  --cso-brand-deep: #431407;
-  --cso-brand-primary: #7c2d12;
+  --cso-info-bg: #eff6ff;
+  --cso-info-fg: #1e3a8a;
+  --cso-info-border: #bfdbfe;
+  --cso-brand-deep: #0f172a;
+  --cso-brand-primary: #1e3a8a;
   --cso-brand-accent: #d97706;
   --cso-brand-gold: #d97706;
   --cso-canvas-bg: var(--cso-bg);
@@ -50,128 +50,76 @@
   --cso-text: var(--cso-ink);
   --cso-muted: var(--cso-ink-muted);
   --cso-border-subtle: var(--cso-border);
-  --cso-hero-gradient: linear-gradient(135deg, #431407 0%, #7c2d12 62%, #9a3412 100%);
-  --cso-hero-ink: #fffdf9;
-  --cso-hero-sub-ink: #ffedd5;
-  --cso-pill-active-bg: var(--cso-accent);
-  --cso-pill-active-fg: var(--cso-accent-ink);
-  --cso-cta-bg: #7c2d12;
-  --cso-cta-hover: #9a3412;
+  --cso-hero-gradient: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+  --cso-hero-ink: #ffffff;
+  --cso-hero-sub-ink: #e2e8f0;
+  --cso-pill-active-bg: #1e3a8a;
+  --cso-pill-active-fg: #ffffff;
+  --cso-cta-bg: #1e3a8a;
+  --cso-cta-hover: #1d4ed8;
   --cso-cta-fg: #ffffff;
-  --cso-badge-verified-bg: #ffedd5;
-  --cso-badge-verified-fg: #7c2d12;
-  --cso-card-shadow: 0 8px 24px rgba(67, 20, 7, 0.07);
-  --cso-footer-bg: #23110a;
-  --cso-footer-ink: #f3e6da;
-  --cso-footer-muted: #d6bfb0;
-  --cso-footer-title-ink: #fffdf9;
-  --cso-footer-border: rgba(253, 186, 116, 0.18);
-}/* Theme 2: Dark Night (OS Dark Auto when System) */
-
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-cso-theme="light"]),
-  :root[data-theme="system"],
-  :root[data-cso-theme="system"]:not([data-cso-resolved-mode="light"]) {
-    color-scheme: dark;
-    --cso-bg: #0e0b09;
-    --cso-surface: #17120f;
-    --cso-surface-elevated: #201915;
-    --cso-surface-alt: #28201b;
-    --cso-surface-subtle: #28201b;
-    --cso-ink: #faf5ef;
-    --cso-ink-soft: #e2d5c8;
-    --cso-ink-muted: #b8a696;
-    --cso-accent: #fdba74;
-    --cso-accent-ink: #1c0f07;
-    --cso-link: #fdba74;
-    --cso-border: #3a2e26;
-    --cso-input-bg: #120e0b;
-    --cso-input-ink: #faf5ef;
-    --cso-ok-bg: #0f2922;
-    --cso-ok-fg: #6ee7b7;
-    --cso-ok-border: #1e5b48;
-    --cso-warn-bg: #2c2110;
-    --cso-warn-fg: #fcd34d;
-    --cso-warn-border: #f59e0b;
-    --cso-err-bg: #31151b;
-    --cso-err-fg: #fca5a5;
-    --cso-err-border: #7f1d1d;
-    --cso-info-bg: #2b190d;
-    --cso-info-fg: #fdba74;
-    --cso-info-border: #9a3412;
-    --cso-brand-deep: #431407;
-    --cso-brand-primary: #fdba74;
-    --cso-brand-accent: #f59e0b;
-    --cso-brand-gold: #f59e0b;
-    --cso-cta-bg: #f59e0b;
-    --cso-cta-hover: #fdba74;
-    --cso-cta-fg: #1c0f07;
-    --cso-hero-gradient: linear-gradient(135deg, #1c0f08 0%, #431407 100%);
-    --cso-hero-ink: #faf5ef;
-    --cso-hero-sub-ink: #e2d5c8;
-    --cso-badge-verified-bg: #2b190d;
-    --cso-badge-verified-fg: #fdba74;
-    --cso-card-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
-    --cso-footer-bg: #0a0705;
-    --cso-footer-ink: #e2d5c8;
-    --cso-footer-muted: #b8a696;
-    --cso-footer-title-ink: #faf5ef;
-    --cso-footer-border: #2e231c;
-  }
-}/* Theme 2: Dark Night (Explicit) */
+  --cso-badge-verified-bg: #fef3c7;
+  --cso-badge-verified-fg: #92400e;
+  --cso-card-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  --cso-footer-bg: #0f172a;
+  --cso-footer-ink: #e2e8f0;
+  --cso-footer-muted: #94a3b8;
+  --cso-footer-title-ink: #ffffff;
+  --cso-footer-border: rgba(255, 255, 255, 0.14);
+}/* Theme 2: Dark Mode (Explicit Only) */
 
 
 :root[data-cso-theme="dark"],
-:root[data-cso-theme="system"][data-cso-resolved-mode="dark"],
 :root[data-cso-resolved-mode="dark"],
 :root[data-theme="dark"],
 :root[data-theme="dark-night"] {
   color-scheme: dark;
-  --cso-bg: #0e0b09;
-  --cso-surface: #17120f;
-  --cso-surface-elevated: #201915;
-  --cso-surface-alt: #28201b;
-  --cso-surface-subtle: #28201b;
-  --cso-ink: #faf5ef;
-  --cso-ink-soft: #e2d5c8;
-  --cso-ink-muted: #b8a696;
-  --cso-accent: #fdba74;
-  --cso-accent-ink: #1c0f07;
-  --cso-link: #fdba74;
-  --cso-border: #3a2e26;
-  --cso-input-bg: #120e0b;
-  --cso-input-ink: #faf5ef;
+  --cso-bg: #090d16;
+  --cso-surface: #111827;
+  --cso-surface-elevated: #111827;
+  --cso-surface-alt: #1e293b;
+  --cso-surface-subtle: #1e293b;
+  --cso-ink: #f8fafc;
+  --cso-ink-soft: #cbd5e1;
+  --cso-ink-muted: #94a3b8;
+  --cso-accent: #f59e0b;
+  --cso-accent-ink: #090d16;
+  --cso-link: #60a5fa;
+  --cso-border: #1f2937;
+  --cso-input-bg: #1e293b;
+  --cso-input-ink: #f8fafc;
   --cso-ok-bg: #0f2922;
   --cso-ok-fg: #6ee7b7;
   --cso-ok-border: #1e5b48;
-  --cso-warn-bg: #2c2110;
-  --cso-warn-fg: #fcd34d;
+  --cso-warn-bg: rgba(245, 158, 11, 0.16);
+  --cso-warn-fg: #fbbf24;
   --cso-warn-border: #f59e0b;
   --cso-err-bg: #31151b;
   --cso-err-fg: #fca5a5;
   --cso-err-border: #7f1d1d;
-  --cso-info-bg: #2b190d;
-  --cso-info-fg: #fdba74;
-  --cso-info-border: #9a3412;
-  --cso-brand-deep: #431407;
-  --cso-brand-primary: #fdba74;
-  --cso-brand-accent: #f59e0b;
+  --cso-info-bg: rgba(96, 165, 250, 0.14);
+  --cso-info-fg: #60a5fa;
+  --cso-info-border: rgba(96, 165, 250, 0.40);
+  --cso-brand-deep: #060911;
+  --cso-brand-primary: #f59e0b;
+  --cso-brand-accent: #60a5fa;
   --cso-brand-gold: #f59e0b;
+  --cso-pill-active-bg: #f59e0b;
+  --cso-pill-active-fg: #090d16;
   --cso-cta-bg: #f59e0b;
-  --cso-cta-hover: #fdba74;
-  --cso-cta-fg: #1c0f07;
-  --cso-hero-gradient: linear-gradient(135deg, #1c0f08 0%, #431407 100%);
-  --cso-hero-ink: #faf5ef;
-  --cso-hero-sub-ink: #e2d5c8;
-  --cso-badge-verified-bg: #2b190d;
-  --cso-badge-verified-fg: #fdba74;
+  --cso-cta-hover: #fbbf24;
+  --cso-cta-fg: #090d16;
+  --cso-hero-gradient: linear-gradient(135deg, #060911 0%, #111827 100%);
+  --cso-hero-ink: #f8fafc;
+  --cso-hero-sub-ink: #94a3b8;
+  --cso-badge-verified-bg: rgba(245, 158, 11, 0.16);
+  --cso-badge-verified-fg: #fbbf24;
   --cso-card-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
-  --cso-footer-bg: #0a0705;
-  --cso-footer-ink: #e2d5c8;
-  --cso-footer-muted: #b8a696;
-  --cso-footer-title-ink: #faf5ef;
-  --cso-footer-border: #2e231c;
+  --cso-footer-bg: #060911;
+  --cso-footer-ink: #e2e8f0;
+  --cso-footer-muted: #94a3b8;
+  --cso-footer-title-ink: #f8fafc;
+  --cso-footer-border: rgba(255, 255, 255, 0.10);
 }
 
 body.cso-portal-page {
@@ -179,49 +127,34 @@ body.cso-portal-page {
   color: var(--cso-ink);
   transition: background-color 0.22s ease, color 0.22s ease;
 }/* ======================================================================
-   0b. UNIFIED TIER 1 + TIER 2 NAVIGATION (--cso-nav-* TOKENS, v295)
+   0b. UNIFIED TIER 1 + TIER 2 NAVIGATION (--cso-nav-* TOKENS, v590)
    ====================================================================== */
 
 
 :root,
-:root[data-theme="system"],
-:root[data-cso-theme="system"],
+:root[data-theme="light"],
+:root[data-cso-theme="light"],
 :root[data-cso-resolved-mode="light"] {
-  --cso-nav-top-bg: #2c150c;
-  --cso-nav-top-border: 1.5px solid rgba(217, 119, 6, 0.65);
-  --cso-nav-top-ink: #fffdf9;
-  --cso-nav-sub-bg: #f7f1ea;
-  --cso-nav-sub-border: 1px solid #e2d5c8;
-  --cso-nav-sub-ink: #1c140f;
-  --cso-nav-sub-hover: rgba(124, 45, 18, 0.08);
-  --cso-nav-pill-bg: #7c2d12;
+  --cso-nav-top-bg: #0f172a;
+  --cso-nav-top-border: 1px solid rgba(255, 255, 255, 0.14);
+  --cso-nav-top-ink: #f8fafc;
+  --cso-nav-btn-bg: rgba(255, 255, 255, 0.08);
+  --cso-nav-btn-hover-bg: rgba(255, 255, 255, 0.16);
+  --cso-nav-btn-border: rgba(255, 255, 255, 0.14);
+  --cso-nav-btn-hover-border: rgba(255, 255, 255, 0.34);
+  --cso-nav-btn-ink: #f8fafc;
+  --cso-nav-sub-bg: #ffffff;
+  --cso-nav-sub-border: 1px solid #e2e8f0;
+  --cso-nav-sub-ink: #0f172a;
+  --cso-nav-sub-hover: rgba(30, 58, 138, 0.07);
+  --cso-nav-pill-bg: #1e3a8a;
   --cso-nav-pill-fg: #ffffff;
   --cso-nav-saved-bg: #ffffff;
-  --cso-nav-saved-fg: #1c140f;
-  --cso-nav-saved-border: #d6cbc0;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]):not([data-cso-theme="light"]),
-  :root[data-theme="system"],
-  :root[data-cso-theme="system"]:not([data-cso-resolved-mode="light"]) {
-    --cso-nav-top-bg: #120c09;
-    --cso-nav-top-border: 1px solid rgba(245, 158, 11, 0.42);
-    --cso-nav-top-ink: #faf5ef;
-    --cso-nav-sub-bg: #17120f;
-    --cso-nav-sub-border: 1px solid #3a2e26;
-    --cso-nav-sub-ink: #faf5ef;
-    --cso-nav-sub-hover: rgba(253, 186, 116, 0.14);
-    --cso-nav-pill-bg: #fdba74;
-    --cso-nav-pill-fg: #1c0f07;
-    --cso-nav-saved-bg: #201915;
-    --cso-nav-saved-fg: #faf5ef;
-    --cso-nav-saved-border: #3a2e26;
-  }
+  --cso-nav-saved-fg: #0f172a;
+  --cso-nav-saved-border: #e2e8f0;
 }
 
 :root[data-cso-theme="dark"],
-:root[data-cso-theme="system"][data-cso-resolved-mode="dark"],
 :root[data-cso-resolved-mode="dark"],
 :root[data-theme="dark"],
 :root[data-theme="dark-night"],
@@ -233,18 +166,23 @@ body.theme-dark,
 body[data-theme="dark"],
 body[data-cso-theme="dark"],
 .dark-theme {
-  --cso-nav-top-bg: #120c09;
-  --cso-nav-top-border: 1px solid rgba(245, 158, 11, 0.42);
-  --cso-nav-top-ink: #faf5ef;
-  --cso-nav-sub-bg: #17120f;
-  --cso-nav-sub-border: 1px solid #3a2e26;
-  --cso-nav-sub-ink: #faf5ef;
-  --cso-nav-sub-hover: rgba(253, 186, 116, 0.14);
-  --cso-nav-pill-bg: #fdba74;
-  --cso-nav-pill-fg: #1c0f07;
-  --cso-nav-saved-bg: #201915;
-  --cso-nav-saved-fg: #faf5ef;
-  --cso-nav-saved-border: #3a2e26;
+  --cso-nav-top-bg: #060911;
+  --cso-nav-top-border: 1px solid rgba(255, 255, 255, 0.10);
+  --cso-nav-top-ink: #f8fafc;
+  --cso-nav-btn-bg: rgba(255, 255, 255, 0.08);
+  --cso-nav-btn-hover-bg: rgba(255, 255, 255, 0.16);
+  --cso-nav-btn-border: rgba(255, 255, 255, 0.14);
+  --cso-nav-btn-hover-border: rgba(245, 158, 11, 0.80);
+  --cso-nav-btn-ink: #f8fafc;
+  --cso-nav-sub-bg: #111827;
+  --cso-nav-sub-border: 1px solid #1f2937;
+  --cso-nav-sub-ink: #f8fafc;
+  --cso-nav-sub-hover: rgba(245, 158, 11, 0.12);
+  --cso-nav-pill-bg: #f59e0b;
+  --cso-nav-pill-fg: #090d16;
+  --cso-nav-saved-bg: #1e293b;
+  --cso-nav-saved-fg: #f8fafc;
+  --cso-nav-saved-border: #1f2937;
 }
 
 .top,
@@ -252,9 +190,9 @@ body[data-cso-theme="dark"],
 .cso-header-top,
 .site-header__top,
 #header-top {
-  background: var(--cso-nav-top-bg, #2c150c) !important;
-  border-bottom: var(--cso-nav-top-border, 1.5px solid rgba(217, 119, 6, 0.65)) !important;
-  color: var(--cso-nav-top-ink, #fffdf9) !important;
+  background: var(--cso-nav-top-bg, #0f172a) !important;
+  border-bottom: var(--cso-nav-top-border, 1px solid rgba(255, 255, 255, 0.14)) !important;
+  color: var(--cso-nav-top-ink, #f8fafc) !important;
 }
 
 .site-header__nav,
@@ -319,7 +257,7 @@ header nav,
 .cso-nav-items > a.on,
 .cso-nav-items > a[aria-current="page"],
 .cso-nav-items .ni.cso-active > .cso-nav-parent {
-  background: var(--cso-nav-pill-bg, #7c2d12) !important;
+  background: var(--cso-nav-pill-bg, #1e3a8a) !important;
   color: var(--cso-nav-pill-fg, #ffffff) !important;
   border-radius: 999px !important;
   padding: 0.45rem 1rem !important;
@@ -345,7 +283,7 @@ header nav,
 }
 
 .cso-nav-saved-pill .cso-saved-badge {
-  background: var(--cso-nav-pill-bg, #7c2d12) !important;
+  background: var(--cso-nav-pill-bg, #1e3a8a) !important;
   color: var(--cso-nav-pill-fg, #ffffff) !important;
 }/* 1. Force all ancestor shell wrappers to full-width single column immediately on initial paint (zero CLS) */
 
@@ -749,8 +687,6 @@ body.cso-portal-active select:focus-visible {
 
 
 :root,
-:root[data-cso-theme="system"],
-:root[data-theme="system"],
 :root[data-cso-resolved-mode="light"] {
   --cso-surface-elevated: #ffffff;
   --cso-surface-elevated-ink: #0f172a;
@@ -760,21 +696,9 @@ body.cso-portal-active select:focus-visible {
   --cso-nav-bg: #eef3f7;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-cso-theme="light"]):not([data-theme="light"]),
-  :root[data-cso-theme="system"],
-  :root[data-theme="system"] {
-    --cso-surface-elevated: #161e2e;
-    --cso-surface-elevated-ink: #f1f5f9;
-    --cso-surface-elevated-border: #263245;
-    --cso-surface-elevated-hover: rgba(56, 189, 248, 0.14);
-    --cso-surface-elevated-hover-ink: #f8fafc;
-    --cso-nav-bg: #121824;
-  }
-}
+
 
 :root[data-cso-theme="dark"],
-:root[data-cso-theme="system"][data-cso-resolved-mode="dark"],
 :root[data-cso-resolved-mode="dark"],
 :root[data-theme="dark"],
 :root[data-theme="dark-night"],
@@ -994,25 +918,7 @@ body.cso-drawer-open #navw {
   opacity: 1 !important;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="system"] #header-top .pill,
-  :root[data-theme="system"] #header-top button:not(.signup-btn):not(.cso-signup-pill):not(.cso-btn-candidate-hub):not(.cso-btn-admin-studio):not(.btn-header-logout):not(.cso-logout-button):not(.login-btn):not(.cso-login-button):not(.cso-auth-trigger),
-  :root[data-theme="system"] #header-top .pill span,
-  :root[data-cso-theme="system"]:not([data-cso-resolved-mode="light"]) #header-top .pill,
-  :root[data-cso-theme="system"]:not([data-cso-resolved-mode="light"]) #header-top button:not(.signup-btn):not(.cso-signup-pill):not(.cso-btn-candidate-hub):not(.cso-btn-admin-studio):not(.btn-header-logout):not(.cso-logout-button):not(.login-btn):not(.cso-login-button):not(.cso-auth-trigger),
-  :root[data-cso-theme="system"]:not([data-cso-resolved-mode="light"]) #header-top .pill span {
-    color: #f1f5f9 !important;
-    opacity: 1 !important;
-  }
 
-  :root[data-theme="system"] #header-top kbd,
-  :root[data-theme="system"] #header-top .cso-ctl-search-kbd,
-  :root[data-cso-theme="system"]:not([data-cso-resolved-mode="light"]) #header-top kbd,
-  :root[data-cso-theme="system"]:not([data-cso-resolved-mode="light"]) #header-top .cso-ctl-search-kbd {
-    color: #cbd5e1 !important;
-    opacity: 1 !important;
-  }
-}
 
 /* ==========================================================================
    11. Institutional Top-Bar Auth & Admin Button Hierarchy (v299)

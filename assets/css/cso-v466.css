@@ -186,6 +186,7 @@ body[data-cso-job-detail="1"] #cso-jobs-v466-root { display: none; }
 .jv-btn, .ss-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--cso-border);
   background: var(--cso-surface); color: var(--cso-ink); text-decoration: none; font: inherit; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
 .jv-btn--primary, .ss-btn--primary { background: var(--cso-cta-bg, var(--cso-brand)); color: var(--cso-cta-fg, var(--cso-surface)); border-color: transparent; }
+.jv-btn--primary:hover, .jv-btn--primary:focus-visible, .ss-btn--primary:hover, .ss-btn--primary:focus-visible { background: var(--cso-cta-hover, var(--cso-cta-bg, var(--cso-brand))); color: var(--cso-cta-fg, var(--cso-surface)); }
 .jv-btn--wa { background: var(--cso-badge-verified-bg, var(--cso-card-subtle)); color: var(--cso-badge-verified-fg, var(--cso-ink)); }
 .jv-empty, .ss-empty { grid-column: 1 / -1; padding: 28px 16px; text-align: center; border: 1px dashed var(--cso-border); border-radius: 14px; background: var(--cso-surface); }
 .jv-empty-title, .ss-empty-title { margin: 0 0 4px; font-weight: 700; }

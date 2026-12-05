@@ -33,23 +33,7 @@
   --pc-red: #f87171;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]),
-  :root[data-theme="system"] {
-    --pc-bg: #0b111e;
-    --pc-surface: #131d31;
-    --pc-card: #17233b;
-    --pc-muted-bg: #1e2d4a;
-    --pc-text: #f1f5f9;
-    --pc-muted: #94a3b8;
-    --pc-border: #283753;
-    --pc-accent: #38bdf8;
-    --pc-accent-hover: #0284c7;
-    --pc-green: #10b981;
-    --pc-amber: #f59e0b;
-    --pc-red: #f87171;
-  }
-}
+
 
 body.pc-page {
   background: var(--pc-bg);
