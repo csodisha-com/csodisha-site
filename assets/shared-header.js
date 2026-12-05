@@ -100,12 +100,6 @@
       add('circle', { cx: '12', cy: '12', r: '10' });
       add('path', { d: 'M2 12h20' });
       add('path', { d: 'M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z' });
-    } else if (kind === 'text-smaller') {
-      add('path', { d: 'M3 19 8.5 5 14 19M5.2 14h6.6' }); add('path', { d: 'M17 12h5' });
-    } else if (kind === 'text-reset') {
-      add('path', { d: 'M5 19 12 4l7 15M7.8 14h8.4' });
-    } else if (kind === 'text-larger') {
-      add('path', { d: 'M3 19 8.5 5 14 19M5.2 14h6.6' }); add('path', { d: 'M19.5 9.5v5M17 12h5' });
     } else if (kind === 'monitor') {
       add('rect', { x: '3', y: '4', width: '18', height: '12', rx: '2' });
       add('path', { d: 'M8 20h8M12 16v4' });
@@ -529,12 +523,6 @@
     });
     themeWrap.appendChild(bt);
 
-    const setZoom = d => {
-      S.zoom = d ? Math.max(0.85, Math.min(1.3, +(S.zoom + d).toFixed(2))) : 1;
-      saveSettings();
-      applySettings();
-    };
-
     const a11yWrap = el('span', 'cso-popup-anchor');
     const a11yBtn = el('button', 'pill cso-ctl-a11y cso-hdr-icon-btn cso-mob-icon-btn');
     a11yBtn.id = 'cso-ctl-a11y';
@@ -579,26 +567,7 @@
       }
     });
 
-    const tsGroup = el('span', 'cso-ctl-textsize');
-    tsGroup.setAttribute('role', 'group');
-    tsGroup.setAttribute('aria-label', 'Text size');
-    const tsPressed = (d) => d === 0 ? (S.zoom || 1) === 1 : d < 0 ? (S.zoom || 1) < 1 : (S.zoom || 1) > 1;
-    [['text-smaller', 'Decrease text size', -0.05, 'cso-ts-dec'], ['text-reset', 'Reset text size', 0, 'cso-ts-reset'], ['text-larger', 'Increase text size', 0.05, 'cso-ts-inc']].forEach(([ik, lbl, d, cls]) => {
-      const b = el('button', 'pill cso-hdr-icon-btn cso-mob-icon-btn cso-ctl-ts-btn ' + cls);
-      b.type = 'button';
-      b.setAttribute('aria-label', lbl);
-      b.title = lbl;
-      b.setAttribute('aria-pressed', String(tsPressed(d)));
-      b.appendChild(headerSvgIcon(ik));
-      b.addEventListener('click', e => {
-        e.stopPropagation();
-        setZoom(d);
-        tsGroup.querySelectorAll('button').forEach((x, i) => x.setAttribute('aria-pressed', String(tsPressed([-1, 0, 1][i]))));
-      });
-      tsGroup.appendChild(b);
-    });
-
-    ctl.append(searchBtn, langToggle, themeWrap, a11yWrap, tsGroup);
+    ctl.append(searchBtn, langToggle, themeWrap, a11yWrap);
     syncMobileControlsVisibility();
   }
 
@@ -1816,22 +1785,8 @@
     mobA11y.setAttribute('aria-label', 'Accessibility options');
     mobA11yWrap.appendChild(mobA11y);
 
-    const mobZoom = el('span', 'pill cso-ctl-zoom-mobile acc-btn');
-    const mFm = el('button', 'fz', 'A–');
-    mFm.type = 'button';
-    mFm.id = 'cso-ctl-fm-mobile';
-    mFm.setAttribute('aria-label', 'Smaller text');
-    const mFr = el('button', 'fz', 'A');
-    mFr.type = 'button';
-    mFr.id = 'cso-ctl-fr-mobile';
-    mFr.setAttribute('aria-label', 'Normal text');
-    const mFp = el('button', 'fz', 'A+');
-    mFp.type = 'button';
-    mFp.id = 'cso-ctl-fp-mobile';
-    mFp.setAttribute('aria-label', 'Larger text');
-    mobZoom.append(mFm, mFr, mFp);
 
-    accCluster.append(mobA11yWrap, mobZoom);
+    accCluster.append(mobA11yWrap);
     bar.append(mobToggle, navSavedBtn, accCluster);
 
     const navItems = el('div', 'cso-nav-items');
@@ -2048,24 +2003,6 @@
         ['Reduce motion', () => { S.rm = +!S.rm; saveSettings(); applySettings(); }, !!S.rm],
         ['Reset', () => { S.hc = S.ul = S.rm = 0; S.zoom = 1; saveSettings(); applySettings(); }]
       ]);
-      return;
-    }
-    if (e.target.closest('#cso-ctl-fm-mobile')) {
-      S.zoom = Math.max(0.85, Math.min(1.3, +(S.zoom - 0.05).toFixed(2)));
-      saveSettings();
-      applySettings();
-      return;
-    }
-    if (e.target.closest('#cso-ctl-fr-mobile')) {
-      S.zoom = 1;
-      saveSettings();
-      applySettings();
-      return;
-    }
-    if (e.target.closest('#cso-ctl-fp-mobile')) {
-      S.zoom = Math.max(0.85, Math.min(1.3, +(S.zoom + 0.05).toFixed(2)));
-      saveSettings();
-      applySettings();
       return;
     }
     const footerLang = e.target.closest('.cso-footer-lang-pill');

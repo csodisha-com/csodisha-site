@@ -185,12 +185,6 @@ function csoMobSvgIcon(kind){
     add('path',{d:'M5 9.5h14'});
     add('path',{d:'M12 9.5v5.5'});
     add('path',{d:'M9 21l3-6 3 6'});
-  }else if(kind==='text-smaller'){
-    add('path',{d:'M3 19 8.5 5 14 19M5.2 14h6.6'});add('path',{d:'M17 12h5'});
-  }else if(kind==='text-reset'){
-    add('path',{d:'M5 19 12 4l7 15M7.8 14h8.4'});
-  }else if(kind==='text-larger'){
-    add('path',{d:'M3 19 8.5 5 14 19M5.2 14h6.6'});add('path',{d:'M19.5 9.5v5M17 12h5'});
   }else if(kind==='user'){
     add('path',{d:'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'});
     add('circle',{cx:'12',cy:'7',r:'4'});
@@ -338,16 +332,7 @@ function ctl(){
  ba.appendChild(baIco);
  a11yWrap.appendChild(ba);
 
- const z=d=>{S.zoom=d?Math.max(.85,Math.min(1.3,+(S.zoom+d).toFixed(2))):1;save();apply()};
- const tsGroup=mk('span','cso-ctl-textsize');tsGroup.setAttribute('role','group');tsGroup.setAttribute('aria-label','Text size');
- [['text-smaller','Decrease text size',-.05,'cso-ts-dec'],['text-reset','Reset text size',0,'cso-ts-reset'],['text-larger','Increase text size',.05,'cso-ts-inc']].forEach(([ik,lbl,d,cls])=>{
-  const b=mk('button','pill cso-hdr-icon-btn cso-mob-icon-btn cso-ctl-ts-btn '+cls);b.type='button';b.setAttribute('aria-label',lbl);b.title=lbl;
-  b.setAttribute('aria-pressed',String(d===0?(S.zoom||1)===1:d<0?(S.zoom||1)<1:(S.zoom||1)>1));
-  b.appendChild(csoMobSvgIcon(ik));
-  b.onclick=e=>{e.stopPropagation();z(d);tsGroup.querySelectorAll('button').forEach(x=>{const dd=x.classList.contains('cso-ts-reset')?0:x.classList.contains('cso-ts-dec')?-1:1;x.setAttribute('aria-pressed',String(dd===0?S.zoom===1:dd<0?S.zoom<1:S.zoom>1));});};
-  tsGroup.appendChild(b);
- });
- ctlRoot.append(langToggle,themeWrap,a11yWrap,tsGroup);
+ ctlRoot.append(langToggle,themeWrap,a11yWrap);
  ensureMobileTopActions();
  csoSyncThemeUi(window.CSOTheme.getTheme());
  syncHeaderHubText();
@@ -437,12 +422,7 @@ function buildDrawerUtilities(){
  const baMob=mk('button','cso-drawer-util-btn cso-ctl-a11y-mobile',isOr?'♿ ସୁବିଧା ବିକଳ୍ପ':'♿ Accessibility');
  baMob.type='button';baMob.id='ba-mobile';baMob.setAttribute('aria-label','Accessibility options');
  a11yAnchor.appendChild(baMob);
- const zoomMob=mk('div','cso-drawer-zoom-group cso-ctl-zoom-mobile');
- zoomMob.setAttribute('role','group');zoomMob.setAttribute('aria-label','Font size');
- [['fm-mobile','Smaller text','A–'],['fr-mobile','Normal text','A'],['fp-mobile','Larger text','A+']].forEach(([id,lbl,txt])=>{
-  const b=mk('button','fz cso-drawer-zoom-btn',txt);b.type='button';b.id=id;b.setAttribute('aria-label',lbl);zoomMob.appendChild(b);
- });
- a11yRow.append(a11yAnchor,zoomMob);
+ a11yRow.append(a11yAnchor);
 
  foot.append(acctRow,a11yRow);
  return foot;
@@ -1104,10 +1084,6 @@ document.addEventListener('click',e=>{
   pop(a11yMobile,[['High contrast',()=>{S.hc=+!S.hc;save();apply()},S.hc],['Dyslexia-friendly font',()=>{if(window.CSOGlobal)window.CSOGlobal.toggleA11y('dyslexia');},document.documentElement.classList.contains('cso-a11y-dyslexia')],['Lite mode (reduced graphics)',()=>{if(window.CSOGlobal)window.CSOGlobal.toggleA11y('lite');},document.documentElement.classList.contains('cso-a11y-lite')],['Underline links',()=>{S.ul=+!S.ul;save();apply()},S.ul],['Reduce motion',()=>{S.rm=+!S.rm;save();apply()},S.rm],['Reset',()=>{S.hc=S.ul=S.rm=0;S.zoom=1;save();apply();if(window.CSOGlobal)window.CSOGlobal.resetA11y();}]]);
   return;
  }
- const z=d=>{S.zoom=d?Math.max(.85,Math.min(1.3,+(S.zoom+d).toFixed(2))):1;save();apply()};
- if(e.target.closest('#fm-mobile')){z(-.05);return;}
- if(e.target.closest('#fr-mobile')){z(0);return;}
- if(e.target.closest('#fp-mobile')){z(.05);return;}
  const footerLang = e.target.closest('.cso-footer-lang-pill');
  if (footerLang) {
   const l = footerLang.getAttribute('data-cso-lang');
