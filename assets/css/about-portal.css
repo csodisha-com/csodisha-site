@@ -314,7 +314,7 @@
 .ap-textarea:focus {
   outline: none;
   border-color: var(--cso-accent);
-  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.16);
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.22);
 }
 
 .ap-search-box {
@@ -439,8 +439,8 @@
   gap: 6px;
   padding: 5px 10px;
   border-radius: 8px;
-  background: rgba(15, 118, 110, 0.08);
-  border: 1px solid rgba(15, 118, 110, 0.2);
+  background: rgba(124, 45, 18, 0.08);
+  border: 1px solid rgba(124, 45, 18, 0.22);
   color: var(--cso-text, #0f172a);
   font-size: 0.78rem;
   font-weight: 700;
@@ -571,8 +571,8 @@
 
 :root[data-cso-resolved-mode="dark"] .ap-badge,
 html[data-theme="dark"] .ap-badge {
-  background: rgba(45, 212, 191, 0.16);
-  color: #5eead4;
+  background: rgba(245, 158, 11, 0.16);
+  color: #fdba74;
 }
 
 :root[data-cso-resolved-mode="dark"] .ap-badge.is-gov,
@@ -588,10 +588,10 @@ html[data-theme="dark"] .ap-badge.is-meta {
 }
 
 :root[data-cso-resolved-mode="dark"] .ap-pill-count { background: rgba(255, 255, 255, 0.14); }
-:root[data-cso-resolved-mode="dark"] .ap-empty-art { color: #5eead4; border-color: rgba(94, 234, 212, 0.3); }
+:root[data-cso-resolved-mode="dark"] .ap-empty-art { color: #fdba74; border-color: rgba(253, 186, 116, 0.3); }
 :root[data-cso-resolved-mode="dark"] .ap-status-msg.is-ok { color: #86efac; }
 :root[data-cso-resolved-mode="dark"] .ap-status-msg.is-err { color: #fca5a5; }
-:root[data-cso-resolved-mode="dark"] .ap-card-title a:hover { color: #5eead4; }/* ==========================================================================
+:root[data-cso-resolved-mode="dark"] .ap-card-title a:hover { color: #fdba74; }/* ==========================================================================
    RESPONSIVE BREAKPOINTS
    ========================================================================== */
 

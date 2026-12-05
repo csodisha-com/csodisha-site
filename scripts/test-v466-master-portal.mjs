@@ -657,7 +657,7 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
   assert.equal(/\.(innerHTML|outerHTML)\s*=|insertAdjacentHTML\s*\(|\.style\.[a-zA-Z]+\s*=/.test(homeJs), false, 'assets/js/home-v483.js must comply with strict CSP (zero innerHTML / .style.*)');
   assert.ok(homeJs.includes('/api/public/home-feed') && homeJs.includes('/api/public/community/posts') && homeJs.includes('cso_v480_tickets_q') && homeJs.includes('cso_v482_tickets_g'), 'home-v483.js must hydrate live D1 feeds, community Q&As & returning tickets');
   const homeCss = read('assets/css/home-v483.css');
-  assert.ok(homeCss.includes('#F1F5F9') && homeCss.includes('#0F4C5C') && homeCss.includes('#090E1A') && homeCss.includes('#2DD4BF') && homeCss.includes('var(--cso-surface)') && homeCss.includes('var(--cso-border)'), 'home-v483.css must define Coastal Daylight & Deep Konark Night tokens and consume var(--cso-*)');
+  assert.ok(homeCss.includes('#7c2d12') && homeCss.includes('#d97706') && homeCss.includes('#fdba74') && homeCss.includes('#f59e0b') && homeCss.includes('var(--cso-surface)') && homeCss.includes('var(--cso-border)'), 'home-v483.css must define Palette #02 Konark Laterite & Sun Gold Light/Dark tokens and consume var(--cso-*)');
   assert.ok(ssrShellJs.includes('buildPublicHomeFeed') && ssrShellJs.includes('#cso-lu-list') && ssrShellJs.includes('#cso-home-jobs-list') && ssrShellJs.includes('#cso-home-qa-list'), 'functions/_lib/ssr-shell.js must SSR-hydrate / with real D1 data');
 
   // v523: Study Library Studio (4-tab D1/R2 command center, /api/admin/study-studio, /api/public/study-live, strict CSP, active 2026 Article+BreadcrumbList+ItemList JSON-LD)
@@ -3990,6 +3990,64 @@ assert.ok(ssrShellJs.includes('semantic-search.css') && ssrShellJs.includes('sem
     read('functions/_lib/ops-sentinel.js').includes("ACTIVE_SW_CACHE_VERSION = 'cso-candidate-cache-v581'") &&
     read('admin/index.html').includes('?v=20261202v581'),
     'v581 CSS must use 100% var(--cso-*) semantic tokens and sw.js / ops-sentinel / admin must sync v581'
+  );
+}
+// --- v582: Header Action Button Contrast, Sitewide Palette #02 (Konark Laterite & Sun Gold) & Mobile PWA/Footer Clearance ---
+{
+  const themesCss582 = read('assets/css/cso-themes.css');
+  const styleCss582 = read('assets/style.css');
+  const portalCss582 = read('assets/css/portal-shell.css');
+  const homeCss582 = read('assets/css/home-v483.css');
+  const v466Css582 = read('assets/css/cso-v466.css');
+  const pwaJs582 = read('assets/js/pwa-install.js');
+  const homeHtml582 = read('index.html');
+
+  // 1. Top-right header action buttons never render solid white on dark header bar & enforce 1.5px monochrome SVGs
+  assert.ok(
+    themesCss582.includes('--cso-nav-btn-bg:') &&
+    themesCss582.includes('--cso-nav-btn-border:') &&
+    themesCss582.includes('--cso-nav-btn-ink:') &&
+    v466Css582.includes('#header-top #cso-mob-lang-btn') &&
+    v466Css582.includes('var(--cso-nav-btn-bg') &&
+    v466Css582.includes('var(--cso-nav-btn-ink') &&
+    v466Css582.includes('stroke-width: 1.5;') &&
+    !/\.cso-mob-quick-btn\s*\{[^}]*background:\s*var\(--cso-surface\)/.test(styleCss582) &&
+    !/stroke-width="2"/.test(homeHtml582.slice(homeHtml582.indexOf('id="cso-mobile-top-actions"'), homeHtml582.indexOf('class="acct"'))),
+    'v582 header action buttons must use dark-header contrast tokens (never solid white var(--cso-surface)) with 1.5px SVG strokes'
+  );
+
+  // 2. Sitewide Palette #02 (Light: #7c2d12 / #d97706, Dark: #fdba74 / #f59e0b) with zero legacy teal tokens in core stylesheets
+  const legacyTealRe = /#(?:0f4c5c|0d9488|0f766e|14b8a6|2dd4bf|115e59|0b3b3c|ccfbf1|5eead4)\b/i;
+  for (const [label, css] of [
+    ['assets/css/cso-themes.css', themesCss582],
+    ['assets/style.css', styleCss582],
+    ['assets/css/portal-shell.css', portalCss582],
+    ['assets/css/home-v483.css', homeCss582]
+  ]) {
+    assert.equal(legacyTealRe.test(css), false, `v582 ${label} must not retain legacy teal tokens`);
+    assert.ok(
+      css.toLowerCase().includes('#7c2d12') &&
+      css.toLowerCase().includes('#d97706') &&
+      css.toLowerCase().includes('#fdba74') &&
+      css.toLowerCase().includes('#f59e0b'),
+      `v582 ${label} must define Palette #02 Light (#7c2d12 / #d97706) and Dark (#fdba74 / #f59e0b) tokens`
+    );
+  }
+  assert.ok(
+    read('scripts/build-v466-pages.mjs').includes('content="#7c2d12"') &&
+    homeHtml582.includes('content="#7c2d12"'),
+    'v582 build script and index.html must emit Palette #02 theme-color #7c2d12'
+  );
+
+  // 3. Mobile footer safe-area clearance above fixed bottom dock & Install CSO Hub PWA prompt
+  assert.ok(
+    v466Css582.includes('padding-bottom: calc(10.5rem + env(safe-area-inset-bottom, 0px))') &&
+    v466Css582.includes('body.cso-pwa-banner-visible footer') &&
+    v466Css582.includes('.cso-pwa-banner') &&
+    pwaJs582.includes("document.body.classList.add('cso-pwa-banner-visible')") &&
+    pwaJs582.includes("document.body.classList.remove('cso-pwa-banner-visible')") &&
+    !/\.style\.[a-zA-Z]+\s*=|\.(innerHTML|outerHTML)\s*=/.test(pwaJs582),
+    'v582 mobile footer must reserve safe-area clearance above bottom bar & Install CSO Hub PWA prompt with strict CSP'
   );
 }
 console.log('✅ test-v466-master-portal.mjs: all assertions passed!');

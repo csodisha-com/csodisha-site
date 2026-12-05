@@ -126,9 +126,11 @@
     banner.appendChild(left);
     banner.appendChild(actions);
     document.body.appendChild(banner);
+    document.body.classList.add('cso-pwa-banner-visible');
 
     installBtn.addEventListener('click', async () => {
       banner.remove();
+      document.body.classList.remove('cso-pwa-banner-visible');
       if (deferredPrompt) {
         deferredPrompt.prompt();
         const { outcome } = await deferredPrompt.userChoice;
@@ -140,6 +142,7 @@
     dismissBtn.addEventListener('click', () => {
       dismissBanner(48);
       banner.remove();
+      document.body.classList.remove('cso-pwa-banner-visible');
     });
   }
 
@@ -230,6 +233,7 @@
     console.log('[CSO PWA] App was successfully installed');
     const banner = document.getElementById('cso-pwa-install-banner');
     if (banner) banner.remove();
+    if (document.body) document.body.classList.remove('cso-pwa-banner-visible');
     deferredPrompt = null;
     markInstallTriggersInstalled();
   });

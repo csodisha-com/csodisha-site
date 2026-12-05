@@ -588,7 +588,11 @@ footer .w.cso-footer-grid {
   footer,
   footer.cso-footer {
     margin-bottom: 0 !important;
-    padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)) !important;
+    padding-bottom: calc(10.5rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  body.cso-pwa-banner-visible footer,
+  body.cso-pwa-banner-visible footer.cso-footer {
+    padding-bottom: calc(11.75rem + env(safe-area-inset-bottom, 0px)) !important;
   }
   footer .cso-footer-grid,
   footer .w.cso-footer-grid {
@@ -987,4 +991,81 @@ footer .w.cso-footer-grid {
   border-top: 1px solid var(--cso-border) !important;
   margin-top: 2px !important;
   padding-top: 0.65rem !important;
+}
+
+/* v582: Dark-header square action buttons (Language, Theme, User/Menu) — crisp 1.5px SVG contrast in Light & Dark modes, zero white-on-white clipping */
+#header-top #cso-ctl-lang,
+#header-top #cso-ctl-theme,
+#header-top #cso-auth-trigger,
+#header-top #cso-menu-toggle,
+#header-top #cso-mob-lang-btn,
+#header-top #cso-mob-theme-btn,
+#header-top #cso-mob-acct-btn,
+#header-top #cso-header-menu-toggle,
+body.cso-v342-mobile-hdr #header-top .cso-mobile-top-actions .cso-mob-quick-btn,
+body.cso-v342-mobile-hdr #header-top .cso-mobile-top-actions .cso-header-menu-btn,
+#header-top .cso-mob-icon-btn {
+  background: var(--cso-nav-btn-bg, var(--cso-surface-elevated-hover)) !important;
+  border: 1px solid var(--cso-nav-btn-border, var(--cso-border)) !important;
+  color: var(--cso-nav-btn-ink, var(--cso-nav-top-ink)) !important;
+}
+
+#header-top #cso-ctl-lang:hover,
+#header-top #cso-ctl-lang:focus-visible,
+#header-top #cso-ctl-theme:hover,
+#header-top #cso-ctl-theme:focus-visible,
+#header-top #cso-auth-trigger:hover,
+#header-top #cso-auth-trigger:focus-visible,
+#header-top #cso-mob-lang-btn:hover,
+#header-top #cso-mob-lang-btn:focus-visible,
+#header-top #cso-mob-theme-btn:hover,
+#header-top #cso-mob-theme-btn:focus-visible,
+#header-top #cso-mob-acct-btn:hover,
+#header-top #cso-mob-acct-btn:focus-visible,
+body.cso-v342-mobile-hdr #header-top .cso-mobile-top-actions .cso-mob-quick-btn:hover,
+body.cso-v342-mobile-hdr #header-top .cso-mobile-top-actions .cso-mob-quick-btn:focus-visible,
+#header-top .cso-mob-icon-btn:hover,
+#header-top .cso-mob-icon-btn:focus-visible {
+  background: var(--cso-nav-btn-hover-bg, var(--cso-surface-elevated-hover)) !important;
+  border-color: var(--cso-nav-btn-hover-border, var(--cso-brand-accent)) !important;
+  color: var(--cso-nav-btn-ink, var(--cso-nav-top-ink)) !important;
+}
+
+#header-top #cso-ctl-lang svg,
+#header-top #cso-ctl-theme svg,
+#header-top #cso-auth-trigger svg,
+#header-top #cso-menu-toggle svg,
+#header-top #cso-mob-lang-btn svg,
+#header-top #cso-mob-theme-btn svg,
+#header-top #cso-mob-acct-btn svg,
+#header-top #cso-header-menu-toggle svg,
+#header-top .cso-mob-icon-btn svg,
+#header-top .cso-mob-quick-btn svg {
+  color: var(--cso-nav-btn-ink, var(--cso-nav-top-ink)) !important;
+  stroke: currentColor !important;
+  fill: none !important;
+  stroke-width: 1.5;
+}
+
+/* v582: Mobile footer bottom metadata clearance above fixed bottom bar & floating Install CSO Hub PWA prompt (<768px & <=900px) */
+@media (max-width: 900px) {
+  .cso-pwa-banner {
+    left: 0.75rem !important;
+    right: 0.75rem !important;
+    bottom: calc(4.35rem + env(safe-area-inset-bottom, 0px)) !important;
+    margin: 0 auto !important;
+  }
+}
+@media (max-width: 767.98px) {
+  footer,
+  footer.cso-footer {
+    padding-bottom: calc(10.5rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  body.cso-pwa-banner-visible footer,
+  body.cso-pwa-banner-visible footer.cso-footer {
+    padding-bottom: calc(11.75rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  footer .cso-footer-zone3 {
+    padding-bottom: 0.75rem !important;
+  }
 }

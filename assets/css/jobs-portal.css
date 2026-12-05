@@ -557,14 +557,14 @@
 .jp-badge--active { background: rgba(22, 163, 74, 0.14); border-color: rgba(22, 163, 74, 0.4); color: var(--cso-link); }
 .jp-badge--urgent { background: rgba(217, 119, 6, 0.16); border-color: rgba(217, 119, 6, 0.45); color: var(--cso-warn-fg); }
 .jp-badge--closed { background: rgba(220, 38, 38, 0.14); border-color: rgba(220, 38, 38, 0.4); color: var(--cso-err-fg); }
-.jp-badge--gov { background: rgba(13, 148, 136, 0.14); border-color: rgba(13, 148, 136, 0.4); color: var(--cso-link); }
+.jp-badge--gov { background: rgba(124, 45, 18, 0.12); border-color: rgba(217, 119, 6, 0.42); color: var(--cso-link); }
 .jp-badge--stage { background: rgba(37, 99, 235, 0.12); border-color: rgba(37, 99, 235, 0.34); color: var(--cso-info-fg); }
 .jp-badge--vacancies { background: rgba(124, 58, 237, 0.12); border-color: rgba(124, 58, 237, 0.34); color: var(--cso-link); }
 
 :root[data-cso-resolved-mode="dark"] .jp-badge--active { color: #86efac; }
 :root[data-cso-resolved-mode="dark"] .jp-badge--urgent { color: #fcd34d; }
 :root[data-cso-resolved-mode="dark"] .jp-badge--closed { color: #fca5a5; }
-:root[data-cso-resolved-mode="dark"] .jp-badge--gov { color: #5eead4; }
+:root[data-cso-resolved-mode="dark"] .jp-badge--gov { color: #fdba74; }
 :root[data-cso-resolved-mode="dark"] .jp-badge--stage { color: #93c5fd; }
 :root[data-cso-resolved-mode="dark"] .jp-badge--vacancies { color: #c4b5fd; }
 :root[data-cso-resolved-mode="dark"] .jp-job-org { color: #86efac; }/* Buttons */

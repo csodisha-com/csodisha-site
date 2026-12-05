@@ -1580,10 +1580,10 @@ html[data-cso-resolved-mode="dark"] .cso-pwa-btn-later:hover {
 }
 
 .cso-pwa-btn-install {
-  background: var(--cso-accent);
-  border: 1px solid var(--cso-accent);
+  background: var(--cso-cta-bg, var(--cso-accent));
+  border: 1px solid var(--cso-cta-bg, var(--cso-accent));
   border-radius: 8px;
-  color: var(--cso-accent-ink);
+  color: var(--cso-cta-fg, var(--cso-accent-ink));
   font-size: 0.8rem;
   font-weight: 600;
   padding: 0.4rem 0.85rem;
@@ -1591,17 +1591,24 @@ html[data-cso-resolved-mode="dark"] .cso-pwa-btn-later:hover {
   white-space: nowrap;
 }
 
-html[data-cso-resolved-mode="dark"] .cso-pwa-btn-install {
-  background: #10B981;
-  border-color: #10B981;
-  color: #06241B;
+.cso-pwa-btn-install:hover,
+.cso-pwa-btn-install:focus-visible {
+  background: var(--cso-cta-hover, var(--cso-accent));
+  border-color: var(--cso-cta-hover, var(--cso-accent));
+  color: var(--cso-cta-fg, var(--cso-accent-ink));
 }
 
-@media (max-width: 640px) {
+html[data-cso-resolved-mode="dark"] .cso-pwa-btn-install {
+  background: var(--cso-cta-bg, #f59e0b);
+  border-color: var(--cso-cta-bg, #f59e0b);
+  color: var(--cso-cta-fg, #1c0f07);
+}
+
+@media (max-width: 900px) {
   .cso-pwa-banner {
-    right: 1rem;
-    left: 1rem;
-    bottom: 1rem;
+    right: 0.75rem;
+    left: 0.75rem;
+    bottom: calc(4.35rem + env(safe-area-inset-bottom, 0px));
     margin: 0 auto;
   }
 }

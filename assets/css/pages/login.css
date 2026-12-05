@@ -98,7 +98,7 @@ footer {
   transition: border-color 0.2s;
 }
 .form-input:focus {
-  border-color: var(--cso-accent, #0f766e);
+  border-color: var(--cso-accent, #7c2d12);
 }
 .form-input.otp-input {
   font-size: 1.5rem;
@@ -126,7 +126,7 @@ footer {
 .btn-toggle-pw:hover,
 .btn-toggle-pw:focus-visible {
   color: var(--cso-text, #0f172a);
-  border-color: var(--cso-accent, #0f766e);
+  border-color: var(--cso-accent, #7c2d12);
 }
 .error-box {
   background: var(--cso-err-bg);
@@ -147,7 +147,7 @@ footer {
 .btn-submit {
   width: 100%;
   min-height: 46px;
-  background: var(--cso-accent, #0f766e);
+  background: var(--cso-accent, #7c2d12);
   color: var(--cso-accent-ink);
   border: none;
   border-radius: 0.5rem;
@@ -157,7 +157,7 @@ footer {
   transition: background 0.2s, opacity 0.2s;
 }
 .btn-submit:hover:not(:disabled) {
-  background: var(--cso-accent-strong, #115e59);
+  background: var(--cso-cta-hover, #9a3412);
 }
 .btn-submit:disabled {
   opacity: 0.65;
@@ -173,7 +173,7 @@ footer {
 }
 .auth-links a,
 .auth-links button {
-  color: var(--cso-accent, #0f766e);
+  color: var(--cso-accent, #7c2d12);
   text-decoration: none;
   font-weight: 600;
   background: none;
@@ -204,7 +204,7 @@ footer {
 .resend-row button {
   background: none;
   border: none;
-  color: var(--cso-accent, #0f766e);
+  color: var(--cso-accent, #7c2d12);
   font-weight: 600;
   font-size: 0.8rem;
   cursor: pointer;
@@ -223,7 +223,7 @@ footer {
   color: var(--cso-muted, var(--cso-text-muted, #475569));
 }
 .auth-footer a {
-  color: var(--cso-accent, #0f766e);
+  color: var(--cso-accent, #7c2d12);
   text-decoration: none;
   font-weight: 600;
   min-height: 44px;

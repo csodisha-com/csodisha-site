@@ -1077,7 +1077,7 @@ export async function renderStudyDetailPage(request, env, slug) {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#14532d">
+  <meta name="theme-color" content="#7c2d12">
   <title>${escHtml(item.title_en)} | Study Library | Common Sense Odisha</title>
   <meta name="description" content="${escHtml(item.summary_en || item.title_en)}">
   <link rel="canonical" href="${canonical}">

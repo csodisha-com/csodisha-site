@@ -64,7 +64,7 @@ function renderShellRaw({ title, description, canonicalPath, jsonLdList = [], bo
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#14532d">
+  <meta name="theme-color" content="#7c2d12">
   <title>${escHtml(title)}</title>
   <meta name="description" content="${escHtml(description)}">
   <link rel="canonical" href="${escHtml(canonicalUrl)}">

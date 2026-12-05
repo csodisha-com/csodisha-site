@@ -83,7 +83,7 @@ footer {
   transition: border-color 0.2s;
 }
 .form-input:focus {
-  border-color: var(--cso-accent, #0f766e);
+  border-color: var(--cso-accent, #7c2d12);
 }
 .btn-toggle-pw {
   position: absolute;
@@ -104,7 +104,7 @@ footer {
 .btn-toggle-pw:hover,
 .btn-toggle-pw:focus-visible {
   color: var(--cso-text, #0f172a);
-  border-color: var(--cso-accent, #0f766e);
+  border-color: var(--cso-accent, #7c2d12);
 }
 .form-hint {
   font-size: 0.78rem;
@@ -128,7 +128,7 @@ footer {
 .btn-submit {
   width: 100%;
   min-height: 46px;
-  background: var(--cso-accent, #0f766e);
+  background: var(--cso-accent, #7c2d12);
   color: var(--cso-accent-ink);
   border: none;
   border-radius: 0.5rem;
@@ -139,7 +139,7 @@ footer {
   margin-top: 0.5rem;
 }
 .btn-submit:hover:not(:disabled) {
-  background: var(--cso-accent-strong, #115e59);
+  background: var(--cso-cta-hover, #9a3412);
 }
 .btn-submit:disabled {
   opacity: 0.65;
@@ -152,7 +152,7 @@ footer {
   color: var(--cso-muted, var(--cso-text-muted, #475569));
 }
 .auth-footer a {
-  color: var(--cso-accent, #0f766e);
+  color: var(--cso-accent, #7c2d12);
   text-decoration: none;
   font-weight: 600;
   min-height: 44px;
