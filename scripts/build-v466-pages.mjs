@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const ROOT = process.cwd();
-const V = '20261202v581';
+const V = '20261205v584';
 const header = fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-header.part'), 'utf8');
 
 function dedupeFooterHtml(rawHtml) {
@@ -29,7 +29,7 @@ function dedupeFooterHtml(rawHtml) {
 
 const footer = dedupeFooterHtml(
   fs.readFileSync(path.join(ROOT, 'scripts/templates/v466-chrome-footer.part'), 'utf8')
-    .replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v581')
+    .replace(/cso-candidate-cache-v\d+/g, 'cso-candidate-cache-v584')
 );
 
 function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
